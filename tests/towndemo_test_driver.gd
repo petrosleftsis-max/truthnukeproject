@@ -3,7 +3,9 @@ extends Node
 ## hand, the one to another map not made yet - the cracked wall drawn like the walls beside it and hiding the path behind it until
 ## it breaks, what the party has not seen kept in darkness (HiddenPlaces), a door broken in a fight staying broken, a shut door
 ## standing in a fight on its map's own ground (StealthWatch.build_fight, on a stealth stage with doors), and the public build
-## showing the plain stand-in for my pictures (Release.picture).
+## showing the plain stand-in for my pictures (Release.picture). And the six ways to hide places better (the designer, 2026-11-28):
+## what stands unseen not drawn, rooms seen whole from the doorway, roofs kept on until somebody goes in, soft darkness that keeps
+## to the 2.5D walls, lit places seen from further off at dusk and night, and the map screen showing only what was really seen.
 
 var LOG_PATH := HarnessLog.path_for("towndemo")
 var _log: FileAccess
@@ -121,14 +123,29 @@ func the_town():
 	await settle(2)
 	ok(hidden.in_sight(leader) and hidden.seen(Vector2i(12, 13)), "the hall round the party, in sight")
 	ok(not hidden.seen(Vector2i(-5, 5)), "a room behind its shut door, never seen")
+	the_map_screen(scene, hidden, leader)
+	await the_rooms(scene, hidden)
 	hidden.look([Vector2i(2, 6)])
 	ok(not hidden.seen(Vector2i(-5, 6)), "looking at its shut door from outside, still not")
 	west.interact(scene)
 	hidden.look([Vector2i(2, 6)])
-	ok(hidden.seen(Vector2i(-5, 6)) and hidden.in_sight(Vector2i(-5, 6)), "the door opened: seen through it")
+	ok(not hidden.seen(Vector2i(-5, 6)), "the door opened: its roof keeps the room hidden from the street")
+	var west_room := hidden.room_at(Vector2i(-5, 6))
+	var west_roof: DepthPiece = hidden.rooms()[west_room].roof if west_room >= 0 else null
+	ok(west_roof != null and not west_roof.opens_for_the_party()
+		and Depth.roof_opens(west_roof.ground_in_world(), scene._tile_map.to_global(scene._tile_map.map_to_local(Vector2i(2, 6)))),
+		"its roof stays on, though the old rule would have opened it this near")
+	hidden.look([Vector2i(0, 6)])
+	var whole: bool = west_room >= 0 and hidden.rooms()[west_room].tiles.keys().all(func(tile): return hidden.seen(tile) and hidden.in_sight(tile))
+	ok(whole, "one step into the doorway: the whole room is seen at once")
+	ok(west_roof != null and west_roof.opens_for_the_party(), "and its roof comes off")
 	west.interact(scene)
 	hidden.look([Vector2i(2, 6)])
 	ok(hidden.seen(Vector2i(-5, 6)) and not hidden.in_sight(Vector2i(-5, 6)), "shut again: remembered, but out of sight")
+	ok(west_roof != null and not west_roof.opens_for_the_party(), "and the roof back on")
+	await what_stands_unseen(scene, hidden)
+	soft_darkness(scene, hidden, leader)
+	await by_lamplight(scene, hidden, leader)
 	hidden.look([Vector2i(34, 14)])
 	ok(not hidden.seen(Vector2i(34, 16)) and not hidden.seen(Vector2i(34, 20)), "the path behind the wall: hidden while it stands")
 	scene.break_wall(wall)
@@ -147,6 +164,169 @@ func the_town():
 	ok(hall.passable(), "and there is nothing left of it to shut")
 	await close(scene)
 	log_line("")
+
+
+## 6: the map screen shows only what HiddenPlaces has really seen.
+func the_map_screen(scene: ExplorationScene, hidden: HiddenPlaces, leader: Vector2i):
+	log_line("  -- the map screen --")
+	var memory: MapMemory = scene.memory
+	ok(memory != null and memory.hidden_places() == hidden, "the map screen goes by what the darkness has seen")
+	if memory == null:
+		return
+	memory.note_seen(true)
+	var near_unseen := Vector2i(999, 999)
+	var far_seen := Vector2i(999, 999)
+	for tile in scene._tile_map.get_used_cells(0):
+		var d := Vector2(tile - leader).length()
+		if d <= MapMemory.SEEN_TILES and not hidden.seen(tile) and near_unseen.x == 999:
+			near_unseen = tile
+		if d > MapMemory.SEEN_TILES + 2 and hidden.seen(tile) and far_seen.x == 999:
+			far_seen = tile
+	ok(near_unseen.x != 999 and not memory.has_seen(near_unseen), "a tile beside the party, behind a wall: not on the map", "%s" % near_unseen)
+	ok(far_seen.x != 999 and memory.has_seen(far_seen), "a tile far along the street, seen: on the map", "%s" % far_seen)
+	var mine: Dictionary = Campaign.exploration.get(TOWN, {})
+	var bit := func(tile: Vector2i) -> bool:
+		var t: Vector2i = tile - mine.origin
+		var i: int = t.y * mine.size.x + t.x
+		return mine.seen[i / 8] & (1 << (i % 8)) != 0
+	ok(not mine.is_empty() and bit.call(far_seen) and not bit.call(near_unseen), "and kept so with the map")
+
+
+## 2 and 3: rooms walled in, found; a roof over each.
+func the_rooms(scene: ExplorationScene, hidden: HiddenPlaces):
+	log_line("  -- rooms --")
+	await settle(2)
+	var rooms := hidden.rooms()
+	var west := hidden.room_at(Vector2i(-5, 6))
+	var east := hidden.room_at(Vector2i(8, 6))
+	var path := hidden.room_at(Vector2i(34, 20))
+	ok(rooms.size() >= 4, "rooms found, walled in by walls and doors", "%d" % rooms.size())
+	ok(west >= 0 and rooms[west].doorways.has(Vector2i(0, 6)), "the west room, its doorway the west door")
+	ok(east >= 0 and east != west and rooms[east].doorways.has(Vector2i(6, 6)), "the room behind the east door")
+	ok(path >= 0 and rooms[path].doorways.has(Vector2i(34, 15)), "the path behind the cracked wall, its doorway the wall")
+	ok(hidden.room_at(Vector2i(10, 12)) == -1 and hidden.room_at(Vector2i(3, -15)) == -1, "the streets are not rooms")
+	ok(rooms.all(func(room): return room.roof is DepthPiece and room.roof.kind == DepthPiece.Kind.ROOF and room.roof.is_inside_tree()),
+		"a roof over every room (a placeholder where the map has none)")
+
+
+## 1: whoever and whatever stands where the party has never seen is not drawn and offers nothing.
+func what_stands_unseen(scene: ExplorationScene, hidden: HiddenPlaces):
+	log_line("  -- what stands where nobody has seen --")
+	var sealed := -1
+	for i in hidden.rooms().size():
+		var room: Dictionary = hidden.rooms()[i]
+		if room.doorways.is_empty() and not room.tiles.keys().any(func(tile): return hidden.seen(tile)):
+			sealed = i
+			break
+	ok(sealed >= 0, "a room nobody has seen")
+	if sealed < 0:
+		return
+	var tile: Vector2i = hidden.rooms()[sealed].tiles.keys()[0]
+	var map := scene.get_node("Map")
+	var at: Vector2 = map.to_local(scene._tile_map.to_global(scene._tile_map.map_to_local(tile)))
+	var thing := Interactable.new()
+	thing.prompt = "Look"
+	thing.position = at
+	map.add_child(thing)
+	var label := MapLabel.new()
+	label.text = "Somewhere"
+	label.position = at
+	map.add_child(label)
+	var person := Node2D.new()
+	person.position = at
+	person.add_to_group(HiddenPlaces.HIDDEN_UNTIL_SEEN)
+	map.add_child(person)
+	await settle(1)
+	hidden._gather_things()
+	hidden.keep_out_of_sight()
+	ok(not thing.visible and not thing.is_available(), "a thing to use there: not drawn, no prompt")
+	ok(not label.visible and HiddenPlaces.hides(label), "a label there: not drawn, not read")
+	ok(not person.visible and hidden.hiding(person), "somebody standing there: not drawn")
+	hidden.look([tile])
+	ok(thing.visible and thing.is_available() and label.visible and person.visible, "once the room is seen, all of them are there")
+	for each in [thing, label, person]:
+		each.queue_free()
+	await settle(1)
+
+
+## 4: soft darkness, and a wall in sight not darkened by what lies behind it.
+func soft_darkness(scene: ExplorationScene, hidden: HiddenPlaces, leader: Vector2i):
+	log_line("  -- soft darkness --")
+	hidden.look([leader])
+	var soft: ShaderMaterial = hidden.material
+	ok(soft != null and float(soft.get_shader_parameter("spread")) > 0.0 and hidden.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR,
+		"the darkness is blurred and smoothly drawn: no square tile edges")
+	var wall := Vector2i(999, 999)
+	for tile in scene._tile_map.get_used_cells(0):
+		if hidden.in_sight(tile) and Depth.kind_at(scene._tile_map, tile) == Depth.Kind.WALL and Depth.lift_at(scene._tile_map, tile) > 0.0 \
+				and not hidden.in_sight(tile + Vector2i.UP) and hidden.room_at(tile + Vector2i.UP) == -1:
+			wall = tile
+			break
+	if wall.x == 999:
+		for tile in scene._tile_map.get_used_cells(0):
+			if hidden.in_sight(tile) and Depth.kind_at(scene._tile_map, tile) == Depth.Kind.WALL and Depth.lift_at(scene._tile_map, tile) > 0.0 \
+					and not hidden.in_sight(tile + Vector2i.UP):
+				wall = tile
+				break
+	ok(wall.x != 999, "a wall in sight with what is behind it out of sight", "%s" % wall)
+	if wall.x == 999:
+		return
+	ok(hidden.darkness_at(wall) == 0.0, "the wall itself, clear")
+	ok(hidden.darkness_at(wall + Vector2i.UP, Vector2(0.5, 0.9)) == 0.0, "its lifted top, drawn over the ground behind it, clear too",
+		"%.2f" % hidden.darkness_at(wall + Vector2i.UP, Vector2(0.5, 0.9)))
+	ok(hidden.darkness_at(wall + Vector2i.UP, Vector2(0.5, 0.05)) > 0.0, "above its top, what is behind it: dark")
+
+
+## 5: at dusk and night, a lit place is seen from further off and an unlit one only from near.
+func by_lamplight(scene: ExplorationScene, hidden: HiddenPlaces, leader: Vector2i):
+	log_line("  -- by lamplight --")
+	Campaign.set_time_of_day("night")
+	scene.relight_map()
+	await settle(1)
+	var sight: StealthSight = hidden._sight
+	var far_lit := Vector2i(999, 999)
+	for tile in scene._tile_map.get_used_cells(0):
+		var d := Vector2(tile - leader).length()
+		if d > hidden.reach and d <= hidden.lit_reach and hidden.lit(tile) and hidden.room_at(tile) == -1 and sight.clear(leader, tile):
+			far_lit = tile
+			break
+	var dark_from := Vector2i(999, 999)
+	var dark := Vector2i(999, 999)
+	for from in scene._tile_map.get_used_cells(0):
+		if dark.x != 999:
+			break
+		if from.x % 2 != 0 or from.y % 2 != 0 or hidden.room_at(from) != -1 or Depth.kind_at(scene._tile_map, from) != Depth.Kind.FLOOR:
+			continue
+		for dx in range(-hidden.reach, hidden.reach + 1):
+			var tile: Vector2i = from + Vector2i(dx, 0)
+			var d := absi(dx)
+			if d > hidden.dark_reach + 1 and d <= hidden.reach and not hidden.lit(tile) and hidden.room_at(tile) == -1 \
+					and Depth.kind_at(scene._tile_map, tile) == Depth.Kind.FLOOR and sight.clear(from, tile):
+				dark_from = from
+				dark = tile
+				break
+	ok(far_lit.x != 999, "a lamp-lit place along the street, further than the day's reach", "%s" % far_lit)
+	ok(dark.x != 999, "an unlit place within the day's reach of somewhere", "%s from %s" % [dark, dark_from])
+	if far_lit.x != 999:
+		hidden.look([leader])
+		ok(hidden.in_sight(far_lit), "at night, the lit place is seen from afar")
+	if dark.x != 999:
+		hidden.look([dark_from])
+		ok(not hidden.in_sight(dark), "at night, the unlit place stays hidden from there")
+		hidden.look([dark + Vector2i(signi(dark_from.x - dark.x), 0)])
+		ok(hidden.in_sight(dark), "until one of the party is near")
+	Campaign.set_time_of_day("day")
+	scene.relight_map()
+	await settle(1)
+	if dark.x != 999:
+		hidden.look([dark_from])
+		ok(hidden.in_sight(dark), "by day, the same place is seen from where it was not")
+	if far_lit.x != 999:
+		hidden.look([leader])
+		ok(not hidden.in_sight(far_lit), "and the far one is past the day's reach")
+	Campaign.set_time_of_day("dusk")
+	scene.relight_map()
+	await settle(1)
 
 
 func a_door_in_a_fight():

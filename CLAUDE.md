@@ -949,6 +949,20 @@ never seen drawn `never_seen`, out of sight `out_of_sight`; a standing wall's `h
 `ExplorationScene._collect_doors` shuts a shut door's tile on a map nobody watches (before, only a watched map's doors blocked) and
 reads `StealthDoor.broken` (`broken_flag_for`); `StealthWatch.build_fight` puts a `door` object (`data/objects/door.tres`) on every
 shut door's tile with that flag as its `wall_flag`, as a standing `breakable_wall`.
+**Hiding places better** (the designer's six of 2026-11-28, all in `HiddenPlaces`, a switch each; a seventh, sounds from hidden places,
+refused; every number PROPOSAL). (1) `hides(node)`: anything standing on a tile never `seen` is not drawn (`keep_out_of_sight`, over
+Interactables but doors, Guards, MapLabels and the group `HIDDEN_UNTIL_SEEN`, showing again only what it hid) and offers nothing
+(`Interactable.is_available`, `MapLabel`'s seen flag). (2) Rooms (`_find_rooms`, `rooms`, `room_at`): ground flooded up to walls
+(Depth WALL), doors and breakable walls, not reaching the map's edge and no bigger than `room_most_tiles`; high ground does not wall
+one in. One of the party in it or on a `doorways` tile (`_inside`) sees it whole, walls too. (3) A Roof DepthPiece over each room
+(`_find_roofs`; a placeholder `RoomRoof<n>` where none is placed, `roofs_over_rooms`): while nobody is inside, its tiles are out of
+sight from anywhere (`roofed` in `look`), the roof is drawn dimmed, not black, and `DepthPiece.opens_for_the_party` asks
+`roof_is_off` in place of `Depth.roof_opens` (no cutaway while it is kept on). (4) The darkness is a picture `SUB` pixels a tile
+(`_build_mask`), blurred by `SOFT_SHADER` (`softness`); a wall or door's lifted top (`Depth.lift_at`) is painted its own darkness over
+the ground behind it, south over north, and every wall face beside what is in sight is in sight (`darkness_at` for a test). (5) At
+dusk and night (`_by_light`) an unlit tile is seen only within `dark_reach` (6) and a `lit` one (a source's `LightMap.glow`, or
+Bright) within `lit_reach` (26); by day `reach` (14). (6) `MapMemory.hidden_places`: with one, `has_seen` is its `seen` and
+`note_seen` copies `seen_tiles` into `Campaign.exploration` (on its `version`).
 
 **Exploring, maps and the weirdness** (`docs/wander_built.md`, the proposals of 2026-11-19: sections 2 and 3 but the forgetting dark,
 pages ahead of time and the sky slips; `wander`; every number PROPOSAL, the art, sound and words placeholders behind slots).

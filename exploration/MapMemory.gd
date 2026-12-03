@@ -19,6 +19,10 @@ var scene: Node = null
 var screen: MapScreen = null
 var arrow: WayArrow = null
 var _last_tile := Vector2i(-99999, -99999)
+## The HiddenPlaces version last copied in (see `hidden_places`).
+var _copied := -1
+var _hiding: HiddenPlaces = null
+var _no_hiding := false
 
 
 func _ready():
@@ -63,9 +67,35 @@ func leader_tile() -> Vector2i:
 	return tile_map.local_to_map(tile_map.to_local(scene.party_position()))
 
 
+## The map's HiddenPlaces, if it has one: then what the party has really seen is its to say, walls and shut doors and all, and the
+## map shows only that (the designer, 2026-11-28).
+func hidden_places() -> HiddenPlaces:
+	if _hiding != null and is_instance_valid(_hiding) and _hiding.active():
+		return _hiding
+	if _no_hiding:
+		return null
+	var map: Node = scene.get_node_or_null("Map") if scene != null else null
+	if map == null:
+		return null
+	_hiding = null
+	for node in map.find_children("*", "HiddenPlaces", true, false):
+		if node.active():
+			_hiding = node
+	# Looked for once the map is up: a map with none never gets one.
+	_no_hiding = _hiding == null
+	return _hiding
+
+
 ## Fills in the map round the leader: every tile within SEEN_TILES of them. Only when they have come onto a new tile, unless `force`.
+## On a map with HiddenPlaces, what it has seen is copied in instead, whenever it has looked again.
 func note_seen(force: bool):
 	if scene == null or _tile_map() == null:
+		return
+	var hiding := hidden_places()
+	if hiding != null:
+		if hiding.version != _copied or force:
+			_copied = hiding.version
+			_copy_from(hiding)
 		return
 	var at := leader_tile()
 	if at == _last_tile and not force:
@@ -92,8 +122,26 @@ func note_seen(force: bool):
 		mine.seen = seen
 
 
-## Whether the party has seen `tile` of this map.
+## Every tile HiddenPlaces has seen, into what Campaign keeps.
+func _copy_from(hiding: HiddenPlaces):
+	var mine := record()
+	var seen: PackedByteArray = mine.seen
+	var origin: Vector2i = mine.origin
+	var size: Vector2i = mine.size
+	for tile in hiding.seen_tiles():
+		var t: Vector2i = tile - origin
+		if t.x < 0 or t.y < 0 or t.x >= size.x or t.y >= size.y:
+			continue
+		var i := t.y * size.x + t.x
+		seen[i / 8] = seen[i / 8] | (1 << (i % 8))
+	mine.seen = seen
+
+
+## Whether the party has seen `tile` of this map: on a map with HiddenPlaces, whether that has.
 func has_seen(tile: Vector2i) -> bool:
+	var hiding := hidden_places()
+	if hiding != null:
+		return hiding.seen(tile)
 	var mine := record()
 	var t: Vector2i = tile - mine.origin
 	var size: Vector2i = mine.size

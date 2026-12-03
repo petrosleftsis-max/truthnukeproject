@@ -45,7 +45,8 @@ func _process(delta: float):
 	var up := get_parent()
 	while up != null and not up.has_method("party_position"):
 		up = up.get_parent()
-	if up != null and up.party_position().distance_to(global_position) <= Grid.tiles(seen_within_tiles):
+	# Where the party has never seen, it is not there to be read (HiddenPlaces; the designer, 2026-11-28).
+	if up != null and up.party_position().distance_to(global_position) <= Grid.tiles(seen_within_tiles) and not HiddenPlaces.hides(self):
 		Campaign.flags[seen_flag()] = Campaign.day_number()
 
 

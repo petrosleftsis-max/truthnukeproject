@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,18 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **Hiding places better, 2026-11-28** (branch `hiding-places`; CLAUDE.md "The Town Demo"; suite `towndemo`). The six ways the
+  designer approved, all in `exploration/HiddenPlaces.gd` with a switch each, tried on the Town Demo: (1) whoever and whatever stands
+  where the party has never seen is not drawn and offers no prompt or label; (2) a room - ground walled in by walls, doors and
+  breakable walls - is seen whole the moment one of the party steps into it or its doorway; (3) a room keeps its roof on until then,
+  and the street cannot see in under it, open door or not (a placeholder Roof is put over every room with none placed; the Town Demo
+  has seven rooms); (4) the darkness is soft (a picture four pixels a tile, blurred) and keeps to the 2.5D walls: a wall in sight and
+  its lifted top are never darkened by what lies behind; (5) at dusk and night a lamp-lit place is seen from 26 tiles and an unlit
+  one only from 6 (14 by day); (6) the map screen shows only what HiddenPlaces has seen. The seventh way (sounds from hidden places)
+  was refused and is not built. Every number PROPOSAL: room size 400 tiles, lit reach 26, dark reach 6, softness 1.5, a kept roof
+  dimmed at 0.42. Still the designer's: how soft the darkness looks in the game, real roof pictures, and roofs placed by hand where
+  a room is not a rectangle.
 
 - **Two versions and the Town Demo, 2026-11-27 night** (`docs/itch_release_proposals.md` "Two versions"; CLAUDE.md "The Town
   Demo"; suites `stages`, `towndemo`, the `release` probe). The playtest build hid Arena Mode, the demos and the Card Game because

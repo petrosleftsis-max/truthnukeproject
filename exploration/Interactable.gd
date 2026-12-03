@@ -205,7 +205,10 @@ func is_available() -> bool:
 	# only in the walk-into check, because an automatic thing was also being
 	# offered to the interact key: the party could stand on a scene that had
 	# already played and press E to watch it again.
-	return not kept_hidden and not (only_once and contact_spent)
+	if kept_hidden or (only_once and contact_spent):
+		return false
+	# Standing where the party has never seen, it offers nothing (HiddenPlaces; the designer, 2026-11-28).
+	return Engine.is_editor_hint() or not HiddenPlaces.hides(self)
 
 
 ## Whether the flag this waits on has been set. Anything with no requires_flag

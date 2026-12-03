@@ -687,12 +687,18 @@ func _be_seen_through(delta: float):
 	var wanted := 1.0
 	var cuts := PackedVector3Array()
 	if fades and layer == Layer.IN_FRONT:
-		if kind == Kind.ROOF and _the_party_is_near():
-			wanted = 0.0
+		var kept_on := false
+		if kind == Kind.ROOF:
+			if opens_for_the_party():
+				wanted = 0.0
+			else:
+				# A roof a map's HiddenPlaces keeps on hides what is under it whole, with no cutaway (HiddenPlaces "Rooms").
+				var hiding := HiddenPlaces.of(self)
+				kept_on = hiding != null and hiding.keeps_roofs_on()
 		if kind == Kind.EDGE:
 			# Never in the party's way: faded while one of them is under where it is drawn.
 			wanted = EDGE_FADED if _the_party_is_under() else 1.0
-		elif wanted > 0.0 or _fade > 0.01:
+		elif (wanted > 0.0 or _fade > 0.01) and not kept_on:
 			cuts = _who_it_covers()
 	_fade = wanted if not _settled else move_toward(_fade, wanted, delta / Depth.PIECE_FADE_SECONDS)
 	_settled = true
@@ -707,6 +713,18 @@ func _be_seen_through(delta: float):
 		cuts.resize(Depth.MOST_CUTS)
 		_material.set_shader_parameter("cuts", cuts)
 		_material.set_shader_parameter("cut_shapes", shapes)
+
+
+## Whether a Roof fades away for the party now: on a map whose HiddenPlaces keeps roofs on, only once one of them is inside the
+## room under it or in its doorway (the designer, 2026-11-28: "buildings keep their roofs on until someone goes inside, so the
+## street cannot see in"); anywhere else, when one of them is under it or near it (Depth.roof_opens).
+func opens_for_the_party() -> bool:
+	if kind != Kind.ROOF:
+		return false
+	var hiding := HiddenPlaces.of(self)
+	if hiding != null and hiding.keeps_roofs_on():
+		return hiding.roof_is_off(self)
+	return _the_party_is_near()
 
 
 func _the_party_is_under() -> bool:
