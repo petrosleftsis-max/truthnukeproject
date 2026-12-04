@@ -1508,6 +1508,16 @@ func the_codex():
 	Journal.show_codex("sellsword")
 	await settle(1)
 	ok(Journal.codex_showing() and "50 gold" in Journal.codex_text(), "the journal shows the page in its codex", Journal.codex_text().left(80).replace("\n", " | "))
+	# What they are built around is boxed as on their sheet, the main one gold, the second purple (the designer, 2026-12-04).
+	var sellsword: CombatantDefinition = CombatantDatabase.combatants["sellsword"]
+	var built: HBoxContainer = Journal._codex_built
+	var main_box: Node = built.get_node_or_null(NodePath(Stats.stat_name(sellsword.main_stat)))
+	var second_box: Node = built.get_node_or_null(NodePath(Stats.stat_name(sellsword.secondary_stat)))
+	ok(built.visible and main_box != null and main_box.get_meta("lit") == CharacterSheet.MAIN_STAT_COLOUR
+		and second_box != null and second_box.get_meta("lit") == CharacterSheet.SECONDARY_STAT_COLOUR,
+		"  the attribute it is built around boxed gold, the second purple, under its name",
+		"%s" % [built.get_children().map(func(c): return c.name)])
+	ok(not "Built around" in Journal.codex_text(), "  and not said again in the page's words")
 	Journal.show_codex("pit_champion")
 	ok(Campaign.codex_pages("pit_champion") == 0 and "50 gold" in Journal.codex_text(), "an unwritten page cannot be opened")
 	Journal.close()

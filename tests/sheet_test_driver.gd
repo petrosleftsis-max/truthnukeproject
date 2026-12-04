@@ -166,6 +166,66 @@ func run_test():
 		"%d" % sheet._stat_rows.get_child_count())
 	log_line("")
 
+	log_line("======== the attribute they are built around is gold, their second purple ========")
+	# The designer, 2026-12-04, who also said which two each of the four has.
+	var built := {"enfina": [Stats.Type.PHYSICAL, Stats.Type.INTELLECT], "cyrus": [Stats.Type.SELF, Stats.Type.PHYSICAL],
+		"prometheus": [Stats.Type.INTELLECT, Stats.Type.MINDFULNESS], "alithia": [Stats.Type.MINDFULNESS, Stats.Type.SELF]}
+	for key in built:
+		var around := CharacterSheet.built_around({"key": key})
+		ok(around.get("main", -1) == built[key][0] and around.get("secondary", -1) == built[key][1],
+			"%s is built around %s, then %s" % [key, Stats.stat_name(built[key][0]), Stats.stat_name(built[key][1])], "%s" % [around])
+	for i in sheet._entries.size():
+		sheet._on_member_pressed(i)
+		var entry: Dictionary = sheet._entries[i]
+		var around := CharacterSheet.built_around(entry)
+		var row := row_headed(sheet, "Attributes")
+		ok(row != null and row.get_child_count() > 1, "%s's sheet has its attributes" % entry.name)
+		if row == null or row.get_child_count() < 2:
+			continue
+		var grid: Node = row.get_child(1)
+		var right := true
+		var said := ""
+		for t in Stats.NAMES.size():
+			var cell: Node = grid.get_node_or_null(NodePath(Stats.NAMES[t]))
+			var wanted := CharacterSheet.MAIN_STAT_COLOUR if around.get("main", -1) == t else (
+				CharacterSheet.SECONDARY_STAT_COLOUR if around.get("secondary", -1) == t else Color.TRANSPARENT)
+			if cell == null or cell.get_meta("lit", Color.BLACK) != wanted:
+				right = false
+				said += "%s %s; " % [Stats.NAMES[t], "missing" if cell == null else str(cell.get_meta("lit", null))]
+		ok(not around.is_empty() and right, "  %s: the main one gold, the second purple, the rest plain" % entry.name, said)
+		ok(not texts_under(grid).has("spells"), "  and no \"spells\" tag beside any of them (the designer, 2026-12-04)")
+	# And an enemy's, once studied: they are built around two as the party is ("this should also be for enemies").
+	var foe = null
+	for comb in combat.combatants:
+		if comb.side == 1 and comb.alive and not comb.get("object", false):
+			foe = comb
+			break
+	ok(foe != null, "the encounter has an enemy to study")
+	if foe != null:
+		foe["studied"] = true
+		sheet.close()
+		sheet.open()
+		var at := -1
+		for i in sheet._entries.size():
+			if sheet._entries[i].get("combatant") == foe:
+				at = i
+		ok(at >= 0, "  a studied %s has a sheet" % foe.name)
+		if at >= 0:
+			sheet._on_member_pressed(at)
+			var foe_definition: CombatantDefinition = CombatantDatabase.combatants.get(foe.combatant_key)
+			var foe_row := row_headed(sheet, "Attributes")
+			var foe_grid: Node = foe_row.get_child(1) if foe_row != null else null
+			var main_cell: Node = foe_grid.get_node_or_null(NodePath(Stats.NAMES[foe_definition.main_stat])) if foe_grid != null else null
+			var second_cell: Node = foe_grid.get_node_or_null(NodePath(Stats.NAMES[foe_definition.secondary_stat])) if foe_grid != null else null
+			ok(main_cell != null and main_cell.get_meta("lit") == CharacterSheet.MAIN_STAT_COLOUR
+				and second_cell != null and second_cell.get_meta("lit") == CharacterSheet.SECONDARY_STAT_COLOUR,
+				"  their %s gold and %s purple, from their definition" % [Stats.NAMES[foe_definition.main_stat], Stats.NAMES[foe_definition.secondary_stat]])
+		foe["studied"] = false
+		sheet.close()
+		sheet.open()
+	sheet._on_member_pressed(0)
+	log_line("")
+
 	log_line("======== the portrait shows something ========")
 	ok(sheet._animated.visible or sheet._still.visible, "either the animation or the still is up")
 	if sheet._animated.visible:

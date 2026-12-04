@@ -24,7 +24,8 @@ static func first_page(definition: CombatantDefinition) -> String:
 	if definition.max_hp_level_20 > 0:
 		health = "%d at level 1, %d at level %d" % [definition.max_hp, definition.max_hp_level_20, Stats.MAX_LEVEL]
 	lines.append("%s. Health %s. Movement %d, initiative %d." % [Sizes.name_of(definition.size), health, definition.movement, definition.initiative])
-	lines.append("Built around %s, then %s." % [Stats.stat_name(definition.main_stat), Stats.stat_name(definition.secondary_stat)])
+	# What they are built around is not written here: the Journal boxes it under their name, gold and purple, as their
+	# sheet does (Journal._show_built_around; the designer, 2026-12-04).
 	var resists: Array[String] = []
 	var weak: Array[String] = []
 	var table := definition.resistance_table()

@@ -54,6 +54,10 @@ class_name MapSetup
 @export var no_moon: bool = false
 ## This place's own sky, as a tint over the day's: green under trees, warm in a desert, grey-blue by the sea, brown under a city's smoke.
 @export var sky_tint: Color = Color.WHITE
+## Whether the place is cold or warm, for how the dark over what the party has not seen looks (HiddenPlaces, DarkLook). Automatic:
+## by the weather outdoors, warm indoors, cold underground. Cold gives that dark frost, glints and a low mist at its edge; warm, an
+## edge that wavers (and embers, underground).
+@export_enum("Automatic", "Cold", "Warm", "Neither") var feels: int = 0
 ## How long each of day, dusk, night and dawn lasts while walking here. Zero: it stays until told.
 @export var seconds_per_time_of_day: float = 0.0
 

@@ -828,7 +828,7 @@ static func _light_to_shoot(scene: Node, aim: Vector2i):
 	if map == null or tile_map == null:
 		return null
 	for node in map.find_children("*", "LightSource", true, false):
-		if node.lit and not node.opening and tile_map.local_to_map(tile_map.to_local(node.global_position)) == aim:
+		if node.lit and not node.opening and (tile_map.local_to_map(tile_map.to_local(node.global_position)) == aim or node.light_tile(tile_map) == aim):
 			return node
 	return null
 

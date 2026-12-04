@@ -493,6 +493,16 @@ anybody on it `lost_in_the_dark`, seen only by `sees_in_darkness` or within `SEE
 them (`carried_lights_moved`). An illusion can have a say: `BattleObjectDefinition.illusion_stops_light` (Phantom
 Wall), and any creature's `light_tiles` and `light_colour`, real or not. `docs/light_on_maps.md` says how to put light on
 a map, and stage 9 shows all of it (`tools/build_stealth_stages.gd` `stage_light`, `dialogue/light_stage.dialogue`).
+**A lamp on a wall** (LightSource "On a wall"; `towndemo`; the designer, 2026-12-03, having put lamps on wall tiles and found them
+hidden: walls are drawn `Depth.WALL_LIFT` higher than painted, a lamp's flame is flat, and a lamp inside a wall lit both sides of it).
+`on_the_wall`, `wall_side` (`WallSide`, appended only: Automatic is the open side, FLOOR or HIGH, whose edge it is placed nearest),
+`height_on_wall` (120, PROPOSAL). `hang_on(tile_map)` says it all, in the tile map's coordinates: `from` (the open tile, which
+`source_now` gives as its `tile`, and `light_tile`), `light` (`source_now`'s "point", where `LightView._sync_lights` puts the
+PointLight2D, `WALL_LIGHT_OUT` from the wall), `drawn` (on the face for the south side, `WALL_FLAME_OUT` out from the wall and up
+for east and west, over the top's far edge for the north), `sorts`. The flame is a `_Flame` child, `_keep_the_flame` each frame:
+on a map at `Depth.z_at(sorts)`, in a fight reparented into `DepthView._layer` at z 1 (as DepthPiece's things that stand).
+`_draw_where_it_hangs` in the editor, `_get_configuration_warnings` for a side with no open ground or no wall.
+`OutsideMoves._light_to_shoot` takes its own tile or the one it lights.
 
 **How light looks** (`LightView`; `clock`; the designer, 2026-11-07). View only: nothing in it rolls or decides, and
 a test wanting it sets `plays_headless`. A shade at a pixel a tile, under the figures (`SHADE_SHADER`: drains colour,
@@ -591,7 +601,7 @@ scene so a map and its fights both show it: Picture (the artist's slot; empty, a
 appended only), Size Tiles, Layer, Height, Moves, Fades, Everywhere. In Front it is at `Depth.PIECE_Z_FRONT` (`PARTY_Z_TOP`: over every figure and
 row, and, coming after the light's own nodes in the tree, over the embers, shafts and glows that are indoors under a roof; chimney smoke is one
 higher, and the weather - a thick fog's risen mist, clouds' shadows, birds, the aurora, the rainbow, whatever falls or blows - is over all of it at
-`LightView.SKY_Z`, two higher; the designer, 2026-11-14: "the effects like the fog go behind the door, even tho they go over the walls"),
+`LightView.SKY_Z`, seven higher, over HiddenPlaces' dark at five (2026-12-04); the designer, 2026-11-14: "the effects like the fog go behind the door, even tho they go over the walls"),
 drawn Height above the ground it stands over, and seen through by the cutaway about whoever the player can see under it, the pointer's tile in a
 fight and, but for a Roof, a thing to be found (`_who_it_covers`, its own `PIECE_SHADER`). A **Roof** fades away whole while one of the party
 (the group `Depth.PARTY`: ExplorationParty's figures, side 0's in a fight) is under it or within `ROOF_NEAR_TILES` (`Depth.roof_opens`,
@@ -940,7 +950,8 @@ import the real project, or the Project Manager's run keeps the old picture with
 `_last_leader_felled`.
 
 **The Town Demo, 2026-11-27** (`maps/TownDemo.tscn`, the designer's painting; on the title screen but in the public build; suite
-`towndemo`): an `EntryPoint` at 10,12, a `MapSetup` (the four at level 8, Dusk), thirteen `LightSource` street lamps, four
+`towndemo`): an `EntryPoint` at 10,12, a `MapSetup` (the four at level 8, Dusk), `LightSource` street lamps (placed again by the
+designer, 2026-12-03, fourteen of them On The Wall, five told their side), four
 `StealthDoor`s and one with `leads_elsewhere` (no `leads_to_map` yet: "It doesn't open - not yet"), a `BreakableWall` with
 `like_the_walls` (the wall tile beside it, `_wall_beside`, cracked: `_draw_cracks`, also its `depth_paint_top`/`depth_paint`) that
 `hides` 34,16-34,23 (`hidden_tiles`), and a `HiddenPlaces` (`exploration/HiddenPlaces.gd`): each of the party sees within `reach`
@@ -963,6 +974,32 @@ the ground behind it, south over north, and every wall face beside what is in si
 dusk and night (`_by_light`) an unlit tile is seen only within `dark_reach` (6) and a `lit` one (a source's `LightMap.glow`, or
 Bright) within `lit_reach` (26); by day `reach` (14). (6) `MapMemory.hidden_places`: with one, `has_seen` is its `seen` and
 `note_seen` copies `seen_tiles` into `Campaign.exploration` (on its `version`).
+**What a wall hides** (HiddenPlaces "What a wall hides", `nothing_behind_walls`; the designer, 2026-12-03: "no roof or anything like
+that to be there, instead to be like nothing actually is there (but the broken wall should of course be visible)"). While a
+`BreakableWall` stands, its `hidden_tiles` and any room they lie in, with that room's own walls (`own_walls`: walls touching
+nothing but the room and other walls; `_hidden_rooms`, from `_find_rooms`), are nothing (`_nothing_behind`, `nothing_at`): never
+seen, no placeholder roof (`_find_roofs` skips the room), drawn in the project's clear colour (`_nothing_colour`) on an unblurred
+layer over the darkness (`_NothingLayer`, `_show_nothing`; `nothing_drawn_at` for a test), with nothing of it lifted in 2.5D
+(`_tell_the_depth` -> `DepthView.draw_nothing_at`, which leaves those tiles out of `_lifts` and the things that stand, so the walls
+round it show their faces as at the map's edge), and whatever stands there not drawn, a door or a wall too (`keep_out_of_sight`).
+The wall itself is drawn as always. Broken, all of it comes back and is seen at once. A fight on the map's ground is not told.
+**How the dark looks** (HiddenPlaces "The look of the dark", `exploration/DarkLook.gd`, preloaded, no class_name; the designer's seven of
+2026-12-04, "build them all. 6 is mostly experimental"; suite `towndemo`; view only, every number PROPOSAL). `DarkLook.of(look, ambient,
+feels, sky, lying, wind)` says what to draw as a Dictionary, `packed` as eight vec4s a slot. (1) The colour by the place and the hour: under
+the open sky a slate haze by day (`DAY_HAZE` times the sky's tone, so a MapSetup's Sky Tint too), going down as the light falls
+(`EVENING_FROM` to `EVENING_DOWN` of the sky's amount) to plum by the sunset's warmth or ink by a cool sky, `NIGHT_INK` at night;
+indoors warm brown-black, underground cold slate. (2) Thick weather is the veil (fog, rain, ash, snow, sand by `Light.sky`), and the
+weather is drawn over the dark: `LightView.SKY_Z` is `PARTY_Z_TOP + 7`, the dark at `+ 5`, the switch `weather_falls_over_it`. (3) A
+grain in it drifting with the wind (`it_moves`; the drift kept on the CPU in `_flows`, wrapped by `GRAIN_PERIOD`). (4) Its edge torn
+downwind, billowing in fog, warm where a lamp's light meets it (`edge_with_character`; the lamps a pixel a tile, `_lamplight`). (5) Cold's
+frosted rim, glints and low mist, heat's wavering (`cold_and_heat`; `DarkLook.feels_of`). (6) Experimental, off by default:
+`remembered_as_memory` drains what was seen to sepia under its veil, reading the screen through a `BackBufferCopy` (`#define MEMORY` swapped
+into `DARK_SHADER`); being unshaded the dark is not given the CanvasModulate's tone, so nothing is taken off for it (measured). (7)
+`HiddenPlaces.dark_look` and `AmbientArea.dark_look` (`DarkLook.Look`: Automatic, Plain - the old Never Seen and Out Of Sight colours -,
+Street, Sandstorm, Fog, Cold Cave, Warm Interior; appended only), and `MapSetup.feels` / `AmbientArea.feels` (`DarkLook.Feels`). Each
+AmbientArea is a slot of its own (`_find_places`; at most `MOST_LOOKS`, four, one a channel of the `kinds` picture), blended at their
+edges; a look eases over `LightView.sky_ease_seconds`, worked out every `LOOK_EVERY`. The mask's red is never seen, green remembered or
+roofed, blue nothing (`darkness_at` reads it). For a test: `slot_at`, `dark_look_at`, `dark_slots`, `slot_drawn_at`, `reads_the_screen`.
 
 **Exploring, maps and the weirdness** (`docs/wander_built.md`, the proposals of 2026-11-19: sections 2 and 3 but the forgetting dark,
 pages ahead of time and the sky slips; `wander`; every number PROPOSAL, the art, sound and words placeholders behind slots).
@@ -1909,7 +1946,12 @@ opens on the level they are at (`_scroll_target`), keeps the next unlocks above
 the scroll (`_pinned`) and has Unlocks Only on its toolbar. Its Moves page lists
 skills, then spells on a shelf per gate, a line of numbers each (`facts_of`,
 `expected_damage`, `expected_heal`) and a role filter (`roles_of`, `ROLES`). The
-Sheet page shows what is on them folded in (`stat_of`), castings and uses as pips
+Sheet page shows what is on them folded in (`stat_of`), the attribute they are built around
+boxed gold and their second purple (`built_around`, from the definition's `main_stat` and
+`secondary_stat`, so a studied enemy's too; `attribute_style`, `MAIN_STAT_COLOUR`, `SECONDARY_STAT_COLOUR`;
+the old "spells" tag gone, the tooltip still saying which one their spells answer to; the designer,
+2026-12-04 - and the Journal's codex boxes an enemy's two the same way under their name,
+`Journal._show_built_around`, in place of `CodexPage.first_page`'s "Built around" line), castings and uses as pips
 (`_pools_of`), and only the passives reached (the designer, 2026-11-17; the Levels
 page says when the rest come) - and no moves:
 those are the Moves page's, an ally's or a studied enemy's alike. One chip

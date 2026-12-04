@@ -36,6 +36,9 @@ const SOON := Color("e8c872")
 ## The small boxes a state or a passive sits in, matching the menu's cards.
 const TAG_FILL := Color("1c2531")
 const TAG_EDGE := Color("2b3947")
+## The attribute somebody is built around, gold, and their second, purple (the designer, 2026-12-04): `built_around`.
+const MAIN_STAT_COLOUR := Color("f0d27a")
+const SECONDARY_STAT_COLOUR := Color("c8a0f0")
 
 ## How large the idle animation is drawn. Frames are a tile across (192px) and
 ## the panel is not, so they come down to something that leaves room for the
@@ -848,8 +851,9 @@ func _show_health(entry: Dictionary):
 
 ## The five attributes and the weapon base, two to a line with each value beside
 ## its name. In a fight each is what it is now, what is on them folded in - green
-## raised, red lowered, what it usually is on hover. The stat their spells answer
-## to is marked, and Defense says what it takes off a hit.
+## raised, red lowered, what it usually is on hover. The one they are built around
+## is lit gold and their second purple (`built_around`); the stat their spells answer
+## to is said on hover, and Defense says what it takes off a hit.
 func _show_attributes(entry: Dictionary):
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -859,29 +863,36 @@ func _show_attributes(entry: Dictionary):
 	var grid := GridContainer.new()
 	grid.name = "Attributes"
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 2)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(grid)
 	var stats: Dictionary = entry.get("stats", {})
 	var subject: Dictionary = entry.get("combatant", {})
 	var live: bool = not subject.is_empty() and combat != null and is_instance_valid(combat)
+	var around := built_around(entry)
 	for i in Stats.NAMES.size():
 		var base: int = stats.get(Stats.KEYS[i], Stats.BASE_STAT)
 		var now: int = combat.stat_of(subject, i) if live else base
 		var note := ""
 		var reading := "%s %d" % [Stats.NAMES[i], now]
+		var lit := Color.TRANSPARENT
+		if around.get("main", -1) == i:
+			lit = MAIN_STAT_COLOUR
+			reading += "\nThe attribute they are built around: %d at level 1, climbing to %d at %d." % [Stats.BASE_STAT, Stats.main_stat_at(Stats.MAX_LEVEL), Stats.MAX_LEVEL]
+		elif around.get("secondary", -1) == i:
+			lit = SECONDARY_STAT_COLOUR
+			reading += "\nTheir second attribute: half their main one, never under %d." % Stats.BASE_STAT
 		if i == Stats.Type.DEFENSE:
 			var cut := roundi((1.0 - Stats.DEFENSE_PIVOT / (Stats.DEFENSE_PIVOT + maxf(now, 0.0))) * 100.0)
 			note = "%d%% Damage Mitigation" % cut
 			reading += "\nEvery hit on them is multiplied by %d / (%d + Defense): this is %d%% Damage Mitigation, before resistances." % [int(Stats.DEFENSE_PIVOT), int(Stats.DEFENSE_PIVOT), cut]
 		elif entry.get("casts", false) and i == entry.get("spellcasting_stat", -1):
-			note = "spells"
 			reading += "\nTheir spells are worked out from it, whatever stat the spell names."
 		if now != base:
 			reading += "\n%d usually: %+d from what is on them." % [base, now - base]
 			note = ("base %d" % base) + ("  " + note if note != "" else "")
-		grid.add_child(_attribute_cell(Stats.NAMES[i], now, note, GOOD if now > base else (BAD if now < base else INK), reading))
+		grid.add_child(_attribute_cell(Stats.NAMES[i], now, note, GOOD if now > base else (BAD if now < base else INK), reading, lit))
 	# Weapon base belongs with them: it is half of every damage number they
 	# produce, and unlike the attributes it is set per encounter.
 	var weapon: int = entry.get("weapon_base", Stats.WEAPON_BASE)
@@ -890,17 +901,58 @@ func _show_attributes(entry: Dictionary):
 	_stat_rows.add_child(row)
 
 
-## One attribute: its name, its value beside it, and a quiet note after.
-func _attribute_cell(name_text: String, value: int, note: String, colour: Color, reading: String) -> Control:
+## The two attributes somebody is built around (CombatantDefinition's `main_stat` and `secondary_stat`), as
+## {"main", "secondary"}, for the sheet to light gold and purple. {} for whoever the database does not know, and
+## for a summon that has its summoner's attributes (`attributes_of`), whose numbers are not built from its own.
+static func built_around(entry: Dictionary) -> Dictionary:
+	var definition: CombatantDefinition = CombatantDatabase.combatants.get(entry.get("key", ""))
+	if definition == null or entry.get("combatant", {}).has("attributes_of"):
+		return {}
+	return {"main": definition.main_stat, "secondary": definition.secondary_stat}
+
+
+## The box round an attribute: `lit` (not see-through) a box in that colour - the main attribute gold, the second
+## purple - and otherwise nothing, with the same room. The Journal's codex boxes an enemy's two with it too.
+static func attribute_style(lit: Color) -> StyleBox:
+	var style: StyleBox
+	if lit.a > 0.0:
+		var flat := StyleBoxFlat.new()
+		flat.bg_color = Color(lit.r, lit.g, lit.b, 0.13)
+		flat.border_color = Color(lit.r, lit.g, lit.b, 0.7)
+		flat.set_border_width_all(1)
+		flat.border_width_left = 3
+		flat.set_corner_radius_all(4)
+		style = flat
+	else:
+		style = StyleBoxEmpty.new()
+	style.content_margin_left = 7
+	style.content_margin_right = 7
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	return style
+
+
+## One attribute: its name, its value beside it, and a quiet note after. `lit` (not see-through) boxes it in that
+## colour and writes its name in it - the main attribute gold, the second purple; the rest keep the same room, so
+## the columns stay in line.
+func _attribute_cell(name_text: String, value: int, note: String, colour: Color, reading: String, lit := Color.TRANSPARENT) -> Control:
+	var box := PanelContainer.new()
+	box.name = name_text
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.tooltip_text = TooltipText.wrap(reading)
+	box.add_theme_stylebox_override("panel", attribute_style(lit))
+	box.set_meta("lit", lit)
+	# Only as wide as what is in it, so a lit box is not stretched to the column by Defense's note beside it.
+	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var cell := HBoxContainer.new()
 	cell.add_theme_constant_override("separation", 8)
-	cell.mouse_filter = Control.MOUSE_FILTER_STOP
-	cell.tooltip_text = TooltipText.wrap(reading)
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(cell)
 	var called := Label.new()
 	called.text = name_text
 	called.custom_minimum_size = Vector2(98, 0)
 	called.add_theme_font_size_override("font_size", 15)
-	called.add_theme_color_override("font_color", MUTED)
+	called.add_theme_color_override("font_color", lit if lit.a > 0.0 else MUTED)
 	called.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cell.add_child(called)
 	var number := Label.new()
@@ -914,11 +966,11 @@ func _attribute_cell(name_text: String, value: int, note: String, colour: Color,
 		var aside := Label.new()
 		aside.text = note
 		aside.add_theme_font_size_override("font_size", 13)
-		aside.add_theme_color_override("font_color", ACCENT.lightened(0.3) if note.ends_with("spells") else MUTED)
+		aside.add_theme_color_override("font_color", MUTED)
 		aside.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		aside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(aside)
-	return cell
+	return box
 
 
 ## What they have to spend: castings through each gate they have any of, a pip

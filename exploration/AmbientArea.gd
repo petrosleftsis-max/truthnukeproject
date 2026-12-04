@@ -9,6 +9,11 @@ class_name AmbientArea
 @export var size_tiles: Vector2i = Vector2i(8, 8) : set = _set_size
 ## Interior or Underground, most often. Stored as Light.Ambient.
 @export_enum("Outdoors:1", "Interior:2", "Underground:3") var ambient: int = 2
+## How the dark over what the party has not seen looks here (HiddenPlaces' Dark Look, DarkLook): Automatic by this area's own ambient and
+## Feels (Plain if the map's look is Plain), or a look of its own.
+@export_enum("Automatic", "Plain", "Street", "Sandstorm", "Fog", "Cold Cave", "Warm Interior") var dark_look: int = 0
+## Whether it is cold or warm here (as MapSetup's Feels). Automatic: by the weather outdoors, warm indoors, cold underground.
+@export_enum("Automatic", "Cold", "Warm", "Neither") var feels: int = 0
 
 
 func _set_size(value: Vector2i):

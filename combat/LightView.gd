@@ -51,8 +51,9 @@ const FOG_WITH_NIGHT_EYES := 0.8
 ## effects like the fog go behind the door, even tho they go over the walls"): the mist that rises, the clouds' shadows, birds,
 ## the aurora and the rainbow, and whatever falls or blows. What belongs indoors under a roof - the embers and dust at a light,
 ## a window's shafts, the glow round a lamp - stays at PARTY_Z_TOP, under the pieces that come after it in the tree. A chimney's
-## smoke is between (ChimneySmoke, one over).
-const SKY_Z := ExplorationParty.PARTY_Z_TOP + 2
+## smoke is between (ChimneySmoke, one over). And it is over the dark on what the party has not seen (HiddenPlaces, at PARTY_Z_TOP
+## + 5; the designer, 2026-12-04), so a storm does not stop at that dark's edge.
+const SKY_Z := ExplorationParty.PARTY_Z_TOP + 7
 const FLICKER_RATE := 7.0
 const GLIDE_RATE := 9.0
 ## How far a light may have gone and still be taken for the same one, between one look and the next.
@@ -758,7 +759,8 @@ func _sync_lights():
 	var left := _lights.duplicate()
 	var kept := []
 	for source in wanted:
-		var at := to_local(_tile_map.to_global(_tile_map.map_to_local(source.tile)))
+		# At its tile's middle, or where a lamp hanging on a wall says (LightSource "On a wall"): just out from the wall.
+		var at := to_local(_tile_map.to_global(source.point if source.has("point") else _tile_map.map_to_local(source.tile)))
 		var entry = _same_light_in(left, source, at)
 		if entry == null:
 			entry = _new_light(source, at)

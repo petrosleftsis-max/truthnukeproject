@@ -62,6 +62,9 @@ func tile_of(scene: ExplorationScene, node: Node2D) -> Vector2i:
 
 func run_test():
 	await the_town()
+	await nothing_behind_the_wall()
+	await lamps_on_the_walls()
+	await the_dark_fits_the_place()
 	await a_door_in_a_fight()
 	the_public_build()
 
@@ -73,13 +76,13 @@ func the_town():
 	ok(leader == Vector2i(10, 12), "the party starts in the hall", "%s" % leader)
 	# Dusk, with lamps along its streets (the designer, 2026-11-27: "Towndemo to be dusk and also have some lights on the street").
 	ok(Campaign.time_of_day == Light.Hour.DUSK, "dusk", "%d" % Campaign.time_of_day)
+	# The designer placed them again by hand (2026-12-03): more of them, some on the houses' walls, so only that they are lit.
 	var lamps := scene.find_children("*", "LightSource", true, false)
 	var astray := []
 	for lamp in lamps:
-		var data = scene._tile_map.get_cell_tile_data(0, tile_of(scene, lamp))
-		if not lamp.lit or data == null or 0 in data.get_custom_data("Blocks"):
+		if not lamp.lit or scene._tile_map.get_cell_tile_data(0, tile_of(scene, lamp)) == null:
 			astray.append("%s %s lit %s" % [lamp.name, tile_of(scene, lamp), lamp.lit])
-	ok(lamps.size() == 13 and astray.is_empty(), "thirteen lamps lit along the streets, each on open ground", "%d %s" % [lamps.size(), astray])
+	ok(lamps.size() >= 13 and astray.is_empty(), "lamps lit along the streets, each on the map", "%d %s" % [lamps.size(), astray])
 	var doors := {}
 	for door in scene.find_children("*", "StealthDoor", true, false):
 		doors[door.name] = door
@@ -205,8 +208,10 @@ func the_rooms(scene: ExplorationScene, hidden: HiddenPlaces):
 	ok(east >= 0 and east != west and rooms[east].doorways.has(Vector2i(6, 6)), "the room behind the east door")
 	ok(path >= 0 and rooms[path].doorways.has(Vector2i(34, 15)), "the path behind the cracked wall, its doorway the wall")
 	ok(hidden.room_at(Vector2i(10, 12)) == -1 and hidden.room_at(Vector2i(3, -15)) == -1, "the streets are not rooms")
-	ok(rooms.all(func(room): return room.roof is DepthPiece and room.roof.kind == DepthPiece.Kind.ROOF and room.roof.is_inside_tree()),
+	var roofed := range(rooms.size()).filter(func(i): return i != path)
+	ok(roofed.all(func(i): return rooms[i].roof is DepthPiece and rooms[i].roof.kind == DepthPiece.Kind.ROOF and rooms[i].roof.is_inside_tree()),
 		"a roof over every room (a placeholder where the map has none)")
+	ok(path >= 0 and rooms[path].roof == null, "but the path a breakable wall hides: no roof over it (What a wall hides)")
 
 
 ## 1: whoever and whatever stands where the party has never seen is not drawn and offers nothing.
@@ -327,6 +332,295 @@ func by_lamplight(scene: ExplorationScene, hidden: HiddenPlaces, leader: Vector2
 	Campaign.set_time_of_day("dusk")
 	scene.relight_map()
 	await settle(1)
+
+
+## What a breakable wall hides is nothing while it stands (the designer, 2026-12-03: "no roof or anything like that to be there,
+## instead to be like nothing actually is there (but the broken wall should of course be visible)"). With the light shown, so the
+## map makes its 2.5D view as in a window.
+func nothing_behind_the_wall():
+	log_line("======== nothing behind the cracked wall ========")
+	LightView.plays_headless = true
+	LightView.sky_ease_seconds = 0.0
+	var scene := await open_map(TOWN)
+	var hidden: HiddenPlaces = scene.find_children("*", "HiddenPlaces", true, false)[0]
+	var view: DepthView = scene.depth_view
+	var wall: BreakableWall = null
+	for each in scene.walls():
+		if each.name == "CrackedWall":
+			wall = each
+	ok(view != null and wall != null and not wall.broken, "the map's 2.5D view, and the cracked wall standing")
+	if view == null or wall == null:
+		LightView.plays_headless = false
+		await close(scene)
+		return
+	# Something standing in there - a wall is never hidden for not being seen, only where nothing is.
+	var map := scene.get_node("Map")
+	var stand_in := BreakableWall.new()
+	stand_in.position = map.to_local(scene._tile_map.to_global(scene._tile_map.map_to_local(Vector2i(33, 21))))
+	map.add_child(stand_in)
+	await settle(1)
+	hidden._gather_things()
+	scene.party.teleport(scene._tile_map.to_global(scene._tile_map.map_to_local(Vector2i(34, 13))))
+	hidden.look([Vector2i(34, 13), Vector2i(34, 14)])
+	var path := hidden.room_at(Vector2i(34, 20))
+	ok(path >= 0 and hidden.rooms()[path].roof == null, "no roof over the path behind it")
+	var behind := [Vector2i(34, 16), Vector2i(34, 23), Vector2i(33, 21), Vector2i(35, 20), Vector2i(33, 17), Vector2i(36, 19)]
+	ok(behind.all(func(tile): return hidden.nothing_at(tile) and not hidden.seen(tile)),
+		"nothing there: the path it hides, the room the path is, that room's own walls", "%s" % [behind.filter(func(tile): return not hidden.nothing_at(tile))])
+	ok(behind.all(func(tile): return hidden.darkness_at(tile) == 1.0 and hidden.nothing_drawn_at(tile)),
+		"drawn as the map's background, whole, with no soft edge for the ground to show through")
+	ok(not hidden.nothing_at(Vector2i(34, 15)) and wall.visible and not hidden.hiding(wall), "the cracked wall itself shows")
+	ok(not hidden.nothing_at(Vector2i(33, 15)) and not hidden.nothing_at(Vector2i(35, 15)) and hidden.in_sight(Vector2i(33, 15))
+		and not hidden.nothing_drawn_at(Vector2i(33, 15)) and hidden.darkness_at(Vector2i(33, 15)) == 0.0, "and the street's wall beside it")
+	ok(not view.lifts().has(Vector2i(33, 17)) and not view.lifts().has(Vector2i(34, 23)) and view.lifts().has(Vector2i(33, 15)),
+		"nothing of it stands up in 2.5D")
+	var face := Depth.face_under(view.lifts(), Vector2i(33, 15))
+	ok(face > 0.0 and face == Depth.face_under(view.lifts(), Vector2i(29, 15)),
+		"the street's wall shows its face over it, as it does where the map ends", "%.0f" % face)
+	hidden.keep_out_of_sight()
+	ok(not stand_in.visible and hidden.hiding(stand_in), "a wall standing in there: not drawn either")
+	scene.break_wall(wall)
+	hidden.look([Vector2i(34, 13), Vector2i(34, 14)])
+	ok(not behind.any(func(tile): return hidden.nothing_at(tile) or hidden.nothing_drawn_at(tile)), "broken: something there after all")
+	ok(wall.hidden_tiles().all(func(tile): return hidden.seen(tile)), "the path behind it seen at once")
+	ok(view.lifts().has(Vector2i(33, 17)) and view.lifts().has(Vector2i(34, 23)) and Depth.face_under(view.lifts(), Vector2i(33, 15)) == 0.0,
+		"its walls stand in 2.5D, the street's wall meeting them")
+	ok(stand_in.visible and not hidden.hiding(stand_in), "the wall standing in there, drawn")
+	ok(hidden.rooms()[path].roof == null and not scene.find_children("*", "DepthPiece", true, false).any(
+		func(piece): return piece.kind == DepthPiece.Kind.ROOF and piece.ground_in_world().has_point(scene._tile_map.to_global(scene._tile_map.map_to_local(Vector2i(34, 20))))),
+		"and no roof over it now either")
+	stand_in.queue_free()
+	LightView.plays_headless = false
+	LightView.sky_ease_seconds = 2.5
+	await close(scene)
+	log_line("")
+
+
+## How the dark over what has not been seen looks (HiddenPlaces "The look of the dark", DarkLook; the designer, 2026-12-04: all seven
+## proposals of that day built, the memory "mostly experimental"): by the place and the hour, the weather over it, a grain that
+## drifts, an edge with a character, cold and heat, a look of the map's own or a part's, and the memory, off unless asked for.
+func the_dark_fits_the_place():
+	log_line("======== the dark fits the place ========")
+	var dark = load("res://exploration/DarkLook.gd")
+	var outdoors := func(minute: int, weather: String) -> Dictionary:
+		var sky := Light.sky(Light.Ambient.OUTDOORS, minute, 1, weather)
+		return dark.of(dark.Look.AUTOMATIC, Light.Ambient.OUTDOORS, dark.Feels.AUTOMATIC, sky, Light.ground(minute, weather, weather, 3), Vector2i(1, 0))
+	var noon: Dictionary = outdoors.call(720, "clear")
+	var golden: Dictionary = outdoors.call(Light.hour_start(Light.Hour.DUSK), "clear")
+	var dusk: Dictionary = outdoors.call(1110, "clear")
+	var night: Dictionary = outdoors.call(0, "clear")
+	ok(noon.deep.get_luminance() > 0.4 and noon.lamp_edge == 0.0, "by day under the open sky, a pale haze, and no lamp's warmth at its edge",
+		"%s" % noon.deep)
+	ok(golden.deep.get_luminance() < noon.deep.get_luminance() * 0.7 and golden.deep.r > golden.deep.b,
+		"from dusk's first minute, darker and warmer than by day", "%s" % golden.deep)
+	ok(dusk.deep.r > dusk.deep.b and dusk.deep.r > dusk.deep.g and dusk.deep.get_luminance() < 0.25, "deeper into dusk, plum", "%s" % dusk.deep)
+	ok(night.deep.b > night.deep.r and night.deep.get_luminance() < 0.07 and night.lamp_edge > 0.5, "at night, blue-black, warm where a lamp meets it",
+		"%s" % night.deep)
+	var sand: Dictionary = outdoors.call(720, "sandstorm")
+	ok(sand.deep.r > sand.deep.g and sand.deep.g > sand.deep.b and sand.grain >= 0.5 and sand.tear > 0.5 and sand.stretch > 3.0
+		and sand.speed > 100.0 and sand.way.is_equal_approx(Vector2.RIGHT), "a sandstorm: ochre, its grain streaming downwind, its edge torn",
+		"%s grain %.2f tear %.2f speed %.0f" % [sand.deep, sand.grain, sand.tear, sand.speed])
+	var fog: Dictionary = dark.of(dark.Look.FOG, Light.Ambient.OUTDOORS, dark.Feels.AUTOMATIC, Light.sky(Light.Ambient.OUTDOORS, 720, 1, "clear"),
+		Light.NOTHING_LYING, Vector2i.RIGHT)
+	ok(fog.breathe > 0.5 and fog.deep.get_luminance() > 0.5, "the Fog look: pale and billowing", "%s" % fog.deep)
+	var blizzard: Dictionary = outdoors.call(720, "blizzard")
+	ok(blizzard.deep.b >= blizzard.deep.r and blizzard.rim_amount > 0.0 and blizzard.glints > 0.0 and blizzard.tear > 0.0,
+		"a blizzard: white, frosted at the edge, torn by the wind", "%s" % blizzard.deep)
+	ok(outdoors.call(720, "heat").shimmer > 0.5, "the heat: its edge wavers")
+	var cave: Dictionary = dark.of(dark.Look.AUTOMATIC, Light.Ambient.UNDERGROUND, dark.Feels.AUTOMATIC, {}, {}, Vector2i.RIGHT)
+	ok(cave.deep.b > cave.deep.r and cave.rim_amount > 0.0 and cave.glints > 0.0 and cave.floor_mist > 0.0 and cave.speed == 0.0
+		and cave.grain > 0.0 and cave.lamp_edge > 0.5, "underground: cold slate, its rock still, frost, glints and mist at its edge, a torch's warmth",
+		"%s" % cave.deep)
+	var lava: Dictionary = dark.of(dark.Look.AUTOMATIC, Light.Ambient.UNDERGROUND, dark.Feels.WARM, {}, {}, Vector2i.RIGHT)
+	ok(lava.deep.r > lava.deep.b and lava.glints == 0.0 and lava.shimmer > 0.0, "a cave told it is warm: embers, the air wavering, no frost")
+	var inside: Dictionary = dark.of(dark.Look.AUTOMATIC, Light.Ambient.INTERIOR, dark.Feels.AUTOMATIC, {}, {}, Vector2i.RIGHT)
+	ok(inside.deep.r > inside.deep.b and inside.rim_amount == 0.0 and inside.lamp_edge > 0.5 and inside.grain > 0.0,
+		"indoors: warm brown-black, dust drifting, a lamp's warmth", "%s" % inside.deep)
+	ok(dark.of(dark.Look.AUTOMATIC, Light.Ambient.INTERIOR, dark.Feels.COLD, {}, {}, Vector2i.RIGHT).rim_amount > 0.0, "indoors told it is cold: frost")
+	var plain: Dictionary = dark.plain(Color(0, 0, 0.02, 0.93), Color(0, 0, 0.03, 0.42))
+	ok(plain.grain == 0.0 and plain.deep.is_equal_approx(Color(0, 0, 0.02, 1.0)), "Plain: one colour, as before")
+
+	# On the town, at dusk.
+	LightView.sky_ease_seconds = 0.0
+	var scene := await open_map(TOWN)
+	var hidden: HiddenPlaces = scene.find_children("*", "HiddenPlaces", true, false)[0]
+	await settle(3)
+	ok(hidden.z_index > ExplorationParty.PARTY_Z_TOP and hidden.z_index < LightView.SKY_Z and not hidden.z_as_relative,
+		"the dark over every figure and roof, under the weather", "%d, the sky %d" % [hidden.z_index, LightView.SKY_Z])
+	hidden.weather_falls_over_it = false
+	ok(hidden.z_index > LightView.SKY_Z + 1, "with Weather Falls Over It off, over the weather and the pieces at the view's edge too")
+	hidden.weather_falls_over_it = true
+	var slots: Array = hidden.dark_slots()
+	ok(slots.size() == 1 and slots[0].ambient == Light.Ambient.OUTDOORS and slots[0].look == dark.Look.AUTOMATIC, "the town: one look, the open sky's",
+		"%s" % [slots])
+	var street := Vector2i(10, 12)
+	var here: Dictionary = hidden.dark_look_at(street)
+	ok(here.deep.r > here.deep.b and here.deep.get_luminance() < noon.deep.get_luminance(), "at the town's dusk, warm and darker than by day",
+		"%s" % here.deep)
+	var material: ShaderMaterial = hidden.material
+	var given: PackedVector4Array = material.get_shader_parameter("deep")
+	ok(given.size() == 4 and is_equal_approx(given[0].x, here.deep.r) and is_equal_approx(given[0].z, here.deep.b),
+		"and that is what the shader is given", "%s" % [given])
+	var flowed: float = (material.get_shader_parameter("way") as PackedVector4Array)[0].z
+	await settle(10)
+	ok((material.get_shader_parameter("way") as PackedVector4Array)[0].z != flowed, "its grain drifts")
+	Campaign.set_weather("sandstorm")
+	await get_tree().create_timer(HiddenPlaces.LOOK_EVERY + 0.3).timeout
+	here = hidden.dark_look_at(street)
+	ok(here.tear > 0.5 and here.deep.b < here.deep.r * 0.6, "a sandstorm comes: the dark turns to it", "%s tear %.2f" % [here.deep, here.tear])
+	Campaign.set_weather()
+	# A cave in the town: an ambient area underground is a look of its own, cold by itself; told a look, it takes that.
+	var region: Rect2i = scene._tile_map.get_used_rect()
+	var cave_tile := region.position + Vector2i(1, 1)
+	var area := AmbientArea.new()
+	area.ambient = Light.Ambient.UNDERGROUND
+	area.size_tiles = Vector2i(3, 3)
+	hidden.get_parent().add_child(area)
+	area.global_position = scene._tile_map.to_global(scene._tile_map.map_to_local(cave_tile) - Vector2(Grid.TILE_SIZE, Grid.TILE_SIZE) * 0.5)
+	hidden.dark_look = 0
+	await settle(2)
+	ok(hidden.dark_slots().size() == 2 and hidden.slot_at(cave_tile + Vector2i(1, 1)) == 1 and hidden.slot_at(street) == 0,
+		"an underground area: a look of its own", "%s" % [hidden.dark_slots()])
+	ok(hidden.dark_look_at(cave_tile).glints > 0.0 and hidden.dark_look_at(street).glints == 0.0, "cold by itself, the street not")
+	ok(hidden.slot_drawn_at(cave_tile) == 1 and hidden.slot_drawn_at(street) == 0 and material.get_shader_parameter("kinds") != null,
+		"and the shader is told which tile takes which", "%d, %d" % [hidden.slot_drawn_at(cave_tile), hidden.slot_drawn_at(street)])
+	area.dark_look = dark.Look.WARM_INTERIOR
+	hidden.dark_look = 0
+	await settle(2)
+	var told: Dictionary = hidden.dark_look_at(cave_tile)
+	ok(told.deep.r > told.deep.b and told.glints == 0.0, "told Warm Interior, it takes that", "%s" % told.deep)
+	area.queue_free()
+	await settle(1)
+	hidden.dark_look = dark.Look.PLAIN
+	await settle(2)
+	ok(hidden.dark_look_at(street).grain == 0.0 and hidden.dark_slots().size() == 1, "the map told Plain: one colour, as before")
+	hidden.dark_look = 0
+	await settle(2)
+	# The switches, and the memory (experimental), off unless asked for.
+	hidden.it_moves = false
+	hidden.cold_and_heat = false
+	await settle(2)
+	ok(material.get_shader_parameter("moving") == 0.0 and material.get_shader_parameter("weathered") == 0.0
+		and material.get_shader_parameter("edged") == 1.0, "each part a switch of its own")
+	hidden.it_moves = true
+	hidden.cold_and_heat = true
+	ok(not hidden.reads_the_screen() and not String(material.shader.code).contains("#define MEMORY"), "the memory: off unless asked for")
+	hidden.remembered_as_memory = true
+	await settle(2)
+	var copy := hidden.get_node_or_null("ScreenForMemory") as BackBufferCopy
+	ok(hidden.reads_the_screen() and copy != null and copy.show_behind_parent and copy.copy_mode == BackBufferCopy.COPY_MODE_VIEWPORT
+		and is_equal_approx((material.get_shader_parameter("memory") as PackedVector4Array)[0].w, HiddenPlaces.MEMORY_AMOUNT),
+		"on: a copy of the screen made just before the dark, which reads it")
+	hidden.remembered_as_memory = false
+	await settle(2)
+	ok(not hidden.reads_the_screen() and not copy.visible and (material.get_shader_parameter("memory") as PackedVector4Array)[0].w == 0.0,
+		"and off again")
+	LightView.sky_ease_seconds = 2.5
+	await close(scene)
+	log_line("")
+
+
+## Lamps hung on walls (LightSource "On a wall"; the designer, 2026-12-03: placed on wall tiles, they were drawn on the ground behind
+## the wall's face, and lit both sides of it).
+func lamps_on_the_walls():
+	log_line("======== lamps on the walls ========")
+	LightView.plays_headless = true
+	LightView.sky_ease_seconds = 0.0
+	var scene := await open_map(TOWN)
+	await settle(2)
+	var tm: TileMap = scene._tile_map
+	var tile := float(Grid.TILE_SIZE)
+	var view: DepthView = scene.depth_view
+	var lamps := scene.find_children("*", "LightSource", true, false)
+	var on_walls := lamps.filter(func(lamp): return lamp.on_the_wall)
+	ok(on_walls.size() == 14 and on_walls.all(func(lamp): return not lamp.hang_on(tm).is_empty() and lamp.flame_drawn_at() != null),
+		"the designer's fourteen lamps on walls, each hanging on its wall", "%d" % on_walls.size())
+	var by_name := {}
+	for lamp in lamps:
+		by_name[String(lamp.name)] = lamp
+	var told := {"StreetLamp_18_12": LightSource.WallSide.SOUTH, "StreetLamp_18_15": LightSource.WallSide.SOUTH,
+		"StreetLamp_18_16": LightSource.WallSide.SOUTH, "StreetLamp_18_14": LightSource.WallSide.NORTH, "StreetLamp_18_18": LightSource.WallSide.NORTH}
+	var hidden: HiddenPlaces = scene.find_children("*", "HiddenPlaces", true, false)[0]
+	ok(told.keys().all(func(key): return by_name[key].hang_on(tm).side == told[key]), "those told a side hang on it")
+	ok(on_walls.all(func(lamp): return hidden.room_at(lamp.hang_on(tm).from) == -1), "every one of them facing the street, none into a house")
+	# South: on the face, seen.
+	var south: LightSource = by_name["StreetLamp_18_16"]
+	var hang: Dictionary = south.hang_on(tm)
+	var wall_middle: Vector2 = tm.to_global(tm.map_to_local(Vector2i(30, 10)))
+	var flame: Vector2 = south.flame_drawn_at()
+	ok(hang.wall == Vector2i(30, 10) and hang.from == Vector2i(30, 11), "a lamp on a house's wall at 30,10, hanging on its south face over the street")
+	ok(is_equal_approx(flame.y, wall_middle.y + tile * 0.5 - south.height_on_wall) and absf(flame.x - wall_middle.x) < tile * 0.5,
+		"its flame up the face, as high as it is told above the wall's foot", "%s" % flame)
+	var row_z := Depth.z_at(wall_middle.y - tile * 0.5, view._top) if view != null else 0
+	ok(view != null and south.wall_flame().z_index > row_z and not south.wall_flame().z_as_relative,
+		"drawn over the wall, not under it", "%s over %d" % [south.wall_flame().z_index if south.wall_flame() else -1, row_z])
+	var source: Dictionary = south.source_now(tm, Campaign.time_of_day)
+	ok(source.tile == Vector2i(30, 11) and source.has("point") and source.point.y > tm.map_to_local(Vector2i(30, 10)).y + tile * 0.5,
+		"it lights the rules from the street, its light seen just out from the wall")
+	var entries: Array = scene.light_view._lights.filter(func(each): return each.source.get("node") == south) if scene.light_view != null else []
+	var entry = entries[0] if not entries.is_empty() else null
+	ok(entry != null and scene.light_view.to_global(entry.at).distance_to(tm.to_global(hang.light)) < 1.0, "the light that is seen, there",
+		"%d lights; %s want %s" % [scene.light_view._lights.size() if scene.light_view != null else -1,
+		scene.light_view.to_global(entry.at) if entry != null else "none", tm.to_global(hang.light)])
+	# By the rules: the street lit, the house behind the wall not.
+	var sight := StealthSight.new(tm)
+	var alone := LightMap.new()
+	alone.rebuild(Light.Level.DARK, [], [source], [], sight.stops_sight)
+	ok(alone.level_at(Vector2i(30, 11)) != Light.Level.DARK and alone.level_at(Vector2i(30, 12)) != Light.Level.DARK
+		and alone.level_at(Vector2i(30, 9)) == Light.Level.DARK and alone.level_at(Vector2i(29, 9)) == Light.Level.DARK,
+		"the street lit, the house behind its wall not")
+	south.on_the_wall = false
+	var standing: Dictionary = south.source_now(tm, Campaign.time_of_day)
+	alone.rebuild(Light.Level.DARK, [], [standing], [], sight.stops_sight)
+	ok(standing.tile == Vector2i(30, 10) and not standing.has("point") and alone.level_at(Vector2i(30, 9)) != Light.Level.DARK,
+		"not on the wall, as before: from inside the wall, the house lit through it")
+	south.on_the_wall = true
+	# North: over the far edge of the top, out from it.
+	var north: LightSource = by_name["StreetLamp_43_11"]
+	hang = north.hang_on(tm)
+	var top_edge: float = tm.to_global(tm.map_to_local(Vector2i(41, 15))).y - tile * 0.5 - Depth.lift_at(tm, Vector2i(41, 15))
+	ok(hang.side == LightSource.WallSide.NORTH and hang.from == Vector2i(41, 14) and north.flame_drawn_at().y < top_edge,
+		"on the street's wall at 41,15, the street to its north: over the far edge of the wall's top", "%s %.0f" % [north.flame_drawn_at(), top_edge])
+	# East: out from the wall's side.
+	var east: LightSource = by_name["StreetLamp_3_m5"]
+	hang = east.hang_on(tm)
+	ok(hang.side == LightSource.WallSide.EAST and hang.from == Vector2i(1, -7)
+		and east.flame_drawn_at().x > tm.to_global(tm.map_to_local(Vector2i(0, -7))).x + tile * 0.5,
+		"on a wall the street runs beside: out from its side")
+	var aimed = OutsideMoves._light_to_shoot(scene, Vector2i(30, 11))
+	ok(aimed == south, "a shot at the tile it lights puts it out", "%s" % [aimed.name if aimed != null else "nothing"])
+	# Told what cannot be: a side with no open ground, and not on a wall.
+	var test_lamp := LightSource.new()
+	test_lamp.on_the_wall = true
+	test_lamp.wall_side = LightSource.WallSide.SOUTH
+	test_lamp.position = scene.get_node("Map").to_local(tm.to_global(tm.map_to_local(Vector2i(45, 15))))
+	scene.get_node("Map").add_child(test_lamp)
+	hang = test_lamp.hang_on(tm)
+	var warned := test_lamp._get_configuration_warnings()
+	ok(hang.side == LightSource.WallSide.NORTH and hang.fell_back and warned.size() == 1 and "no open ground to the south" in warned[0],
+		"told south on a wall with nothing south of it: north instead, and the editor says so", "%s" % [warned])
+	test_lamp.position = scene.get_node("Map").to_local(tm.to_global(tm.map_to_local(Vector2i(45, 14))))
+	warned = test_lamp._get_configuration_warnings()
+	ok(test_lamp.hang_on(tm).is_empty() and test_lamp.light_tile(tm) == Vector2i(45, 14) and warned.size() == 1 and "not on a wall tile" in warned[0],
+		"on open ground: it stands as any lamp does, and the editor says why")
+	test_lamp.queue_free()
+	# In a fight: among the figures, sorted by where it hangs.
+	var layer := Node2D.new()
+	layer.y_sort_enabled = true
+	scene.add_child(layer)
+	var fight_view := DepthView.new()
+	tm.add_child(fight_view)
+	fight_view.start(tm, layer)
+	await settle(2)
+	var in_fight := south.wall_flame()
+	ok(in_fight != null and in_fight.get_parent() == layer and in_fight.z_index == 1
+		and is_equal_approx(in_fight.global_position.y, wall_middle.y + tile * 0.5 + 1.0)
+		and south.flame_drawn_at().distance_to(flame) < 1.0, "in a fight: in the figures' layer, sorted at the wall's foot, drawn where it was")
+	fight_view.queue_free()
+	LightView.plays_headless = false
+	LightView.sky_ease_seconds = 2.5
+	await close(scene)
+	log_line("")
 
 
 func a_door_in_a_fight():

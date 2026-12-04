@@ -157,6 +157,9 @@ var _shadow_lean := 99.0
 var _region := Rect2i()
 ## The world y of the map's first row's north edge (Depth.z_at).
 var _top := 0.0
+## Tiles drawn as if nothing were there, {tile: true}: nothing lifted on them and nothing standing (HiddenPlaces "What a wall hides").
+## What lies beside them is drawn as beside the map's edge.
+var _nothing_at := {}
 
 
 ## Starts drawing the depth of `tile_map`: in a fight `layer` is its y-sorted Combatants layer.
@@ -233,6 +236,19 @@ func rows() -> Array:
 	return _rows
 
 
+## Draws `tiles` ({tile: true}) as if nothing were there, and the rest as it is: drawn again only when that has changed.
+func draw_nothing_at(tiles: Dictionary):
+	if tiles.size() == _nothing_at.size() and tiles.keys().all(func(tile): return _nothing_at.has(tile)):
+		return
+	_nothing_at = tiles.duplicate()
+	build()
+
+
+## What is drawn as if nothing were there now.
+func nothing_at() -> Dictionary:
+	return _nothing_at
+
+
 ## Reads the map again and draws it: at the start, and whenever its tiles have changed.
 func build():
 	for row in _rows:
@@ -242,8 +258,12 @@ func build():
 	if _tile_map == null:
 		return
 	_lifts = Depth.lifts_of(_tile_map)
+	for at in _nothing_at:
+		_lifts.erase(at)
 	_objects = {}
 	for at in Depth.standers_of(_tile_map):
+		if _nothing_at.has(at):
+			continue
 		var thing := _object_entry(at)
 		if not thing.is_empty():
 			_objects[at] = thing

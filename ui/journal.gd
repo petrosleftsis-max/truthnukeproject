@@ -51,6 +51,9 @@ var _list: VBoxContainer = null
 var _detail_title: Label = null
 var _detail_text: Label = null
 var _detail_from: Label = null
+## Under the title on an enemy's first codex page: the attribute they are built around boxed gold, their second purple
+## (`_show_built_around`; the designer, 2026-12-04, as on their sheet).
+var _codex_built: HBoxContainer = null
 var _result: Label = null
 var _connect: Button = null
 var _present: Button = null
@@ -289,6 +292,11 @@ func _build():
 	_detail_title.add_theme_font_size_override("font_size", 24)
 	_detail_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.add_child(_detail_title)
+	_codex_built = HBoxContainer.new()
+	_codex_built.name = "BuiltAround"
+	_codex_built.add_theme_constant_override("separation", 8)
+	_codex_built.visible = false
+	detail.add_child(_codex_built)
 	_detail_text = Label.new()
 	_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_text.add_theme_color_override("font_color", INK)
@@ -391,6 +399,7 @@ func _entry(key: String, label: String, icon: Texture2D, deduced: bool) -> Butto
 
 ## The newest thing picked, written out on the right.
 func _show_detail():
+	_show_built_around(null)
 	if _picked.is_empty():
 		_detail_title.text = ""
 		_detail_text.text = "Pick something to read it."
@@ -660,6 +669,7 @@ func _rebuild_codex():
 
 
 func _show_codex():
+	_show_built_around(null)
 	if _codex_key == "":
 		_detail_title.text = ""
 		_detail_text.text = "Pick an enemy to read their page."
@@ -671,6 +681,7 @@ func _show_codex():
 	var pages := Campaign.codex_pages(_codex_key)
 	var all: int = CodexPage.pages_of(definition)
 	_detail_title.text = definition.name
+	_show_built_around(definition if _codex_page != 2 else null)
 	_detail_text.text = CodexPage.second_page(definition, Campaign.codex_phases_seen(_codex_key)) if _codex_page == 2 else CodexPage.first_page(definition)
 	_detail_from.text = "Page %d of %d" % [_codex_page, all] if all > 1 else ""
 	if all > pages:
@@ -678,6 +689,48 @@ func _show_codex():
 	if _page_button != null:
 		_page_button.visible = pages >= 2
 		_page_button.text = "First page" if _codex_page == 2 else "Next page"
+
+
+## Fills the row under the title with the two attributes `definition` is built around, boxed as their sheet boxes them
+## (CharacterSheet.attribute_style): "Built around", the main one gold, "then", the second purple. Null hides it.
+func _show_built_around(definition: CombatantDefinition):
+	if _codex_built == null:
+		return
+	for child in _codex_built.get_children():
+		_codex_built.remove_child(child)
+		child.queue_free()
+	_codex_built.visible = definition != null
+	if definition == null:
+		return
+	_codex_built.add_child(_built_word("Built around"))
+	_codex_built.add_child(_built_box(definition.main_stat, CharacterSheet.MAIN_STAT_COLOUR,
+		"The attribute they are built around: %d at level 1, climbing to %d at %d." % [Stats.BASE_STAT, Stats.main_stat_at(Stats.MAX_LEVEL), Stats.MAX_LEVEL]))
+	_codex_built.add_child(_built_word("then"))
+	_codex_built.add_child(_built_box(definition.secondary_stat, CharacterSheet.SECONDARY_STAT_COLOUR,
+		"Their second attribute: half their main one, never under %d." % Stats.BASE_STAT))
+
+
+func _built_word(text: String) -> Label:
+	var said := Label.new()
+	said.text = text
+	said.add_theme_color_override("font_color", MUTED)
+	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return said
+
+
+func _built_box(stat: int, lit: Color, reading: String) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.name = Stats.stat_name(stat)
+	box.add_theme_stylebox_override("panel", CharacterSheet.attribute_style(lit))
+	box.set_meta("lit", lit)
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.tooltip_text = TooltipText.wrap(reading)
+	var called := Label.new()
+	called.text = Stats.stat_name(stat)
+	called.add_theme_color_override("font_color", lit)
+	called.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(called)
+	return box
 
 
 ## For a test: whether the codex is the page on show, and what the page says.

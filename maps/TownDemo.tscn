@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://c58kyys4p7s13" path="res://exploration/MapSetup.gd" id="4_setup"]
 [ext_resource type="Script" uid="uid://mdxf1nfd4wrg" path="res://exploration/StealthDoor.gd" id="5_door"]
 [ext_resource type="Script" uid="uid://y4pcp1yf5bju" path="res://exploration/BreakableWall.gd" id="6_wall"]
-[ext_resource type="Script" path="res://exploration/HiddenPlaces.gd" id="7_hidden"]
+[ext_resource type="Script" uid="uid://kaok1et3d0un" path="res://exploration/HiddenPlaces.gd" id="7_hidden"]
 [ext_resource type="Script" uid="uid://dt4is0cy6qc7k" path="res://exploration/LightSource.gd" id="8_light"]
 
 [node name="TownDemo" type="Node2D" unique_id=1885102624]
@@ -20,39 +20,61 @@ layer_0/tile_data = PackedInt32Array(196608, 131072, 3, 262144, 131072, 3, 32768
 script = ExtResource("2_4xmnt")
 metadata/_custom_type_script = "uid://bvxg6wn4mrssx"
 
-[node name="EntryPoint" type="Marker2D" parent="."]
+[node name="EntryPoint" type="Marker2D" parent="." unique_id=1917642406]
 position = Vector2(2688, 3200)
 script = ExtResource("3_entry")
 entry_name = "town"
 
-[node name="MapSetup" type="Node" parent="."]
+[node name="MapSetup" type="Node" parent="." unique_id=967706591]
 script = ExtResource("4_setup")
 members = Array[String](["cyrus", "enfina", "prometheus", "alithia"])
 level = 8
 time_of_day = 1
 
-[node name="DoorWest" type="Node2D" parent="."]
+[node name="DoorWest" type="Node2D" parent="." unique_id=1344098206]
+z_index = 18
+z_as_relative = false
 position = Vector2(128, 1664)
 script = ExtResource("5_door")
+prompt = "Open"
+interaction_radius = 332.8
 
-[node name="DoorEast" type="Node2D" parent="."]
+[node name="DoorEast" type="Node2D" parent="." unique_id=321885859]
+z_index = 18
+z_as_relative = false
 position = Vector2(1664, 1664)
 script = ExtResource("5_door")
+prompt = "Open"
+interaction_radius = 332.8
 
-[node name="DoorHall" type="Node2D" parent="."]
+[node name="DoorHall" type="Node2D" parent="." unique_id=1335942569]
+z_index = 18
+z_as_relative = false
 position = Vector2(6784, 2688)
 script = ExtResource("5_door")
+prompt = "Open"
+interaction_radius = 332.8
 
-[node name="DoorNorth" type="Node2D" parent="."]
+[node name="DoorNorth" type="Node2D" parent="." unique_id=1699774035]
+z_index = 18
+z_as_relative = false
 position = Vector2(8576, 1408)
 script = ExtResource("5_door")
+prompt = "Open"
+interaction_radius = 332.8
 
-[node name="DoorElsewhere" type="Node2D" parent="."]
+[node name="DoorElsewhere" type="Node2D" parent="." unique_id=983947394]
+z_index = 18
+z_as_relative = false
 position = Vector2(13440, -2688)
 script = ExtResource("5_door")
 leads_elsewhere = true
+prompt = "Go through"
+interaction_radius = 332.8
 
-[node name="CrackedWall" type="Node2D" parent="."]
+[node name="CrackedWall" type="Node2D" parent="." unique_id=699421322]
+z_index = 18
+z_as_relative = false
 position = Vector2(8832, 3968)
 script = ExtResource("6_wall")
 like_the_walls = true
@@ -60,57 +82,120 @@ hides = true
 hides_from = Vector2i(34, 16)
 hides_to = Vector2i(34, 23)
 
-[node name="HiddenPlaces" type="Node2D" parent="."]
+[node name="HiddenPlaces" type="Node2D" parent="." unique_id=371447150]
 script = ExtResource("7_hidden")
 
-[node name="StreetLamp_m6_11" type="Node2D" parent="."]
-position = Vector2(-1408, 2944)
+[node name="StreetLamp_m6_11" type="Node2D" parent="." unique_id=1830498395]
+position = Vector2(-2363, 3354)
+script = ExtResource("8_light")
+on_the_wall = true
+
+[node name="StreetLamp_2_11" type="Node2D" parent="." unique_id=1169920850]
+position = Vector2(169, 2796)
+script = ExtResource("8_light")
+on_the_wall = true
+
+[node name="StreetLamp_10_11" type="Node2D" parent="." unique_id=1486430621]
+position = Vector2(1612, 2863)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_2_11" type="Node2D" parent="."]
-position = Vector2(640, 2944)
+[node name="StreetLamp_18_11" type="Node2D" parent="." unique_id=994642323]
+position = Vector2(4494, 2935)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_10_11" type="Node2D" parent="."]
-position = Vector2(2688, 2944)
+[node name="StreetLamp_18_12" type="Node2D" parent="." unique_id=1083922240]
+position = Vector2(3554, 2577)
+script = ExtResource("8_light")
+on_the_wall = true
+wall_side = 1
+
+[node name="StreetLamp_18_13" type="Node2D" parent="." unique_id=456898809]
+position = Vector2(3581, 303)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_18_11" type="Node2D" parent="."]
-position = Vector2(4736, 2944)
+[node name="StreetLamp_18_14" type="Node2D" parent="." unique_id=1063295946]
+position = Vector2(-1272, 240)
+script = ExtResource("8_light")
+on_the_wall = true
+wall_side = 2
+
+[node name="StreetLamp_18_15" type="Node2D" parent="." unique_id=1214062504]
+position = Vector2(-1272, 2577)
+script = ExtResource("8_light")
+on_the_wall = true
+wall_side = 1
+
+[node name="StreetLamp_18_16" type="Node2D" parent="." unique_id=450055523]
+position = Vector2(7718, 2595)
+script = ExtResource("8_light")
+on_the_wall = true
+wall_side = 1
+
+[node name="StreetLamp_18_17" type="Node2D" parent="." unique_id=575083999]
+position = Vector2(5300, 1324)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_27_11" type="Node2D" parent="."]
-position = Vector2(7040, 2944)
+[node name="StreetLamp_18_19" type="Node2D" parent="." unique_id=86541020]
+position = Vector2(8855, -1622)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_35_11" type="Node2D" parent="."]
-position = Vector2(9088, 2944)
+[node name="StreetLamp_18_20" type="Node2D" parent="." unique_id=1373717664]
+position = Vector2(14461, -2554)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_43_11" type="Node2D" parent="."]
-position = Vector2(11136, 2944)
+[node name="StreetLamp_18_22" type="Node2D" parent="." unique_id=399910527]
+position = Vector2(15392, 240)
+script = ExtResource("8_light")
+on_the_wall = true
+
+[node name="StreetLamp_18_21" type="Node2D" parent="." unique_id=69507690]
+position = Vector2(12159, -2554)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_50_11" type="Node2D" parent="."]
-position = Vector2(12928, 2944)
+[node name="StreetLamp_18_18" type="Node2D" parent="." unique_id=1524195022]
+position = Vector2(7548, 249)
+script = ExtResource("8_light")
+on_the_wall = true
+wall_side = 2
+
+[node name="StreetLamp_27_11" type="Node2D" parent="." unique_id=1783200124]
+position = Vector2(7049, 2881)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_3_m18" type="Node2D" parent="."]
-position = Vector2(896, -4480)
+[node name="StreetLamp_35_11" type="Node2D" parent="." unique_id=506529508]
+position = Vector2(8775, 2854)
 script = ExtResource("8_light")
 
-[node name="StreetLamp_3_m10" type="Node2D" parent="."]
-position = Vector2(896, -2432)
+[node name="StreetLamp_43_11" type="Node2D" parent="." unique_id=910665934]
+position = Vector2(10635, 3848)
 script = ExtResource("8_light")
+on_the_wall = true
 
-[node name="StreetLamp_3_m5" type="Node2D" parent="."]
-position = Vector2(896, -1152)
+[node name="StreetLamp_50_11" type="Node2D" parent="." unique_id=818463101]
+position = Vector2(12865, 3866)
 script = ExtResource("8_light")
+on_the_wall = true
 
-[node name="StreetLamp_3_6" type="Node2D" parent="."]
-position = Vector2(896, 1664)
+[node name="StreetLamp_3_m10" type="Node2D" parent="." unique_id=1213040832]
+position = Vector2(1588, -1708)
 script = ExtResource("8_light")
+on_the_wall = true
 
-[node name="StreetLamp_52_m9" type="Node2D" parent="."]
-position = Vector2(13440, -2176)
+[node name="StreetLamp_3_m5" type="Node2D" parent="." unique_id=152396912]
+position = Vector2(228, -1730)
+script = ExtResource("8_light")
+on_the_wall = true
+
+[node name="StreetLamp_3_6" type="Node2D" parent="." unique_id=604649822]
+position = Vector2(203, 689)
+script = ExtResource("8_light")
+on_the_wall = true
+
+[node name="StreetLamp_3_7" type="Node2D" parent="." unique_id=1545931872]
+position = Vector2(1589, 682)
+script = ExtResource("8_light")
+on_the_wall = true
+
+[node name="StreetLamp_52_m9" type="Node2D" parent="." unique_id=207008148]
+position = Vector2(15338, 1979)
 script = ExtResource("8_light")

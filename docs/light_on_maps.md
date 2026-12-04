@@ -38,6 +38,24 @@ Add a **LightSource** node on the tile you want. The editor draws two rings: Bri
 | By The Clock | Lit around dusk, out around dawn, each at its own minute. A Lamp has the same. |
 | Opening | A window, a cave mouth, a hole in the roof: it lets in only what the sun gives. All of it by day, only the Dim at dusk and dawn, nothing at night. Shafts of light come from it. |
 | Shows Flame | Draws a small placeholder flame, for one with no art of its own to stand on. Untick it if the map has its own. |
+| On The Wall | Hangs it on a wall instead of standing it on the ground. Place it on the wall tile. See below. |
+| Wall Side | Which side of its wall it hangs on. Automatic: the open side whose edge you placed it nearest. |
+| Height On Wall | How high up the wall's face it hangs, in pixels above the floor (a wall is 192 high). |
+
+A lamp stands on the tile its middle is on, and its light comes from the middle of that tile wherever in the tile you put
+it, so place lamps on tile middles (the 2D editor's snap: grid step 256 x 256, offset 128 x 128). Its flame is drawn flat
+on the ground, so never put a standing lamp on a wall tile or on the tile just behind (north of) a wall: the game draws
+every wall three quarters of a tile higher than it is painted (`docs/depth_on_maps.md`), its top over most of the tile
+behind it and its face over its own tile, and the lamp ends up under one or the other.
+
+**On a wall.** For a lamp on a house's wall, tick On The Wall and put it on the wall tile. In the game its flame is drawn
+up the wall where the wall is drawn: on the face for the south side, which is the side you see; out from the wall for
+east and west; and over the far edge of the wall's top for the north side, since any lower it would be behind the wall.
+Its light comes from the open tile on that side, so it lights the street and not the room behind the wall. In the editor
+a hanging lamp outlines the wall as the game will draw it (its top lifted, its face under it), outlines the tile it shines
+from in its colour, and draws its flame where the game will, with a line from where you placed it; its rings are round
+that tile. Wall Side needs open ground on that side: with none there, it hangs on another side, and the inspector warns.
+Put on open ground, a lamp with On The Wall stands as any lamp does, and the inspector says so.
 
 Put a LightSource in the **terrain** scene and it lights the map and any fight on that terrain. Put it in the map
 scene and it lights only the map.

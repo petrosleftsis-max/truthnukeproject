@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-04 for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,41 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **Main and second attributes on the sheet, 2026-12-04** (CLAUDE.md, the character sheet; suites `sheet`, `enemies`). Of eight
+  ways suggested to mark them, the designer chose the plainest for now: on each sheet the attribute a character is built around is
+  boxed gold and their second purple (Enfina Physical and Intellect, Cyrus Self and Physical, Prometheus Intellect and Mindfulness,
+  Alithia Mindfulness and Self), read from their definitions. The "spells" tag beside the spellcasting attribute is gone; its
+  tooltip still says it. "This should also be for enemies": a studied enemy's sheet is boxed the same way, and the Journal's codex
+  shows "Built around" with an enemy's two boxed under their name, in place of the line that said it. The other ideas wait, unchosen.
+
+- **How the dark looks, 2026-12-04** (branch `hiding-places`; CLAUDE.md "How the dark looks"; `exploration/DarkLook.gd`; suite
+  `towndemo`). The designer asked how the dark hiding unseen places could fit where it is, chose all seven ideas, the sixth as an
+  experiment. Under the open sky it is a slate haze by day, plum at dusk (the Town Demo's), blue-black at night; indoors warm
+  brown-black with dust; underground cold slate with its rock's grain. Fog, rain, ash, snow and sand colour it, and the weather now
+  falls over it (it went under before). A grain drifts in it with the wind; its edge is torn in sand and snow, billows in fog and
+  warms where a lamp's light meets it; cold gives a frosted rim, glints and a low mist, heat a waver. HiddenPlaces has Dark Look
+  (Automatic, Plain = the old black, Street, Sandstorm, Fog, Cold Cave, Warm Interior) and a switch for each part; an AmbientArea
+  has its own Dark Look and Feels, MapSetup has Feels. Experimental and off: Remembered As Memory, what was seen drained to sepia.
+  Every number PROPOSAL. Still the designer's: how each looks in the game, the numbers, and whether to keep the memory.
+
+- **Lamps on walls, 2026-12-03** (branch `hiding-places`; CLAUDE.md "A lamp on a wall"; `docs/light_on_maps.md` section 3; suite
+  `towndemo`). The designer found that lamps placed on wall tiles vanished: the game draws a wall three quarters of a tile higher
+  than it is painted, and a lamp's flame lay flat behind its face. A LightSource now has On The Wall, Wall Side and Height On Wall:
+  placed on a wall tile it hangs on one side of it, its flame drawn up the wall (on the face for the south, out from the wall for
+  east and west, over the top's far edge for the north), its light from the open tile on that side only. In the editor it shows
+  the wall as the game draws it, the tile it lights and its flame. The Town Demo's fourteen wall lamps have it on; five were placed
+  nearest the house side of their wall, so they are told the street's side. Numbers PROPOSAL: 120 up the face, the flame 0.18 of a
+  tile out from the wall. Still the designer's: how it looks, the height, and a real lamp picture in place of the flame.
+
+- **Nothing behind a cracked wall, 2026-12-03** (branch `hiding-places`; CLAUDE.md "What a wall hides"; suite `towndemo`). The
+  designer, having tried the branch: what a standing breakable wall hides should have "no roof or anything like that", and be "like
+  nothing actually is there (but the broken wall should of course be visible)". So the Town Demo's path behind the cracked wall at
+  34,15 (and any room such a wall hides, with its own walls) is drawn as the black past the map's edge, with no placeholder roof and
+  nothing of it standing up in 2.5D; the cracked wall and the street's wall beside it show as before. Broken, the path is there and
+  seen at once, still with no roof over it. A switch, `HiddenPlaces.nothing_behind_walls`, on by default. The designer had also
+  moved the Town Demo's lamps and added eleven (some on the houses' walls), not committed yet; `towndemo` now checks only that
+  they are lit.
 
 - **Hiding places better, 2026-11-28** (branch `hiding-places`; CLAUDE.md "The Town Demo"; suite `towndemo`). The six ways the
   designer approved, all in `exploration/HiddenPlaces.gd` with a switch each, tried on the Town Demo: (1) whoever and whatever stands
