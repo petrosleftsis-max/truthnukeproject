@@ -54,7 +54,8 @@ func _first_foe() -> CombatantDefinition:
 	if encounter == null:
 		return null
 	for spawn in encounter.spawns:
-		if spawn != null and spawn.side != 0:
+		# One a flag keeps out of the fight is not who walks about (Combat.spawn_wanted).
+		if spawn != null and spawn.side != 0 and (Engine.is_editor_hint() or Combat.spawn_wanted(spawn)):
 			return CombatantDatabase.combatants.get(spawn.combatant_key)
 	return null
 

@@ -16,10 +16,10 @@ Built (Combat "Things that break", "Intercept", "Weak Points", "Breakthrough"; s
 | What | How it works now |
 |---|---|
 | Things with health | The TileSet's new **Health** (custom data, set per tile in the TileSet editor; 0 never breaks). The barrels and crates start at 12. Anybody wears one down with blows and blasts; at nothing it is the floor around it, and walking, sight, cover, the drawing and the light all follow. Battle objects break by their own health, as before. |
-| Breaker (1) | Any blow of hers breaks whatever can be broken at once, a keg, a Cracked Wall, a barrel. |
+| Breaker (1) | Any blow of hers breaks whatever can be broken at once, a keg, a Cracked Wall, a barrel. **Changed 2026-12-04** (the designer): twice the damage to whatever breaks, barrels and Cracked Walls at 150. |
 | Burn Through (4) | Burning, she walks straight through anything that breaks; it breaks as she comes to it, and a keg goes off on her. |
 | Splinters (16) | What she bursts through hits everybody beside it for 30% of her blow and Exposes them a turn. |
-| Breakthrough (16, a skill) | A charge in a straight line as far as she walks: smaller ones of the other side driven aside for half the blow, their guard broken; somebody bigger stops her and takes all of it; burning, the way stays alight three tiles wide. |
+| Breakthrough (16, a skill) | A charge in a straight line as far as she walks: smaller ones of the other side driven aside for half the blow, their guard broken; somebody bigger stops her and takes all of it; burning, the way stays alight three tiles wide. **Changed 2026-12-04** (the designer): half the multiplier, and a contest of Physical with each in the way - beaten, driven aside for the whole of it and on; holding, she stops before them and they take half; nobody past them touched. |
 | Shoulder Through (24) | Burning, she walks through smaller ones of the other side, shoving each aside for 20% of her blow, each once a turn. |
 | Intercept (24) | Burning, Step In reaches an ally two tiles away; she runs to them, and pays a tile of her next walk. |
 | Grab | A secondary action; always takes hold of an ally, who costs her nothing to carry unless stunned, and is set down as their own turn begins. (The Barbarian and the Glutton have Grab too, so theirs is a secondary action now as well.) |

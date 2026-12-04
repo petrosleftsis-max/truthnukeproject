@@ -3377,6 +3377,18 @@ const HIT_PREVIEW_ENEMY := Color("e08a8a")
 const HIT_PREVIEW_ALLY := Color("7fe08a")
 const HIT_PREVIEW_WINS := Color("dce8f5")
 const HIT_PREVIEW_LOSES := Color("c8913f")
+## A thing that breaks - a barrel, a keg, a Cracked Wall - named in the prompt: neither side's.
+const HIT_PREVIEW_THING := Color("d9b98a")
+## How many things that break the prompt names before "and N more".
+const THINGS_LISTED := 4
+## The weather's own colours for what it does to a move (Combat.weather_notes): the wind pale, the rain blue, the heat amber, the cold
+## ice. PROPOSAL.
+const WEATHER_COLOURS := {"wind": Color("d3e2ec"), "rain": Color("6fb3ef"), "heat": Color("f2a24e"), "cold": Color("aee6fb")}
+## How wide the ground's lines run before they wrap (show_ground_preview).
+const GROUND_PREVIEW_WIDTH := 380.0
+const NOT_SAID := Vector2i(-99999, -99999)
+## The tile the ground preview last said, or NOT_SAID.
+var _ground_said_at := NOT_SAID
 
 var _hit_preview: PanelContainer = null
 var _hit_rows: VBoxContainer = null
@@ -3413,7 +3425,19 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 			else combat.get_current_combatant()
 	var skill: SkillDefinition = SkillDatabase.skills[skill_key]
 	var targets = combat.targets_if_aimed(caster, skill, aim) if cannot_get_there == "" else combat.targets_if_reached(caster, skill, aim)
-	if targets.is_empty():
+	# A charge (Breakthrough) lands on whoever is in the way, not where it is aimed: the same walk, nobody moved
+	# (Combat.charge_outcome) - who is driven aside, who holds against it, who stops it, what it smashes.
+	var charge: Dictionary = combat.charge_outcome(caster, skill, aim) if skill.charges_through and cannot_get_there == "" else {}
+	if not charge.is_empty():
+		targets = charge.aside.duplicate()
+		for one in [charge.held, charge.stopper]:
+			if not one.is_empty():
+				targets.append(one)
+		targets = targets.filter(func(one): return one.get("side", -1) == caster.get("side", -2) or not combat.hidden_from(caster, one))
+	# A barrel or a crate of the map under the blow or in the blast (Combat "Things that break"), told as somebody is.
+	var breakables: Array = combat.breakables_if_aimed(caster, skill, aim) if cannot_get_there == "" and charge.is_empty() else []
+	var smashed: Array = charge.get("smashed", [])
+	if targets.is_empty() and breakables.is_empty() and smashed.is_empty():
 		hide_hit_preview()
 		return
 	for row in _hit_rows.get_children():
@@ -3435,9 +3459,15 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 			slammed[shove.into.get("id", -1)] = slammed.get(shove.into.get("id", -1), 0) + shove.bump
 	for target in targets:
 		var hit = combat.predict_hit(caster, target, skill)
+		var driven_aside: bool = not charge.is_empty() and charge.aside.any(func(one): return is_same(one, target))
+		if driven_aside:
+			hit.damage = roundi(float(hit.damage) * skill.charge_aside_share)
+			hit.lethal = hit.deals_damage and hit.damage >= int(target.get("hp", 0))
 		var shove := _shove_of(shoves, target)
 		var row := _hit_row(caster, target, skill, hit, not shove.is_empty())
 		_hit_rows.add_child(row)
+		if not charge.is_empty():
+			row.add_child(_charge_line(charge, target, caster, driven_aside))
 		var collided: int = shove.get("damage", 0) + slammed.get(target.get("id", -1), 0)
 		_show_ghost(target, int(hit.heal) - int(hit.damage) - collided)
 		if not shove.is_empty():
@@ -3454,6 +3484,22 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		if not shove.into.is_empty() and shove.bump > 0 and not targets.has(shove.into) and _shove_of(shoves, shove.into).is_empty():
 			_hit_rows.add_child(_bystander_row(caster, shove.into, _hit_label("Run into: %d damage" % shove.bump, 12, HIT_PREVIEW_LOSES)))
 			_show_ghost(shove.into, -shove.bump)
+	# What breaks under it: each with its health, and what is left after (the designer, 2026-12-04: "Allow the player to see the
+	# hp of breakable objects as well as the damage preview").
+	for thing in breakables.slice(0, THINGS_LISTED):
+		_hit_rows.add_child(_thing_row(thing.name, int(thing.health), int(thing.most), int(thing.blow)))
+	if breakables.size() > THINGS_LISTED:
+		_hit_rows.add_child(_hit_label("and %d more that break" % (breakables.size() - THINGS_LISTED), 12, TAB_OFF))
+	if not smashed.is_empty():
+		var names := []
+		for tile in smashed:
+			var thing: Dictionary = combat.breakable_thing_at(tile)
+			names.append(thing.name if not thing.is_empty() else combat.breakable_name(tile))
+		_hit_rows.add_child(_hit_label("Smashes through in the way: %s" % ", ".join(names), 12, HIT_PREVIEW_THING))
+	# What the weather does to it, each in the weather's own colour (Combat "The weather, said").
+	for note in combat.weather_notes(caster, skill, aim, targets):
+		_hit_rows.add_child(_hit_label(note.text, 12, WEATHER_COLOURS.get(note.weather, HIT_PREVIEW_WINS)))
+	_ground_said_at = NOT_SAID
 	_hit_preview.visible = true
 	_hit_preview.reset_size()
 	_place_hit_preview()
@@ -3462,7 +3508,42 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 func hide_hit_preview():
 	if _hit_preview != null:
 		_hit_preview.visible = false
+	_ground_said_at = NOT_SAID
 	_clear_ghosts()
+
+
+## What lies on `tile` - a zone, a barrel - said by the pointer with no move chosen, in the aim prompt's place (Combat "The
+## ground, said"; the designer, 2026-12-04: "show a preview of what that zone does (for example grease)"). Hidden over bare ground.
+## Worked out again only when the pointer comes onto another tile; it follows the pointer meanwhile.
+func show_ground_preview(tile: Vector2i):
+	if combat == null or exploration_mode:
+		hide_hit_preview()
+		return
+	if tile == _ground_said_at and _hit_preview != null and _hit_preview.visible:
+		_place_hit_preview()
+		return
+	var said: Array = combat.ground_said(tile)
+	if said.is_empty():
+		hide_hit_preview()
+		return
+	if _hit_preview == null:
+		_build_hit_preview()
+	for row in _hit_rows.get_children():
+		_hit_rows.remove_child(row)
+		row.queue_free()
+	_clear_ghosts()
+	for one in said:
+		var colour: Color = HIT_PREVIEW_THING if one.thing else (HIT_PREVIEW_ENEMY if one.hostile else HIT_PREVIEW_ALLY)
+		_hit_rows.add_child(_hit_label(one.title, 15, colour))
+		for line in one.lines:
+			var label := _hit_label(line, 12, HIT_PREVIEW_WINS)
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = GROUND_PREVIEW_WIDTH
+			_hit_rows.add_child(label)
+	_ground_said_at = tile
+	_hit_preview.visible = true
+	_hit_preview.reset_size()
+	_place_hit_preview()
 
 
 ## Keeps the prompt beside the cursor, and on the screen: it flips to the other
@@ -3532,14 +3613,22 @@ func _hit_row(caster: Dictionary, target: Dictionary, skill: SkillDefinition, hi
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var side_colour = HIT_PREVIEW_ALLY if target.side == caster.side else HIT_PREVIEW_ENEMY
+	if target.has("object"):
+		side_colour = HIT_PREVIEW_THING
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 10)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_hit_label(target.name, 15, side_colour))
 	var does := _what_it_does(hit)
+	# A thing: broken, not killed; and one that does not break says so (Combat.predict_hit gives it no damage).
+	if target.has("object") and hit.deals_damage:
+		does = "does not break" if hit.damage <= 0 else "%d damage%s" % [hit.damage, " - breaks it" if hit.damage >= int(target.get("hp", 0)) else ""]
 	if not (shoved and does == "no damage"):
 		line.add_child(_hit_label(does, 15, HIT_PREVIEW_WINS))
 	row.add_child(line)
+	# Something that breaks: its health, and what is left after.
+	if Combat.is_structure(target) and hit.deals_damage and hit.damage > 0:
+		row.add_child(_hit_label(_health_after(int(target.get("hp", 0)), int(target.get("max_hp", 0)), int(hit.damage)), 12, HIT_PREVIEW_WINS))
 	if hit.contested:
 		var verdict: String
 		if hit.wins:
@@ -3565,6 +3654,39 @@ func _hit_row(caster: Dictionary, target: Dictionary, skill: SkillDefinition, hi
 	if Combat.steals(skill) and target.side != caster.side:
 		row.add_child(_carried_line(target))
 	return row
+
+
+## A tile of the map that breaks, caught by the blow (Combat.breakables_if_aimed): what it is, the damage, and what is left.
+func _thing_row(name: String, health: int, most: int, blow: int) -> Control:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(_hit_label(name, 15, HIT_PREVIEW_THING))
+	line.add_child(_hit_label("%d damage%s" % [blow, " - breaks it" if blow >= health else ""], 15, HIT_PREVIEW_WINS))
+	row.add_child(line)
+	row.add_child(_hit_label(_health_after(health, most, blow), 12, HIT_PREVIEW_WINS))
+	return row
+
+
+## "Health 150 / 150: 102 left after", or "...: breaks".
+func _health_after(health: int, most: int, damage: int) -> String:
+	if damage >= health:
+		return "Health %d / %d: breaks" % [health, maxi(most, health)]
+	return "Health %d / %d: %d left after" % [health, maxi(most, health), health - damage]
+
+
+## What a charge (Breakthrough) does to one in its way (Combat.charge_outcome).
+func _charge_line(charge: Dictionary, target: Dictionary, caster: Dictionary, driven_aside: bool) -> Label:
+	if driven_aside:
+		return _hit_label("Driven aside, guard broken - the charge goes on", 12, HIT_PREVIEW_WINS)
+	if is_same(charge.held, target):
+		return _hit_label("Holds against it: %s stops on the tile before them, and nobody past them is touched" % caster.get("name", "?"), 12, HIT_PREVIEW_LOSES)
+	if is_same(charge.stopper, target):
+		return _hit_label("Too big to drive aside, or nowhere to go: stops the charge, guard broken, takes all of it", 12, HIT_PREVIEW_LOSES)
+	return _hit_label("", 12, HIT_PREVIEW_WINS)
 
 
 ## What `target` carries, container by container, as a Steal would find it - it

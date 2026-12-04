@@ -502,6 +502,16 @@ func put_barrel(tile: Vector2i):
 	controller.update_points_weight()
 
 
+## Every line of the aim prompt while it is up, or "".
+func prompt_said(ui) -> String:
+	if ui._hit_preview == null or not ui._hit_preview.visible:
+		return ""
+	var found := []
+	for label in ui._hit_preview.find_children("*", "Label", true, false):
+		found.append(label.text)
+	return " / ".join(found)
+
+
 func has_condition(comb: Dictionary, path: String) -> bool:
 	return comb.get("status_effects", []).any(func(entry): return entry.get("condition") != null and entry.condition.resource_path == path)
 
@@ -532,11 +542,11 @@ func things_that_break():
 	combat.teleport_to(cyrus, there)
 	var barrel: Vector2i = there + Vector2i(2, 0)
 	put_barrel(barrel)
-	ok(combat.breakable_health(barrel) == 12 and combat.is_breakable_tile(barrel), "a barrel has the TileSet's Health, 12", "%d" % combat.breakable_health(barrel))
+	ok(combat.breakable_health(barrel) == 150 and combat.is_breakable_tile(barrel), "a barrel has the TileSet's Health, 150", "%d" % combat.breakable_health(barrel))
 	ok(controller.is_tile_blocking(barrel, 0), "and stands in the way")
-	combat.hurt_tile(barrel, 5, cyrus)
-	ok(combat.tile_health_of(barrel) == 7 and controller.is_tile_blocking(barrel, 0), "anybody wears it down: 7 left, still standing")
-	combat.hurt_tile(barrel, 7, cyrus)
+	combat.hurt_tile(barrel, 50, cyrus)
+	ok(combat.tile_health_of(barrel) == 100 and controller.is_tile_blocking(barrel, 0), "anybody wears it down: 100 left, still standing")
+	combat.hurt_tile(barrel, 100, cyrus)
 	ok(combat.broken_tiles.has(barrel) and not combat.is_breakable_tile(barrel) and not controller.is_tile_blocking(barrel, 0),
 		"at nothing it breaks, floor now")
 	# A blow aimed at it.
@@ -550,19 +560,35 @@ func things_that_break():
 		await their_turn(foe)
 		await combat.use_skill(key, foe, crate, false)
 		await settle(4)
-		ok(combat.tile_health_of(crate) < 12 or combat.broken_tiles.has(crate), "a blow aimed at it wears it down", "%s: %d" % [key, combat.tile_health_of(crate)])
-	# Enfina breaks it outright, whatever its Health (Breaker).
+		ok(combat.tile_health_of(crate) < 150 or combat.broken_tiles.has(crate), "a blow aimed at it wears it down", "%s: %d" % [key, combat.tile_health_of(crate)])
+	# Enfina does twice the damage to it (Breaker, since 2026-12-04; it broke at once before).
+	var blow: SkillDefinition = SkillDatabase.skills.greatsword_attack
+	ok(is_equal_approx(combat.structure_factor(enfina), 2.0) and is_equal_approx(combat.structure_factor(cyrus), 1.0), "Breaker: twice, for her alone",
+		"%.2f, %.2f" % [combat.structure_factor(enfina), combat.structure_factor(cyrus)])
+	var plain := Stats.final_damage(combat.power_behind(enfina, blow), combat.modifier_of(enfina, blow) * combat.path_damage_multiplier(enfina, blow), 0)
+	ok(combat.tile_blow(enfina, blow) == plain * 2, "  her blow on a barrel is twice what it would be", "%d against %d" % [combat.tile_blow(enfina, blow), plain])
 	var third: Vector2i = there + Vector2i(-2, 0)
 	put_barrel(third)
-	combat.hurt_tile(third, 1, enfina)
-	ok(combat.broken_tiles.has(third), "Enfina breaks it with any blow at all (Breaker)")
+	combat._hurt_breakables_in(enfina, blow, [third])
+	ok(combat.tile_health_of(third) == 150 - plain * 2 or (plain * 2 >= 150 and combat.broken_tiles.has(third)), "  and that is what it takes off",
+		"%d left" % combat.tile_health_of(third))
+	ok(not combat.breaks_things(enfina), "  and one blow of hers no longer breaks anything outright")
 	var spot := open_ground(enfina, 2)
 	combat.teleport_to(enfina, spot)
 	var keg := add_keg(spot + Vector2i(0, 2))
 	await settle()
-	combat.do_damage(enfina, keg, Combat._splinter_effect(), SkillDatabase.skills.greatsword_attack, false, 0.01)
+	keg.hp = 999
+	keg.max_hp = 999
+	var foreseen: int = combat.predict_hit(enfina, keg, blow).damage
+	var bare := enfina.duplicate()
+	bare.passives = enfina.passives.filter(func(passive): return passive.structure_damage_bonus <= 0.0)
+	ok(foreseen == combat.predict_hit(bare, keg, blow).damage * 2, "a Powder Keg too, and the aim preview says so", "%d" % foreseen)
+	combat.do_damage(enfina, keg, Combat._splinter_effect(), blow, false, 1.0)
 	await settle()
-	ok(not keg.alive, "and a Powder Keg goes in one blow of hers, however light")
+	ok(keg.hp == 999 - foreseen, "  and the blow agrees with the preview", "%d left" % keg.hp)
+	keg.hp = 0
+	combat.combatant_die(keg)
+	await settle(3)
 	log_line("")
 
 
@@ -653,7 +679,12 @@ func breakthrough():
 	var charge: SkillDefinition = SkillDatabase.skills.breakthrough
 	ok(combat.refusal_for(enfina, charge, there + Vector2i(2, 1)) != "", "only in a straight line")
 	ok(combat.get_range_tiles(charge, enfina.position, 0, enfina).has(there + Vector2i(4, 0)), "as far as she walks, through what she can smash")
+	ok(charge.uses_stat_contest and is_equal_approx(charge.ability_modifier, 0.5) and is_equal_approx(charge.charge_aside_share, 1.0),
+		"contested, at half the multiplier it had, the whole of it on whoever she beats")
+	weak_at_it(foe)
 	var hp: int = foe.hp
+	var foreseen: Dictionary = combat.charge_outcome(enfina, charge, there + Vector2i(4, 0))
+	ok(foreseen.aside.has(foe) and foreseen.ends == there + Vector2i(4, 0), "the aim preview sees it through", "%s" % foreseen)
 	await combat.use_skill("breakthrough", enfina, there + Vector2i(4, 0), false)
 	await settle(5)
 	ok(enfina.position == there + Vector2i(4, 0), "the charge carries her the whole way", "%s" % enfina.position)
@@ -668,6 +699,7 @@ func breakthrough():
 	var start: Vector2i = enfina.position
 	var big: Dictionary = foes()[0]
 	big["size"] = Sizes.Size.LARGE
+	weak_at_it(big)
 	if combat.can_land_on(big, start + Vector2i(-2, 0)):
 		combat.teleport_to(big, start + Vector2i(-2, 0))
 		enfina.skill_used_this_turn = false
@@ -676,7 +708,60 @@ func breakthrough():
 		await settle(5)
 		ok(enfina.position == start + Vector2i(-1, 0) and big.hp < big_hp, "somebody bigger stops her beside them, and takes the blow", "%s" % enfina.position)
 	big["size"] = Sizes.Size.HUMAN
+	await contested_down_the_line()
 	log_line("")
+
+
+## Weak enough at Physical that Enfina's charge beats them, or strong enough that it does not.
+func weak_at_it(foe: Dictionary, strong: bool = false):
+	foe.stats[Stats.stat_key(Stats.Type.PHYSICAL)] = 999 if strong else 1
+
+
+## The designer's example (2026-12-04): three in a row. The first loses the contest - the whole blow, shoved aside, and on she goes;
+## the second wins it - half the blow, and she stops on the tile before them; the third is never touched.
+func contested_down_the_line():
+	var enfina := who("enfina")
+	var charge: SkillDefinition = SkillDatabase.skills.breakthrough
+	var there := open_row(enfina, 6)
+	ok(there != Combat.NO_AREA, "room for three in a row", "%s" % there)
+	var the_foes := foes()
+	if the_foes.size() < 3:
+		ok(false, "three to charge at", "%d" % the_foes.size())
+		return
+	combat.teleport_to(enfina, there)
+	var first: Dictionary = the_foes[0]
+	var second: Dictionary = the_foes[1]
+	var third: Dictionary = the_foes[2]
+	combat.teleport_to(first, there + Vector2i(1, 0))
+	combat.teleport_to(second, there + Vector2i(3, 0))
+	combat.teleport_to(third, there + Vector2i(5, 0))
+	weak_at_it(first)
+	weak_at_it(second, true)
+	weak_at_it(third)
+	for foe in [first, second, third]:
+		foe.hp = 9999
+		foe.max_hp = 9999
+		foe.status_effects = []
+	await their_turn(enfina)
+	var foreseen: Dictionary = combat.charge_outcome(enfina, charge, there + Vector2i(6, 0))
+	ok(foreseen.aside == [first] and foreseen.held == second and foreseen.ends == there + Vector2i(2, 0) and foreseen.stopper.is_empty(),
+		"the aim preview: the first driven aside, the second holds, she stops before them", "%s" % foreseen)
+	# The prompt says it, from the same walk (combat_ui.show_hit_preview, _charge_line).
+	var ui = combat.game_ui
+	ui.show_hit_preview("breakthrough", there + Vector2i(6, 0))
+	var said := prompt_said(ui)
+	ok(said.contains(first.name) and said.contains("Driven aside") and said.contains(second.name) and said.contains("Holds against it") \
+		and not said.contains(third.name), "  the prompt: driven aside, holds against it, and nobody past them", said)
+	ui.hide_hit_preview()
+	var full: int = combat.predict_hit(enfina, first, charge).damage
+	await combat.use_skill("breakthrough", enfina, there + Vector2i(6, 0), false)
+	await settle(5)
+	ok(first.position.y != there.y and 9999 - first.hp == full, "the first loses: the whole blow, and shoved aside", "%s, %d (whole %d)" % [first.position, 9999 - first.hp, full])
+	ok(enfina.position == there + Vector2i(2, 0), "the second wins: she stops on the tile before them", "%s" % enfina.position)
+	var grazed: int = 9999 - second.hp
+	ok(second.position == there + Vector2i(3, 0) and grazed > 0 and grazed < full, "  and they take half of it, standing where they stood",
+		"%d of %d" % [grazed, full])
+	ok(third.hp == 9999 and third.position == there + Vector2i(5, 0), "the third is never touched")
 
 
 func intercept():
@@ -726,18 +811,22 @@ func firebrand():
 	var driven: Dictionary = the_foes[0]
 	var beside_it: Dictionary = the_foes[1]
 	combat.teleport_to(driven, there + Vector2i(1, 0))
-	put_barrel(there + Vector2i(3, 0))
 	combat.teleport_to(beside_it, there + Vector2i(3, 1))
 	for foe in [driven, beside_it]:
 		foe.status_effects = foe.status_effects.filter(func(entry): return entry.get("condition") == null or entry.condition.resource_path != BURN)
 		foe.hp = 9999
 		foe.max_hp = 9999
+	weak_at_it(driven)
 	await their_turn(enfina)
 	ok(combat.burn_turns_of(enfina) <= 0, "  she is not burning")
 	await combat.use_skill("breakthrough", enfina, there + Vector2i(4, 0), false)
 	await settle(5)
 	ok(driven.position.y != there.y and has_condition(driven, BURN), "the one she drove aside is burning", "%s" % driven.position)
-	ok(combat.broken_tiles.has(there + Vector2i(3, 0)) and has_condition(beside_it, BURN), "and so is the one her splinters hit beside the barrel")
+	# Splinters come only from bursting through, which takes her burning now that Breaker no longer breaks things outright
+	# (2026-12-04): thrown straight from a barrel's tile, so it is Firebrand and not her own fire that lights them.
+	combat._splinters(enfina, there + Vector2i(3, 0))
+	await settle()
+	ok(has_condition(beside_it, BURN), "and so is the one her splinters hit beside a barrel")
 	log_line("")
 
 

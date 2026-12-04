@@ -102,6 +102,43 @@ func run_test():
 	await hidden_phases()
 	await the_trees()
 	await his_turn()
+	await not_the_wall()
+
+
+## The designer, 2026-12-04: "even when it could hit a player character, Erysichton would still try hit the wall from stone wall".
+## A thing on the map is nothing to aim at for itself (Combat.ai_worth_table): with Cyrus in reach and a Wall of Stone of the
+## party's right beside him, he goes for Cyrus.
+func not_the_wall():
+	log_line("======== not the Wall of Stone ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	for comb in combat.combatants:
+		comb.reaction_used = true
+		if comb.side == 0:
+			comb.max_hp = maxi(comb.max_hp, 400)
+			comb.hp = comb.max_hp
+	put(cyrus, near(boss, cyrus, 2))
+	var wall: Dictionary = combat.create_combatant(load("res://data/objects/wall_of_stone.tres"), "wall_of_stone")
+	combat.add_combatant(wall, 0, near(boss, cyrus, 1))
+	await settle()
+	ok(wall.get("alive", false) and Combat.is_wall(wall), "a Wall of Stone of the party's beside him", "%s" % wall.get("position"))
+	var table: Dictionary = combat.ai_worth_table(boss, SkillDatabase.skills.get("claw") if SkillDatabase.skills.has("claw") else SkillDatabase.skills.chomp)
+	ok(not table.has(wall.get("id", -1)), "  worth nothing to aim at for itself")
+	combat.current_combatant = combat.combatants.find(boss)
+	combat.controller.set_controlled_combatant(boss)
+	boss.skill_used_this_turn = false
+	boss.secondary_used_this_turn = false
+	combat.controller.movement = 0
+	var cyrus_hp: int = cyrus.hp
+	var wall_hp: int = wall.hp
+	await combat.ai_attack_sets(boss)
+	await settle(4)
+	ok(cyrus.hp < cyrus_hp, "he goes for Cyrus, not the wall (which a blow of his that spreads may still catch)",
+		"Cyrus %d -> %d, the wall %d -> %d" % [cyrus_hp, cyrus.hp, wall_hp, wall.hp])
+	game.queue_free()
+	await settle()
+	log_line("")
 
 
 func swallowing():

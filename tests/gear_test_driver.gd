@@ -212,6 +212,9 @@ func every_field_survives_save():
 	late.warned_by_reading = "priest"
 	late.surprised = true
 	late.invisible = true
+	late.only_with_flag = "alarm_raised"
+	late.never_with_flag = "sellswords_paid"
+	late.sides_with_party_with_flag = "sellswords_spared"
 	late.subclass = "saboteur"
 	late.equipment.assign(["brigandine", "feather_charm"])
 	var fresh := SpawnDefinition.new()

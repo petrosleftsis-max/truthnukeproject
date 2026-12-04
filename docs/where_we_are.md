@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-04 for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,26 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **Breaking things, Breakthrough, the prompt and the threads, 2026-12-04** (CLAUDE.md "Through, not around", "What aiming shows",
+  the AI's note on things, "Threads"; suites `enfina`, `erysichthon`, `hitpreview`, `threads`). The designer's list of that day:
+  - Erysichthon kept clawing at a Wall of Stone with the party in reach: things of the other side were in the AI's worth table,
+    and a 30-health wall with no Defense scored as an easy kill. They are no target in themselves now; a blast may still catch one.
+  - Barrels and Cracked Walls have 150 health, a Wall of Stone 400 a piece (the designer, the same day; kegs and doors keep theirs). On a map nothing has health: what breaks there breaks at one blow, as before (the designer: "the hp is only for combat"). Breaker is now twice the damage to
+    anything that breaks (it was one blow breaks anything). Burn Through, already hers from level 4, is the "burning, step on them
+    to destroy them" the designer asked for; Breaker is at level 1, so whether to fold Burn Through into it is theirs.
+  - Breakthrough at half its multiplier (0.5), contested (her Physical against each foe's): beaten, driven aside for the whole of
+    it and she goes on; holding, she stops on the tile before them and they take half; nobody past them is touched.
+  - The prompt: what breaks under a move with its health and what is left after; a charge's walk (who is driven aside, who holds,
+    who stops her); what the weather does to the move, in the weather's colour (wind reach, Soaked, heat and cold lengthening,
+    rain on fire laid on the ground). With no move chosen, the pointer on a zone (Grease and the rest) or a barrel says what it is.
+    Breakable things and barrels have health bars.
+  - Threads: a spawn comes only with a flag, never with one, or on the party's side with one (from the start or arriving late); on
+    a map, an OnlyWithFlag node under anything keeps it only with or without a flag. The beat chart said doors between maps were
+    still to build: they were built on 2026-11-27 (StealthDoor's "Leading elsewhere"); only the Town Demo's door has no map yet.
+  - `docs/proposals_2026-12-04_elements.md`: the rules on elements, conditions and weather as they stand, what is missing, and
+    proposals, for the designer to choose from.
+  All numbers PROPOSAL: the weather's colours, four things named before "and N more", the prompt's wording.
 
 - **Main and second attributes on the sheet, 2026-12-04** (CLAUDE.md, the character sheet; suites `sheet`, `enemies`). Of eight
   ways suggested to mark them, the designer chose the plainest for now: on each sheet the attribute a character is built around is
@@ -681,6 +701,22 @@ holds the game for both).
 - **Disarm, Deep Corrosion and Light Swing** handoff done.
 
 ## Waiting on the designer
+
+0. **A dungeon of hand-made maps, 2026-12-04** (`docs/dungeon_demo_beat_chart.md`, a first draft). The designer means the Town
+   Demo to be the first of the hand-made maps of a new dungeon demo, to show a lot in a short time (for a portfolio as much as
+   for players). The draft: the town and six maps below it, 35-45 minutes, six things shown well, three ways into the town, five
+   threads carried to the boss, and what is still to build (water's own rules; the doors and the threads were built 2026-12-04, or
+   were there already). Theirs: the hook, the boss (Erysichthon or someone new), the party, which of the six stay, map 5, the
+   card-game hack - the doc's "Questions for the designer" - and the maps themselves.
+
+0. **Elements, conditions and weather, 2026-12-04** (`docs/proposals_2026-12-04_elements.md`): which of the proposals to build -
+   water's own rules (wading, soaking, the sluice), elements meeting, upgraded elements, Frozen as Ice's, the weather's further
+   effects - and its three questions. Also theirs from the same day: whether Burn Through folds into Breaker (level 1) or stays at
+   level 4, and the health of kegs and doors now that barrels and Cracked Walls have 150.
+
+0. **Wording, 2026-12-04** (`docs/wording_2026-12-04.md`): every line of that round a player reads, mine, with a slot for theirs (the
+   designer: "send me every single text that isn't mine so that I can replace them with my own wording"). Section 9 lists older
+   lines the new health has made wrong in a fight: the Wall of Stone's and the Cracked Wall's glossaries and `WALL_HOLDS`.
 
 0. **Erysichthon, 2026-11-27** (`docs/erysichthon.md`, "Still open"): whether the card game's Ash Warden and Bellkeeper elites go
    too; what Alithia's Unbowed VI gives now that nothing inflicts Choking Ash; stagger for any other boss ("I'll think about stagger

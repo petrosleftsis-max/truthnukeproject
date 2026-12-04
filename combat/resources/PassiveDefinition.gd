@@ -413,8 +413,12 @@ var scales_every_skill_with: int = -1
 ## Enfina's (docs/proposals_2026-11-26_enfina.md, the designer's picks of 2026-11-26; Combat "Things that break"). "Cyrus gets
 ## around obstacles by finding ways around them. Enfina gets around obstacles by moving straight through them."
 ## Any blow of theirs breaks whatever can be broken at once, however much health it has: a barrel or a crate of the map, a thing
-## that breaks, a Cracked Wall (Breaker; the designer: "enfina instantly destroys them no matter what").
+## that breaks, a Cracked Wall. Breaker was this until 2026-12-04 (the designer, 2026-11-26: "enfina instantly destroys them no
+## matter what"); nobody has it now.
 @export var breaks_things: bool = false
+## Their damage to whatever can be broken - a barrel or a crate of the map, a thing that breaks, a Cracked Wall - is this much
+## more: 1.0 is twice (Breaker; the designer, 2026-12-04: "deal twice the damage to structure"). Combat.structure_factor.
+@export_range(0.0, 5.0, 0.05) var structure_damage_bonus: float = 0.0
 ## Burning, they walk straight through whatever can be broken, and it breaks as they come to it - a keg goes off, on them too (Burn
 ## Through).
 @export var burns_through: bool = false
@@ -684,6 +688,8 @@ func _describe_paths() -> Array:
 	# "Through, not around" (Enfina's, 2026-11-26).
 	if breaks_things:
 		lines.append("Any blow of theirs breaks whatever can be broken at once, however much health it has.")
+	if structure_damage_bonus > 0.0:
+		lines.append("Their blows do %s the damage to whatever can be broken." % ("twice" if is_equal_approx(structure_damage_bonus, 1.0) else "+%d%%" % roundi(structure_damage_bonus * 100)))
 	if burns_through:
 		lines.append("Burning, they walk straight through whatever can be broken, and it breaks as they come to it.")
 	if splinters > 0.0:

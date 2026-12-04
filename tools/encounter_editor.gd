@@ -252,6 +252,9 @@ func _build_markers(tile_map: TileMap):
 		marker.warned_by_reading = spawn.warned_by_reading
 		marker.surprised = spawn.surprised
 		marker.invisible = spawn.invisible
+		marker.only_with_flag = spawn.only_with_flag
+		marker.never_with_flag = spawn.never_with_flag
+		marker.sides_with_party_with_flag = spawn.sides_with_party_with_flag
 		marker.subclass = spawn.subclass
 		marker.position = Vector2(spawn.position * tile_size) + Vector2(tile_size, tile_size) * 0.5
 		container.add_child(marker)
@@ -419,10 +422,11 @@ func _escape_tiles() -> Array:
 static func _fingerprint(spawns: Array) -> String:
 	var lines := PackedStringArray()
 	for spawn in spawns:
-		lines.append("%s|%d|%s|%s|%d|%s|%d|%d|%s|%s|%d|%d|%s|%s|%s|%s|%s" % [spawn.combatant_key, spawn.side, spawn.position,
+		lines.append("%s|%d|%s|%s|%d|%s|%d|%d|%s|%s|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s" % [spawn.combatant_key, spawn.side, spawn.position,
 			spawn.display_name, spawn.level, spawn.subclass, spawn.weapon_base, spawn.defense,
 			",".join(spawn.starting_items), ",".join(spawn.equipment), spawn.arrives_on_round, spawn.arrives_after_deaths, spawn.arrives_on_cue,
-			spawn.surprised, spawn.invisible, spawn.warned_by_flag, spawn.warned_by_reading])
+			spawn.surprised, spawn.invisible, spawn.warned_by_flag, spawn.warned_by_reading, spawn.only_with_flag, spawn.never_with_flag,
+			spawn.sides_with_party_with_flag])
 	return "\n".join(lines)
 
 
@@ -447,6 +451,9 @@ func _spawn_from(marker: SpawnMarker) -> SpawnDefinition:
 	spawn.warned_by_reading = marker.warned_by_reading
 	spawn.surprised = marker.surprised
 	spawn.invisible = marker.invisible
+	spawn.only_with_flag = marker.only_with_flag
+	spawn.never_with_flag = marker.never_with_flag
+	spawn.sides_with_party_with_flag = marker.sides_with_party_with_flag
 	spawn.subclass = marker.subclass
 	return spawn
 

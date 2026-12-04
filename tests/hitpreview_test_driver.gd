@@ -118,6 +118,119 @@ func beyond_reach(combat: Combat, ui, controller, shooter: Dictionary, mark: Dic
 	await get_tree().process_frame
 
 
+## An open tile beside `at` nobody stands on, or none.
+func open_beside(combat: Combat, controller, at: Vector2i) -> Vector2i:
+	for way in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+		var tile: Vector2i = at + way
+		if controller.is_on_map(tile) and combat.combatants_at(tile).is_empty() and not controller.is_tile_blocking(tile, 0) \
+				and combat.zones_at(tile).is_empty() and not combat.is_breakable_tile(tile):
+			return tile
+	return Vector2i(-99999, -99999)
+
+
+## The label of the prompt saying `part`, or null.
+func prompt_label(ui, part: String):
+	if ui._hit_preview == null or not ui._hit_preview.visible:
+		return null
+	for label in ui._hit_preview.find_children("*", "Label", true, false):
+		if label.text.contains(part):
+			return label
+	return null
+
+
+## The designer, 2026-12-04: "Allow the player to see the hp of breakable objects as well as the damage preview"; "Whenever an
+## environmental condition affects the currently selected skill, show it in the damage preview with a colour befitting the
+## weather"; "when a player hovers their mouse over a zone without having a skill selected, show a preview of what that zone does
+## (for example grease)".
+func what_lies_about(combat: Combat, ui, controller, caster: Dictionary, mark: Dictionary):
+	combat.current_combatant = combat.combatants.find(caster)
+	caster.skill_used_this_turn = false
+	var wildfire: SkillDefinition = SkillDatabase.skills["wildfire"]
+	# A barrel of the map beside them, in the blast.
+	var barrel := open_beside(combat, controller, mark.position)
+	ok(barrel.x > -99999, "room for a barrel beside them", "%s" % barrel)
+	controller.tile_map.set_cell(0, barrel, 0, Vector2i(5, 2))
+	controller.retile(barrel)
+	combat._breakables_read = false
+	controller.update_points_weight()
+	var blow: int = combat.tile_blow(caster, wildfire)
+	var things: Array = combat.breakables_if_aimed(caster, wildfire, mark.position)
+	ok(things.size() == 1 and things[0].tile == barrel and things[0].name == "Barrel" and things[0].health == 150 and things[0].blow == blow,
+		"the blast would catch the barrel: named by the TileSet, its health, the blow on it", "%s" % [things])
+	ui.show_hit_preview("wildfire", mark.position)
+	var text := prompt_text(ui)
+	ok(text.contains("Barrel") and text.contains("Health 150 / 150") and text.contains("%d damage" % blow) and text.contains(mark.name),
+		"the prompt names it beside them, its health and what it would take", text)
+	combat.hurt_tile(barrel, 149, caster)
+	ui.show_hit_preview("wildfire", mark.position)
+	text = prompt_text(ui)
+	ok(text.contains("Health 1 / 150") and text.contains("breaks"), "worn down, it says it would break", text)
+	ok(combat.breakables_if_aimed(caster, SkillDatabase.skills["heal"], mark.position).is_empty(), "a heal hurts no barrel, and says nothing of one")
+	ui.hide_hit_preview()
+
+	# The weather's say, each in its colour.
+	var gun: SkillDefinition = SkillDatabase.skills["gun"]
+	combat.wind = Vector2i.RIGHT
+	var notes: Array = combat.weather_notes(caster, gun, caster.position + Vector2i(4, 0), [])
+	ok(notes.any(func(note): return note.weather == "wind" and note.text.contains("twice")), "a shot down the wind: twice the reach, said", "%s" % [notes])
+	notes = combat.weather_notes(caster, gun, caster.position + Vector2i(0, 4), [])
+	ok(notes.any(func(note): return note.weather == "wind" and note.text.contains("half")), "across it: half", "%s" % [notes])
+	ok(combat.weather_notes(caster, SkillDatabase.skills["frost_edge"], caster.position + Vector2i(1, 0), []).is_empty(), "a blow the wind does not carry: nothing")
+	var way: Vector2i = mark.position - caster.position
+	combat.wind = way.sign() if absi(way.x) == absi(way.y) else (Vector2i(signi(way.x), 0) if absi(way.x) > absi(way.y) else Vector2i(0, signi(way.y)))
+	ui.show_hit_preview("gun", mark.position)
+	var windy = prompt_label(ui, "With the wind")
+	ok(windy != null and windy.get_theme_color("font_color") == ui.WEATHER_COLOURS.wind, "the prompt says it, in the wind's colour", prompt_text(ui))
+	combat.wind = Vector2i.ZERO
+	ok(combat.weather_notes(caster, gun, caster.position + Vector2i(4, 0), []).is_empty(), "no wind, nothing said")
+	combat.put_condition(mark, Combat.SOAKED, 2, "the rain", true)
+	var frost: SkillDefinition = SkillDatabase.skills["frost_edge"]
+	notes = combat.weather_notes(caster, frost, mark.position, [mark])
+	ok(notes.any(func(note): return note.weather == "rain" and note.text.contains("+25%") and note.text.contains("ice")),
+		"soaked, ice bites harder on them, and it says so", "%s (elements %s)" % [notes, combat.elements_of(frost)])
+	var river: SkillDefinition = SkillDatabase.skills["frozen_river"]
+	notes = combat.weather_notes(caster, river, mark.position, [mark])
+	ok(notes.any(func(note): return note.weather == "rain" and note.text.contains("Frozen holds 1 turn longer")), "and Frozen holds on them longer", "%s" % [notes])
+	var had_lying: Dictionary = combat.lying
+	combat.lying = {}
+	combat.weather = {"snow": 0.6}
+	notes = combat.weather_notes(caster, river, mark.position, [mark])
+	ok(notes.any(func(note): return note.weather == "cold" and note.text.contains("Frozen lasts 1 turn longer")), "in the cold, Frozen lasts longer", "%s" % [notes])
+	combat.weather = {"shimmer": 0.6}
+	notes = combat.weather_notes(caster, river, mark.position, [mark])
+	ok(not notes.any(func(note): return note.weather == "cold"), "  and not in the heat", "%s" % [notes])
+	combat.weather = {}
+	combat.lying = had_lying
+	mark.status_effects = mark.status_effects.filter(func(entry): return entry.get("condition") != Combat.SOAKED)
+	ok(combat.weather_notes(caster, river, mark.position, [mark]).is_empty(), "indoors and dry, nothing")
+
+	# The ground, with no move chosen.
+	controller.cancel_skill_selection()
+	var grease: SkillDefinition = SkillDatabase.skills["grease"]
+	var greasy := open_beside(combat, controller, caster.position)
+	ok(greasy.x > -99999, "room for Grease beside the caster", "%s" % greasy)
+	for effect in grease.effects:
+		if effect != null and effect.type == EffectDefinition.EffectType.ZONE:
+			combat.lay_zone(caster, effect, [greasy], grease)
+	var said: Array = combat.ground_said(greasy)
+	ok(said.size() == 1 and said[0].title == grease.name and said[0].lines.any(func(line): return line.contains("Goes up in flames"))
+		and said[0].lines.any(func(line): return line.contains("Prone")), "Grease on the ground, said: who, how long, what it does", "%s" % [said])
+	controller._say_the_ground(greasy)
+	text = prompt_text(ui)
+	ok(text.contains(grease.name) and text.contains("Goes up in flames"), "pointed at with no move chosen, the prompt says it", text)
+	controller._say_the_ground(barrel)
+	text = prompt_text(ui)
+	ok(text.contains("Barrel") and text.contains("Health 1 / 150"), "a barrel says its health", text)
+	var bare := open_beside(combat, controller, mark.position)
+	controller._say_the_ground(bare)
+	ok(not ui._hit_preview.visible, "bare ground says nothing", "%s: %s" % [bare, prompt_text(ui)])
+	var laid: Dictionary = combat.zones_at(greasy)[0]
+	laid.side = 1
+	laid.unseen = true
+	ok(combat.ground_said(greasy).is_empty() or combat.party_sees_magic(), "one the other side keeps from the party says nothing")
+	combat.zones.erase(laid)
+
+
 func run_test():
 	Campaign.reset()
 	Campaign.current_encounter = load("res://data/encounters/encounter_02_sappers.tres")
@@ -247,6 +360,10 @@ func run_test():
 
 	log_line("======== somebody it cannot get to ========")
 	await beyond_reach(combat, ui, controller, shooter, mark)
+	log_line("")
+
+	log_line("======== what breaks, the weather, and the ground ========")
+	what_lies_about(combat, ui, controller, caster, mark)
 	log_line("")
 
 	game.queue_free()

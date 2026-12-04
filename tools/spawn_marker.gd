@@ -79,6 +79,10 @@ class_name SpawnMarker
 @export var surprised: bool = false
 ## Starts the fight invisible. See SpawnDefinition.invisible.
 @export var invisible: bool = false
+## SpawnDefinition "Only with a flag": only_with_flag, never_with_flag, sides_with_party_with_flag.
+@export var only_with_flag: String = ""
+@export var never_with_flag: String = ""
+@export var sides_with_party_with_flag: String = ""
 ## Set by EncounterEditor from the map being previewed.
 @export var tile_size := Grid.TILE_SIZE
 
@@ -179,6 +183,13 @@ func _draw():
 		label += " +%d fallen" % arrives_after_deaths
 	if arrives_on_cue != "":
 		label += " on %s" % arrives_on_cue
+	# Here only with a flag, never with one, or on the party's side with one: otherwise they look like somebody always there.
+	if only_with_flag != "":
+		label += " if %s" % only_with_flag
+	if never_with_flag != "":
+		label += " unless %s" % never_with_flag
+	if sides_with_party_with_flag != "":
+		label += " ally if %s" % sides_with_party_with_flag
 	var width = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 	draw_string(font, Vector2(-width * 0.5, half + 11), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 

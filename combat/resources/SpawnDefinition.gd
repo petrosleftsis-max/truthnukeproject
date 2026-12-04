@@ -113,6 +113,18 @@ class_name SpawnDefinition
 @export var invisible: bool = false
 
 
+@export_group("Only with a flag")
+## What the party did before changes who is here (the dungeon's threads, docs/dungeon_demo_beat_chart.md; built 2026-12-04, PROPOSAL):
+## comes into the fight only while this flag (Campaign.flags) is set - with Arrives On Round, reinforcements a raised alarm brought.
+## Empty: always. Combat.spawn_wanted.
+@export var only_with_flag: String = ""
+## ...and never while this one is set: the sellswords spared are not waiting at the gate.
+@export var never_with_flag: String = ""
+## While this flag is set they fight on the party's side, from the start or as they arrive: the sellswords spared, come back to
+## hold a door. Combat.sides_with_party.
+@export var sides_with_party_with_flag: String = ""
+
+
 ## Whether they come later than the start of the fight (Arriving late).
 func arrives_late() -> bool:
 	return arrives_on_round > 1 or arrives_after_deaths > 0 or arrives_on_cue != ""

@@ -563,6 +563,9 @@ func _unhandled_input(event):
 			# Who is under the cursor - except while aiming, when the prompt of
 			# what the hit would do to them has the space.
 			_card_for(comb if not _skill_selected else null)
+			# With no move chosen, what lies there - a zone, a barrel - is said by the pointer.
+			if not _skill_selected:
+				_say_the_ground(mouse_position_i)
 			_attack_target_position = null
 			_ally_target_position = null
 			_blocked_target_position = null
@@ -728,6 +731,14 @@ func _preview_hits(tile: Vector2i):
 			hud.hide_hit_preview()
 		return
 	hud.show_hit_preview(_selected_skill, tile)
+
+
+## With no move chosen, what lies on `tile` - a zone, a barrel - is said by the pointer (combat_ui.show_ground_preview; the
+## designer, 2026-12-04, for Grease and the rest). Nothing of a zone the other side keeps from the party (Combat.ground_said).
+func _say_the_ground(tile: Vector2i):
+	var hud = combat.game_ui if combat != null else null
+	if hud != null and hud.has_method("show_ground_preview"):
+		hud.show_ground_preview(tile)
 
 
 ## Whether `refusal` of `skill` at `tile` is only about getting there: past the end
@@ -3414,8 +3425,12 @@ var _hover_tile := Vector2i(-99999, -99999)
 func _note_hover(tile: Vector2i):
 	if tile == _hover_tile:
 		return
-	var was_on_somebody: bool = _hover_tile != NO_HOVER and combat != null and _soft_fills != null and not combat.combatants_at(_hover_tile).is_empty()
+	var was_on_somebody: bool = _hover_tile != NO_HOVER and combat != null and _soft_fills != null \
+		and (not combat.combatants_at(_hover_tile).is_empty() or combat.is_breakable_tile(_hover_tile))
 	_hover_tile = tile
+	# A barrel's health shows while the pointer is on it too (_draw_tiles_health).
+	if combat != null and _soft_fills != null and combat.is_breakable_tile(tile):
+		was_on_somebody = true
 	_light_their_face(tile)
 	# The tile pointed at stays in view through anything lifted in front of it (DepthView's cutaway).
 	if combat != null and combat.depth_view != null and is_instance_valid(combat.depth_view):
@@ -3506,13 +3521,37 @@ const HEALTH_BAR_FOE := Color(0.92, 0.36, 0.32)
 const HEALTH_BAR_OVER := Color(0.85, 0.92, 1.0)
 ## The end of the bar that has been devoured (Combat "Devouring"): health no heal reaches until it comes back.
 const HEALTH_BAR_DEVOURED := Color(0.55, 0.62, 0.22, 0.95)
+## A thing that breaks - a keg, a Cracked Wall, a barrel of the map (Combat "Things that break"): neither side's colour.
+const HEALTH_BAR_THING := Color(0.85, 0.68, 0.42)
+
+
+## Whoever may have a bar: the living, standing on their own, and of the things only those that break (the designer, 2026-12-04:
+## "Allow the player to see the hp of breakable objects"), not an image of one.
+func combatants_with_bars() -> Array:
+	return combat.combatants.filter(func(comb): return comb.get("alive", false) and comb.has("hp") and not comb.has("riding") \
+		and (not comb.has("object") or Combat.is_structure(comb)))
+
+
+## A barrel of the map (a tile with Health): a bar over it as over somebody - while it is hurt, the pointer is on it, or the danger
+## key is held.
+func _draw_tiles_health():
+	for tile in combat.breakable_tiles():
+		if not combat.tile_health.has(tile) and not _showing_danger and _hover_tile != tile:
+			continue
+		var square := _tile_rect(tile)
+		var whole := Rect2(Vector2(square.position.x + square.size.x * 0.14, square.end.y - 7.0 - HEALTH_BAR_HEIGHT - 2.0),
+			Vector2(square.size.x * 0.72, HEALTH_BAR_HEIGHT))
+		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
+		var share: float = clampf(float(combat.tile_health_of(tile)) / maxf(float(combat.breakable_health(tile)), 1.0), 0.0, 1.0)
+		draw_rect(Rect2(whole.position, Vector2(whole.size.x * share, whole.size.y)), HEALTH_BAR_THING)
 
 
 func _draw_health():
 	if _soft_fills == null:
 		return
-	for comb in combat.combatants:
-		if not comb.get("alive", false) or comb.has("object") or comb.has("riding") or not comb.has("hp") or combat.unseen_by_party(comb):
+	_draw_tiles_health()
+	for comb in combatants_with_bars():
+		if combat.unseen_by_party(comb):
 			continue
 		var hurt: bool = comb.hp < comb.get("max_hp", comb.hp)
 		if not hurt and not _showing_danger and not (_hover_tile != NO_HOVER and combat.covers(comb, _hover_tile)):
@@ -3529,7 +3568,10 @@ func _draw_health():
 		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
 		var most: float = maxf(float(comb.get("max_hp", 1)), 1.0)
 		var share: float = clampf(float(comb.hp) / most, 0.0, 1.0)
-		draw_rect(Rect2(whole.position, Vector2(whole.size.x * share, whole.size.y)), HEALTH_BAR_ALLY if comb.get("side", 0) == 0 else HEALTH_BAR_FOE)
+		var fill := HEALTH_BAR_ALLY if comb.get("side", 0) == 0 else HEALTH_BAR_FOE
+		if comb.has("object"):
+			fill = HEALTH_BAR_THING
+		draw_rect(Rect2(whole.position, Vector2(whole.size.x * share, whole.size.y)), fill)
 		# What has been devoured of their maximum health (Combat "Devouring"), at the bar's end: no heal reaches it.
 		var devoured := clampf(float(Combat.drained_of(comb, "max_hp")) / most, 0.0, 1.0)
 		if devoured > 0.0:

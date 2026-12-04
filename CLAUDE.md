@@ -181,6 +181,10 @@ skill rather than once per standing tile - the caster once took eleven seconds
 a turn, and `castcost` times the planner to keep it under one. `archetypes`
 asserts what each enemy does with a turn; change a dial and run it.
 
+A thing of the other side's - a Wall of Stone, a keg of the party's - is no target in itself (`ai_worth_table`, `_ai_primary`; the
+designer, 2026-12-04, saw Erysichthon claw at a Wall of Stone with the party in reach: 30 health and no Defense scored as an easy
+kill). Only `_ai_shooting_thing` lets one through; a blow that spreads may still catch one. `erysichthon` covers it.
+
 The danger view (hold Shift) asks `Combat.threat_map()` the same question
 from the player's side: every tile an enemy could reach and hit next turn.
 A skill that respects blocking needs a clear line there too, from anywhere
@@ -255,6 +259,12 @@ reach, or no clear line, not too close - is still told in the prompt, under a li
 saying so, the click still refused (`_only_cannot_get_there`,
 `Combat.targets_if_reached`, `show_hit_preview`'s `cannot_get_there`) - whoever is
 on that one tile, not the rest of a blast, and nobody hidden. `hitpreview` covers it.
+The prompt also says (the designer, 2026-12-04) what breaks under it (`Combat.breakables_if_aimed`, `_thing_row`, a thing's own row
+its health, `_health_after`; `THINGS_LISTED`), a charge's walk (`charge_outcome`, `_charge_line`) and what the weather does to the move,
+each in the weather's colour (Combat "The weather, said": `weather_notes`, `WEATHER_SAID`; `combat_ui.WEATHER_COLOURS`). With no move
+chosen, the pointer on a zone or a barrel says what it is in the prompt's place (`CController._say_the_ground` ->
+`combat_ui.show_ground_preview`; Combat "The ground, said": `ground_said`, `zone_lines`). A thing that breaks has a health bar as
+somebody does (`combatants_with_bars`, `_draw_tiles_health`, `HEALTH_BAR_THING`).
 
 **Prone** (Combat "Prone", `data/conditions/prone.tres`; the designer, 2026-11-05).
 Free to lie down on one's own turn (`lie_down`, `lie_down_refusal`); getting up takes
@@ -406,16 +416,20 @@ Through the Fire: `walks_through_fire`, `immune_while_burning`. Burning Titanfal
 EffectType ARREST. Carries Them: `StealthWatch._carries_at_full_pace`, whoever leads.
 **Through, not around** (`docs/proposals_2026-11-26_enfina.md`, the designer's picks of 2026-11-26; PassiveDefinition group of that
 name; suite `enfina`). Things that break: a tile with the TileSet's **Health** custom data (`maps/tilesets/terrain_tileset.tres`, layer
-5; barrels and crates 12, PROPOSAL) is `Combat.breakable_health`/`health_on`; blows and blasts hurt it after a move lands
+5; the barrels 150, the designer, 2026-12-04: "around at 150"; named by layer 6, **Name**, `breakable_name`) is `Combat.breakable_health`/`health_on`; blows and blasts hurt it after a move lands
 (`_hurt_breakables_in`, `hurt_tile`, `tile_health`), `_aim_blocked` lets it be aimed at, CController.refusal_at lets an empty one be;
 at nothing `break_tile` sets the cell to `floor_around`'s floor and reads the map again (`CController.retile`, `DepthView.build`,
-`relight`). Breaker (`breaks_things`): any blow breaks a tile or a breakable object at once (`do_damage`). Burn Through and Shoulder
+`relight`). Breaker (`structure_damage_bonus`, read by `structure_factor`; the designer, 2026-12-04: "twice the damage to structure"):
+twice on a thing that breaks (`is_structure`) in `do_damage` and `predict_hit`, and on a tile (`tile_blow`, what the prompt shows too);
+`breaks_things`, any blow breaking anything at once, is nobody's now. A Cracked Wall has 150, a Wall of Stone 400 a piece (the designer, 2026-12-04; kegs and doors keep theirs; on a map nothing has health, and what breaks breaks at one blow). Burn Through and Shoulder
 Through (`burns_through`, `shoulders_through`): `bursts_for` is ground to the walker in `get_reachable_tiles`, `update_points_weight`,
 `_fits_as`/`_add_step` (`_bursts`), and `_handle_step_arrival` calls `burst_through` (a thing broken or set off, `_splinters`; or
 `shoulder_aside`, hurt once a turn by `_shouldered`). Intercept (`intercept_reach`): Step In's `effective_max_range` while burning,
 `_reaction_target` needs `_intercept_tile`, `use_reactive_skill` runs her there (`_intercept_to`), `walk_owed` paid in
 `set_controlled_combatant`. Breakthrough (`SkillDefinition.charges_through`, `_charge_through`, `charge_tiles`, `on_a_straight_line`,
-`_break_guard`, Blazed Path three wide). Weak Points (`sees_weak_points`): `weak_points_shown`, `weak_point_tiles`, `goes_off_tiles`,
+`_break_guard`, Blazed Path three wide), contested since 2026-12-04 (Uses Stat Contest, Physical, `_charge_wins`, at half the
+multiplier): whoever she beats is driven aside for the whole blow and she goes on; whoever holds stops her on the tile before them and
+is grazed (`held`, `_charge_blow`'s `grazed`), nobody past them touched. `charge_outcome` is the same walk for the prompt. Weak Points (`sees_weak_points`): `weak_points_shown`, `weak_point_tiles`, `goes_off_tiles`,
 drawn in `_draw_board`; on a map `ExplorationScene._WeakMarks`. Grab: a secondary action; `_grabs_a_friend` wins the contest, is a
 valid target (CController.is_valid_skill_target), costs no `drag_cost` unless stunned, and is let go in `_turn_begins_for`. On a map
 she smashes what breaks (`OutsideMoves.smashes_things`, `struck_at`'s `things`, `ExplorationScene.break_thing`, flag
@@ -1679,6 +1693,14 @@ The probe `healing` writes `healing_inventory.csv` (every heal at 1 / 8 / 14 / 1
 the gates Meditate would bring back, and the heal cap's triggers level by level)
 for `docs/healing_and_rest_proposal.md`, `docs/healing_cap_proposal.md` (an optional
 tuning tool) and `docs/healing_revision.md` (the revised flat heals).
+
+**Threads: what the party did, felt later** (`docs/dungeon_demo_beat_chart.md`; built 2026-12-04, PROPOSAL; suite `threads`). All
+flags (`Campaign.flags`). In a fight, a spawn's "Only with a flag" group: `only_with_flag`, `never_with_flag` and
+`sides_with_party_with_flag` (`Combat.spawn_wanted`, `sides_with_party`; read in `_ready`'s spawn loop and `_bring_in_arrivals`, so a
+late arrival can be reinforcements an alarm brought, or sellswords come back for the party; carried by `SpawnMarker` and the encounter
+editor, and drawn on the marker). On a map, an `OnlyWithFlag` node (`exploration/OnlyWithFlag.gd`) under anything keeps it only with
+its flag, or only without (`only_without`); `ExplorationScene._build_map` calls `OnlyWithFlag.apply_in` on the map before it enters the
+tree, so what goes is never gathered: no guard, no fight, nothing to use. A door to another map is StealthDoor's "Leading elsewhere".
 
 ## The card game
 

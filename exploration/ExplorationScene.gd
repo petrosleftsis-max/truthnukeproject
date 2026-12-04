@@ -210,6 +210,8 @@ func _build_map():
 		return
 	var map = load(path).instantiate()
 	map.name = MAP_NODE
+	# What the party did before changes the map: whatever an OnlyWithFlag under it says goes is never there (the dungeon's threads).
+	OnlyWithFlag.apply_in(map)
 	add_child(map)
 	move_child(map, 0)
 	_tile_map = map.get_node_or_null("TileMap")
