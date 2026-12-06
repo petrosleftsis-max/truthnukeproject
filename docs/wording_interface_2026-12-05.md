@@ -1,5 +1,8 @@
 # The interface's words, 2026-12-05
 
+The interface's words added since (the rebuilt glossary's, the target picker's, the sheet's devoured health) are in
+[wording_2026-12-04.md](wording_2026-12-04.md), sections 10 and 12; the line numbers below are as they were on 2026-12-05.
+
 The second companion to [wording_2026-12-04.md](wording_2026-12-04.md); the first,
 [wording_everything_2026-12-05.md](wording_everything_2026-12-05.md), has the moves, items, creatures and the rest of the data.
 This one has every string the interface's code in `ui/` writes itself: the fight's HUD, the aim prompt and the tooltips, the

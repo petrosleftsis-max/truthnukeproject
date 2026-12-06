@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-06 for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-06 for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,17 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **Erysichthon's picture slots, and the wording docs brought up to date, 2026-12-06** (`docs/erysichthon.md` "Picture slots";
+  CLAUDE.md "His picture slots"; `docs/wording_2026-12-04.md` section 12; suite `erysichthon`). The designer: "yes make the picture
+  slots", so that their own scribbles or the artist's pictures drop in with no code. Eight files in `art/fx/erysichthon/` (the claw's
+  marks, the jaws, the tongue, a Feast shadow, the drain thread, a mote, a spell's shard, a glowing eye), each drawn in place of the
+  code's drawing once it is there, a strip of square frames played through; the release report lists the empty ones. Then "also
+  update the wording docs with anything else you have worded instead of me yet": section 12 has the glossary's 20 Terms and its
+  rebuilt panel's words, the Gnawers' log line, the bodies let out of him, Foresight's line, and eight effects' names and three card
+  relics' "learned from" the companions had missed; the five rows of the big companion changed since are shown as they are now. The
+  Gnawer's glossary said they came in waves, wrong since the grove: it says now that they crawl out of the trees, and the Sacred
+  Tree's says so too (both in section 12's note, for the designer's own words).
 
 - **Enfina's walk through what she bursts, foresight naming everybody, Gnawers out of the grove, Erysichthon at three quarters
   health, and devoured health on the portraits, 2026-12-06** (`docs/erysichthon.md` "The Gnawers, out of the grove"; CLAUDE.md

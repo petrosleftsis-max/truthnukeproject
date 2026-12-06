@@ -2178,6 +2178,9 @@ class _Eyes extends Node2D:
 			if animated.flip_h:
 				across = -across
 			var at := animated.offset + Vector2(across * size.x, (share.y - 0.5) * size.y)
+			if MoveFeel.draw_picture(self, MoveFeel.EYE_PICTURE, at, 0.0, 0.85 + 0.05 * _shown,
+					Color(1, 1, 1, minf(_shown, 1.0) * lerpf(flicker, 1.0, _shown / 3.0)), fmod(_clock, 1.0), animated.flip_h):
+				continue
 			draw_circle(at, radius * 3.2, Color(0.9, 0.08, 0.05, 0.16 * _shown * flicker))
 			draw_circle(at, radius * 1.7, Color(1.0, 0.18, 0.08, 0.32 * _shown * flicker))
 			draw_circle(at, radius * 0.8, Color(1.0, 0.75, 0.4, 0.75 * minf(_shown, 1.0) * flicker))

@@ -925,6 +925,13 @@ is shown). `CombatantDefinition.placeholder_life` (a breath, `_keep_alive`; `lea
 (points as shares of the frame; `set_eyes_glow`, its `_Eyes` child; `eyes_over` lifts them over Feast's dark); `set_reeling` from
 `_show_conditions_on_figures` while REELING is on. `squash`, `stretch_along` and a wobble spring back to `_rest_scale` (a swell
 kept), not to one. Another creature can have the breath and eyes; the artist's work replaces each look on the skills.
+**His picture slots** (MoveFeel "His pictures, when they come"; the designer, 2026-12-06; `docs/erysichthon.md` "Picture slots"):
+`RAKE_PICTURE`, `JAWS_PICTURE`, `TONGUE_PICTURE`, `FEAST_SHADOW_PICTURE`, `THREAD_PICTURE`, `MOTE_PICTURE`, `SHARD_PICTURE`,
+`EYE_PICTURE`, each a path in `art/fx/erysichthon/`: a picture there is drawn in place of the code's (`draw_picture`, framed by
+`frame_of` - a strip of square frames played through, else a still - or `draw_along`, laid along a line), and a draw function asks
+it first and draws its own on false. `picture` caches each path (`pictures`, which a suite may fill); `pictured` counts draws. The
+release check lists every one still empty, as it does any `res://art/` picture a script names. Projectile's `_draw_tongue` and
+CombatantSprite's `_Eyes` ask them too.
 
 **How the game feels** (`docs/feel_built.md`, the proposals of 2026-11-16, built from that day; `feel`). View and feel only,
 every number PROPOSAL. `Comfort` (`ui/comfort.gd`, Options' Comfort group `ComfortDials`): whatever shakes the view, flashes the screen, sways the

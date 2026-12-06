@@ -806,6 +806,8 @@ func _draw_tongue():
 	for s in steps + 1:
 		var share := float(s) / float(steps)
 		line.append(from + along * length * share + side * sin(share * TAU - _clock * 18.0) * Grid.TILE_SIZE * 0.07 * sin(share * PI))
+	if MoveFeel.draw_along(self, MoveFeel.TONGUE_PICTURE, line, Color.WHITE):
+		return
 	for s in steps:
 		var width := lerpf(Grid.TILE_SIZE * 0.16, Grid.TILE_SIZE * 0.08, float(s) / float(steps))
 		draw_line(line[s], line[s + 1], Color(0.45, 0.05, 0.12), width + 4.0)

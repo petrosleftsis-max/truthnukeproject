@@ -1037,6 +1037,110 @@ const HEAVE_TILES := 1.1
 ## Whether each raker's last rake went the other way (by id), so the next goes back across.
 static var _raked := {}
 
+## --- His pictures, when they come ---
+##
+## A slot each (the designer, 2026-12-06: "yes make the picture slots"): a picture saved at one of these paths is drawn in place of
+## what the code draws for it, and nothing else changes - when it plays, where, how long, how it fades. Drawn at its own size, a
+## tile being 256 pixels across (as the figures are), unless said otherwise. Framed (the claw, the jaws, the mote, the shard, the
+## eye): a picture exactly a whole number of times as wide as it is tall, two or more, is a strip of square frames, played once
+## through over the look (the eye's round and round, once a second); anything else is a still. Laid along (the tongue, the
+## shadow, the thread): one picture stretched along the line from its left end (where it comes from) to its right (its tip), its
+## own height across, bending as the line sways. Draw in white what is tinted: the mote (gold) and the shard (its gate's colour).
+## The release check lists every one still empty (release_report.md, "Pictures still to draw"). Every size and rule PROPOSAL.
+## Claw (ImpactLook RAKE): the marks raking down to the right; turned over left to right when he rakes back the other way.
+const RAKE_PICTURE := "res://art/fx/erysichthon/claw_rake.png"
+## Chomp (JAWS), and the jaws at each Feast shadow's tip: the upper jaw, teeth pointing down, their tips along its bottom edge; the
+## lower jaw is the same turned upside down. A Feast's are drawn at 0.6 of its size.
+const JAWS_PICTURE := "res://art/fx/erysichthon/chomp_jaws.png"
+## Gate Devour (ProjectileLook TONGUE): laid along from his mouth to the caster, its tip at the right.
+const TONGUE_PICTURE := "res://art/fx/erysichthon/tongue.png"
+## Feast (ProjectileStyle SHADOWS): one shadow, laid along from him to each it crawls to, its jaws at the right.
+const FEAST_SHADOW_PICTURE := "res://art/fx/erysichthon/feast_shadow.png"
+## Health drained (Vitality Devour, Chomp): the thread, laid along from them (left) to his belly (right).
+const THREAD_PICTURE := "res://art/fx/erysichthon/drain_thread.png"
+## A mote: a stat drained flying into him, with its trail (at its own size); what runs along the thread (0.3 of it); what a
+## Feast's shadows bring home (0.6). Tinted.
+const MOTE_PICTURE := "res://art/fx/erysichthon/drain_mote.png"
+## A spell devoured (Gate Devour): each of its shards, drawn the size of the shard and turning as it flies. Tinted.
+const SHARD_PICTURE := "res://art/fx/erysichthon/devoured_shard.png"
+## His glowing eyes (CombatantSprite._Eyes, from his first phase): one, its middle on each eye, its light added (black is nothing),
+## at its own size in his picture's pixels, a little bigger and steadier with each phase.
+const EYE_PICTURE := "res://art/fx/erysichthon/eye_glow.png"
+
+## The slots' pictures read so far (path -> Texture2D, or null while there is none). A suite may put one in.
+static var pictures := {}
+## How many times each slot's picture was drawn (by path), for a suite.
+static var pictured := {}
+
+
+## The picture saved in slot `path`, or null while there is none (the code draws its own meanwhile).
+static func picture(path: String) -> Texture2D:
+	if not pictures.has(path):
+		pictures[path] = load(path) if ResourceLoader.exists(path) else null
+	return pictures[path]
+
+
+## The part of `drawing` to show `t` (0 to 1) of the way through: a frame of a strip of square frames, or the whole of a still.
+static func frame_of(drawing: Texture2D, t: float) -> Rect2:
+	var size := drawing.get_size()
+	var frames := roundi(size.x / maxf(size.y, 1.0))
+	if frames < 2 or absf(size.x - size.y * float(frames)) > 0.5:
+		return Rect2(Vector2.ZERO, size)
+	var index := clampi(int(t * float(frames)), 0, frames - 1)
+	return Rect2(Vector2(size.y * float(index), 0.0), Vector2(size.y, size.y))
+
+
+## Slot `path`'s picture drawn on `on` with its middle at `at`, turned `angle`, `size` times its own size (its frame at `t`),
+## `tint` over it; `flip` turns it over left to right, `upside` top to bottom. False, drawing nothing, while the slot is empty.
+static func draw_picture(on: CanvasItem, path: String, at: Vector2, angle: float, size: float, tint: Color, t: float,
+		flip := false, upside := false) -> bool:
+	var drawing := picture(path)
+	if drawing == null:
+		return false
+	var part := frame_of(drawing, t)
+	on.draw_set_transform(at, angle, Vector2(-size if flip else size, -size if upside else size))
+	on.draw_texture_rect_region(drawing, Rect2(-part.size / 2.0, part.size), part, tint)
+	on.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	pictured[path] = int(pictured.get(path, 0)) + 1
+	return true
+
+
+## Slot `path`'s picture laid along `line` on `on`: its left end at the line's first point and its right at its last, its own
+## height across (`thick` times it), bending with the line, `tint` over it. False, drawing nothing, while the slot is empty.
+static func draw_along(on: CanvasItem, path: String, line: PackedVector2Array, tint: Color, thick := 1.0) -> bool:
+	var drawing := picture(path)
+	if drawing == null:
+		return false
+	if line.size() < 2:
+		return true
+	var half := drawing.get_size().y * thick * 0.5
+	var lengths := [0.0]
+	for i in range(1, line.size()):
+		lengths.append(float(lengths[i - 1]) + line[i - 1].distance_to(line[i]))
+	var total: float = lengths[lengths.size() - 1]
+	if total < 1.0:
+		return true
+	for i in line.size() - 1:
+		var up_a := _across(line, i) * half
+		var up_b := _across(line, i + 1) * half
+		var u0: float = float(lengths[i]) / total
+		var u1: float = float(lengths[i + 1]) / total
+		on.draw_polygon(PackedVector2Array([line[i] + up_a, line[i + 1] + up_b, line[i + 1] - up_b, line[i] - up_a]),
+			PackedColorArray([tint]), PackedVector2Array([Vector2(u0, 0.0), Vector2(u1, 0.0), Vector2(u1, 1.0), Vector2(u0, 1.0)]), drawing)
+	pictured[path] = int(pictured.get(path, 0)) + 1
+	return true
+
+
+## Which way is up from `line` at its `i`th point, a length of one: square to the line there (to its left, going along it),
+## halfway between its two ways at a bend.
+static func _across(line: PackedVector2Array, i: int) -> Vector2:
+	var before := line[i] - line[maxi(i - 1, 0)]
+	var after := line[mini(i + 1, line.size() - 1)] - line[i]
+	var way := before.normalized() + after.normalized()
+	if way.length() < 0.001:
+		way = after if after.length() > 0.001 else before
+	return way.normalized().orthogonal()
+
 
 ## Where `comb`'s belly is on the board - the middle of its part, or of them while it has none.
 static func belly_of(combat: Combat, comb: Dictionary) -> Vector2:
@@ -2038,6 +2142,10 @@ func _draw_rake(t: float, tile: float):
 	var across := Vector2.from_angle(PI * 2.0 / 3.0 if text == "mirrored" else PI / 3.0)
 	var sideways := across.orthogonal()
 	var fade := 1.0 - clampf((t - 0.35) / 0.65, 0.0, 1.0)
+	# The slot's picture, grown into in the first fifth (RAKE_PICTURE).
+	if draw_picture(self, RAKE_PICTURE, Vector2.ZERO, 0.0, strength * lerpf(0.85, 1.0, minf(t / 0.2, 1.0)), Color(1, 1, 1, fade), t,
+			text == "mirrored"):
+		return
 	for i in 4:
 		var own := clampf((t - 0.05 * float(i)) / 0.28, 0.0, 1.0)
 		if own <= 0.0:
@@ -2056,17 +2164,24 @@ func _draw_jaws(t: float, tile: float):
 	var gap := tile * 0.7 * (1.0 - bite * bite) + tile * 0.02
 	var wide := tile * 0.5 * strength
 	var fade := 1.0 - clampf((t - 0.55) / 0.45, 0.0, 1.0)
-	_draw_jaw(Vector2(0.0, -gap), wide, 1.0, fade)
-	_draw_jaw(Vector2(0.0, gap), wide, -1.0, fade)
+	_draw_jaw(Vector2(0.0, -gap), wide, 1.0, fade, t)
+	_draw_jaw(Vector2(0.0, gap), wide, -1.0, fade, t)
 	if t >= 0.35:
 		var flash := clampf((t - 0.35) / 0.3, 0.0, 1.0)
 		draw_colored_polygon(_star(Vector2.ZERO, 6, tile * 0.42 * (1.0 - flash * 0.3), tile * 0.07, 0.2), Color(1.0, 0.86, 0.8, 0.9 * (1.0 - flash)))
 
 
 ## A jaw at `at`, `wide` either side, its teeth pointing `way` (1 down, -1 up), `alpha` strong: a gum curling away at its ends,
-## and a row of teeth.
-func _draw_jaw(at: Vector2, wide: float, way: float, alpha: float):
+## and a row of teeth - or JAWS_PICTURE's, its teeth's tips where these reach, `t` of the way through its frames.
+func _draw_jaw(at: Vector2, wide: float, way: float, alpha: float, t: float = 0.0):
 	if wide < 2.0 or alpha <= 0.0:
+		return
+	var jaw := picture(JAWS_PICTURE)
+	if jaw != null:
+		var size := wide / (Grid.TILE_SIZE * 0.5)
+		var high := frame_of(jaw, t).size.y * size
+		draw_picture(self, JAWS_PICTURE, Vector2(at.x, at.y + way * (wide * 0.38 - high * 0.5)), 0.0, size, Color(1, 1, 1, alpha), t,
+			false, way < 0.0)
 		return
 	var edge := PackedVector2Array()
 	var back := PackedVector2Array()
@@ -2110,18 +2225,19 @@ func _draw_feast(tile: float):
 			continue
 		var line := _feast_line(end, length * out, float(i))
 		var steps := line.size() - 1
-		for s in steps:
-			var share := float(s) / float(steps)
-			draw_line(line[s], line[s + 1], Color(SHADOW_COLOUR, 0.35), lerpf(tile * 0.42, tile * 0.12, share))
-		for s in steps:
-			var share := float(s) / float(steps)
-			draw_line(line[s], line[s + 1], Color(SHADOW_COLOUR, 0.92), lerpf(tile * 0.22, tile * 0.05, share))
+		if not draw_along(self, FEAST_SHADOW_PICTURE, line, Color.WHITE):
+			for s in steps:
+				var share := float(s) / float(steps)
+				draw_line(line[s], line[s + 1], Color(SHADOW_COLOUR, 0.35), lerpf(tile * 0.42, tile * 0.12, share))
+			for s in steps:
+				var share := float(s) / float(steps)
+				draw_line(line[s], line[s + 1], Color(SHADOW_COLOUR, 0.92), lerpf(tile * 0.22, tile * 0.05, share))
 		var tip: Vector2 = line[steps]
 		# Jaws at the tip, opening as it nears them, shut as it bites, gone as it goes home.
 		var gap := tile * 0.3 * clampf((crawl - 0.4) / 0.5, 0.0, 1.0) * (1.0 - clampf(after / 0.08, 0.0, 1.0)) + tile * 0.02
 		var jaws := 1.0 - back
-		_draw_jaw(tip + Vector2(0.0, -gap), tile * 0.3, 1.0, jaws)
-		_draw_jaw(tip + Vector2(0.0, gap), tile * 0.3, -1.0, jaws)
+		_draw_jaw(tip + Vector2(0.0, -gap), tile * 0.3, 1.0, jaws, crawl)
+		_draw_jaw(tip + Vector2(0.0, gap), tile * 0.3, -1.0, jaws, crawl)
 		if after > 0.0 and after < 0.35:
 			var flash := after / 0.35
 			draw_colored_polygon(_star(tip, 6, tile * 0.45 * (1.0 - flash * 0.3), tile * 0.07, 0.2), Color(colour.lerp(Color.WHITE, 0.4), 0.9 * (1.0 - flash)))
@@ -2131,6 +2247,8 @@ func _draw_feast(tile: float):
 			if home <= 0.0 or home >= 1.0:
 				continue
 			var mote := _feast_line(end, length * (1.0 - home), float(i))
+			if draw_picture(self, MOTE_PICTURE, mote[mote.size() - 1], 0.0, 0.6, Color(1.0, 0.85, 0.5, 0.95), home):
+				continue
 			draw_circle(mote[mote.size() - 1], tile * 0.07, Color(colour, 0.5))
 			draw_circle(mote[mote.size() - 1], tile * 0.035, Color(1.0, 0.85, 0.5, 0.95))
 
@@ -2163,11 +2281,14 @@ func _draw_thread(t: float, tile: float):
 	for s in 13:
 		var share := float(s) / 12.0
 		line.append(start.lerp(tip, share) + side * sin(share * PI * 3.0 - _clock * 14.0) * tile * 0.04 * sin(share * PI))
-	draw_polyline(line, Color(colour, 0.9 * (1.0 - pulled * 0.3)), 3.0)
-	draw_polyline(line, Color(1.0, 0.65, 0.6, 0.55), 1.0)
+	if not draw_along(self, THREAD_PICTURE, line, Color(1, 1, 1, 1.0 - pulled * 0.3)):
+		draw_polyline(line, Color(colour, 0.9 * (1.0 - pulled * 0.3)), 3.0)
+		draw_polyline(line, Color(1.0, 0.65, 0.6, 0.55), 1.0)
 	for k in 3:
 		var along := fmod(_clock * 1.6 + float(k) / 3.0, 1.0)
 		var at := line[mini(int(along * 12.0), 12)]
+		if draw_picture(self, MOTE_PICTURE, at, 0.0, 0.3, Color(colour.lerp(Color.WHITE, 0.3), 0.9), along):
+			continue
 		draw_circle(at, 3.5, Color(colour.lerp(Color.WHITE, 0.3), 0.9))
 	draw_circle(start, tile * 0.05 * (1.0 - pulled), Color(colour, 0.8))
 
@@ -2180,6 +2301,9 @@ func _draw_essence(t: float, tile: float):
 	for trail in 4:
 		var behind := maxf(flight - 0.06 * float(trail), 0.0)
 		var at := end * behind * behind + Vector2(0.0, -tile * 0.6 * 4.0 * behind * (1.0 - behind))
+		if draw_picture(self, MOTE_PICTURE, at, 0.0, grown * (1.0 - 0.5 * behind) * (1.0 - 0.22 * float(trail)),
+				Color(colour, 0.95 * (1.0 - 0.25 * float(trail))), t):
+			continue
 		var size := tile * 0.09 * grown * (1.0 - 0.5 * behind) * (1.0 - 0.22 * float(trail))
 		draw_circle(at, size * 1.8, Color(colour, 0.25 * (1.0 - 0.25 * float(trail))))
 		draw_circle(at, size, Color(colour.lerp(Color.WHITE, 0.5), 0.95 * (1.0 - 0.25 * float(trail))))
@@ -2202,9 +2326,15 @@ func _draw_devoured(t: float, tile: float):
 	if t < crack + 0.12:
 		var flash := (t - crack) / 0.12
 		draw_colored_polygon(_star(Vector2.ZERO, 8, tile * 0.5 * (0.6 + flash * 0.4), tile * 0.08, 0.1), Color(colour.lerp(Color.WHITE, 0.6), 1.0 - flash))
+	var shard := picture(SHARD_PICTURE)
 	for bit in _bits:
 		var own := clampf((t - crack - float(bit.delay)) / 0.55, 0.0, 1.0)
 		var at: Vector2 = Vector2(bit.p).lerp(end, own * own)
+		if shard != null:
+			var longest := maxf(frame_of(shard, own).size.x, frame_of(shard, own).size.y)
+			draw_picture(self, SHARD_PICTURE, at, float(bit.a) + float(bit.spin) * own, 2.0 * float(bit.r) * (1.0 - 0.6 * own) / maxf(longest, 1.0),
+				Color(colour, 1.0 - own * 0.5), own)
+			continue
 		draw_colored_polygon(_shard(at, float(bit.r) * (1.0 - 0.6 * own), float(bit.a) + float(bit.spin) * own), Color(colour, 1.0 - own * 0.5))
 
 

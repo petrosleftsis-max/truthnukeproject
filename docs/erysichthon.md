@@ -246,6 +246,34 @@ approved for now with the rest (`MoveFeel` "Erysichthon, until he is drawn", `Co
 Another creature can have the breath, the lean and the eyes: tick `placeholder_life` and give it `glowing_eyes`. The looks of the
 moves are on the skills (`impact_look`, `projectile_look`, `projectile_style`), so the artist's work replaces them one by one.
 
+### Picture slots (2026-12-06)
+
+The designer: "yes make the picture slots". Each drawn look has a file it is drawn from once there is a picture there, in
+`art/fx/erysichthon/`: save a PNG under the name and it is drawn in place of the code's drawing the next time the game starts. When
+it plays, where, for how long and how it fades stay as they are. Nothing else is needed, and an empty slot keeps the code's drawing
+(`MoveFeel` "His pictures, when they come"; the release check lists every slot still empty in `release_report.md`, "Pictures still
+to draw"; suite `erysichthon`, "his picture slots").
+
+| File | What it is | How it is drawn |
+|---|---|---|
+| `claw_rake.png` | Claw's marks | the marks raking down to the right, over whoever is hit; turned over left to right when he rakes back |
+| `chomp_jaws.png` | Chomp's jaws, and the jaws at each Feast shadow's tip | the upper jaw, teeth pointing down along its bottom edge; the lower jaw is the same picture upside down; a Feast's at 0.6 of its size |
+| `tongue.png` | Gate Devour's tongue | laid along from his mouth (left end) to the caster (right end, its tip), bending as it lashes |
+| `feast_shadow.png` | each Feast shadow | laid along from him (left) to whoever it crawls to (right) |
+| `drain_thread.png` | the red thread health is drained along | laid along from them (left) to his belly (right) |
+| `drain_mote.png` | a mote of light: a stat drained, what runs along the thread (0.3 of its size), what Feast's shadows bring back (0.6) | tinted gold, so draw it in white |
+| `devoured_shard.png` | each shard of a spell he devours | drawn at the size of each shard and turning as it flies; tinted the gate's colour, so draw it in white |
+| `eye_glow.png` | one glowing eye, drawn on each of his eye points | its light added (black shows nothing), at its own size in his picture's pixels, from his first phase |
+
+The rules for every slot:
+- **Size**: a picture is drawn at its own size, a tile being 256 pixels across, as the figures are (the eye: in his picture's pixels).
+- **Frames**: the claw, the jaws, the mote, the shard and the eye can be a strip of square frames side by side, exactly a whole
+  number of times as wide as it is tall (two or more). The strip plays once through over the look's life (the eye loops once a
+  second). Any other shape is a single picture.
+- **Laid along**: the tongue, the shadow and the thread are one picture stretched from end to end, keeping their own height across.
+- What stays the code's: the board darkening for Feast and for a phase, the flash as jaws shut, the spell's glyph cracking, the
+  breath, the lean, the squash, the wobble while Reeling, and the swallowed and heaved figures (those are their own pictures).
+
 ## The Ash Warden and the Bellkeeper, gone (2026-11-27)
 
 "Remove ash warden and bell keeper from the game." Their files, their aura and the bell are test fixtures now (`tests/fixtures/`,

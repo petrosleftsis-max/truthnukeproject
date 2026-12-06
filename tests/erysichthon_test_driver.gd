@@ -108,6 +108,68 @@ func run_test():
 	await his_turn()
 	await not_the_wall()
 	await his_looks()
+	await his_picture_slots()
+
+
+## His picture slots (MoveFeel "His pictures, when they come"; the designer, 2026-12-06: "yes make the picture slots"): a picture
+## in a slot is drawn in place of the code's drawing, a strip of square frames played through; with none, the code draws its own.
+func his_picture_slots():
+	log_line("======== his picture slots ========")
+	var slots := [MoveFeel.RAKE_PICTURE, MoveFeel.JAWS_PICTURE, MoveFeel.TONGUE_PICTURE, MoveFeel.FEAST_SHADOW_PICTURE,
+		MoveFeel.THREAD_PICTURE, MoveFeel.MOTE_PICTURE, MoveFeel.SHARD_PICTURE, MoveFeel.EYE_PICTURE]
+	var everywhere := true
+	for path in slots:
+		everywhere = everywhere and path.begins_with("res://art/fx/erysichthon/")
+		MoveFeel.pictures.erase(path)
+		everywhere = everywhere and (MoveFeel.picture(path) != null) == ResourceLoader.exists(path)
+	ok(everywhere, "eight slots in art/fx/erysichthon/, each read only when there is a picture there")
+	var strip := ImageTexture.create_from_image(Image.create(64, 16, false, Image.FORMAT_RGBA8))
+	var still := ImageTexture.create_from_image(Image.create(40, 16, false, Image.FORMAT_RGBA8))
+	ok(MoveFeel.frame_of(strip, 0.0) == Rect2(0, 0, 16, 16) and MoveFeel.frame_of(strip, 0.6) == Rect2(32, 0, 16, 16)
+		and MoveFeel.frame_of(strip, 1.0) == Rect2(48, 0, 16, 16), "a strip of four square frames plays through")
+	ok(MoveFeel.frame_of(still, 0.5) == Rect2(0, 0, 40, 16), "anything else is a still, shown whole")
+	for path in slots:
+		var laid: bool = path in [MoveFeel.TONGUE_PICTURE, MoveFeel.FEAST_SHADOW_PICTURE, MoveFeel.THREAD_PICTURE]
+		MoveFeel.pictures[path] = still if laid else strip
+	MoveFeel.pictured.clear()
+	MoveFeel.plays_headless = true
+	Projectile.plays_headless = true
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	put(cyrus, near(boss, cyrus, 3))
+	var at := MoveFeel.middle_of(combat, cyrus)
+	var into := MoveFeel.middle_of(combat, boss) - at
+	MoveFeel.spawn(combat, &"rake", at, {"text": "mirrored"})
+	MoveFeel.spawn(combat, &"jaws", at)
+	MoveFeel.spawn(combat, &"thread", at, {"points": [into], "colour": MoveFeel.DEVOURED_RED})
+	MoveFeel.spawn(combat, &"essence", at, {"points": [into], "colour": Color("ffd166")})
+	MoveFeel.spawn(combat, &"devoured", at, {"points": [into], "colour": Stats.gate_colour(2)})
+	MoveFeel.spawn(combat, &"feast", at - into, {"points": [into], "colour": MoveFeel.DEVOURED_RED, "seconds": 3.0})
+	boss.sprite.set_eyes_glow(1)
+	await Projectile.fly(combat, boss, SkillDatabase.skills["gate_devour"], cyrus.position)
+	await real_wait(0.5)
+	var unseen := []
+	for path in slots:
+		if int(MoveFeel.pictured.get(path, 0)) == 0:
+			unseen.append(path.get_file())
+	ok(unseen.is_empty(), "each drawn in place of the code's: the claw, the jaws, the tongue, the shadow, the thread, the mote, the shard, the eyes",
+		"never drawn: %s" % [unseen])
+	# Empty again: the code draws its own, and no picture is drawn.
+	for path in slots:
+		MoveFeel.pictures[path] = null
+	MoveFeel.pictured.clear()
+	MoveFeel.spawn(combat, &"rake", at)
+	MoveFeel.spawn(combat, &"thread", at, {"points": [into], "colour": MoveFeel.DEVOURED_RED})
+	await real_wait(0.3)
+	ok(MoveFeel.pictured.is_empty(), "an empty slot draws nothing of its own", "%s" % [MoveFeel.pictured])
+	for path in slots:
+		MoveFeel.pictures.erase(path)
+	MoveFeel.plays_headless = false
+	Projectile.plays_headless = false
+	game.queue_free()
+	await settle()
+	log_line("")
 
 
 ## The designer, 2026-12-04: "even when it could hit a player character, Erysichton would still try hit the wall from stone wall".

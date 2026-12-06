@@ -34,8 +34,9 @@ Git can't tell us: nearly every commit has me as co-author, and your own edits w
 Words you chose and I wrote sentences around, such as Damage Mitigation, Output Efficiency and Bright, Dim and Dark Areas, stay as
 they are unless you change them. The sentences around them are mine and are here.
 
-**Being changed today:** another session is reworking Erysichthon (his moves are A13, his fights are in H1) and Prometheus's Minor
-Forcefield (once Turn Aside), so those rows show the text as it stood when I gathered it, this afternoon.
+**Changed since (2026-12-06):** the rows whose text changed after it was gathered show it as it is now, with a note: E1.19 (Braced),
+G2.20 (the Gnawer), G3.25 (the Sacred Tree), H1.3 and H1.27 (Erysichthon's fights). Everything new since, and a few texts this
+file missed, are in [wording_2026-12-04.md](wording_2026-12-04.md), sections 10 to 12.
 
 Section P lists what else of mine the player reads that this doc doesn't cover (conversations, signs on maps, and what the fight's
 and the map's code write themselves), with rough counts.
@@ -1490,7 +1491,7 @@ Each condition's name is in the Name column; its two-letter mark (`tag`), the wo
 | E1.16 | Blurred † | description | `Hard to make out from afar: 20% Damage Mitigation against anything thrown or shot from more than a tile away, until their next turn starts.` | data/conditions/blurred.tres |
 | E1.17 | Braced † | name | `Braced` | data/conditions/braced.tres |
 | E1.18 | Braced † | tag | `Bc` | data/conditions/braced.tres |
-| E1.19 | Braced † | description | `50% Damage Mitigation against the next blow.` | data/conditions/braced.tres |
+| E1.19 | Braced † | description | `50% Damage Mitigation against the next blow, on its Physical and base-element damage (Fire, Water, Wind, Earth, Poison). Any other element of it lands in full.` *(changed 2026-12-06: Minor Forcefield wards only those parts)* | data/conditions/braced.tres |
 | E1.20 | Bulwarked † | name | `Bulwarked` | data/conditions/bulwarked.tres |
 | E1.21 | Bulwarked † | tag | `Bw` | data/conditions/bulwarked.tres |
 | E1.22 | Bulwarked † | description | `Behind Enfina's guard: 10% Damage Mitigation.` | data/conditions/bulwarked.tres |
@@ -2096,7 +2097,7 @@ An enemy's glossary text, boss title, phases, stagger hint, codex page and body 
 | G2.17 | Erysichthon | part name | `Belly` | data/enemies/glutton.tres (inside: BodyPartDefinition "Belly") |
 | G2.18 | Erysichthon | glossary | `An undead wolf grown to an abomination, that never stops eating and is never full. Whatever it bites, it drains; whatever it devours - strength, spells, the things you carry - goes into its belly, where it can be torn back out.` | data/enemies/glutton.tres |
 | G2.19 | Gnawer † | name | `Gnawer` | data/enemies/gnawer.tres |
-| G2.20 | Gnawer † | glossary | `A sewer rat that died and kept eating. They come in waves to the glutton's call - and it eats them too, when they fall.` | data/enemies/gnawer.tres |
+| G2.20 | Gnawer † | glossary | `A sewer rat that died and kept eating. Once the glutton has lost a quarter of its health, one crawls out of each of Demeter's trees still standing at every one of its turns - and it eats them too, when they fall.` *(changed 2026-12-06: they no longer come in waves)* | data/enemies/gnawer.tres |
 | G2.21 | Stone Golem † | name | `Stone Golem` | data/enemies/golem.tres |
 | G2.22 | Stone Golem † | part name | `Legs` | data/enemies/golem.tres (inside: BodyPartDefinition "Legs") |
 | G2.23 | Stone Golem † | part name | `Arms` | data/enemies/golem.tres (inside: BodyPartDefinition "Arms") |
@@ -2184,7 +2185,7 @@ Yours:
 | G3.22 | Powder Keg † | when set off (log) | `The powder keg goes up!` | data/objects/powder_keg.tres |
 | G3.23 | Powder Keg † | glossary | `A barrel of black powder. Light it from beside it, or hit it: it goes up, burning everyone around it - the Warden too, which staggers it.` | data/objects/powder_keg.tres |
 | G3.24 | Sacred Tree † | name | `Sacred Tree` | data/objects/sacred_tree.tres |
-| G3.25 | Sacred Tree † | glossary | `One of Demeter's trees, still standing in what was her grove. Erysichthon eats from them when he can - a Claw at a tree instead of anybody - healing by what he tears off and filling his belly with it. They burn easily.` | data/objects/sacred_tree.tres |
+| G3.25 | Sacred Tree † | glossary | `One of Demeter's trees, still standing in what was her grove. Erysichthon eats from them when he can - a Claw at a tree instead of anybody - healing by what he tears off and filling his belly with it. They burn easily. Once he has lost a quarter of his health, a Gnawer crawls out of each one still standing at every one of his turns.` *(last sentence added 2026-12-06)* | data/objects/sacred_tree.tres |
 | G3.26 | Tainted Carrion † | name | `Tainted Carrion` | data/objects/tainted_carrion.tres |
 | G3.27 | Tainted Carrion † | glossary | `A heap of carrion, gone bad on purpose. Whatever eats it is poisoned, and reels - and is fed nothing by it.` | data/objects/tainted_carrion.tres |
 | G3.28 | Tar Cauldron † | name | `Tar Cauldron` | data/objects/tar_cauldron.tres |
@@ -2260,7 +2261,7 @@ Several encounters are test fights (the lab sequence, the arena's size tests); t
 |---|---|---|---|---|
 | H1.1 | The Alchemist † | name | `The Alchemist` | data/encounters/alchemist_den.tres |
 | H1.2 | The Alchemist † | description | `An Alchemist hung with a dozen bottles, bombs and Gate Nades keeps a Sellsword and an archer on their feet and throws the rest at you, two things a turn. Every item and piece of gear on the enemy can be looted off them once they are down - Loot, a secondary action beside a body, or Search the fallen after the fight.` | data/encounters/alchemist_den.tres |
-| H1.3 | Erysichthon | description | `A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - strength, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. Gnawers come in waves: on round 3, when its belly first breaks, and once three of its side have fallen.` | data/encounters/boss_erysichthon.tres |
+| H1.3 | Erysichthon | description | `A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - strength, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns.` *(last sentence changed 2026-12-06)* | data/encounters/boss_erysichthon.tres |
 | H1.4 | Dungeon: The Sewer † | name | `Dungeon: The Sewer` | data/encounters/dungeon_demo/dungeon_1_sewer.tres |
 | H1.5 | Dungeon: The Sewer † | description | `The whole party, at level 14, ambushed in the sewer - with more of them than before.` | data/encounters/dungeon_demo/dungeon_1_sewer.tres |
 | H1.6 | Dungeon: The Lab † | name | `Dungeon: The Lab` | data/encounters/dungeon_demo/dungeon_2_lab.tres |
@@ -2284,7 +2285,7 @@ Several encounters are test fights (the lab sequence, the arena's size tests); t
 | H1.24 | Lab B: Hired Blades (17) † | name a spawn is shown by | `Hired Bow 1` | data/encounters/lab/lab_b_hired_blades.tres (inside: a spawn of hired_bow) |
 | H1.25 | Lab B: Hired Blades (17) † | name a spawn is shown by | `Hired Bow 2` | data/encounters/lab/lab_b_hired_blades.tres (inside: a spawn of hired_bow) |
 | H1.26 | Lab C: Erysichthon (18) † | name | `Lab C: Erysichthon (18)` | data/encounters/lab/lab_c_erysichthon.tres |
-| H1.27 | Lab C: Erysichthon (18) † | description | `TEST HARNESS, not story content - the laboratory sequence's boss, its primary variant: Erysichthon at 18, with its Gnawers and four of Demeter's sacred trees, and what is left from the first two.` | data/encounters/lab/lab_c_erysichthon.tres |
+| H1.27 | Lab C: Erysichthon (18) † | description | `TEST HARNESS, not story content - the laboratory sequence's boss, its primary variant: Erysichthon at 18, four of Demeter's sacred trees and the Gnawers that crawl out of them, and what is left from the first two.` *(changed 2026-12-06)* | data/encounters/lab/lab_c_erysichthon.tres |
 | H1.28 | Sixty-Four † | name | `Sixty-Four` | data/encounters/level_64_showdown.tres |
 | H1.29 | Sixty-Four † | description | `Everybody at level 64, the party on their paths - Enfina a Juggernaut, Cyrus a Trapper, Prometheus an Elemental Conductor, Alithia an Illusory Shepherd - against the strongest of everyone they have fought. Change a path on its spawn to try another.` | data/encounters/level_64_showdown.tres |
 | H1.30 | Big and Small † | name | `Big and Small` | data/encounters/sizes_big_and_small.tres |
