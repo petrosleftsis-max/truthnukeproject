@@ -85,6 +85,47 @@ func run_test():
 		focused.text if focused is Button else "nothing")
 	log_line("")
 
+	log_line("======== Credits, and the notices it carries ========")
+	# The designer, 2026-12-06: the starting demo's last pictures drawn in code, its credit kept, and every notice in the game.
+	ok(button("Credits") != null, "there is a Credits button")
+	button("Credits").pressed.emit()
+	await get_tree().process_frame
+	ok(visible_panel() == "credits", "Credits leads to its page", visible_panel())
+	var credits_page: Control = menu._panels["credits"]
+	var notice: TextEdit = credits_page.find_child("Notice", true, false)
+	var about: Label = credits_page.find_child("About", true, false)
+	ok(notice != null and not notice.editable, "its notice is in a box that only reads")
+	ok(about.text == MainMenu.CREDITS[0].about and notice.text == FileAccess.get_file_as_string("res://LICENSE"),
+		"it opens on where the game began, the demo's MIT notice in full")
+	for credit in MainMenu.CREDITS:
+		var choice: Button = credits_page.find_child(credit.key, true, false)
+		choice.pressed.emit()
+		await get_tree().process_frame
+		var lit := []
+		for other in choice.get_parent().get_children():
+			if other.button_pressed:
+				lit.append(str(other.name))
+		ok(about.text == credit.about and lit.size() == 1 and lit[0] == credit.key, "%s: its line, and its button the one lit" % credit.name, "%s" % [lit])
+		if MainMenu.CreditsNotices.FILES.has(credit.key):
+			var path: String = MainMenu.CreditsNotices.FILES[credit.key]
+			var file_text := FileAccess.get_file_as_string(path)
+			ok(file_text != "" and notice.text == file_text, "  and its notice word for word as %s, kept in a script so a download carries it" % path)
+	var godot_shown := MainMenu.credit_notice("godot")
+	ok(godot_shown == Engine.get_license_text() and godot_shown.contains("Godot Engine contributors"), "Godot's own notice is the engine's")
+	var parts := MainMenu.credit_notice("godot_parts")
+	var every_part := true
+	for part in Engine.get_copyright_info():
+		every_part = every_part and parts.contains(str(part.name))
+	var every_licence := true
+	for licence_name in Engine.get_license_info():
+		every_licence = every_licence and parts.contains("-- %s --" % licence_name)
+	ok(every_part and every_licence and Engine.get_copyright_info().size() > 5,
+		"Godot's parts: each of the %d, and each of the %d licences in full" % [Engine.get_copyright_info().size(), Engine.get_license_info().size()])
+	button("Back").pressed.emit()
+	await get_tree().process_frame
+	ok(visible_panel() == "root", "Back goes back to the menu", visible_panel())
+	log_line("")
+
 	log_line("======== Play, and the four ways in ========")
 	button("Play").pressed.emit()
 	await get_tree().process_frame

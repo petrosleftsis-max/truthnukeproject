@@ -3,7 +3,6 @@
 [ext_resource type="Material" uid="uid://cvu2s3jiaeps2" path="res://ui/GrayscaleIcon.tres" id="1_1x3lm"]
 [ext_resource type="Texture2D" path="res://art/characters/cyrus/idle/cyrus_idle_loop0000.png" id="1_87ykd"]
 [ext_resource type="Script" path="res://ui/tq_icon.gd" id="2_cl45y"]
-[ext_resource type="Texture2D" uid="uid://csolvfaiko8l5" path="res://art/ui/border.png" id="3_asbin"]
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_3jwjc"]
 atlas = ExtResource("1_87ykd")
@@ -20,6 +19,17 @@ bg_color = Color(0.070588, 0.086275, 0.113725, 0.858824)
 ; colour for the entire queue.
 resource_local_to_scene = true
 bg_color = Color(0.435294, 0.698039, 0.415686, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_border"]
+; The frame round a face, white so set_side can tint it by modulate. Drawn here
+; rather than from a picture (the starting demo's border.png, 2026-12-06).
+draw_center = false
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(1, 1, 1, 1)
+anti_aliasing = false
 
 [node name="TQIcon" type="TextureRect"]
 texture_filter = 1
@@ -48,13 +58,12 @@ max_value = 20.0
 step = 1.0
 show_percentage = false
 
-[node name="Border" type="TextureRect" parent="."]
+[node name="Border" type="Panel" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("3_asbin")
-expand_mode = 2
-stretch_mode = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_border")

@@ -149,6 +149,29 @@ const STEALTH_PANEL := "stealth"
 ## How to play, shown above the stages.
 const STEALTH_HELP := "Stay out of the guards' sight - what they can see is tinted on the ground. Move with WASD, dash with Shift. The bar along the top shows everything else you can do, and its key."
 
+## --- Credits ---
+##
+## Whose work the game is made with and their licences, each notice in full (the designer, 2026-12-06: the starting
+## demo's last pictures gone, its credit and the rest kept). In both builds, so every download carries them. The words
+## are mine, in docs/wording_2026-12-04.md section 13; the notices are CreditsNotices, word for word.
+const CreditsNotices = preload("res://ui/credits_notices.gd")
+const CREDITS_INTRO := "Messengers of Truth is made with the work of others, used under their licences. Choose one to read its notice in full."
+## A button each, in this order; "key" is CreditsNotices.notice's, or "godot" / "godot_parts", asked of the engine.
+const CREDITS := [
+	{"key": "demo", "name": "Where It Began",
+		"about": "The game began as HopeMetal's 2D tactical RPG demo for Godot 4, used under the MIT License."},
+	{"key": "dialogue_manager", "name": "Dialogue Manager",
+		"about": "Conversations run on Godot Dialogue Manager, by Nathan Hoad and its contributors, used under the MIT License."},
+	{"key": "alegreya_sans", "name": "Alegreya Sans",
+		"about": "The text is set in Alegreya Sans, by The Alegreya Sans Project Authors, used under the SIL Open Font License 1.1."},
+	{"key": "cinzel", "name": "Cinzel",
+		"about": "Headings are set in Cinzel, by The Cinzel Project Authors, used under the SIL Open Font License 1.1."},
+	{"key": "godot", "name": "Godot Engine",
+		"about": "Made with the Godot Engine (godotengine.org), used under the MIT License."},
+	{"key": "godot_parts", "name": "Godot's Parts",
+		"about": "Godot is built with the work of others too: each part, who holds it and its licence, then each licence in full."},
+]
+
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
 
 var _panels := {}
@@ -161,6 +184,11 @@ var _stealth_note: Label = null
 var _note: Label = null
 ## Fullscreen, fake fullscreen or windowed, above the sizes.
 var _window_mode: WindowModePicker = null
+## The Credits page's line about the one shown, its notice, and which it is.
+var _credit_about: Label = null
+var _credit_notice: TextEdit = null
+var _credit_shown := ""
+var _credit_list: VBoxContainer = null
 
 
 func _ready():
@@ -185,6 +213,7 @@ func _ready():
 	_panels["glossary"] = _build_glossary()
 	_panels["load"] = _build_load()
 	_panels["players"] = _build_players()
+	_panels["credits"] = _build_credits()
 	for key in _panels:
 		add_child(_panels[key])
 	_keyboard = FocusOnDemand.attach(self, null)
@@ -309,6 +338,10 @@ func _build_root() -> Control:
 	buttons.add_child(_menu_button("Options", func(): _show("options")))
 	if not public:
 		buttons.add_child(_menu_button("Glossary", func(): _open_glossary()))
+	# Whose work it is made with, and their licences: in the public build too, so every download carries them.
+	var credits := _menu_button("Credits", func(): _show("credits"))
+	credits.name = "Credits"
+	buttons.add_child(credits)
 	buttons.add_child(_menu_button("Exit", _quit))
 	holder.add_child(buttons)
 	return holder
@@ -418,6 +451,86 @@ func _open_glossary():
 	var panel = _panels["glossary"]
 	if panel.has_method("show_contents"):
 		panel.show_contents()
+
+
+## Whose work the game is made with: a button each down the side, and beside them what it is and its notice in full,
+## in a box that only reads (a TextEdit, which draws only the lines in view, since Godot's parts run long).
+func _build_credits() -> Control:
+	var holder := _panel("Credits")
+	var intro := Label.new()
+	intro.name = "Intro"
+	intro.text = CREDITS_INTRO
+	intro.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	intro.custom_minimum_size = Vector2(880, 0)
+	intro.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	intro.add_theme_font_size_override("font_size", 15)
+	intro.add_theme_color_override("font_color", INK_DIM)
+	holder.add_child(intro)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var list := VBoxContainer.new()
+	list.name = "List"
+	_credit_list = list
+	list.add_theme_constant_override("separation", 8)
+	list.custom_minimum_size = Vector2(230, 0)
+	for credit in CREDITS:
+		var choice := _menu_button(credit.name, _show_credit.bind(credit.key))
+		choice.name = credit.key
+		choice.toggle_mode = true
+		list.add_child(choice)
+	row.add_child(list)
+	var page := VBoxContainer.new()
+	page.add_theme_constant_override("separation", 8)
+	_credit_about = Label.new()
+	_credit_about.name = "About"
+	_credit_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_credit_about.custom_minimum_size = Vector2(640, 0)
+	_credit_about.add_theme_font_size_override("font_size", 15)
+	_credit_about.add_theme_color_override("font_color", INK)
+	page.add_child(_credit_about)
+	_credit_notice = TextEdit.new()
+	_credit_notice.name = "Notice"
+	_credit_notice.editable = false
+	_credit_notice.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_credit_notice.custom_minimum_size = Vector2(640, 380)
+	_credit_notice.add_theme_font_size_override("font_size", 13)
+	_credit_notice.add_theme_color_override("font_readonly_color", INK_DIM)
+	_credit_notice.add_theme_color_override("font_color", INK_DIM)
+	_credit_notice.add_theme_stylebox_override("normal", _box(CARD))
+	_credit_notice.add_theme_stylebox_override("read_only", _box(CARD))
+	_credit_notice.add_theme_stylebox_override("focus", _box(CARD, ACCENT))
+	page.add_child(_credit_notice)
+	row.add_child(page)
+	holder.add_child(row)
+	holder.add_child(_back_button())
+	_show_credit(CREDITS[0].key)
+	return holder
+
+
+## One credit's line and notice on the page, its button kept pressed-looking so it is plain which is shown.
+func _show_credit(key: String):
+	for credit in CREDITS:
+		if credit.key == key:
+			_credit_about.text = credit.about
+	_credit_notice.text = credit_notice(key)
+	_credit_notice.scroll_vertical = 0
+	_credit_shown = key
+	for choice in _credit_list.get_children():
+		choice.set_pressed_no_signal(choice.name == key)
+
+
+## The notice in full by its key: a file's, kept in CreditsNotices, or Godot's own, asked of the engine.
+static func credit_notice(key: String) -> String:
+	match key:
+		"godot":
+			return CreditsNotices.godot_notice()
+		"godot_parts":
+			return CreditsNotices.godot_parts()
+	return CreditsNotices.notice(key)
+
+
 
 
 func _build_options() -> Control:

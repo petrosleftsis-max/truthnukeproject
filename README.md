@@ -2280,11 +2280,18 @@ Manage Export Templates**.
 
 ## Credits
 
-Tilesets by DENZI, CC-BY-SA 3.0:
-https://opengameart.org/content/denzis-32x32-orthogonal-tilesets
+The same notices are in the game, on the title screen's Credits page (`ui/main_menu.gd` "Credits", the notices
+kept word for word in `ui/credits_notices.gd`), so they go out with every download.
 
-Typefaces: [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans),
-copyright The Alegreya Sans Project Authors, and
-[Cinzel](https://github.com/NDISCOVER/Cinzel), copyright The Cinzel Project
-Authors - both SIL Open Font License 1.1, with the licences beside them in
-`fonts/`.
+- **Where it began:** the project started from HopeMetal's 2D tactical RPG demo for Godot 4, MIT licence -
+  its notice is `LICENSE` at the top of the repository. Its code has since been largely rewritten; none of
+  its art is left (the last two pictures, the queue face's frame and the tile marker, are drawn in code since
+  2026-12-06).
+- **Godot Dialogue Manager** (`addons/dialogue_manager/`), copyright Nathan Hoad and Dialogue Manager
+  contributors, MIT licence - `addons/dialogue_manager/LICENSE`.
+- **Typefaces:** [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), copyright The
+  Alegreya Sans Project Authors, and [Cinzel](https://github.com/NDISCOVER/Cinzel), copyright The Cinzel
+  Project Authors - both SIL Open Font License 1.1, with the licences beside them in `fonts/`.
+- **Godot Engine**, copyright Juan Linietsky, Ariel Manzur and the Godot Engine contributors, MIT licence;
+  the game shows Godot's own notice and its third-party licences from `Engine.get_license_text()` and
+  `Engine.get_copyright_info()`.

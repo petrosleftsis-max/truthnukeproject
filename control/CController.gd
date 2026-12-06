@@ -3256,8 +3256,6 @@ func face_aim_tile(comb: Dictionary) -> Vector2i:
 	return best
 
 
-const grid_tex = preload("res://art/ui/grid_marker.png")
-
 ## The movement cost of `tile` for whoever's turn it is. Unpainted tiles - the
 ## holes in a non-rectangular map - report a nominal 1: movement can't reach
 ## one (they're blocking, see _mark_unpainted_cells_as_blocking), but the hover
@@ -3275,16 +3273,34 @@ func get_tile_cost(tile):
 func get_tile_cost_at_point(point):
 	return get_tile_cost(tile_map.local_to_map(point))
 
-## Draws the tile-highlight texture stretched to cover exactly one tile,
-## centred on `centre`.
-##
-## Stretched rather than drawn at the texture's own size, so the marker art
-## doesn't have to be redrawn every time the tile size changes - a 32px marker
-## and a 192px one both fill their tile, the smaller one just softer. Before
-## this it was drawn at native size from the tile's top-left corner, which at
-## 192-unit tiles would have covered a thirty-sixth of one.
+## Marks one tile, centred on `centre`, tinted by `colour`: a grey square with a
+## darker edge and white ticks at its corners and the middle of each side. Drawn
+## here rather than from a picture (it was the starting demo's grid_marker.png,
+## the designer, 2026-12-06), in 32 steps of the tile so it keeps that look at
+## any tile size. Only the plain board's walk path (no SoftAreas, headless) uses it.
+const MARKER_STEPS := 32
+const MARKER_FILL := Color(0.55, 0.55, 0.55, 0.65)
+const MARKER_EDGE := Color(0.4, 0.4, 0.4, 0.65)
+const MARKER_TICK := Color(1.0, 1.0, 1.0, 0.65)
+## Where the edge is white and where dark, in steps along it: [from, to, white].
+const MARKER_RUNS := [[0, 4, true], [4, 14, false], [14, 18, true], [18, 28, false], [28, 32, true]]
+
 func _draw_tile_marker(centre: Vector2, colour: Color = Color.WHITE):
-	draw_texture_rect(grid_tex, Rect2(centre - Grid.HALF_TILE, Grid.HALF_TILE * 2.0), false, colour)
+	var whole := Rect2(centre - Grid.HALF_TILE, Grid.HALF_TILE * 2.0)
+	var step := whole.size / MARKER_STEPS
+	var far := MARKER_STEPS - 1
+	# Each part drawn once, never over another, so the see-through edge stays as light as the fill.
+	draw_rect(Rect2(whole.position + step, step * (MARKER_STEPS - 2)), MARKER_FILL * colour)
+	for run in MARKER_RUNS:
+		var shade: Color = (MARKER_TICK if run[2] else MARKER_EDGE) * colour
+		var across := Vector2(run[1] - run[0], 1)
+		draw_rect(Rect2(whole.position + Vector2(run[0], 0) * step, across * step), shade)
+		draw_rect(Rect2(whole.position + Vector2(run[0], far) * step, across * step), shade)
+		var from := maxi(run[0], 1)
+		var to := mini(run[1], far)
+		if to > from:
+			draw_rect(Rect2(whole.position + Vector2(0, from) * step, Vector2(1, to - from) * step), shade)
+			draw_rect(Rect2(whole.position + Vector2(far, from) * step, Vector2(1, to - from) * step), shade)
 
 
 ## --- How the map is marked ---

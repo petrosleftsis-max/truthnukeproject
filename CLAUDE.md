@@ -2722,3 +2722,11 @@ Mac build is not notarized (that needs an Apple developer account), so macOS
 asks before opening it the first time. The three `.wav` music tracks are ignored too -
 126 MB, and `audio/Music.gd` warns and plays on in silence when one is missing,
 so a clone without them runs fine and fights quietly.
+
+**Credits** (`ui/main_menu.gd` "Credits", `ui/credits_notices.gd`; the designer, 2026-12-06). The title screen's Credits page, in
+both builds, carries every notice the game must: the demo it began from (the root `LICENSE`, MIT), Dialogue Manager's, the two
+fonts' (OFL) and Godot's own and its parts' (`Engine.get_license_text`, `get_copyright_info`, `get_license_info`). An export packs
+no text files, so each file's notice is kept word for word in `credits_notices.gd`, and `menu` fails when one no longer matches
+its file. Anything new from somebody else (a font, an addon, code, a sound) gets a line in the README's Credits, a const and a
+`FILES` entry there and an entry in `MainMenu.CREDITS`. No picture of the demo's is left: the queue face's frame and the tile
+marker are drawn in code.

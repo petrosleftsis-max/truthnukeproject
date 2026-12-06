@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-06 for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,18 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **The Credits page, and the starting demo's last pictures drawn in code, 2026-12-06** (`ui/main_menu.gd` "Credits",
+  `ui/credits_notices.gd`; README "Credits"; `docs/wording_2026-12-04.md` section 13; suites `menu`, `stages`). The designer asked
+  whether the demo the game began from still needed crediting on the itch page; it did (its code, rewritten as it is, under MIT),
+  but none of its art was left but two small pictures, and the designer said "go ahead". The queue face's frame (`ui/tq_icon.tscn`,
+  "Border", a Panel with a white border tinted as before) and the plain board's tile marker (`CController._draw_tile_marker`, the same
+  grey square, dark edge and white ticks, in 32 steps of the tile) are drawn in code; `art/ui/border.png`, `grid_marker.png`, the
+  demo's tileset licence (`art/LICENSE.txt`) and its screenshot (`docs/preview.png`) are gone, and so is the DENZI credit. The title
+  screen has Credits in both builds: the demo's MIT notice, Dialogue Manager's, Alegreya Sans's and Cinzel's (kept word for word in
+  a script, since an export packs no text files, and checked against their files by `menu`), and Godot's own and its parts', asked
+  of the engine. The itch pages' credits are the designer's to change: drop DENZI, keep the demo and Dialogue Manager, add the
+  fonts and Godot.
 
 - **Erysichthon's picture slots, and the wording docs brought up to date, 2026-12-06** (`docs/erysichthon.md` "Picture slots";
   CLAUDE.md "His picture slots"; `docs/wording_2026-12-04.md` section 12; suite `erysichthon`). The designer: "yes make the picture

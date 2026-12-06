@@ -95,6 +95,7 @@ func in_a_release():
 	ok(button_on(front, "Stealth Stages") == null and button_on(front, "Clues Demo") == null and button_on(front, "Dungeon Demo") == null
 		and button_on(front, "Card Game") == null and button_on(front, "Players") == null and button_on(front, "Glossary") == null,
 		"and nothing else: no Stealth Stages, demos, Card Game, Players or Glossary")
+	ok(button_on(front, "Credits") != null, "and Credits, so the public download carries every notice too")
 	var arena: Array = Release.arena_stages(load("res://scenes/level_select.tscn").instantiate().encounters)
 	ok(arena.size() == Release.PUBLIC_ARENA_STAGES and arena[0].resource_path.ends_with("encounter_01_ambush.tres"),
 		"Arena Mode offers its first %d stages" % Release.PUBLIC_ARENA_STAGES, "%s" % [arena.map(func(each): return each.resource_path.get_file())])
