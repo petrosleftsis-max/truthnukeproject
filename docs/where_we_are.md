@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-07 for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,13 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **The music and the sound effects on the Credits page, 2026-12-07** (`ui/credits_notices.gd` `TRACKS`, `SOUNDS`; README
+  "Credits"; `docs/wording_2026-12-04.md` 13.12-13.13; suite `menu`). The designer, having put the audio back on this laptop and
+  asked how to credit it on the game's page: "Yes, do both". Two buttons more on the title screen's Credits, Music (a line per
+  track, Scott Buckley's four in his own CC BY 4.0 wording, then the licence) and Sound Effects (Free Sound Effects); `menu` fails
+  on a track in `audio/music` with no credit. The two copies the audio came back with (`Scott Buckley - Filaments(1).mp3` and
+  `bass_drop_and_downer_medium(1).wav`, each the same bytes as its original) are deleted.
 
 - **The Credits page, and the starting demo's last pictures drawn in code, 2026-12-06** (`ui/main_menu.gd` "Credits",
   `ui/credits_notices.gd`; README "Credits"; `docs/wording_2026-12-04.md` section 13; suites `menu`, `stages`). The designer asked
@@ -833,6 +840,10 @@ holds the game for both).
 - **Disarm, Deep Corrosion and Light Swing** handoff done.
 
 ## Waiting on the designer
+
+- **Lappy's three tracks, 2026-12-07** ("My Gospel Is Gunpowder", "Luce del Desiderio", "Elegy of the End"): credited "by Lappy"
+  only, in the game and the README, since where they came from and on what terms is written nowhere here. Theirs to say (a link,
+  a licence or a permission); the same for the ambience sounds (`audio/ambience`), credited only under the sound effects' line.
 
 - **Erysichthon's Gnawer waves, 2026-12-06**: with the Gnawers now crawling out of the sacred trees from three quarters of his
   health, I took the three waves of two (round 3, his belly's first break, three of his side fallen) off both his stages. If they

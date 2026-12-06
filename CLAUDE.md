@@ -2729,4 +2729,6 @@ fonts' (OFL) and Godot's own and its parts' (`Engine.get_license_text`, `get_cop
 no text files, so each file's notice is kept word for word in `credits_notices.gd`, and `menu` fails when one no longer matches
 its file. Anything new from somebody else (a font, an addon, code, a sound) gets a line in the README's Credits, a const and a
 `FILES` entry there and an entry in `MainMenu.CREDITS`. No picture of the demo's is left: the queue face's frame and the tile
-marker are drawn in code.
+marker are drawn in code. The music and the sound effects have no licence file: their credits are `credits_notices.gd`'s `TRACKS`
+(a credit per file in `audio/music`, by its name without the extension) and `SOUNDS`, the designer's own from the game's page
+(2026-12-07), and `menu` fails on any track in `audio/music` with no line in `TRACKS` - a new track needs one.

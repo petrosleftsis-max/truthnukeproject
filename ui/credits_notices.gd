@@ -3,7 +3,8 @@
 ## Kept here as text rather than read from LICENSE, addons/dialogue_manager/LICENSE and fonts/*-OFL.txt at the time,
 ## because an export packs only resources and scripts: those files are not in a download, and this is. The menu suite
 ## checks each one still matches its file, word for word. Godot's own notice and the licences of what Godot is built
-## from are asked of the engine itself (godot_notice, godot_parts), so they are always this build's.
+## from are asked of the engine itself (godot_notice, godot_parts), so they are always this build's. The music and
+## the sound effects have no licence file: their credits are written here (TRACKS, SOUNDS), as the game's page has them.
 ##
 ## No class_name: preloaded by path (main_menu.gd), so nothing has to be imported first.
 
@@ -14,6 +15,39 @@ const FILES := {
 	"alegreya_sans": "res://fonts/AlegreyaSans-OFL.txt",
 	"cinzel": "res://fonts/Cinzel-OFL.txt",
 }
+
+## The music, a credit for each track in audio/music by its file's name without the extension (the name Music.play
+## and a MapSetup use), as the designer credits them on the game's page (2026-12-07). Scott Buckley's are CC BY 4.0,
+## in the words his site asks for. The menu suite fails on a track in audio/music with no line here, so a new one has
+## to be credited before it ships.
+const TRACKS := [
+	{"file": "Scott Buckley - Filaments",
+		"credit": "\"Filaments\" by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"},
+	{"file": "Scott Buckley - Childhood",
+		"credit": "\"Childhood\" by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"},
+	{"file": "Scott Buckley - Permafrost",
+		"credit": "\"Permafrost\" by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"},
+	{"file": "Scott Buckley - The Long Dark",
+		"credit": "\"The Long Dark\" by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au"},
+	{"file": "Glitch - Prehistory",
+		"credit": "\"Prehistory\" by Glitch - free download: breakingcopyright.com/song/glitch-prehistory"},
+	{"file": "Mehul ShaRma - CURSE",
+		"credit": "\"CURSE\" by Mehul ShaRma - free download: breakingcopyright.com/song/mehul-sharma-curse"},
+	{"file": "Vadim Krakhmal - Mountain Spirit",
+		"credit": "\"Mountain Spirit\" by Vadim Krakhmal - free download: breakingcopyright.com/song/vadim-krakhmal-mountain-spirit"},
+	{"file": "Tokyo Music Walker - Gotta Go",
+		"credit": "\"Gotta Go\" by Tokyo Music Walker - free download: breakingcopyright.com/song/tokyo-music-walker-gotta-go"},
+	{"file": "My_Gospel_is_Gunpowder_feat_The_Epoch_House_Choir_Instrumental_Version",
+		"credit": "\"My Gospel Is Gunpowder\" (feat. The Epoch House Choir, instrumental version) by Lappy"},
+	{"file": "Luce_del_Desiderio", "credit": "\"Luce del Desiderio\" by Lappy"},
+	{"file": "Elegy_of_the_End", "credit": "\"Elegy of the End\" by Lappy"},
+]
+
+## Where the sound effects and the sounds of places come from, as the game's page says.
+const SOUNDS := "Sound effects from Free Sound Effects: youtube.com/@freesoundeffects9182"
+
+## The licence Scott Buckley's tracks are released under, named in full where it can be read.
+const CC_BY := "Creative Commons Attribution 4.0 International (CC BY 4.0): creativecommons.org/licenses/by/4.0"
 
 const DEMO_LICENCE := """MIT License
 
@@ -261,6 +295,28 @@ static func notice(key: String) -> String:
 			return ALEGREYA_SANS_LICENCE
 		"cinzel":
 			return CINZEL_LICENCE
+		"music":
+			return music_notice()
+		"sound_effects":
+			return SOUNDS
+	return ""
+
+
+## Every track's credit, a line each, and the licence the CC BY ones are under.
+static func music_notice() -> String:
+	var lines := PackedStringArray()
+	for track in TRACKS:
+		lines.append(track.credit)
+	lines.append("")
+	lines.append(CC_BY)
+	return "\n".join(lines)
+
+
+## The credit for a track by its file's name without the extension, or "" for one with none.
+static func credit_for_track(file: String) -> String:
+	for track in TRACKS:
+		if track.file == file:
+			return track.credit
 	return ""
 
 

@@ -152,8 +152,9 @@ const STEALTH_HELP := "Stay out of the guards' sight - what they can see is tint
 ## --- Credits ---
 ##
 ## Whose work the game is made with and their licences, each notice in full (the designer, 2026-12-06: the starting
-## demo's last pictures gone, its credit and the rest kept). In both builds, so every download carries them. The words
-## are mine, in docs/wording_2026-12-04.md section 13; the notices are CreditsNotices, word for word.
+## demo's last pictures gone, its credit and the rest kept; 2026-12-07, the music and sound effects too). In both
+## builds, so every download carries them. The words are mine, in docs/wording_2026-12-04.md section 13; the notices
+## are CreditsNotices, word for word, and the music's credits are the designer's own from the game's page.
 const CreditsNotices = preload("res://ui/credits_notices.gd")
 const CREDITS_INTRO := "Messengers of Truth is made with the work of others, used under their licences. Choose one to read its notice in full."
 ## A button each, in this order; "key" is CreditsNotices.notice's, or "godot" / "godot_parts", asked of the engine.
@@ -162,6 +163,10 @@ const CREDITS := [
 		"about": "The game began as HopeMetal's 2D tactical RPG demo for Godot 4, used under the MIT License."},
 	{"key": "dialogue_manager", "name": "Dialogue Manager",
 		"about": "Conversations run on Godot Dialogue Manager, by Nathan Hoad and its contributors, used under the MIT License."},
+	{"key": "music", "name": "Music",
+		"about": "The music is by these composers, each track used under its own terms."},
+	{"key": "sound_effects", "name": "Sound Effects",
+		"about": "Where the game's sound effects come from."},
 	{"key": "alegreya_sans", "name": "Alegreya Sans",
 		"about": "The text is set in Alegreya Sans, by The Alegreya Sans Project Authors, used under the SIL Open Font License 1.1."},
 	{"key": "cinzel", "name": "Cinzel",

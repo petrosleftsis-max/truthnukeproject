@@ -110,6 +110,24 @@ func run_test():
 			var path: String = MainMenu.CreditsNotices.FILES[credit.key]
 			var file_text := FileAccess.get_file_as_string(path)
 			ok(file_text != "" and notice.text == file_text, "  and its notice word for word as %s, kept in a script so a download carries it" % path)
+	# The designer, 2026-12-07: the music and the sound effects credited in the game too, as on the game's page.
+	var music := MainMenu.credit_notice("music")
+	var every_credit := true
+	for track in MainMenu.CreditsNotices.TRACKS:
+		every_credit = every_credit and music.contains(track.credit)
+	ok(every_credit and music.contains("CC BY 4.0") and music.contains("Scott Buckley"),
+		"Music: every track's credit, and the CC BY licence Scott Buckley's are under")
+	var tracks_here := []
+	var uncredited := []
+	for file in DirAccess.get_files_at("res://audio/music"):
+		if file.get_extension().to_lower() in ["mp3", "wav", "ogg"]:
+			tracks_here.append(file)
+			if MainMenu.CreditsNotices.credit_for_track(file.get_basename()) == "":
+				uncredited.append(file)
+	ok(not tracks_here.is_empty() and uncredited.is_empty(),
+		"each of the %d tracks in audio/music has a credit on the page" % tracks_here.size(), "uncredited: %s" % [uncredited])
+	ok(MainMenu.credit_notice("sound_effects") == MainMenu.CreditsNotices.SOUNDS and MainMenu.CreditsNotices.SOUNDS.contains("Free Sound Effects"),
+		"Sound Effects: where they come from")
 	var godot_shown := MainMenu.credit_notice("godot")
 	ok(godot_shown == Engine.get_license_text() and godot_shown.contains("Godot Engine contributors"), "Godot's own notice is the engine's")
 	var parts := MainMenu.credit_notice("godot_parts")
