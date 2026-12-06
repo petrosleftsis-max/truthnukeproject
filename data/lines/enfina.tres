@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_lines")
+sheet_changed = Array[String](["Be careful, I don't recognise this new stance!"])
 studies = Array[String](["So that's how you fight.", "Watch the feet.", "Seen that before."])
 when_using = {
 "trailblaze": ["You are not getting away.", "It's only fire.", "I'll carve the path ahead."],

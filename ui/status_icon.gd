@@ -75,21 +75,34 @@ func set_name_text(text: String):
 	$Layout/Name.visible = text != ""
 
 
+## Their health's numbers while some of their most is devoured: red, as the sheet writes a lowered most.
+const DEVOURED_TEXT := Color("e07070")
+## Their most health as last told, the bar's end but for what is devoured.
+var _most := -1
+
+
 ## The numbers and a bar underneath them. The numbers alone were exact but
 ## needed reading; the bar is the one that survives being glanced at while
 ## something else has your attention.
-func set_health(hp: int, hp_max: int, overheal: int = 0):
+func set_health(hp: int, hp_max: int, overheal: int = 0, devoured: int = 0):
 	var bar: ProgressBar = $Layout/Health
 	# Overheal (Combat.overheal) after it, as what is taken first.
 	# Counted to, not jumped to (UiFeel "Numbers that count"); written at once the first time and for somebody new.
 	var after := " +%d" % overheal if overheal > 0 else ""
 	UiFeel.count_to($Layout/HealthText, hp, func(shown: int) -> String: return "%d/%d" % [shown, hp_max] + after)
+	# What has been devoured of their most, at the bar's end (HealthBarMarks.show_devoured): the bar as long as it usually is.
+	var whole := maxi(hp_max, 1) + maxi(devoured, 0)
 	if _hp > hp:
-		HealthBarMarks.drain(bar, _hp, hp, maxi(hp_max, 1))
+		HealthBarMarks.drain(bar, _hp, hp, whole)
 	elif _hp < hp and _hp > 0:
-		HealthBarMarks.fill(bar, _hp, hp, maxi(hp_max, 1))
+		HealthBarMarks.fill(bar, _hp, hp, whole)
 	_hp = hp
-	bar.max_value = maxi(hp_max, 1)
+	HealthBarMarks.show_devoured(bar, hp_max, devoured)
+	_most = maxi(hp_max, 1)
+	if devoured > 0:
+		$Layout/HealthText.add_theme_color_override("font_color", DEVOURED_TEXT)
+	elif $Layout/HealthText.has_theme_color_override("font_color"):
+		$Layout/HealthText.remove_theme_color_override("font_color")
 	bar.value = clampi(hp, 0, maxi(hp_max, 1))
 	var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
 	if fill == null:
@@ -130,7 +143,7 @@ func set_tether(value: float, most: float):
 ## What an aimed skill would do to them - see HealthBarMarks.
 func show_change(change: int):
 	var bar: ProgressBar = $Layout/Health
-	HealthBarMarks.show_preview(bar, int(bar.value), change, int(bar.max_value))
+	HealthBarMarks.show_preview(bar, int(bar.value), change, int(bar.max_value), _most)
 
 
 func clear_change():

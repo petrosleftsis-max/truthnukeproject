@@ -256,6 +256,28 @@ func the_bubble():
 	second.seconds = 0.05
 	await get_tree().create_timer(0.2).timeout
 	ok(not is_instance_valid(second), "it goes by itself")
+	# Two over people standing close, as when several fall together and each nearest friend says so: one above the other, never
+	# one over the other (the designer, 2026-12-05).
+	var here: Vector2 = cyrus.sprite.global_position
+	var figures: Array = []
+	for i in 3:
+		var figure := Node2D.new()
+		combat.add_child(figure)
+		figure.global_position = here + Vector2(8.0 * i, 0.0)
+		figures.append(figure)
+		SpeechBubbles.say_over(get_tree(), figure, "All of us at once, %d." % i)
+	await settle(3)
+	var shown: Array = SpeechBubbles.bubbles_shown().filter(func(bubble): return figures.has(bubble.figure))
+	var apart := shown.size() == 3
+	for i in shown.size():
+		for j in range(i + 1, shown.size()):
+			apart = apart and not shown[i].drawn_rect().intersects(shown[j].drawn_rect())
+	ok(apart, "three said at once over people standing together are laid apart", "%s" % [shown.map(func(bubble): return bubble.drawn_rect())])
+	ok(shown.size() == 3 and shown[0].lift == 0.0 and shown[2].lift > shown[1].lift and shown[1].lift > 0.0,
+		"the first where it would be, the later ones lifted above, their tails reaching down", "%s" % [shown.map(func(bubble): return bubble.lift)])
+	for figure in figures:
+		figure.queue_free()
+	await settle(2)
 	# A conversation can do it.
 	Campaign.say_bubble("cyrus", "From a conversation.")
 	await settle()

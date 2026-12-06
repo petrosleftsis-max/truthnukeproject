@@ -114,7 +114,9 @@ opening Roar and Enrage; the Golem asleep for three turns (Sleep Block 8); the C
 second phase (Might, Invincible 30, a Crush that counts down). And nine new enemies in eight new fights: Mimic (splits into two
 Imps), Imp, Summoner (Command, calls Imps), Phantom Soldier (Linked, in threes), Ranger (Entangled, takes a card), Sorcerer (seen
 only once hit, Confused), and three elites: Bellkeeper (Toll, Dazed), Ash Warden (Overtime, a Burn into the hand) and Bound Beast
-(Reactive, Wounds). Second Sight is an uncommon relic.
+(Reactive, Wounds). Second Sight is an uncommon relic. The Bellkeeper and the Ash Warden left on 2026-12-05 with the bosses they were
+named for (the designer: "Yes the two elites of the card game go too"; `docs/set_aside/card_enemies/`); Toll and Overtime stay, on
+no enemy for now.
 
 What wears off counts down by one at the end of each round, after the enemies have acted; something the enemies put on during their
 turn skips that round's count. So Exposed 2 from a card covers this turn and the next, and a Weakened 1 an enemy gives lasts the

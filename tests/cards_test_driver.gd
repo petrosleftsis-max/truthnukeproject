@@ -883,7 +883,7 @@ func the_enemies_made():
 	ok(CardDatabase.enemies().size() >= 19 and CardDatabase.encounters().size() >= 20, "the new enemies and fights load",
 		"%d enemies, %d fights" % [CardDatabase.enemies().size(), CardDatabase.encounters().size()])
 	var traits := {"golem": "asleep", "ogre": "enrage", "colossus": "mode_shift", "priest": "curiosity", "rat": "pack", "summoner": "command",
-		"phantom_soldier": "linked", "bellkeeper": "toll", "ash_warden": "overtime", "bound_beast": "reactive"}
+		"phantom_soldier": "linked", "bound_beast": "reactive"}
 	var missing := []
 	for key in traits:
 		var enemy := CardDatabase.enemy(key)

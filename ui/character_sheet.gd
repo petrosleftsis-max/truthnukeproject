@@ -482,6 +482,9 @@ func _gather() -> Array:
 				"skills": _skills_they_actually_have(comb),
 				"passives": comb.get("passives", []),
 				"studied": comb.side != 0,
+				# What has come since they were last studied, and what that study found new (Combat "What a study read").
+				"unread": combat.unread_of(comb) if comb.side != 0 else {},
+				"newly_read": combat.newly_read_of(comb) if comb.side != 0 else {},
 				"casts": comb.get("max_spell_slots", []).any(func(count): return count > 0),
 				"spellcasting_stat": comb.get("spellcasting_stat", -1),
 				# Kept so a skill can be previewed in their hands rather than
@@ -603,6 +606,7 @@ func _show_entry():
 	_fit_to_screen()
 	if _page == 0:
 		_maybe_reveal(entry)
+	_maybe_reveal_again(entry)
 
 
 ## --- A new kind, studied ---
@@ -686,14 +690,16 @@ func _reveal(entry: Dictionary):
 
 
 ## What goes over the sheet itself - the words over its top, the line down it - once it has been laid out where it will be.
-func _reveal_over_the_panel(entry: Dictionary, token: int):
+func _reveal_over_the_panel(entry: Dictionary, token: int, words: String = "", told_seconds: float = REVEAL_TOLD_SECONDS,
+		sweep_seconds: float = REVEAL_SWEEP_SECONDS):
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if token != _reveal_token or not _open:
 		return
 	var panel := _panel.get_global_rect()
 	var told := Label.new()
-	told.text = "Studied for the first time: %s" % entry.get("name", "")
+	told.text = words if words != "" else "Studied for the first time: %s" % entry.get("name", "")
+	told.name = "RevealWords"
 	told.theme_type_variation = GameFonts.HEADER
 	told.add_theme_font_size_override("font_size", 22)
 	told.add_theme_color_override("font_color", REVEAL_GOLD)
@@ -708,7 +714,7 @@ func _reveal_over_the_panel(entry: Dictionary, token: int):
 	_reveal_made.append(told)
 	var telling := create_tween()
 	telling.tween_property(told, "modulate:a", 1.0, 0.25)
-	telling.tween_interval(REVEAL_TOLD_SECONDS)
+	telling.tween_interval(told_seconds)
 	telling.tween_property(told, "modulate:a", 0.0, 0.6)
 	_reveal_made.append(telling)
 	var sweep := ColorRect.new()
@@ -719,9 +725,72 @@ func _reveal_over_the_panel(entry: Dictionary, token: int):
 	_root.add_child(sweep)
 	_reveal_made.append(sweep)
 	var sweeping := create_tween()
-	sweeping.tween_property(sweep, "position:y", panel.end.y - 3.0, REVEAL_SWEEP_SECONDS).set_trans(Tween.TRANS_SINE)
+	sweeping.tween_property(sweep, "position:y", panel.end.y - 3.0, sweep_seconds).set_trans(Tween.TRANS_SINE)
 	sweeping.tween_property(sweep, "modulate:a", 0.0, 0.2)
 	_reveal_made.append(sweeping)
+
+
+## --- Studied again, and something new ---
+##
+## The designer's hint 5 of 2026-12-05: once for each study that read something the one before had not (Combat "What a study read":
+## `readings`, shown up to `readings_shown` on the combatant), the sheet plays a shorter reveal on whatever page it is on: the gold
+## words over the top naming what is new, a quicker line down it, and each thing marked New lighting up. Any press finishes it.
+
+const REVEAL_AGAIN_TOLD_SECONDS := 1.3
+const REVEAL_AGAIN_SWEEP_SECONDS := 0.4
+const REVEAL_AGAIN_LIGHT := Color(2.0, 1.8, 1.2, 1.0)
+const REVEAL_AGAIN_LIGHT_SECONDS := 0.7
+## What the short reveal lit, to put back.
+var _reveal_lit: Array = []
+
+
+func _maybe_reveal_again(entry: Dictionary):
+	var subject: Dictionary = entry.get("combatant", {})
+	var newly: Dictionary = entry.get("newly_read", {})
+	if subject.is_empty() or newly.is_empty() or int(subject.get("readings_shown", 0)) >= int(subject.get("readings", 0)):
+		return
+	subject["readings_shown"] = int(subject.get("readings", 0))
+	# The first reveal of its kind playing says it all.
+	if is_revealing() or (DisplayServer.get_name() == "headless" and not reveals_headless):
+		return
+	_reveal_again(entry)
+
+
+## The words the short reveal says: who, and what is new by name.
+static func studied_again_words(entry: Dictionary) -> String:
+	var newly: Dictionary = entry.get("newly_read", {})
+	var names := []
+	var subject: Dictionary = entry.get("combatant", {})
+	if newly.get("phase", false) and subject.get("phase_name", "") != "":
+		names.append(subject.phase_name)
+	for key in newly.get("skills", []):
+		var skill: SkillDefinition = SkillDatabase.skills.get(key)
+		names.append(skill.name if skill != null else String(key).capitalize())
+	names.append_array(newly.get("passives", []))
+	if names.is_empty():
+		return "Studied again: %s - it has changed" % entry.get("name", "")
+	return "Studied again: %s - new: %s" % [entry.get("name", ""), ", ".join(names)]
+
+
+func _reveal_again(entry: Dictionary):
+	_finish_reveal()
+	_reveal_token += 1
+	var token := _reveal_token
+	if GameSounds.stream(&"codex_reveal") != null:
+		GameSounds.play(&"codex_reveal", -6.0)
+	else:
+		GameSounds.play_stream(PlaceholderSounds.make("reveal"), -12.0)
+	_revealing = create_tween()
+	_revealing.tween_interval(REVEAL_AGAIN_TOLD_SECONDS + 0.85)
+	for node in _stat_rows.find_children("*", "Control", true, false):
+		if node.has_meta("new"):
+			node.modulate = REVEAL_AGAIN_LIGHT
+			_reveal_lit.append(node)
+			var lighting := create_tween()
+			lighting.tween_interval(0.2)
+			lighting.tween_property(node, "modulate", Color.WHITE, REVEAL_AGAIN_LIGHT_SECONDS)
+			_reveal_made.append(lighting)
+	_reveal_over_the_panel(entry, token, studied_again_words(entry), REVEAL_AGAIN_TOLD_SECONDS, REVEAL_AGAIN_SWEEP_SECONDS)
 
 
 ## `text` with its digits spinning: those past `settled` of the way along still a random digit.
@@ -749,6 +818,10 @@ func _finish_reveal():
 		if is_instance_valid(spin[0]):
 			spin[0].text = spin[1]
 	_reveal_spins.clear()
+	for lit in _reveal_lit:
+		if is_instance_valid(lit):
+			lit.modulate = Color.WHITE
+	_reveal_lit.clear()
 	if _portrait != null:
 		_portrait.modulate = Color.WHITE
 	if _stat_rows != null:
@@ -815,8 +888,47 @@ func _show_stats(entry: Dictionary):
 	_show_gear(entry)
 	_show_resistances(entry)
 	_show_state(entry)
+	_show_phase(entry)
 	# Their moves are the Moves page's - an ally's or a studied enemy's alike.
 	_show_passives(entry)
+
+
+## --- What has changed since they were studied ---
+##
+## The designer's hint 5 of 2026-12-05 (Combat "What a study read"): what a boss has taken up since it was last studied is on its
+## sheet as "???" (`_unread_tag`, `_unread_move_row`), and what the last study found that the one before had not is marked New, in
+## gold (`NEW_COLOUR`; each such tag or row has the meta "new", which the short reveal lights: `_maybe_reveal_again`).
+
+const NEW_COLOUR := Color("f0d27a")
+const UNREAD_TEXT := "Something it did not have when it was studied. Study it again to read it."
+
+
+## A boss's phase, once one has begun: its name, New when the last study was the first to read it, or "???" when it has begun
+## since. The tooltip is what it said as the phase began.
+func _show_phase(entry: Dictionary):
+	var subject: Dictionary = entry.get("combatant", {})
+	if subject.is_empty() or not subject.has("boss") or int(subject.get("phase", 0)) <= 0:
+		return
+	var tags := _labelled_tags("Phase")
+	if entry.get("unread", {}).get("phase", false):
+		tags.add_child(_unread_tag("It has changed since it was studied. Study it again to read what is new."))
+		return
+	var phases: Array = subject.boss.phases_in_order()
+	var phase: BossPhase = phases[mini(int(subject.phase), phases.size()) - 1]
+	var called: String = subject.get("phase_name", "") if subject.get("phase_name", "") != "" else phase.name
+	var new: bool = entry.get("newly_read", {}).get("phase", false)
+	var tag := _tag(called, NEW_COLOUR if new else INK, "New" if new else "", phase.message if phase.message != "" else called)
+	if new:
+		tag.set_meta("new", true)
+	tags.add_child(tag)
+
+
+## A tag for something not yet read: "???", saying `reading` on hover.
+func _unread_tag(reading: String = UNREAD_TEXT) -> Control:
+	var tag := _tag("???", SOON, "not read", reading)
+	tag.name = "Unread"
+	tag.set_meta("unread", true)
+	return tag
 
 
 ## Their health as a bar, with the numbers beside it.
@@ -845,7 +957,39 @@ func _show_health(entry: Dictionary):
 	bar.add_theme_stylebox_override("background", back)
 	bar.add_theme_stylebox_override("fill", fill)
 	row.add_child(bar)
-	row.add_child(_value_label("%d / %d" % [now, most]))
+	# What has been devoured of their maximum health (Combat "Devouring"), as a lowered attribute is: the number red, what it
+	# usually is beside it, and the bar as long as it usually is, the devoured part at its end in the board's colour for it (the
+	# designer, 2026-12-05: "have an indication for the reduced max hp too").
+	var subject: Dictionary = entry.get("combatant", {})
+	var devoured: int = Combat.drained_of(subject, "max_hp") if not subject.is_empty() else 0
+	if devoured <= 0:
+		row.add_child(_value_label("%d / %d" % [now, most]))
+		_stat_rows.add_child(row)
+		return
+	bar.max_value = most + devoured
+	var gone := ColorRect.new()
+	gone.name = "Devoured"
+	gone.color = CController.HEALTH_BAR_DEVOURED
+	gone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gone.anchor_left = float(most) / float(most + devoured)
+	gone.anchor_right = 1.0
+	gone.anchor_bottom = 1.0
+	bar.add_child(gone)
+	var value := _value_label("%d / %d" % [now, most])
+	value.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	value.add_theme_color_override("font_color", BAD)
+	row.add_child(value)
+	var aside := Label.new()
+	aside.name = "DevouredNote"
+	aside.text = "base %d: %d devoured" % [most + devoured, devoured]
+	aside.add_theme_font_size_override("font_size", 13)
+	aside.add_theme_color_override("font_color", MUTED)
+	aside.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	aside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(aside)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.tooltip_text = TooltipText.wrap("Health %d / %d\n%d usually: %d of it devoured, which no heal reaches. It comes back when whatever devoured it gives it up - its belly torn open, or it falls - and when the fight ends." % [
+		now, most, most + devoured, devoured])
 	_stat_rows.add_child(row)
 
 
@@ -1044,7 +1188,9 @@ func _pools_of(entry: Dictionary) -> Array:
 	var uses: Dictionary = spent.get("uses", {})
 	for move in (entry.get("skills", []) if live else _moves_of(entry)):
 		var skill: SkillDefinition = SkillDatabase.skills.get(move)
-		if skill == null or skill.uses_per_short_rest <= 0 or skill.required_level > level:
+		# A move not yet read is not given away by its uses either (Combat "What a study read").
+		if skill == null or skill.uses_per_short_rest <= 0 or skill.required_level > level \
+				or entry.get("unread", {}).get("skills", []).has(move):
 			continue
 		var a_rest := Combat.uses_a_rest({"level": level}, skill)
 		var unspent := maxi(a_rest - int(uses.get(move, 0)), 0)
@@ -1146,11 +1292,24 @@ func _show_passives(entry: Dictionary):
 		return
 	var subject: Dictionary = entry.get("combatant", {})
 	var tags := _labelled_tags("Passive Skills")
+	var unread: Array = entry.get("unread", {}).get("passives", [])
+	var newly: Array = entry.get("newly_read", {}).get("passives", [])
 	for passive in reached:
+		# Come since they were studied: "???" (Combat "What a study read").
+		if unread.has(passive.name):
+			tags.add_child(_unread_tag())
+			continue
 		var reading := [passive.name, passive.describe_when()]
 		if passive.description != "":
 			reading.append_array(["", passive.description])
-		tags.add_child(_tag(passive.name, INK, _note_for(passive, subject), "\n".join(reading), passive.icon))
+		var new := newly.has(passive.name)
+		var note := _note_for(passive, subject)
+		if new:
+			note = "New" if note == "" else "New  ·  " + note
+		var tag := _tag(passive.name, NEW_COLOUR if new else INK, note, "\n".join(reading), passive.icon)
+		if new:
+			tag.set_meta("new", true)
+		tags.add_child(tag)
 
 
 ## Which of `ranks` (one family, in order) the sheet shows at `level`: the
@@ -1833,6 +1992,14 @@ func expected_damage(entry: Dictionary, skill: SkillDefinition) -> int:
 	var subject: Dictionary = entry.get("combatant", {})
 	if not subject.is_empty() and combat != null and is_instance_valid(combat):
 		return combat.base_skill_damage(subject, skill)
+	return damage_on_the_map(entry, skill)
+
+
+## expected_damage's arithmetic with no fight on, from `entry` (map_entry_of): what the glossary's pages say a move hits for at the
+## party's level. -1 for a move that does not hurt.
+static func damage_on_the_map(entry: Dictionary, skill: SkillDefinition) -> int:
+	if not skill.deals_damage:
+		return -1
 	if skill is ItemDefinition:
 		return roundi(skill.item_power * Combat.modifier_of({"level": entry.get("level", 1)}, skill))
 	var stat := skill.scaling_stat as int
@@ -1926,9 +2093,15 @@ func _show_moves(entry: Dictionary):
 	var secondaries := []
 	var spells := {}
 	var roles := {}
+	# Taken up since they were studied: on a shelf of their own at the end, as "???" (Combat "What a study read").
+	var not_read := []
+	var unread: Array = entry.get("unread", {}).get("skills", [])
 	for move in _moves_of(entry):
 		var skill: SkillDefinition = SkillDatabase.skills.get(move)
 		if skill == null:
+			continue
+		if unread.has(move):
+			not_read.append(move)
 			continue
 		for role in roles_of(skill):
 			roles[role] = true
@@ -1940,7 +2113,7 @@ func _show_moves(entry: Dictionary):
 			secondaries.append(move)
 		else:
 			skills.append(move)
-	if skills.is_empty() and secondaries.is_empty() and spells.is_empty():
+	if skills.is_empty() and secondaries.is_empty() and spells.is_empty() and not_read.is_empty():
 		_stat_rows.add_child(_stat_row("Moves", "none"))
 		return
 	# The roles they have moves for, on the toolbar.
@@ -1982,7 +2155,46 @@ func _show_moves(entry: Dictionary):
 		shelf.sort_custom(by_level)
 		for move in shelf:
 			_move_row(entry, move, path, level)
+	if not not_read.is_empty():
+		_heading("Not yet read", SOON, "taken up since it was studied")
+		for move in not_read:
+			_unread_move_row(move)
 	_apply_move_filter()
+
+
+## A move taken up since they were studied, as "???": nothing of what it is, not even its picture.
+func _unread_move_row(move: String):
+	var row := HBoxContainer.new()
+	row.name = "Unread_" + move
+	row.set_meta("roles", [])
+	row.set_meta("unread", true)
+	row.add_theme_constant_override("separation", 10)
+	var mark := Label.new()
+	mark.text = "?"
+	mark.custom_minimum_size = Vector2(40, 40)
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.theme_type_variation = GameFonts.HEADER
+	mark.add_theme_font_size_override("font_size", 24)
+	mark.add_theme_color_override("font_color", SOON)
+	row.add_child(mark)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 1)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(words)
+	var called := Label.new()
+	called.text = "???"
+	called.add_theme_font_size_override("font_size", 16)
+	called.add_theme_color_override("font_color", SOON)
+	words.add_child(called)
+	var about := Label.new()
+	about.text = UNREAD_TEXT
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	about.add_theme_font_size_override("font_size", 13)
+	about.add_theme_color_override("font_color", MUTED)
+	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_child(about)
+	_stat_rows.add_child(row)
 
 
 ## Narrows the Moves page to `role` ("" for every move).
@@ -2023,6 +2235,10 @@ func _move_row(entry: Dictionary, move: String, path: SubclassDefinition, level:
 	var subject: Dictionary = entry.get("combatant", {})
 	var badges := []
 	var dim := false
+	# Read for the first time by their last study (Combat "What a study read").
+	var new: bool = entry.get("newly_read", {}).get("skills", []).has(move)
+	if new:
+		badges.append(["New", NEW_COLOUR])
 	if path != null and path.skills.has(move):
 		badges.append([path.name, PATH_COLOUR])
 	if comes_in(skill) > level and not entry.get("studied", false):
@@ -2051,6 +2267,8 @@ func _move_row(entry: Dictionary, move: String, path: SubclassDefinition, level:
 	var row := HBoxContainer.new()
 	row.name = "Move_" + move
 	row.set_meta("roles", roles_of(skill))
+	if new:
+		row.set_meta("new", true)
 	row.add_theme_constant_override("separation", 10)
 	var chip := _skill_icon(skill, subject)
 	chip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

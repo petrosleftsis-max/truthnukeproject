@@ -21,7 +21,7 @@ const CHANCES := {&"first_blow": 0.6, &"fells_somebody": 0.7, &"badly_hurt": 0.8
 	&"afflicted": 0.5, &"studies": 0.5, &"seen_through": 0.8, &"deep_spell": 0.8, &"big_hit_taken": 0.85, &"big_hit_given": 0.75,
 	&"condition_lifted": 0.7}
 ## Those that are said whoever spoke a moment ago.
-const WONT_WAIT := [&"ally_falls", &"won", &"phase", &"takes_a_blow", &"brought_back", &"last_casting", &"enemy_gives_up", &"praise"]
+const WONT_WAIT := [&"ally_falls", &"won", &"phase", &"takes_a_blow", &"brought_back", &"last_casting", &"enemy_gives_up", &"praise", &"sheet_changed"]
 const INK := Color("eef4fb")
 const BACK := Color(0.07, 0.09, 0.12, 0.94)
 const PARTY_EDGE := Color("7fb4ea")
@@ -128,8 +128,9 @@ static func on_event(combat: Combat, comb: Dictionary, event: StringName, about:
 static func somebody_says(combat: Combat, event: StringName, side: int = -1):
 	if not shown():
 		return
+	# Nobody inside somebody else: their figure is not there to say it over.
 	var those: Array = combat.combatants.filter(func(comb): return comb.get("alive", false) and not comb.has("object") and not comb.get("illusion", false) \
-		and (side < 0 or comb.get("side", -1) == side))
+		and not Combat.is_inside(comb) and (side < 0 or comb.get("side", -1) == side))
 	those.shuffle()
 	for comb in those:
 		if on_event(combat, comb, event):
@@ -169,6 +170,8 @@ static func say_over(tree: SceneTree, figure: Node2D, line: String, edge: Color 
 		_here = SpeechBubbles.new()
 		_here.name = "SpeechBubbles"
 		_here.layer = LAYER
+		# After the bubbles have each put themselves over their figure, so it can lay them apart (_keep_apart).
+		_here.process_priority = 1
 		tree.root.add_child(_here)
 	_here._say(figure, line, edge)
 
@@ -196,6 +199,46 @@ func _say(figure: Node2D, line: String, edge: Color):
 			_on_figure.erase(each)
 
 
+## --- Several at once ---
+##
+## Bubbles over people standing close (several falling together, each nearest friend saying so) would lie one over the other (the
+## designer, 2026-12-05: "it overlaps the message one over the other, making it a bit unclear to read all of them"). Each is put over
+## its own figure, then the older stays and a newer one that would cover it goes up above it, its tail reaching down.
+const BUBBLE_GAP := 4.0
+
+
+func _process(_delta: float):
+	_keep_apart()
+
+
+func _keep_apart():
+	var placed: Array = []
+	for bubble in get_children():
+		if not bubble is _Bubble or bubble.is_queued_for_deletion():
+			continue
+		var rect: Rect2 = bubble.drawn_rect()
+		var moved := true
+		var tries := 0
+		while moved and tries < 12:
+			moved = false
+			tries += 1
+			for other in placed:
+				if rect.grow(BUBBLE_GAP * 0.5).intersects(other.grow(BUBBLE_GAP * 0.5)):
+					rect.position.y = other.position.y - rect.size.y - BUBBLE_GAP
+					moved = true
+		rect.position.y = maxf(rect.position.y, 4.0)
+		bubble.lift = bubble.position.y - rect.position.y
+		bubble.position.y = rect.position.y
+		placed.append(rect)
+
+
+## Every bubble up now, on the screen, for a test.
+static func bubbles_shown() -> Array:
+	if _here == null or not is_instance_valid(_here):
+		return []
+	return _here.get_children().filter(func(bubble): return bubble is _Bubble and not bubble.is_queued_for_deletion())
+
+
 class _Bubble extends Control:
 	var figure: Node2D = null
 	var text := ""
@@ -203,6 +246,8 @@ class _Bubble extends Control:
 	var seconds := 2.0
 	var _age := 0.0
 	var _label: Label = null
+	## How far it was lifted above where it would be to stay clear of another (SpeechBubbles._keep_apart): its tail is that much longer.
+	var lift := 0.0
 
 	func _ready():
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -243,6 +288,10 @@ class _Bubble extends Control:
 	func _box() -> Vector2:
 		return _label.get_combined_minimum_size() + Vector2(20.0, 12.0) if _label != null else Vector2(40.0, 24.0)
 
+	## Where it is drawn on the screen, the box alone.
+	func drawn_rect() -> Rect2:
+		return Rect2(position, _box() * scale)
+
 	func _draw():
 		var box := _box()
 		var style := StyleBoxFlat.new()
@@ -252,6 +301,7 @@ class _Bubble extends Control:
 		style.set_corner_radius_all(8)
 		draw_style_box(style, Rect2(Vector2.ZERO, box))
 		var middle: float = box.x / 2.0
-		draw_colored_polygon(PackedVector2Array([Vector2(middle - 7.0, box.y - 1.0), Vector2(middle + 7.0, box.y - 1.0), Vector2(middle, box.y + 9.0)]), SpeechBubbles.BACK)
-		draw_line(Vector2(middle - 7.0, box.y), Vector2(middle, box.y + 9.0), edge, 1.0, true)
-		draw_line(Vector2(middle + 7.0, box.y), Vector2(middle, box.y + 9.0), edge, 1.0, true)
+		var tip := box.y + 9.0 + lift / maxf(scale.y, 0.01)
+		draw_colored_polygon(PackedVector2Array([Vector2(middle - 7.0, box.y - 1.0), Vector2(middle + 7.0, box.y - 1.0), Vector2(middle, tip)]), SpeechBubbles.BACK)
+		draw_line(Vector2(middle - 7.0, box.y), Vector2(middle, tip), edge, 1.0, true)
+		draw_line(Vector2(middle + 7.0, box.y), Vector2(middle, tip), edge, 1.0, true)

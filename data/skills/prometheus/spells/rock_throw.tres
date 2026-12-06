@@ -19,4 +19,5 @@ scaling_stat = 2
 damage_type = 4
 sound = ExtResource("90_sfx")
 spell_slot_level = 1
+aoe_radius = 1
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

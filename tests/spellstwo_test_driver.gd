@@ -43,7 +43,7 @@ func _ready():
 	await open_fight()
 	await tether_rules()
 	await open_fight()
-	await turn_aside()
+	await minor_forcefield()
 	await open_fight({"prometheus": "elemental_vanguard"})
 	await flame_fan()
 	await open_fight({"prometheus": "elemental_conductor"})
@@ -92,7 +92,7 @@ func open_fight(paths: Dictionary = {}):
 		Campaign.choose_subclass(key, paths[key])
 	Campaign.current_map = "res://maps/crossroads_explore.tscn"
 	Campaign.return_to_position = true
-	Campaign.learned_spells = {"prometheus": ["turn_aside", "flame_fan", "storm_cloud", "light_void", "ravenous_dark", "flare", "cling", "crystalise"]}
+	Campaign.learned_spells = {"prometheus": ["minor_forcefield", "flame_fan", "storm_cloud", "light_void", "ravenous_dark", "flare", "cling", "crystalise"]}
 	Campaign.current_encounter = load(WATCHER)
 	game = load("res://scenes/game.tscn").instantiate()
 	get_tree().root.add_child(game)
@@ -270,14 +270,25 @@ func tether_rules():
 	log_line("")
 
 
-func turn_aside():
-	log_line("======== Turn Aside ========")
+func minor_forcefield():
+	log_line("======== Minor Forcefield (was Turn Aside) ========")
 	var prometheus := who("prometheus")
 	var foe: Dictionary = foes()[0]
-	var spell: SkillDefinition = SkillDatabase.skills.turn_aside
+	var spell: SkillDefinition = SkillDatabase.skills.minor_forcefield
+	# The designer, 2026-12-05: "Rename Turn Aside to Minor Forcefield", with their description. Its key and its spellbook's went with the name; a save from before keeps it (Campaign.OLD_KEYS).
+	ok(spell.name == "Minor Forcefield" and spell.description.begins_with("Allow the system to briefly automatically protect the user")
+		and ItemDatabase.item("minor_forcefield_spellbook").name == "Minor Forcefield Spellbook", "named Minor Forcefield, and its spellbook", spell.name)
 	ok(spell.spell_slot_level == 1 and spell.reaction_only and spell.answers_base_elements, "World, a reaction only")
 	ok(combat._answers_this_blow(spell, foe, SkillDatabase.skills.fire_blast), "fire is answered")
 	ok(combat._answers_this_blow(spell, foe, SkillDatabase.skills.greatsword_attack), "so is a plain blow")
+	# Only when he is about to take damage from it (the designer, 2026-12-05): a fire he shrugs off whole asks nothing.
+	ok(combat._answers_this_blow(spell, foe, SkillDatabase.skills.fire_blast, prometheus), "fire that would hurt him: asked")
+	var resists: Dictionary = prometheus.get("resistances", {}).duplicate()
+	prometheus["resistances"] = resists.duplicate()
+	prometheus.resistances[Damage.Type.FIRE] = 100
+	ok(not combat._answers_this_blow(spell, foe, SkillDatabase.skills.fire_blast, prometheus), "fire he is immune to: not asked")
+	ok(combat._answers_this_blow(spell, foe, SkillDatabase.skills.greatsword_attack, prometheus), "a plain blow still is")
+	prometheus["resistances"] = resists
 	# An upgraded element and a special one are not.
 	var plasma: SkillDefinition = SkillDatabase.skills.fire_blast.duplicate()
 	plasma.damage_type = Damage.Type.PLASMA
@@ -295,8 +306,8 @@ func turn_aside():
 	var whole: int = combat.predict_hit(foe, prometheus, skill).damage
 	await their_turn(foe)
 	prometheus.reaction_used = false
-	if not prometheus.skill_list.has("turn_aside"):
-		prometheus.skill_list.append("turn_aside")
+	if not prometheus.skill_list.has("minor_forcefield"):
+		prometheus.skill_list.append("minor_forcefield")
 	var gates: int = prometheus.spell_slots[1]
 	answer_yes()
 	foe.status_effects.append({"stat": "accuracy", "amount": 100, "op": "add", "duration": 99, "source_name": "test"})
@@ -305,7 +316,76 @@ func turn_aside():
 	ok(prometheus.spell_slots[1] == gates - 1, "a World casting of his spent", "%s" % [prometheus.spell_slots])
 	ok(900 - prometheus.hp == roundi(whole * 0.5) or 900 - prometheus.hp == int(whole * 0.5) + 1 or 900 - prometheus.hp == int(whole * 0.5), "he takes half of it", "%d of %d" % [900 - prometheus.hp, whole])
 	ok(not combat.conditions_of(prometheus).any(func(condition): return condition.display_name == "Braced"), "and it is spent on that blow")
+	# Moves of more than one element are to come (the designer, 2026-12-06: "only affected the elements that trigger it"):
+	# Braced takes half of what is Physical or a base element in a blow and nothing off any other element of it.
+	var braced: ConditionDefinition = load("res://data/conditions/braced.tres")
+	ok(braced.changes_damage_from(Damage.Type.FIRE) and braced.changes_damage_from(Damage.Type.PHYSICAL)
+		and braced.changes_damage_from(Damage.Type.POISON) and not braced.changes_damage_from(Damage.Type.PLASMA)
+		and not braced.changes_damage_from(Damage.Type.PSYCHIC), "Braced wards Physical and the base elements alone")
+	var fire_and_plasma := _blow_of_two("test_fire_and_plasma", Damage.Type.FIRE, Damage.Type.PLASMA)
+	var plasma_and_fire := _blow_of_two("test_plasma_and_fire", Damage.Type.PLASMA, Damage.Type.FIRE)
+	var fire_and_water := _blow_of_two("test_fire_and_water", Damage.Type.FIRE, Damage.Type.WATER)
+	ok(combat._answers_this_blow(spell, foe, fire_and_plasma, prometheus) and combat._answers_this_blow(spell, foe, plasma_and_fire, prometheus),
+		"a blow of fire and plasma is answered, whichever element leads")
+	prometheus["resistances"] = resists.duplicate()
+	prometheus.resistances[Damage.Type.FIRE] = 100
+	ok(not combat._answers_this_blow(spell, foe, fire_and_plasma, prometheus), "but not by one immune to its fire: the plasma is all he would take")
+	prometheus["resistances"] = resists
+	var plain_fire: float = combat.damage_taken_multiplier(prometheus, Damage.Type.FIRE)
+	var plain_plasma: float = combat.damage_taken_multiplier(prometheus, Damage.Type.PLASMA)
+	combat.put_condition(prometheus, braced, 1, "test", true)
+	ok(combat.damage_taken_multiplier(prometheus, Damage.Type.FIRE) < plain_fire - 0.4
+		and is_equal_approx(combat.damage_taken_multiplier(prometheus, Damage.Type.PLASMA), plain_plasma),
+		"Braced, fire is met by half and plasma by none of it", "%.2f %.2f" % [combat.damage_taken_multiplier(prometheus, Damage.Type.FIRE),
+			combat.damage_taken_multiplier(prometheus, Damage.Type.PLASMA)])
+	var promised: int = combat.predict_hit(foe, prometheus, fire_and_plasma).damage
+	prometheus.status_effects = prometheus.status_effects.filter(func(entry): return entry.get("condition") != braced)
+	var fire_whole: int = combat.resisted_damage(prometheus, Damage.Type.FIRE, combat.skill_damage(foe, prometheus, fire_and_plasma, 1.0, Damage.Type.FIRE))
+	var plasma_whole: int = combat.resisted_damage(prometheus, Damage.Type.PLASMA, combat.skill_damage(foe, prometheus, fire_and_plasma, 1.0, Damage.Type.PLASMA))
+	ok(absi(promised - (roundi(fire_whole * 0.5) + plasma_whole)) <= 1, "and the prompt says so", "%d: fire %d, plasma %d" % [promised, fire_whole, plasma_whole])
+	# Played: half the fire, all the plasma, and it comes off once the blow is over.
+	var taken: int = await _answered_blow(prometheus, foe, "test_plasma_and_fire")
+	ok(absi(taken - (roundi(fire_whole * 0.5) + plasma_whole)) <= 1 and taken > roundi(fire_whole * 0.5) + roundi(plasma_whole * 0.5), "struck by plasma and fire: half the fire, all the plasma",
+		"%d taken; fire %d, plasma %d" % [taken, fire_whole, plasma_whole])
+	ok(not combat.conditions_of(prometheus).any(func(condition): return condition.display_name == "Braced"), "and it is spent on that blow")
+	# Two parts it wards: both halved, the whole of the one blow.
+	var water_whole: int = combat.resisted_damage(prometheus, Damage.Type.WATER, combat.skill_damage(foe, prometheus, fire_and_water, 1.0, Damage.Type.WATER))
+	taken = await _answered_blow(prometheus, foe, "test_fire_and_water")
+	ok(absi(taken - (roundi(fire_whole * 0.5) + roundi(water_whole * 0.5))) <= 1 and taken < roundi(fire_whole * 0.5) + water_whole, "struck by fire and water: half of each, the one blow",
+		"%d taken; fire %d, water %d" % [taken, fire_whole, water_whole])
+	ok(not combat.conditions_of(prometheus).any(func(condition): return condition.display_name == "Braced"), "and spent once it is over")
+	for key in ["test_fire_and_plasma", "test_plasma_and_fire", "test_fire_and_water"]:
+		SkillDatabase.skills.erase(key)
+		foe.skill_list.erase(key)
 	log_line("")
+
+
+## Fire Blast hurting with `first` and then `second`, kept under `key` and in the first foe's kit.
+func _blow_of_two(key: String, first: int, second: int) -> SkillDefinition:
+	var blow: SkillDefinition = SkillDatabase.skills.fire_blast.duplicate()
+	blow.damage_type = first
+	var part := EffectDefinition.new()
+	part.type = EffectDefinition.EffectType.DAMAGE
+	part.damage_type = second
+	blow.effects = blow.effects.duplicate()
+	blow.effects.append(part)
+	blow.set_meta("key", key)
+	SkillDatabase.skills[key] = blow
+	foes()[0].skill_list.append(key)
+	return blow
+
+
+## `foe` strikes `prometheus` with `key`, sure to hit, and he answers with Minor Forcefield; what he took.
+func _answered_blow(prometheus: Dictionary, foe: Dictionary, key: String) -> int:
+	foe.spell_slots = [0, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+	prometheus.hp = 900
+	await their_turn(foe)
+	prometheus.reaction_used = false
+	prometheus.spell_slots[1] = maxi(prometheus.spell_slots[1], 1)
+	answer_yes()
+	await combat.use_skill(key, foe, prometheus.position, false)
+	await settle(4)
+	return 900 - prometheus.hp
 
 
 func flame_fan():

@@ -27,6 +27,8 @@ const HOVER_EDGE := Color(1.0, 0.84, 0.35, 1.0)
 
 var max_hp: int
 var hp: int
+## What has been devoured of their most (Combat "Devouring"), at the end of the bar (HealthBarMarks.show_devoured).
+var devoured: int = 0
 
 var _is_current := false
 var _side := 0
@@ -59,24 +61,25 @@ func is_hovered() -> bool:
 	return _hovered
 
 
-func set_max_hp(max_hp: int):
-	$Health.max_value = maxi(max_hp, 1)
+func set_max_hp(max_hp: int, devoured: int = 0):
 	self.max_hp = max_hp
+	self.devoured = maxi(devoured, 0)
+	HealthBarMarks.show_devoured($Health, max_hp, self.devoured)
 	_refresh_health()
 
 
 func set_hp(hp: int):
 	if self.hp > hp:
-		HealthBarMarks.drain($Health, self.hp, hp, maxi(max_hp, 1))
+		HealthBarMarks.drain($Health, self.hp, hp, maxi(max_hp, 1) + devoured)
 	elif self.hp < hp and self.hp > 0:
-		HealthBarMarks.fill($Health, self.hp, hp, maxi(max_hp, 1))
+		HealthBarMarks.fill($Health, self.hp, hp, maxi(max_hp, 1) + devoured)
 	self.hp = hp
 	_refresh_health()
 
 
 ## What an aimed skill would do to them - see HealthBarMarks.
 func show_change(change: int):
-	HealthBarMarks.show_preview($Health, hp, change, maxi(max_hp, 1))
+	HealthBarMarks.show_preview($Health, hp, change, maxi(max_hp, 1) + devoured, maxi(max_hp, 1))
 
 
 func clear_change():

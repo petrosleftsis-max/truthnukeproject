@@ -50,12 +50,17 @@ func start_fight() -> Array:
 
 
 ## Waits, in real time, for a player's turn with nothing moving - and no
-## hit-stop still holding the game from the enemy's last blow, which can
+## impact's slowing still holding the game from the enemy's last blow, which can
 ## outlast the turn it landed in.
+## No slow motion on (an impact's among them), and time eased back up to what the turn runs at.
+func time_settled(combat: Combat) -> bool:
+	return combat._slowed == 0 and is_equal_approx(Engine.time_scale, combat._time_after_stop())
+
+
 func until_players_turn(combat: Combat, controller) -> bool:
 	for i in 600:
 		var comb = combat.get_current_combatant()
-		if comb.side == 0 and controller.player_turn and controller.is_idle() and combat._hit_stop_depth == 0:
+		if comb.side == 0 and controller.player_turn and controller.is_idle() and time_settled(combat):
 			return true
 		if combat.combat_over:
 			return false
@@ -72,10 +77,10 @@ func until_enemys_turn(combat: Combat, controller) -> Dictionary:
 		var comb = combat.get_current_combatant()
 		if comb.side == 1:
 			return comb
-		# A hit-stop as the turn begins (a burn ticking, say) is its own freeze,
+		# An impact's slowing as the turn begins (a burn ticking, say) is its own,
 		# not the turn's speed: past it, the turn is what is being asked about.
 		for wait in 40:
-			if combat._hit_stop_depth == 0:
+			if time_settled(combat):
 				break
 			await real_wait(0.05)
 		ok(Engine.time_scale == 1.0, "another of the party's turns runs at normal speed", "%s" % Engine.time_scale)
@@ -149,9 +154,11 @@ func run_test():
 	var enemy = await until_enemys_turn(combat, controller)
 	ok(not enemy.is_empty(), "an enemy's turn came round", enemy.get("name", "nobody"))
 	ok(Engine.time_scale == 2.0, "and plays at the speed asked for", "%s" % Engine.time_scale)
+	MoveFeel.plays_headless = true
 	combat.hit_stop(0.03)
-	ok(Engine.time_scale == 0.0, "a hit-stop still stops it")
-	await real_wait(0.1)
+	MoveFeel.plays_headless = false
+	ok(is_equal_approx(Engine.time_scale, Combat.HIT_STOP_SLOW), "a hit-stop slows it below the world's own pace, however fast the turn", "%s" % Engine.time_scale)
+	await real_wait(0.03 * Combat.HIT_STOP_STRETCH * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS + 0.1)
 	ok(Engine.time_scale == 2.0 or combat.get_current_combatant().side == 0,
 		"and gives it back at the turn's speed, not at normal", "%s" % Engine.time_scale)
 	ok(await until_players_turn(combat, controller), "the party's turn comes round again")
@@ -177,8 +184,10 @@ func run_test():
 	enemy = await until_enemys_turn(combat, controller)
 	ok(not enemy.is_empty(), "an enemy's turn", enemy.get("name", "nobody"))
 	ok(Engine.time_scale == 0.5, "plays at half speed, for watching what they do", "%s" % Engine.time_scale)
+	MoveFeel.plays_headless = true
 	combat.hit_stop(0.03)
-	await real_wait(0.1)
+	MoveFeel.plays_headless = false
+	await real_wait(0.03 * Combat.HIT_STOP_STRETCH * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS + 0.1)
 	ok(Engine.time_scale == 0.5, "and a hit-stop gives back the slow speed, not normal", "%s" % Engine.time_scale)
 	game.queue_free()
 	await get_tree().process_frame

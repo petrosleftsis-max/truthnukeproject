@@ -27,6 +27,8 @@ func _ready():
 	add_child(row)
 	_dial = Control.new()
 	_dial.custom_minimum_size = Vector2(16, 16)
+	# The clock's own tooltip over the sun or moon too.
+	_dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dial.draw.connect(_draw_dial)
 	row.add_child(_dial)
 	_label = Label.new()

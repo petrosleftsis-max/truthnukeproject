@@ -538,7 +538,7 @@ func lets_through(event: InputEvent) -> bool:
 ## "Cannot unzoom and zoom camera, and also cannot access the character and
 ## monster sheets if it isn't my turn").
 const LOOKING: Array[StringName] = [&"pause", &"menus", &"journal", &"character_sheet", &"danger_view", &"zoom_toggle",
-	&"floor_up", &"floor_down", &"hide_ui"]
+	&"floor_up", &"floor_down", &"hide_ui", &"glossary_lookup"]
 ## What the HUD has that anybody may click, in this group or under something in
 ## it: the portraits, the turn queue, the log.
 const OPEN_TO_ALL := &"open_to_all"

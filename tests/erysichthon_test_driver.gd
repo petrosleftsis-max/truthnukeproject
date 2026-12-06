@@ -2,8 +2,8 @@ extends Node
 ## Erysichthon, started over by the designer on 2026-11-27 (docs/erysichthon.md), on his new stage
 ## (data/encounters/boss_erysichthon.tres): his numbers and immunities (Boss Immunities), Vitality Devour, Chomp, Gate Devour
 ## and its three reactions a round, the belly growing with what he devours and giving it all back when torn open (with its
-## prize, and the Gnawers it calls), Feast at half health and every turn at a quarter, the Rotten Meal, Demeter's sacred trees,
-## and a turn of his blows (Combat "Devouring", "A turn of several blows").
+## prize), Feast at half health and every turn at a quarter, the Rotten Meal, Demeter's sacred trees and the Gnawers out of them,
+## and a turn of his blows (Combat "Devouring", "A turn of several blows"); and how he looks until he is drawn (MoveFeel).
 
 var LOG_PATH := HarnessLog.path_for("erysichthon")
 var _log: FileAccess
@@ -93,16 +93,21 @@ func open_fresh() -> Node:
 func run_test():
 	await the_stage()
 	await draining()
+	await claw_reacts()
 	await gate_devour()
 	await the_belly()
 	await feast()
 	await swallowing()
+	await bodies_inside()
+	await sheet_changes()
 	await starving()
 	await staggered()
 	await hidden_phases()
 	await the_trees()
+	await the_grove()
 	await his_turn()
 	await not_the_wall()
+	await his_looks()
 
 
 ## The designer, 2026-12-04: "even when it could hit a player character, Erysichton would still try hit the wall from stone wall".
@@ -192,7 +197,192 @@ func swallowing():
 	combat._digest(boss)
 	ok(cyrus.alive and combat.is_inside(cyrus), "one of his turns: still inside")
 	combat._digest(boss)
-	ok(not cyrus.alive and not combat.is_inside(cyrus), "two: digested")
+	ok(not cyrus.alive and combat.is_inside(cyrus), "two: digested, and what is left stays inside")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## The designer, 2026-12-05: "When someone gets swallowed and dies, they disappear from the fight. I'd like it if when the belly
+## tore, their body still fell on the field, so that the player can still resuciate them" (Combat.bodies_inside,
+## _let_out_the_bodies).
+func bodies_inside():
+	log_line("======== a body inside, let out ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	var alithia := who("alithia")
+	var enfina := who("enfina")
+	var chomp: SkillDefinition = SkillDatabase.skills["chomp"]
+	# Cyrus worn down in there, Alithia digested.
+	cyrus.hp = 5
+	combat.swallow_whole(boss, cyrus, chomp.effects[0], chomp)
+	combat.lose_hp(cyrus, 999, 0)
+	combat.combatant_die(cyrus)
+	ok(not cyrus.alive and combat.is_inside(cyrus), "killed inside him: the body stays in there")
+	ok(combat.fallen_at(cyrus.position, Combat.Group.PLAYERS).is_empty() and combat.fallen_at(boss.position, Combat.Group.PLAYERS).is_empty(),
+		"  out of reach: no body to aim at, on his tile or anywhere")
+	alithia.hp = 5
+	combat.swallow_whole(boss, alithia, chomp.effects[0], chomp)
+	combat._digest(boss)
+	combat._digest(boss)
+	ok(not alithia.alive and combat.is_inside(alithia) and heard("stays inside"), "digested: the same")
+	ok(combat.bodies_inside(boss).size() == 2, "two bodies inside him", "%d" % combat.bodies_inside(boss).size())
+	# The belly torn open: out they fall, on the party's side of him, a tile each, where they can be seen.
+	combat._break_part(boss, int(boss.belly.index), enfina)
+	await settle()
+	var rect: Rect2i = combat.rect_of(boss)
+	for body in [cyrus, alithia]:
+		var sprite = body.get("sprite")
+		ok(not combat.is_inside(body) and not rect.has_point(body.position) and not combat.fallen_at(body.position, Combat.Group.PLAYERS).is_empty()
+			and sprite != null and is_instance_valid(sprite) and sprite.visible,
+			"the belly torn: %s's body falls out, beside him, seen and in reach" % body.name, "%s" % [body.position])
+	ok(cyrus.position != alithia.position and heard("falls out of"), "  on a tile each", "%s %s" % [cyrus.position, alithia.position])
+	var resuscitate: SkillDefinition = SkillDatabase.skills["resuscitate"]
+	var reviving: EffectDefinition = null
+	for effect in resuscitate.effects:
+		if effect.type == EffectDefinition.EffectType.REVIVE:
+			reviving = effect
+	combat.revive(enfina, cyrus, reviving, resuscitate)
+	ok(cyrus.alive and cyrus.hp > 0, "and Resuscitate stands him back up")
+	# Heaved up as he reels: the body comes with it.
+	cyrus.hp = 5
+	combat.swallow_whole(boss, cyrus, chomp.effects[0], chomp)
+	combat.lose_hp(cyrus, 999, 0)
+	combat.combatant_die(cyrus)
+	combat.current_combatant = combat.combatants.find(enfina)
+	combat.add_stagger(boss, 500.0, "a test")
+	ok(not combat.is_inside(cyrus) and not combat.fallen_at(cyrus.position, Combat.Group.PLAYERS).is_empty(), "staggered, he heaves the body up too")
+	combat.revive(enfina, cyrus, reviving, resuscitate)
+	# And when he falls, everything in him comes out.
+	cyrus.hp = 5
+	combat.swallow_whole(boss, cyrus, chomp.effects[0], chomp)
+	combat.lose_hp(cyrus, 999, 0)
+	combat.combatant_die(cyrus)
+	boss.hp = 0
+	combat.combatant_die(boss)
+	await settle()
+	ok(not combat.is_inside(cyrus) and not combat.fallen_at(cyrus.position, Combat.Group.PLAYERS).is_empty(), "felled, he lets the body out")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## The designer's hints 3, 5 and 6 of 2026-12-05 ("As the phases progress, new stuff are added to its sheet which needs to be
+## discovered again"): a companion says so as a phase begins, the sheet shows what came since as "???" and what a study read anew
+## as New, with a shorter reveal, and the journal's codex has a dot and marks what is new on his page.
+func sheet_changes():
+	log_line("======== his sheet, out of date ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var enfina := who("enfina")
+	var sheet = game.get_node("CharacterSheet")
+	SpeechBubbles.plays_headless = true
+	SpeechBubbles.always = true
+	SpeechBubbles.said.clear()
+	combat.study(enfina, boss, true)
+	ok(boss.get("readings", 0) == 1 and boss.read_as.phase == 0 and combat.unread_of(boss).is_empty() and combat.newly_read_of(boss).is_empty(),
+		"studied: what there was is read, nothing new on a first reading")
+	# Past half: Famished, with Feast.
+	var most: int = combat.get_effective_stat(boss, "max_hp")
+	boss.hp = roundi(most * 0.55)
+	combat.lose_hp(boss, roundi(most * 0.06))
+	ok(int(boss.phase) == 1, "past half his health: his second phase", "%d" % int(boss.phase))
+	var unread: Dictionary = combat.unread_of(boss)
+	ok(unread.get("skills", []).has("feast") and unread.get("phase", false), "Feast and the phase are unread", "%s" % [unread])
+	var spoken: Array = SpeechBubbles.said.filter(func(entry): return entry.event == &"sheet_changed")
+	ok(spoken.size() == 1 and (spoken[0].who == "prometheus" and spoken[0].line == "I need to study this further..." \
+		or spoken[0].who == "enfina" and spoken[0].line == "Be careful, I don't recognise this new stance!"),
+		"Prometheus or Enfina says so (hint 3)", "%s" % [spoken])
+	# The sheet: "???" for Feast, on its own shelf, and for the phase.
+	sheet.open_on(boss.name)
+	await settle(1)
+	sheet._page = 1
+	sheet._show_entry()
+	ok(sheet._stat_rows.get_node_or_null("Unread_feast") != null and sheet._stat_rows.get_node_or_null("Move_feast") == null,
+		"his sheet's Moves: Feast as \"???\", nothing of what it is (hint 5)")
+	sheet._page = 0
+	sheet._show_entry()
+	ok(not sheet._stat_rows.find_children("Unread", "", true, false).is_empty(), "  and his phase as \"???\" on the Sheet")
+	ok(not sheet._pools_of(sheet._entries[sheet._index]).any(func(pool): return pool.name == "Feast"), "  nor Feast's uses among his castings")
+	sheet.close()
+	await settle(1)
+	# Studied again: Feast and Famished read, marked New, and the short reveal plays once.
+	combat.study(enfina, boss, true)
+	var newly: Dictionary = combat.newly_read_of(boss)
+	ok(boss.readings == 2 and combat.unread_of(boss).is_empty() and newly.get("skills", []).has("feast") and newly.get("phase", false),
+		"studied again: all read, Feast and the phase new", "%s" % [newly])
+	CharacterSheet.reveals_headless = true
+	sheet.open_on(boss.name)
+	await settle(3)
+	var words = sheet._root.find_child("RevealWords", true, false)
+	ok(sheet.is_revealing() and words != null and "Studied again" in words.text and "Feast" in words.text and "Famished" in words.text,
+		"the sheet plays the short reveal, naming what is new", words.text if words != null else "")
+	sheet._finish_reveal()
+	sheet._page = 1
+	sheet._show_entry()
+	var row = sheet._stat_rows.get_node_or_null("Move_feast")
+	ok(row != null and row.has_meta("new") and sheet._stat_rows.get_node_or_null("Unread_feast") == null, "  Feast read, and marked New")
+	ok(not sheet.is_revealing(), "  the reveal only the once")
+	sheet._page = 0
+	sheet.close()
+	await settle(1)
+	CharacterSheet.reveals_headless = false
+	combat.study(enfina, boss, true)
+	ok(boss.readings == 2 and combat.newly_read_of(boss).get("skills", []).has("feast"), "studied with nothing new: the New marks stay")
+	# The codex (hint 6): a dot on its button, his name marked, and what is new on his page.
+	ok(Campaign.codex_pages("glutton") == 2 and Campaign.codex_phases_seen("glutton") == 1 and Campaign.codex_unread("glutton"),
+		"his codex: two pages written, unread")
+	Journal.open()
+	await settle(2)
+	ok(Journal.codex_dot_showing(), "a dot on the journal's Enemy Codex button")
+	Journal.toggle_codex()
+	await settle(1)
+	var listed = Journal._list.get_node_or_null("glutton")
+	ok(listed != null and listed.get_meta("unread", false) and listed.text.begins_with(Journal.UNREAD_MARK), "  and on his name", listed.text if listed != null else "")
+	Journal.show_codex("glutton")
+	await settle(1)
+	ok("New" in Journal.codex_new_text() and Journal._page_button.text.ends_with(Journal.UNREAD_MARK), "  his first page new, and his second marked on its button",
+		Journal._page_button.text)
+	Journal.turn_page()
+	await settle(1)
+	ok("New" in Journal.codex_new_text() and not Campaign.codex_unread("glutton"), "  his second too, and now both are read")
+	Journal.close()
+	await settle(1)
+	Journal.open()
+	await settle(2)
+	ok(not Journal.codex_dot_showing(), "  the dot gone")
+	Journal.close()
+	await settle(1)
+	# His third phase, studied: the codex marks only what is new on his second page.
+	boss.hp = roundi(most * 0.3)
+	combat.lose_hp(boss, roundi(most * 0.06))
+	ok(int(boss.phase) == 2 and SpeechBubbles.said.filter(func(entry): return entry.event == &"sheet_changed").size() == 2, "Insatiable, said again")
+	combat.study(enfina, boss, true)
+	Journal.open()
+	await settle(2)
+	Journal.toggle_codex()
+	Journal.show_codex("glutton")
+	Journal.turn_page()
+	await settle(1)
+	ok("Insatiable" in Journal.codex_new_text() and not "Famished" in Journal.codex_new_text(), "  his second page marks Insatiable alone",
+		Journal.codex_new_text().replace("\n", " | "))
+	Journal.close()
+	await settle(1)
+	# Never studied, and nothing in the codex: nobody says a word.
+	Campaign.reset()
+	game.queue_free()
+	await settle()
+	game = await open_fresh()
+	boss = who("glutton")
+	SpeechBubbles.said.clear()
+	most = combat.get_effective_stat(boss, "max_hp")
+	boss.hp = roundi(most * 0.55)
+	combat.lose_hp(boss, roundi(most * 0.06))
+	ok(int(boss.phase) == 1 and SpeechBubbles.said.filter(func(entry): return entry.event == &"sheet_changed").is_empty(),
+		"never studied and no page of him: no word of it")
+	SpeechBubbles.plays_headless = false
+	SpeechBubbles.always = false
 	game.queue_free()
 	await settle()
 	log_line("")
@@ -208,13 +398,16 @@ func starving():
 	combat._starving_turn_begins(boss)
 	ok(is_zero_approx(combat.starving_bonus(boss)), "his first turn: no round behind it yet")
 	combat._starving_turn_begins(boss)
-	ok(is_equal_approx(combat.starving_bonus(boss), 0.1) and heard("is starving"), "a round devouring nothing: +10% Output Efficiency")
+	# The designer, 2026-12-05: "he gains 30% instead of 10% and his max is 100% instead of 30%".
+	ok(is_equal_approx(combat.starving_bonus(boss), 0.3) and heard("is starving"), "a round devouring nothing: +30% Output Efficiency")
+	combat._starving_turn_begins(boss)
+	ok(is_equal_approx(combat.starving_bonus(boss), 0.6), "two rounds: +60%", "%s" % combat.starving_bonus(boss))
 	combat._starving_turn_begins(boss)
 	combat._starving_turn_begins(boss)
 	combat._starving_turn_begins(boss)
-	ok(is_equal_approx(combat.starving_bonus(boss), 0.3), "up to +30%, no more", "%s" % combat.starving_bonus(boss))
+	ok(is_equal_approx(combat.starving_bonus(boss), 1.0), "up to +100%, no more", "%s" % combat.starving_bonus(boss))
 	var hungry_damage: int = combat.skill_damage(boss, cyrus, claw)
-	ok(absi(hungry_damage - roundi(fed_damage * 1.3)) <= 1, "his Claw lands that much harder", "%d -> %d" % [fed_damage, hungry_damage])
+	ok(absi(hungry_damage - roundi(fed_damage * 2.0)) <= 1, "his Claw lands that much harder", "%d -> %d" % [fed_damage, hungry_damage])
 	combat.drain_health(boss, cyrus, 10, 0.25)
 	ok(is_zero_approx(combat.starving_bonus(boss)) and heard("its starving is over"), "the next thing he devours ends it")
 	combat._starving_turn_begins(boss)
@@ -282,14 +475,14 @@ func the_stage():
 	var boss := who("glutton")
 	var cyrus := who("cyrus")
 	ok(not boss.is_empty() and boss.name == "Erysichthon" and combat.is_boss(boss), "Erysichthon is here, a boss")
-	ok(boss.get("size", 0) == Sizes.Size.ENORMOUS and boss.span == 4 and boss.level == 22 and cyrus.level == 22,
-		"four tiles a side, and the fight at level 22", "%d" % boss.get("level", 0))
+	ok(boss.get("size", 0) == Sizes.Size.ENORMOUS and boss.span == 4 and boss.level == 18 and cyrus.level == 18,
+		"four tiles a side, and the fight at level 18, the end of Chapter I (the designer, 2026-12-06)", "%d" % boss.get("level", 0))
 	# The other side takes its place one lower in the order (Combat.add_combatant), so the party goes first on a tie.
 	var his: CombatantDefinition = CombatantDatabase.combatants["glutton"]
-	ok(his.movement == 8 and his.initiative == 6 and boss.movement == 8 and boss.initiative == 5, "movement 8, initiative 6",
+	ok(his.movement == 8 and his.initiative == 7 and boss.movement == 8 and boss.initiative == 6, "movement 8, initiative 7",
 		"%d / %d (%d in the order)" % [his.movement, his.initiative, boss.initiative])
 	ok(combat.resistance_of(boss, Damage.Type.FIRE) == 100 and combat.resistance_of(boss, Damage.Type.EARTH) == 100
-		and combat.resistance_of(boss, Damage.Type.POISON) < 0, "immune to fire and earth, weak to poison",
+		and combat.resistance_of(boss, Damage.Type.POISON) == -50, "immune to fire and earth, weak to poison (-50)",
 		"%d %d %d" % [combat.resistance_of(boss, Damage.Type.FIRE), combat.resistance_of(boss, Damage.Type.EARTH), combat.resistance_of(boss, Damage.Type.POISON)])
 	var names: Array = boss.passives.map(func(passive): return passive.name)
 	ok(names.has("Hollow Frame") and names.has("Vitality Devour") and names.has("Boss Immunities") and names.has("Starving"), "his passives",
@@ -305,6 +498,10 @@ func the_stage():
 		and not boss.skill_list.has("feast") and boss.skill_list.size() == 3, "Claw, Chomp and Gate Devour - Feast not yet", "%s" % [boss.skill_list])
 	ok(boss.get("reactions_per_round", 1) == 3 and boss.ai_function == "ai_attack_sets" and boss.attack_sets.size() == 1,
 		"three reactions a round; one set of blows a turn")
+	# The designer, 2026-12-05: "Make only one claw attack with one set, instead of two".
+	var sets: Array = boss.attack_sets + his.boss.phases[0].attack_sets_added
+	ok(sets.size() == 2 and sets.all(func(each): return Array(each.skills) == ["claw", "chomp"]), "each set a Claw and a Chomp",
+		"%s" % [sets.map(func(each): return each.skills)])
 	ok(boss.has("belly") and not combat.belly_open(boss) and combat.part_marks().is_empty()
 		and combat.part_index_at(boss, boss.position + Vector2i(0, 2)) == -1, "no belly yet: nothing to aim at")
 	var bar: StaggerDefinition = boss.get("stagger_def")
@@ -329,12 +526,87 @@ func the_stage():
 						nearby.append(tile)
 		ok(open, "  a tree where the editor lets it stand", "%s%s" % [tree.position, "" if open else " - open near it: %s" % [nearby]])
 	ok(trees.all(func(tree): return combat.resistance_of(tree, Damage.Type.FIRE) < 0), "  and weak to fire")
+	ok(trees.all(func(tree): return tree.max_hp == 100 and tree.hp == 100), "  100 health each, at any level (the designer, 2026-12-05)",
+		"%s" % [trees.map(func(tree): return tree.max_hp)])
 	ok(combat.items_of(cyrus).size() > 0 and combat.items_of(cyrus)[0] == "rotten_meal", "Cyrus has a Rotten Meal ready, first",
 		"%s" % [combat.items_of(cyrus)])
-	ok(combat.arriving().size() == 6, "six Gnawers waiting", "%d" % combat.arriving().size())
+	ok(combat.arriving().is_empty(), "nobody waiting to come: the Gnawers come out of the trees now", "%d" % combat.arriving().size())
+	# What the party can do to him at the stage's level, for docs/erysichthon.md (the designer, 2026-12-06: "recalculate the damages
+	# and numbers for that level"): each one's best blow at will (no gate) and through a gate, after his Defense and resistances and
+	# times its chance to land, and how many rounds of one blow each at will his health is.
+	var at_will_a_round := 0
+	for member in combat.combatants.filter(func(comb): return comb.alive and comb.side == 0 and not comb.has("summoner")):
+		var best := {"free": [0, "-"], "gated": [0, "-"]}
+		for key in member.skill_list:
+			var skill: SkillDefinition = SkillDatabase.skills.get(key)
+			if skill == null or not skill.deals_damage or skill.reaction_only or skill.targets_ally or not combat.meets_level_for(member, skill):
+				continue
+			var hit: Dictionary = combat.predict_hit(member, boss, skill)
+			var worth: int = roundi(float(hit.damage) * (100.0 if hit.contested else float(hit.hit_chance)) / 100.0)
+			var which: String = "gated" if skill.spell_slot_level > 0 else "free"
+			if worth > int(best[which][0]):
+				best[which] = [worth, "%s, %s" % [skill.name, Stats.short_gate_name(skill.spell_slot_level)] if which == "gated" else skill.name]
+		at_will_a_round += int(best.free[0])
+		log_line("    %s at %d on him: at will %d (%s); through a gate %d (%s)" % [member.name, member.level, best.free[0], best.free[1],
+			best.gated[0], best.gated[1]])
+	log_line("    the party, one blow each at will: %d a round, %d rounds for his %d health" % [at_will_a_round,
+		ceili(float(boss.max_hp) / maxf(at_will_a_round, 1.0)), boss.max_hp])
 	game.queue_free()
 	await settle()
 	log_line("")
+
+
+## The designer, 2026-12-05: "make claw reactive. Also make claw and chomp have a range of 2 tiles if they don't already". Whoever
+## walks out of its two tiles is clawed as they go (Leaves Reach), out of his three reactions a round; on his own turn it is still
+## one of his blows. Both already reached two.
+func claw_reacts():
+	log_line("======== Claw, at whoever walks away ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	for comb in combat.combatants:
+		comb.reaction_used = comb != boss
+	boss.erase("reactions_spent")
+	var claw: SkillDefinition = SkillDatabase.skills["claw"]
+	var chomp: SkillDefinition = SkillDatabase.skills["chomp"]
+	ok(claw.reacts_to(SkillDefinition.Trigger.LEAVES_REACH) and not claw.reaction_only,
+		"Claw goes off as somebody leaves its reach, and is still a blow of his own turn")
+	ok(effective_reach(boss, claw) == 2 and effective_reach(boss, chomp) == 2, "Claw and Chomp both reach two tiles",
+		"%d / %d" % [effective_reach(boss, claw), effective_reach(boss, chomp)])
+	var inside := near(boss, cyrus, 2)
+	put(cyrus, inside)
+	var rect: Rect2i = combat.rect_of(boss)
+	var outside := Vector2i(-99999, -99999)
+	for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		var tile: Vector2i = inside + way
+		if combat.rect_gap(rect, Rect2i(tile, Vector2i.ONE)) == 3 and combat.room_for(cyrus, tile) and combat.get_combatant_at(tile).is_empty():
+			outside = tile
+			break
+	ok(outside.x > -99999, "a step from two tiles out to three", "%s -> %s" % [inside, outside])
+	combat.current_combatant = combat.combatants.find(cyrus)
+	var had: int = cyrus.hp
+	said.clear()
+	put(cyrus, outside)
+	await combat.check_reactive_skills(cyrus, inside, outside)
+	await settle()
+	ok(cyrus.hp < had and heard("Claw"), "Cyrus walks out of it and is clawed as he goes", "%d -> %d" % [had, cyrus.hp])
+	ok(int(boss.get("reactions_spent", 0)) == 1 and not boss.reaction_used, "one of his three reactions spent; two left for Gate Devour",
+		"%d spent" % int(boss.get("reactions_spent", 0)))
+	# Walking about within reach sets nothing off.
+	put(cyrus, inside)
+	var near_tile := near(boss, cyrus, 1)
+	had = cyrus.hp
+	put(cyrus, near_tile)
+	await combat.check_reactive_skills(cyrus, inside, near_tile)
+	await settle()
+	ok(cyrus.hp == had and int(boss.get("reactions_spent", 0)) == 1, "a step closer, still in reach: no swing")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+func effective_reach(boss: Dictionary, skill: SkillDefinition) -> int:
+	return combat.effective_max_range(boss, skill)
 
 
 func draining():
@@ -346,18 +618,81 @@ func draining():
 		comb.reaction_used = true
 	put(cyrus, near(boss, cyrus, 2))
 	var most: int = combat.get_effective_stat(cyrus, "max_hp")
-	cyrus.hp = most
+	# Hurt already, below where the drain leaves his maximum: only the blow's damage comes off what he has (the designer,
+	# 2026-12-05: "have the attack's damage be applied first and then just reduce the max hp").
+	var had_hp: int = most - 30
+	cyrus.hp = had_hp
 	boss.hp = 300
 	var claw: SkillDefinition = SkillDatabase.skills["claw"]
 	ok(combat.effective_max_range(boss, claw) == 2 and combat.reach_gap(boss, cyrus, claw) == 2, "a Claw reaches two tiles")
+	var dealt := [0]
+	var tally = func(event: String, data: Dictionary):
+		if event == "damage" and is_same(data.get("target"), cyrus):
+			dealt[0] += int(data.get("amount", 0))
+	combat.metric.connect(tally)
 	await combat.use_skill("claw", boss, cyrus.position, false)
 	await settle()
+	combat.metric.disconnect(tally)
 	ok(combat.get_effective_stat(cyrus, "max_hp") == most - 10, "a Claw lands: 10 of Cyrus's maximum health drained",
 		"%d -> %d" % [most, combat.get_effective_stat(cyrus, "max_hp")])
+	ok(dealt[0] > 0 and cyrus.hp == had_hp - dealt[0], "and his health is down by the blow's damage alone, not the drain's 10 on top",
+		"%d - %d = %d" % [had_hp, dealt[0], cyrus.hp])
+	# The sheet says it (the designer, 2026-12-05: "have an indication for the reduced max hp too").
+	var sheet = game.get_node_or_null("CharacterSheet")
+	if sheet != null:
+		combat.current_combatant = combat.combatants.find(cyrus)
+		sheet.open()
+		var at := -1
+		for i in sheet._entries.size():
+			if is_same(sheet._entries[i].get("combatant"), cyrus):
+				at = i
+		if at >= 0:
+			sheet._on_member_pressed(at)
+		var note = sheet._stat_rows.find_child("DevouredNote", true, false)
+		var gone = sheet._stat_rows.find_child("Devoured", true, false)
+		var health_bar = sheet._stat_rows.find_child("HealthBar", true, false)
+		ok(note != null and note.text.contains("10 devoured") and gone != null and health_bar != null and int(health_bar.max_value) == most,
+			"his sheet: the bar as long as his health usually is, the devoured end marked, and \"10 devoured\"",
+			note.text if note != null else "no note")
+		sheet.close()
+		await settle()
+	# And on his portrait and his face in the turn queue (the designer, 2026-12-06: "show the reduced max hp on the hp bars of the
+	# portraits as well"): the bar as long as his health usually is, the devoured end marked from where his most is now.
+	var ui = combat.game_ui
+	ui.update_combatants(combat.combatants)
+	var portrait = ui._icon_for(ui.get_node("Status"), cyrus)
+	var bar = portrait.get_node_or_null("Layout/Health") if portrait != null else null
+	var gone_bar = bar.get_node_or_null("Devoured") if bar != null else null
+	ok(bar != null and int(bar.max_value) == most and gone_bar != null and is_equal_approx(gone_bar.anchor_left, float(most - 10) / float(most)),
+		"his portrait's bar: as long as his health usually is, the devoured end marked",
+		"%s, %s" % [bar.max_value if bar != null else -1, gone_bar.anchor_left if gone_bar != null else -1.0])
+	var big = ui.get_node_or_null("Actions/StatusIcon")
+	combat.current_combatant = combat.combatants.find(cyrus)
+	ui.update_combatants(combat.combatants)
+	if big != null and ui.shown_combatant() == cyrus:
+		ok(big.get_node("Layout/Health").get_node_or_null("Devoured") != null, "  the big portrait beside the action bar too")
+	var faces: Array = ui._queue_faces_for(cyrus)
+	var faces_marked := not faces.is_empty()
+	for face in faces:
+		if int(face.get_node("Health").max_value) != most or face.get_node("Health").get_node_or_null("Devoured") == null:
+			faces_marked = false
+	ok(faces_marked, "  and his face in the turn queue")
+	ok(Combat.drained_of(boss, "max_hp") == 0 and ui._queue_faces_for(boss).all(func(face): return face.get_node("Health").get_node_or_null("Devoured") == null),
+		"  nobody else's has the mark")
 	ok(boss.hp > 300, "and Erysichthon healed by it", "%d" % boss.hp)
 	ok(combat.belly_open(boss) and int(boss.belly.most) == 10 and boss.parts_hp[boss.belly.index] == 10,
 		"his belly swells into being: 10 for 10 drained", "%d" % int(boss.belly.most))
 	ok(combat.part_index_at(boss, boss.position + Vector2i(0, 2)) == boss.belly.index, "and can be aimed at")
+	# Names of parts written on the board, none over another (the designer, 2026-12-05: "it still shows one window over the
+	# other"): the one under the pointer where it is, the other lifted clear.
+	var spot_mark := {"tiles": [boss.position], "name": "One", "id": boss.id}
+	var names := [{"mark": spot_mark, "text": "A long note of what breaking it does, under the pointer", "colour": Color.WHITE, "under": true},
+		{"mark": spot_mark.duplicate(), "text": "Another part", "colour": Color.WHITE, "under": false}]
+	var written: Array = combat.controller.part_names_placed(names)
+	var middle_x: float = combat.controller.tile_map.map_to_local(boss.position).x
+	ok(written.size() == 2 and not written[0].rect.intersects(written[1].rect) and written[0].under
+		and absf(written[0].rect.get_center().x - middle_x) < 1.0, "two parts' names on one tile: apart, the one pointed at in its place",
+		"%s / %s" % [written[0].rect, written[1].rect])
 	var main: int = cyrus.main_stat
 	var had: int = combat.stat_of(cyrus, main)
 	await combat.use_skill("chomp", boss, cyrus.position, false)
@@ -463,6 +798,12 @@ func the_belly():
 	ok(combat.belly_marks().size() == 1 and combat.belly_marks()[0].icons.size() >= 1, "what it holds shown over it")
 	var expected: int = 10 + 15 + 25 + 15
 	ok(int(boss.belly.most) == expected, "its health: 10 + 15 + 25 + 15", "%d" % int(boss.belly.most))
+	# What falls out is the stage's (the designer, 2026-12-05: "The item it drops depends on the stage"): a Big Bomb here, a Potent
+	# Cure Potion in the laboratory's Stage C; he has none of his own.
+	var lab: EncounterDefinition = load("res://data/encounters/lab/lab_c_erysichthon.tres")
+	ok(Array(boss.belly.prize) == ["big_bomb"] and lab != null and Array(lab.belly_prize) == ["potent_cure_potion"]
+		and CombatantDatabase.combatants["glutton"].belly_prize.is_empty(), "the stage says what falls out: a Big Bomb here, a Potent Cure Potion in the lab",
+		"%s / %s" % [boss.belly.prize, lab.belly_prize if lab != null else []])
 	var prizes_before := {}
 	for key in boss.belly.prize:
 		prizes_before[key] = Campaign.count_of("cyrus", key)
@@ -480,8 +821,6 @@ func the_belly():
 		if Campaign.count_of("cyrus", key) > prizes_before[key]:
 			prized = true
 	ok(prized and heard("Out of the torn belly falls"), "and something an earlier victim carried falls out, for Cyrus")
-	combat._bring_in_arrivals(true)
-	ok(all_of("gnawer").size() == 2, "its belly broken: two Gnawers come", "%d" % all_of("gnawer").size())
 	combat.drain_health(boss, cyrus, 10, 0.25)
 	ok(combat.belly_open(boss) and int(boss.belly.most) == 10, "the next bite grows it again, from nothing")
 	boss.hp = 1
@@ -501,52 +840,175 @@ func feast():
 	for comb in combat.combatants:
 		comb.reaction_used = true
 	var most_hp: int = combat.get_effective_stat(boss, "max_hp")
+	log_line("    Erysichthon at %d: health %d, Physical %d, Defense %d, weapon base %d, stagger bar %d" % [boss.level, most_hp,
+		combat.stat_of(boss, Stats.Type.PHYSICAL), combat.stat_of(boss, Stats.Type.DEFENSE), boss.weapon_base, int(boss.get("stagger_max", 0))])
 	boss.hp = roundi(most_hp * 0.55)
 	combat.lose_hp(boss, roundi(most_hp * 0.06))
 	ok(boss.phase_name == "Famished" and boss.skill_list.has("feast") and boss.attack_sets.size() == 2, "below half: Feast, and a second set",
 		boss.phase_name)
+	# The designer, 2026-12-05: a Rotten Meal that Feast devours spares whoever it was taken from half of the blow - its damage and
+	# what it drains - while somebody else carrying one that it did not take (Enfina here, hers not first ready) is hit in full.
+	var enfina := who("enfina")
+	Campaign.give_item("enfina", "rotten_meal")
+	ok(combat.items_of(enfina).has("rotten_meal") and combat.items_of(enfina)[0] != "rotten_meal", "Enfina carries a Rotten Meal too, not first ready",
+		"%s" % [combat.items_of(enfina)])
 	var party: Array = combat.combatants.filter(func(comb): return comb.alive and comb.side == 0)
 	var before := {}
-	# The armour a party of 22 wears, the best each may (the level-17 tier; Prometheus has no cloth past his own): what the
-	# designer asked the damage at (2026-11-27).
+	# The armour a party of 18 wears, the best each may (the level-17 tier; Prometheus has no cloth past his own): what the
+	# designer asked the damage at (2026-11-27), at the end of Chapter I since 2026-12-06.
 	var worn := {"cyrus": "hardened_leather", "alithia": "scale_coat", "prometheus": "basic_cloth_armour", "enfina": "plate_harness"}
 	for member in party:
 		var piece := EquipmentDefinition.named(worn.get(member.combatant_key, ""))
 		if piece != null:
 			member.stats["defense"] = piece.defense_at(member.level)
+		# His other blows at the stage's level, for docs/erysichthon.md (the designer, 2026-12-06: "recalculate the damages and numbers
+		# for that level").
+		var claw: Dictionary = combat.predict_hit(boss, member, SkillDatabase.skills["claw"])
+		var chomp: Dictionary = combat.predict_hit(boss, member, SkillDatabase.skills["chomp"])
+		log_line("    %s at %d: health %d, Defense %d, %s %d; Claw %d (%d%%), Chomp %d (%d%%)" % [member.name, member.level, member.max_hp,
+			combat.stat_of(member, Stats.Type.DEFENSE), Stats.stat_name(member.main_stat), combat.stat_of(member, member.main_stat),
+			int(claw.damage), int(claw.hit_chance), int(chomp.damage), int(chomp.hit_chance)])
 		member.max_hp = maxi(member.max_hp, 300)
 		member.hp = member.max_hp
 		before[member.id] = {"hp": member.hp, "most": combat.get_effective_stat(member, "max_hp"), "stat": combat.stat_of(member, member.main_stat),
 			"first": combat.items_of(member)[0] if not combat.items_of(member).is_empty() else ""}
+	# What Feast does to each, for docs/erysichthon.md's table (the designer, 2026-12-05: "Halve the modifier of feast and show me the new
+	# damages"): as it lands, with nothing ready that spares them, and with him starving the most (+100%).
+	var feast_skill: SkillDefinition = SkillDatabase.skills["feast"]
+	ok(is_equal_approx(feast_skill.ability_modifier, 2.4), "Feast x2.4, twice a Chomp", "%s" % feast_skill.ability_modifier)
+	var plain: SkillDefinition = feast_skill.duplicate(true)
+	for effect in plain.effects:
+		effect.devour_item = false
+	var full := {}
+	var starved := {}
+	for member in party:
+		full[member.id] = int(combat.predict_hit(boss, member, plain).damage)
+	boss["starving"] = 1.0
+	for member in party:
+		starved[member.id] = int(combat.predict_hit(boss, member, plain).damage)
+	boss["starving"] = 0.0
+	for member in party:
+		log_line("    Feast on %s (Defense %d): %d; %d starving the most; %d as it is about to land" % [member.name,
+			combat.stat_of(member, Stats.Type.DEFENSE),
+			full[member.id], starved[member.id], int(combat.predict_hit(boss, member, feast_skill).damage)])
+	var cyrus_whole: int = full[cyrus.id]
+	ok(int(combat.predict_hit(boss, cyrus, feast_skill).damage) < cyrus_whole, "Cyrus's Rotten Meal first: the prompt's arithmetic halves it too")
 	var boss_before: int = boss.hp
 	combat.current_combatant = combat.combatants.find(boss)
 	combat.controller.set_controlled_combatant(boss)
 	boss.skill_used_this_turn = false
 	boss.secondary_used_this_turn = false
+	# What Feast's blow itself took off each of them: their health is down by that alone, the 30 of their most it devours taking none
+	# of what they have now on top (the designer, 2026-12-05: "chomp and feast should also do damage, I just meant for the target to
+	# not in addition have their current hp reduced by how their max hp is reduced").
+	var taken := {}
+	var tally = func(event: String, data: Dictionary):
+		if event == "damage" and data.get("target") is Dictionary and data.target.get("side", -1) == 0:
+			taken[data.target.id] = int(taken.get(data.target.id, 0)) + int(data.get("amount", 0))
+	combat.metric.connect(tally)
 	await combat.use_skill("feast", boss, boss.position, false)
 	await settle(4)
+	combat.metric.disconnect(tally)
 	var hit_all := true
+	var only_the_blow := true
 	for member in party:
 		var was: Dictionary = before[member.id]
 		var lost: int = was.hp - member.hp
 		log_line("    %s: %d damage (Defense %d), maximum health %d -> %d, %s %d -> %d, %s" % [member.name, lost,
 			combat.stat_of(member, Stats.Type.DEFENSE), was.most, combat.get_effective_stat(member, "max_hp"), Stats.stat_name(member.main_stat),
 			was.stat, combat.stat_of(member, member.main_stat), ("devoured: " + was.first) if was.first != "" else "nothing ready"])
-		hit_all = hit_all and lost > 0 and combat.get_effective_stat(member, "max_hp") == was.most - 30 \
-			and combat.stat_of(member, member.main_stat) == was.stat - 10
-	ok(hit_all, "the whole party, wherever they stand: hurt, 30 maximum health and 10 of the main stat devoured")
+		# Half of it all for whoever the meal was taken from (Cyrus): 15 and 5.
+		var spared: bool = was.first == "rotten_meal"
+		hit_all = hit_all and lost > 0 and combat.get_effective_stat(member, "max_hp") == was.most - (15 if spared else 30) \
+			and combat.stat_of(member, member.main_stat) == was.stat - (5 if spared else 10)
+		only_the_blow = only_the_blow and lost == int(taken.get(member.id, -1))
+	ok(hit_all, "the whole party, wherever they stand: hurt, 30 maximum health and 10 of the main stat devoured (Cyrus, his meal taken: 15 and 5)")
+	var cyrus_lost: int = before[cyrus.id].hp - cyrus.hp
+	ok(absi(cyrus_lost - roundi(cyrus_whole * 0.5)) <= 1, "Cyrus, his Rotten Meal devoured: half the damage", "%d of %d" % [cyrus_lost, cyrus_whole])
+	var enfina_lost: int = before[enfina.id].hp - enfina.hp
+	ok(enfina_lost == int(full[enfina.id]) and combat.items_of(enfina).has("rotten_meal"),
+		"Enfina, hers not the one taken: the whole of it, and she still has it", "%d of %d" % [enfina_lost, int(full[enfina.id])])
+	ok(only_the_blow, "each down by Feast's damage alone: the maximum health it devours takes nothing more off what they have",
+		"%s" % [party.map(func(member): return "%s lost %d, dealt %d" % [member.name, before[member.id].hp - member.hp, int(taken.get(member.id, -1))])])
 	ok(boss.skill_used_this_turn and boss.secondary_used_this_turn, "his whole turn")
 	ok(heard("Rotten Meal - and it does not sit well") and not boss.belly.inside.any(func(record): return record.get("key", "") == "rotten_meal"),
 		"Cyrus's Rotten Meal eaten - not kept")
 	log_line("    Erysichthon: %d -> %d (healed by what he drained, less the meal)" % [boss_before, boss.hp])
-	# Four drains of 30 heal him 120; the Rotten Meal is poison, and he is weak to it: 25 lands as 31.
-	ok(boss.hp == boss_before + 4 * 30 - 31, "the Rotten Meal's 25 poison lands on him as 31", "%d -> %d" % [boss_before, boss.hp])
+	# Three drains of 30 and Cyrus's 15 heal him 105; the Rotten Meal is poison, and he is weak to it (-50): 25 lands as 38.
+	var poisoned: int = combat.resisted_damage(boss, Damage.Type.POISON, 25)
+	ok(poisoned == 38 and boss.hp == boss_before + 3 * 30 + 15 - poisoned, "the Rotten Meal's 25 poison lands on him as 38",
+		"%d -> %d, poison %d" % [boss_before, boss.hp, poisoned])
 	ok(combat.uses_left(boss, SkillDatabase.skills["feast"]) == 0, "once, at half")
 	boss.hp = roundi(most_hp * 0.3)
 	combat.lose_hp(boss, roundi(most_hp * 0.06))
 	ok(boss.phase_name == "Insatiable" and combat.uses_left(boss, SkillDatabase.skills["feast"]) == -1, "under a quarter: every turn", boss.phase_name)
 	var meal: ItemDefinition = ItemDatabase.item("rotten_meal")
 	ok(meal != null and meal.devoured_like_eaten and not meal.description.contains("Erysichthon"), "the Rotten Meal says nothing of him")
+	ok(meal != null and meal.price == 1 and meal.halves_its_devouring, "1 gold, and it spares whoever it is taken from", "%d" % (meal.price if meal != null else -1))
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## Out of the grove (the designer, 2026-12-06): from three quarters of his health, a Gnawer out of every standing sacred tree as each
+## of his turns begins, its bite at 0.4; none before, none out of a fallen tree, none waiting on the stage any more.
+func the_grove():
+	log_line("======== the Gnawers, out of the grove ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var definition: CombatantDefinition = CombatantDatabase.combatants["glutton"]
+	ok(definition.calls_creature == "gnawer" and definition.calls_out_of == "sacred_tree" and is_equal_approx(definition.calls_below_health, 0.75),
+		"he calls Gnawers out of the sacred trees from three quarters of his health")
+	ok(is_equal_approx(SkillDatabase.skills.ravenous_bite.ability_modifier, 0.4), "  their Ravenous Bite at 0.4",
+		"%.2f" % SkillDatabase.skills.ravenous_bite.ability_modifier)
+	var most: int = combat.get_effective_stat(boss, "max_hp")
+	var trees: Array = all_of("sacred_tree")
+	boss.hp = int(floor(most * 0.75)) + 1
+	combat._called_out_of_things(boss)
+	ok(all_of("gnawer").is_empty(), "above three quarters: nobody", "%d of %d" % [boss.hp, most])
+	boss.hp = int(floor(most * 0.75))
+	said.clear()
+	combat._called_out_of_things(boss)
+	var gnawers: Array = all_of("gnawer")
+	ok(gnawers.size() == trees.size(), "at three quarters: one out of each tree", "%d Gnawers, %d trees" % [gnawers.size(), trees.size()])
+	ok(gnawers.all(func(gnawer): return trees.any(func(tree): return combat.get_position_distance(gnawer.position, tree.position) <= 2)),
+		"  each beside its tree", "%s" % [gnawers.map(func(gnawer): return gnawer.position)])
+	ok(gnawers.all(func(gnawer): return gnawer.side == boss.side and gnawer.level == boss.level and gnawer.weapon_base == 8),
+		"  on his side, at his level, weapon base 8", "%s" % [gnawers.map(func(gnawer): return [gnawer.side, gnawer.level, gnawer.weapon_base])])
+	ok(said.filter(func(line): return "crawls out of the Sacred Tree" in line).size() == trees.size(), "  and the log says so")
+	var victim := who("enfina")
+	var bite: int = combat.predict_hit(gnawers[0], victim, SkillDatabase.skills.ravenous_bite).damage
+	log_line("    a Gnawer's bite on Enfina: %d (her Defense %d)" % [bite, combat.get_effective_stat(victim, "defense")])
+	# A tree felled calls nobody.
+	var felled: Dictionary = trees[0]
+	felled.hp = 0
+	combat.combatant_die(felled)
+	await settle(2)
+	combat._called_out_of_things(boss)
+	ok(all_of("gnawer").size() == gnawers.size() + trees.size() - 1, "the next turn, one out of each tree still standing",
+		"%d" % all_of("gnawer").size())
+	game.queue_free()
+	await settle()
+	# And as his turn begins, played.
+	game = await open_fresh()
+	boss = who("glutton")
+	most = combat.get_effective_stat(boss, "max_hp")
+	boss.hp = int(floor(most * 0.7))
+	var player := who("cyrus")
+	for comb in combat.combatants:
+		comb.reaction_used = true
+		if comb.side == 0:
+			comb.max_hp = maxi(comb.max_hp, 400)
+			comb.hp = comb.max_hp
+	var standing: int = all_of("sacred_tree").size()
+	var p: int = combat.combatants.find(player)
+	combat.turn_queue = [p, combat.combatants.find(boss), p]
+	combat.turn = 0
+	combat.current_combatant = p
+	await combat.advance_turn()
+	await settle(4)
+	ok(all_of("gnawer").size() + said.filter(func(line): return "Gnawer" in line and "knocked out" in line).size() >= standing,
+		"his turn played: they come as it begins", "%d Gnawers for %d trees" % [all_of("gnawer").size(), standing])
 	game.queue_free()
 	await settle()
 	log_line("")
@@ -610,7 +1072,8 @@ func his_turn():
 	await settle(4)
 	var claws := said.filter(func(line): return "Claw" in line and "Erysichthon" in line).size()
 	var chomps := said.filter(func(line): return "Chomp" in line and "Erysichthon" in line).size()
-	ok(claws >= 2 and chomps >= 1, "two Claws and a Chomp", "%d / %d" % [claws, chomps])
+	log_line("    what he did: %s" % [said.filter(func(line): return "Erysichthon" in line and ("Claw" in line or "Chomp" in line))])
+	ok(claws == 1 and chomps == 1, "one Claw and a Chomp", "%d / %d" % [claws, chomps])
 	# Below half: a second set, at somebody else, springing at them from up to 6 tiles.
 	game.queue_free()
 	await settle()
@@ -643,6 +1106,125 @@ func his_turn():
 	ok(cyrus.hp < cyrus_hp and enfina.hp < enfina_hp, "a set at each of two", "%d -> %d, %d -> %d" % [cyrus_hp, cyrus.hp, enfina_hp, enfina.hp])
 	ok(heard("lunges at") or boss.position == from, "springing at the far one when there is room", "%s -> %s" % [from, boss.position])
 	ok(not boss.has("set_reach") or int(boss.set_reach) == 0, "and the long reach gone again with the turn")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+func real_wait(seconds: float):
+	await get_tree().create_timer(seconds, true, false, true).timeout
+
+
+## His placeholders until his artist draws him (the designer, 2026-12-05: "Sure let's try all of this"; MoveFeel "Erysichthon,
+## until he is drawn", CombatantSprite "A body that lives a little"). Only to look at: here, that each is made when it should be.
+func his_looks():
+	log_line("======== how he looks, until he is drawn ========")
+	ok(SkillDatabase.skills["claw"].impact_look == SkillDefinition.ImpactLook.RAKE
+		and SkillDatabase.skills["chomp"].impact_look == SkillDefinition.ImpactLook.JAWS
+		and SkillDatabase.skills["feast"].projectile_style == SkillDefinition.ProjectileStyle.SHADOWS
+		and SkillDatabase.skills["gate_devour"].projectile_look == SkillDefinition.ProjectileLook.TONGUE,
+		"Claw rakes, Chomp's jaws, Feast's shadows, Gate Devour's tongue")
+	MoveFeel.plays_headless = true
+	Projectile.plays_headless = true
+	MoveFeel.felt.clear()
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	var sprite: CombatantSprite = boss.sprite
+	for comb in combat.combatants:
+		comb.reaction_used = true
+	ok(sprite.placeholder_life and sprite.glowing_eyes.size() == 2 and sprite.eyes_glow() == 0, "a body that lives a little, its eyes dark")
+	var drawn: Node2D = sprite._drawn()
+	await real_wait(0.6)
+	ok(not drawn.scale.is_equal_approx(sprite._rest_scale), "he breathes", "%s against %s" % [drawn.scale, sprite._rest_scale])
+	# Claw, twice: the second rakes back the other way, and each leans into it and draws its thread.
+	put(cyrus, near(boss, cyrus, 2))
+	cyrus.max_hp = maxi(cyrus.max_hp, 400)
+	cyrus.hp = cyrus.max_hp
+	await combat.use_skill("claw", boss, cyrus.position, false)
+	await settle()
+	var first_way: bool = MoveFeel._raked.get(boss.id, false)
+	boss.skill_used_this_turn = false
+	await combat.use_skill("claw", boss, cyrus.position, false)
+	await settle()
+	ok(int(MoveFeel.felt.get(&"raked", 0)) == 2 and MoveFeel._raked.get(boss.id, false) != first_way, "two rakes, the second the other way")
+	ok(int(MoveFeel.felt.get(&"leaned", 0)) >= 2, "leaning into each", "%d" % int(MoveFeel.felt.get(&"leaned", 0)))
+	ok(int(MoveFeel.felt.get(&"threaded", 0)) >= 2 and combat.controller._devoured_flash.has(cyrus.id),
+		"what Vitality Devour takes comes in on a thread, the end of his bar flashing", "%d" % int(MoveFeel.felt.get(&"threaded", 0)))
+	boss.skill_used_this_turn = false
+	await combat.use_skill("chomp", boss, cyrus.position, false)
+	await settle()
+	ok(int(MoveFeel.felt.get(&"bitten", 0)) == 1 and int(MoveFeel.felt.get(&"essence", 0)) == 1, "Chomp: jaws, and his main stat flying in")
+	# Swallowed whole: gulped, he swells; a squash after it springs back to his swollen size. Staggered: heaved up, reeling.
+	cyrus.hp = maxi(int(combat.get_effective_stat(cyrus, "max_hp") * 0.2), 1)
+	boss.skill_used_this_turn = false
+	await combat.use_skill("chomp", boss, cyrus.position, false)
+	await settle()
+	ok(combat.is_inside(cyrus) and int(MoveFeel.felt.get(&"gulped", 0)) == 1, "swallowed: gulped")
+	sprite.squash(Vector2.DOWN)
+	await real_wait(0.6)
+	ok(sprite._rest_scale.x > 1.0 and drawn.scale.x > 1.0 + (sprite._rest_scale.x - 1.0) * 0.5,
+		"a squash springs back to his swollen size, not his own", "%s, resting at %s" % [drawn.scale, sprite._rest_scale])
+	combat.current_combatant = combat.combatants.find(who("alithia"))
+	combat.add_stagger(boss, 500.0, "a test")
+	await settle()
+	ok(not combat.is_inside(cyrus) and int(MoveFeel.felt.get(&"heaved", 0)) == 1, "staggered: heaved back up")
+	ok(sprite.reeling, "reeling, he tilts and wobbles")
+	await real_wait(0.6)
+	ok(not is_zero_approx(drawn.rotation), "tilted", "%s" % drawn.rotation)
+	combat._reeling_ends_for(who("alithia"))
+	await settle()
+	ok(not sprite.reeling, "steadied, he stops")
+	# Gate Devour: the tongue, and the spell's shards.
+	var caster := who("prometheus")
+	var spell_key := ""
+	for key in combat.spell_skills_of(caster):
+		if Combat.is_spell(SkillDatabase.skills[key]) and not ItemDatabase.is_item(key):
+			spell_key = key
+			break
+	if spell_key != "":
+		put(caster, near(boss, caster, 3))
+		boss.reaction_used = false
+		boss.erase("reactions_spent")
+		caster.stats[Stats.stat_key(combat.scaling_stat_of(caster, SkillDatabase.skills[spell_key]))] = 1
+		await combat._react_to_casting(caster, spell_key, SkillDatabase.skills[spell_key])
+		await settle()
+		ok(int(MoveFeel.felt.get(&"spell_devoured", 0)) == 1, "Gate Devour: the spell cracks and goes into him")
+	# Phases: the screen dims and his eyes glow, brighter at the second.
+	var most_hp: int = combat.get_effective_stat(boss, "max_hp")
+	boss.hp = roundi(most_hp * 0.55)
+	combat.lose_hp(boss, roundi(most_hp * 0.06))
+	ok(boss.phase_name == "Famished" and sprite.eyes_glow() == 1 and int(MoveFeel.felt.get(&"phase", 0)) == 1, "Famished: the screen dims, his eyes glow")
+	# Feast: the shadows crawl first, and only then does it land - all of it at once, the world slowed as it does.
+	var party: Array = combat.combatants.filter(func(comb): return comb.alive and comb.side == 0 and not combat.is_inside(comb))
+	for member in party:
+		member.max_hp = maxi(member.max_hp, 400)
+		member.hp = member.max_hp
+	combat.current_combatant = combat.combatants.find(boss)
+	combat.controller.set_controlled_combatant(boss)
+	boss.skill_used_this_turn = false
+	boss.secondary_used_this_turn = false
+	var began := Time.get_ticks_msec()
+	var landed := []
+	var slowed := [false]
+	var tally = func(event: String, data: Dictionary):
+		if event == "damage" and data.get("target") is Dictionary and data.target.get("side", -1) == 0:
+			landed.append(Time.get_ticks_msec() - began)
+			slowed[0] = slowed[0] or combat._slowed > 0
+	combat.metric.connect(tally)
+	await combat.use_skill("feast", boss, boss.position, false)
+	await settle()
+	combat.metric.disconnect(tally)
+	ok(int(MoveFeel.felt.get(&"feasted", 0)) == 1, "Feast: shadows crawl to them")
+	ok(not landed.is_empty() and landed.min() >= int(MoveFeel.FEAST_CRAWL_SECONDS * 1000.0 * 0.9),
+		"nothing lands until they arrive", "%s ms" % [landed])
+	ok(not landed.is_empty() and landed.max() - landed.min() < 200, "then on everybody at once", "%s ms" % [landed])
+	ok(slowed[0], "the world slowed a beat as they bite")
+	boss.hp = roundi(most_hp * 0.3)
+	combat.lose_hp(boss, roundi(most_hp * 0.06))
+	ok(boss.phase_name == "Insatiable" and sprite.eyes_glow() == 2, "Insatiable: brighter still", "%d" % sprite.eyes_glow())
+	MoveFeel.plays_headless = false
+	Projectile.plays_headless = false
 	game.queue_free()
 	await settle()
 	log_line("")

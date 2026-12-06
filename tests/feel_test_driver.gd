@@ -693,6 +693,54 @@ func blows():
 	combat.show_damage(foe, 5, Damage.Type.FIRE, false, {"vulnerable": true})
 	combat.show_damage(foe, 5, Damage.Type.FIRE, false, {})
 	ok(int(MoveFeel.felt.get(&"resisted", 0)) == 1 and int(MoveFeel.felt.get(&"vulnerable", 0)) == 1, "a blow resisted and one they are vulnerable to are each felt, and a plain one is neither")
+	# A fall slows the world a moment, a blow that lands a little (the designer, 2026-12-05: "Whenever anybody dies, have slow down
+	# time for a bit ... when attacks connect as well, just less").
+	await get_tree().create_timer(Combat.LAST_FALL_SLOW_SECONDS * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS + 0.2, true, false, true).timeout
+	ok(combat._slow_shares.is_empty(), "nothing slowed before", "%s" % [combat._slow_shares])
+	ok(is_equal_approx(Combat.hit_slow_for(0.0), Combat.HIT_SLOW_SECONDS) and is_equal_approx(Combat.hit_slow_for(1.0), Combat.HIT_SLOW_MOST_SECONDS)
+		and Combat.hit_slow_for(Combat.HEAVY_SHARE * 0.5) > Combat.HIT_SLOW_SECONDS, "a blow slows longer the more it takes, up to a heavy one's")
+	combat.show_damage(foe, 1, Damage.Type.FIRE, false, {})
+	ok(combat._slow_shares.is_empty(), "a number with no blow behind it (a tick, the arena) slows nothing")
+	combat.show_damage(foe, 1, Damage.Type.FIRE, false, {"blow": true})
+	ok(combat._slow_shares == [Combat.HIT_SLOW] and is_equal_approx(Engine.time_scale, combat._turn_scale * Combat.HIT_SLOW),
+		"a blow that lands: time at %d%% a moment" % roundi(Combat.HIT_SLOW * 100.0), "%s, time %.2f" % [combat._slow_shares, Engine.time_scale])
+	var foe_hp: int = foe.hp
+	foe.hp = 0
+	combat.show_damage(foe, 3, Damage.Type.FIRE, false, {"blow": true})
+	foe.hp = foe_hp
+	# A kill's beat is slowest first (a slowing too since the designer's word of 2026-12-05, never a stop), then the fall's own.
+	var fall_share: float = Combat.LAST_FALL_SLOW if combat._slow_shares.has(Combat.LAST_FALL_SLOW) else Combat.FALL_SLOW
+	ok(combat._slow_shares.has(fall_share) and combat._slow_shares.has(Combat.HIT_STOP_SLOW)
+		and is_equal_approx(Engine.time_scale, combat._turn_scale * minf(fall_share, Combat.HIT_STOP_SLOW)) and Engine.time_scale > 0.0,
+		"a fall: slower still, the slowest asked for winning, and time never stops", "%s, time %.2f" % [combat._slow_shares, Engine.time_scale])
+	await get_tree().create_timer(Combat.HIT_STOP_KILL * Combat.HIT_STOP_STRETCH * Combat.SLOW_MOTION_LENGTH + 0.05, true, false, true).timeout
+	ok(not combat._slow_shares.has(Combat.HIT_STOP_SLOW) and combat._slow_shares.has(fall_share)
+		and Engine.time_scale > combat._turn_scale * Combat.HIT_STOP_SLOW and Engine.time_scale <= combat._turn_scale * fall_share + 0.001,
+		"the beat over, time eases up to the fall's own slowing", "%s, time %.2f" % [combat._slow_shares, Engine.time_scale])
+	await get_tree().create_timer(Combat.LAST_FALL_SLOW_SECONDS * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS + 0.2, true, false, true).timeout
+	ok(combat._slow_shares.is_empty() and is_equal_approx(Engine.time_scale, combat._turn_scale), "and time comes back", "time %.2f" % Engine.time_scale)
+	# The other side's blow at one of the party slows it as the party's do (the designer, 2026-12-05: "the slow time should also be
+	# for enemy attacks at players"), and on an enemy's turn sped up three times it is still slower than the world's own pace.
+	var turn_was: float = combat._turn_scale
+	combat._turn_scale = 3.0
+	Engine.time_scale = 3.0
+	var cyrus_hp: int = cyrus.hp
+	var claw := EffectDefinition.new()
+	claw.type = EffectDefinition.EffectType.DAMAGE
+	claw.min_amount = 3
+	claw.max_amount = 3
+	combat.do_damage(foe, cyrus, claw)
+	ok(combat._slow_shares.has(Combat.HIT_SLOW) and Engine.time_scale <= Combat.HIT_SLOW + 0.001,
+		"a blow of theirs at one of the party slows time, below the world's pace even on a fast enemy turn", "%s, time %.2f" % [combat._slow_shares, Engine.time_scale])
+	cyrus.hp = cyrus_hp
+	await get_tree().create_timer((Combat.HIT_STOP_MAXIMUM * Combat.HIT_STOP_STRETCH + Combat.HIT_SLOW_MOST_SECONDS) * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS + 0.2, true, false, true).timeout
+	ok(combat._slow_shares.is_empty() and is_equal_approx(Engine.time_scale, 3.0), "and gives the fast turn its pace back after", "time %.2f" % Engine.time_scale)
+	combat._turn_scale = turn_was
+	Engine.time_scale = turn_was
+	Comfort.set_slow_motion(false)
+	combat.show_damage(foe, 1, Damage.Type.FIRE, false, {"blow": true})
+	ok(combat._slow_shares.is_empty() and is_equal_approx(Engine.time_scale, combat._turn_scale), "none of it with slow motion turned off (Comfort)")
+	Comfort.set_slow_motion(true)
 	# Each is an experiment with a switch.
 	MoveFeel.strikes = false
 	MoveFeel.faces = false

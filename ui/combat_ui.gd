@@ -1523,7 +1523,7 @@ func add_turn_queue_icon(combatant: Dictionary, slot: int = -1):
 	# spill onto the face below.
 	new_icon.resized.connect(func(): new_icon.pivot_offset = new_icon.size * 0.5)
 	$TurnQueue/Queue.add_child(new_icon)
-	new_icon.set_max_hp(combat.get_effective_stat(combatant, "max_hp"))
+	new_icon.set_max_hp(combat.get_effective_stat(combatant, "max_hp"), Combat.drained_of(combatant, "max_hp"))
 	new_icon.set_hp(combatant.hp)
 	new_icon.texture = combatant.icon
 	# Named for the editor's benefit, found by id: three barbarians share a name,
@@ -1595,7 +1595,7 @@ func add_combatant_status(comb: Dictionary):
 		var new_status = StatusIcon.instantiate()
 		$Status.add_child(new_status)
 		new_status.set_icon(comb.icon)
-		new_status.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"))
+		new_status.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 		new_status.name = "Status%d" % comb.get("id", 0)
 		new_status.set_meta("combatant_id", comb.get("id", 0))
 		# Clicked anywhere on it, the health bar included - which would otherwise
@@ -1678,7 +1678,7 @@ func _show_whoever_is_shown():
 	if comb.side == 0:
 		$Actions/StatusIcon.set_icon(comb.icon)
 		$Actions/StatusIcon.set_name_text(comb.name)
-		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"))
+		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 	# What they would have to walk with on their turn, or what the one acting
 	# has left of theirs.
 	if is_viewing_other():
@@ -1742,7 +1742,7 @@ func show_combatant_status_main(comb: Dictionary):
 	if comb.side == 0:
 		$Actions/StatusIcon.set_icon(comb.icon)
 		$Actions/StatusIcon.set_name_text(comb.name)
-		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"))
+		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 	# A new turn always opens on the main panel, showing skills rather than
 	# whatever the last turn happened to be looking at.
 	showing_spells = false
@@ -2986,7 +2986,7 @@ func update_combatants(combatants: Array):
 		if comb.side == 0:
 			var status = _icon_for($Status, comb)
 			if status != null:
-				status.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0))
+				status.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 				# Fallen: a crack across their portrait, until they are stood back up.
 				_set_crack(status, not comb.get("alive", true) and not comb.has("taken"))
 				# A spell held on a tether (Combat "Tethers").
@@ -2998,7 +2998,7 @@ func update_combatants(combatants: Array):
 			# acting, and used to be written only on a turn change - so healing
 			# or being hurt during your own turn left it showing the health you
 			# started with, while the party portraits beside it told the truth.
-			$Actions/StatusIcon.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0))
+			$Actions/StatusIcon.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 			var held_now: Dictionary = comb.get("tether", {})
 			$Actions/StatusIcon.set_tether(held_now.get("bar", 0.0), held_now.get("max", 0.0))
 		var faces := _queue_faces_for(comb)
@@ -3007,7 +3007,7 @@ func update_combatants(combatants: Array):
 			_refresh_conditions(turn_queue_icon, comb)
 			_set_crack(turn_queue_icon, comb.get("thwarted", false))
 			_set_ready_badge(turn_queue_icon, comb.has("readied"))
-			turn_queue_icon.set_max_hp(effective_max_hp)
+			turn_queue_icon.set_max_hp(effective_max_hp, Combat.drained_of(comb, "max_hp"))
 			turn_queue_icon.set_hp(comb.hp)
 			var acting: bool = combat.get_current_combatant() == comb
 			var taken: bool = comb.turn_taken
@@ -3449,6 +3449,10 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		_hit_rows.add_child(_hit_label("%s's - just looking, can't be used now" % caster.name, 12, TAB_OFF))
 	if cannot_get_there != "":
 		_hit_rows.add_child(_hit_label("%s - if it could get there:" % cannot_get_there, 12, HIT_PREVIEW_LOSES))
+	# A blow at one with more than one thing there: it lands on one, asked as it is let go (Combat "Several on one tile").
+	var choosing: Array = combat.choices_at(caster, skill, aim) if cannot_get_there == "" and charge.is_empty() else []
+	if not choosing.is_empty():
+		_hit_rows.add_child(_hit_label("%d here: it lands on one, chosen as you let it go" % choosing.size(), 12, HIT_PREVIEW_WINS))
 	_clear_ghosts()
 	# What it would shove, and what running into something would cost (Combat "Shoves,
 	# foreseen"), however it comes about.
@@ -3512,6 +3516,66 @@ func hide_hit_preview():
 	_clear_ghosts()
 
 
+## --- Which of several on one tile ---
+##
+## A blow at one let go at a tile with more than one thing on it (Combat.choices_at): who or what it is for, asked near the
+## pointer (ui/target_picker.gd; the designer, 2026-12-05). Each choice says what the prompt would: their health and what the
+## blow does to them.
+const TargetPicker := preload("res://ui/target_picker.gd")
+var _target_picker: Control = null
+
+
+## Asks which of `choices` (Combat.choices_at) `skill_key`, of `caster`'s, is for, `first` lit to begin with. The id chosen
+## (Combat.AIM_AT_THE_TILE for the barrel), or TargetPicker.NONE if it was put away.
+func pick_target(caster: Dictionary, skill_key: String, choices: Array, first: int) -> int:
+	var skill: SkillDefinition = SkillDatabase.skills.get(skill_key)
+	if combat == null or skill == null or choices.is_empty():
+		return TargetPicker.NONE
+	hide_hit_preview()
+	var rows := []
+	for choice in choices:
+		rows.append(_choice_row(caster, skill, choice))
+	if _target_picker != null and is_instance_valid(_target_picker):
+		_target_picker.queue_free()
+	_target_picker = TargetPicker.new()
+	add_child(_target_picker)
+	# Heard before it is built, which lights the first.
+	if controller != null and controller.has_method("light_choice"):
+		_target_picker.lit.connect(controller.light_choice)
+	_target_picker.build("%s - which one?" % skill.name, rows, first, Pad.screen_point(), get_viewport_rect())
+	_target_picker.get_node("Panel").scale = Vector2(_ui_scale, _ui_scale)
+	var chosen: int = await _target_picker.run()
+	if is_instance_valid(_target_picker):
+		_target_picker.queue_free()
+	_target_picker = null
+	if controller != null and is_instance_valid(controller) and controller.has_method("light_choice"):
+		controller.light_choice(TargetPicker.NONE)
+	return chosen
+
+
+## The picker that is up, or null - for a suite.
+func target_picker() -> Control:
+	return _target_picker if _target_picker != null and is_instance_valid(_target_picker) else null
+
+
+## One of the picker's rows: {id, text, colour}.
+func _choice_row(caster: Dictionary, skill: SkillDefinition, choice: Dictionary) -> Dictionary:
+	if choice.has("thing"):
+		var thing: Dictionary = choice.thing
+		return {"id": choice.id, "colour": HIT_PREVIEW_THING, "text": "%s   %d / %d   -   %d damage%s" % [thing.name, int(thing.health),
+			int(thing.most), int(thing.blow), " - breaks it" if int(thing.blow) >= int(thing.health) else ""]}
+	var target: Dictionary = choice.comb
+	var hit = combat.predict_hit(caster, target, skill)
+	var does := _what_it_does(hit)
+	if target.has("object") and hit.deals_damage:
+		does = "does not break" if hit.damage <= 0 else "%d damage%s" % [hit.damage, " - breaks it" if hit.damage >= int(target.get("hp", 0)) else ""]
+	var colour := HIT_PREVIEW_ALLY if target.get("side", -1) == caster.get("side", -2) else HIT_PREVIEW_ENEMY
+	if target.has("object"):
+		colour = HIT_PREVIEW_THING
+	return {"id": choice.id, "colour": colour, "text": "%s   %d / %d   -   %s" % [target.get("name", "?"), int(target.get("hp", 0)),
+		int(target.get("max_hp", 0)), does]}
+
+
 ## What lies on `tile` - a zone, a barrel - said by the pointer with no move chosen, in the aim prompt's place (Combat "The
 ## ground, said"; the designer, 2026-12-04: "show a preview of what that zone does (for example grease)"). Hidden over bare ground.
 ## Worked out again only when the pointer comes onto another tile; it follows the pointer meanwhile.
@@ -3557,7 +3621,39 @@ func _place_hit_preview():
 		at.x = mouse.x - HIT_PREVIEW_OFFSET.x - size.x
 	if at.y + size.y > screen.y:
 		at.y = mouse.y - HIT_PREVIEW_OFFSET.y - size.y
+	# The card of whoever is under the pointer is up as well (what lies on the ground, said with no move chosen, under somebody
+	# standing over it): against the card, never over it (the designer, 2026-12-05: "it still shows one window over the other").
+	var card := unit_card_rect()
+	if card.has_area():
+		at = clear_of_the_card(card, size, mouse, screen)
 	_hit_preview.global_position = at.clamp(Vector2.ZERO, (screen - size).max(Vector2.ZERO))
+
+
+## Room between the card of whoever is under the pointer and the prompt put against it.
+const CARD_GAP := 6.0
+
+
+## Where on the screen the card of whoever is under the pointer is (UnitCard), or an empty rect while it is not up.
+func unit_card_rect() -> Rect2:
+	if _unit_card == null or not _unit_card.visible or not _unit_card.is_inside_tree():
+		return Rect2()
+	return Rect2(_unit_card.global_position, _unit_card.get_combined_minimum_size() * _unit_card.scale)
+
+
+## Where something `size` big goes against `card` and not over it: on the side of the card away from the pointer (under it, or
+## over it when the card is above the pointer), else the other, else beside it - whichever is on the screen first.
+static func clear_of_the_card(card: Rect2, size: Vector2, mouse: Vector2, screen: Vector2) -> Vector2:
+	var x := clampf(card.position.x, 0.0, maxf(screen.x - size.x, 0.0))
+	var below := Vector2(x, card.end.y + CARD_GAP)
+	var above := Vector2(x, card.position.y - CARD_GAP - size.y)
+	var tries := [above, below] if card.get_center().y < mouse.y else [below, above]
+	for at in tries:
+		if at.y >= 0.0 and at.y + size.y <= screen.y:
+			return at
+	var right := Vector2(card.end.x + CARD_GAP, clampf(card.position.y, 0.0, maxf(screen.y - size.y, 0.0)))
+	if right.x + size.x <= screen.x:
+		return right
+	return Vector2(card.position.x - CARD_GAP - size.x, right.y)
 
 
 ## `target`'s entry among `shoves`, or an empty one.

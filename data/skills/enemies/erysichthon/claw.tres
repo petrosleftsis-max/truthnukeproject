@@ -6,11 +6,12 @@
 
 [resource]
 script = ExtResource("2_skill")
-impact_look = 6
+impact_look = 41
 name = "Claw"
-description = "Forepaws raking at somebody within two tiles. A Claw can go at one of Demeter's sacred trees instead: what it tears off the tree, it eats."
+description = "Forepaws raking at somebody within two tiles - and at whoever walks out of them, as they go. A Claw can go at one of Demeter's sacred trees instead: what it tears off the tree, it eats."
 min_range = 1
 max_range = 2
+is_reactive = true
 icon = ExtResource("1_icon")
 animation = "attack"
 ability_modifier = 0.8

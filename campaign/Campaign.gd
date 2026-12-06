@@ -826,6 +826,43 @@ func _carry_old_paths():
 				subclasses[key] = OLD_PATHS[path]
 
 
+## Skills and items given a new key with a new name, and what each is now - a save from before keeps
+## what it had learned, prepared or carried (2026-12-05: Turn Aside became Minor Forcefield, and its
+## spellbook with it, since a key is its name).
+const OLD_KEYS := {
+	"turn_aside": "minor_forcefield",
+	"turn_aside_spellbook": "minor_forcefield_spellbook",
+}
+
+
+## A save's skills and items under their keys now (OLD_KEYS), wherever in what it keeps they stand.
+func _carry_old_keys():
+	for key in SAVED:
+		var value = get(key)
+		if value is Dictionary or value is Array:
+			_rename_old_keys(value)
+
+
+func _rename_old_keys(value):
+	if value is Array:
+		for i in value.size():
+			var item = value[i]
+			if (item is String or item is StringName) and OLD_KEYS.has(String(item)):
+				value[i] = OLD_KEYS[String(item)]
+			elif item is Dictionary or item is Array:
+				_rename_old_keys(item)
+	elif value is Dictionary:
+		for k in value.keys():
+			var item = value[k]
+			if (item is String or item is StringName) and OLD_KEYS.has(String(item)):
+				value[k] = OLD_KEYS[String(item)]
+			elif item is Dictionary or item is Array:
+				_rename_old_keys(item)
+			if (k is String or k is StringName) and OLD_KEYS.has(String(k)):
+				value[OLD_KEYS[String(k)]] = value[k]
+				value.erase(k)
+
+
 ## The path `key` is on, or "".
 func subclass_of(key: String) -> String:
 	return subclasses.get(key, "")
@@ -1312,6 +1349,7 @@ func restore(state: Dictionary):
 			var value = state[key]
 			set(key, value.duplicate(true) if value is Dictionary or value is Array else value)
 	_carry_old_paths()
+	_carry_old_keys()
 	var dungeon_path: String = state.get("dungeon", "")
 	dungeon = load(dungeon_path) if dungeon_path != "" else null
 	current_encounter = null
@@ -3810,6 +3848,41 @@ func codex_phases_seen(key: String) -> int:
 func note_codex_phases(key: String, begun: int):
 	if begun > codex_phases_seen(key):
 		flags[CODEX_PHASES_PREFIX + key] = begun
+
+
+## What of the codex has been read in the Journal (the designer's hint 6 of 2026-12-05): flags, as the pages are, codex_read:<key> the
+## pages read and codex_phases_read:<key> how far into its phases its second page was when read. The Journal puts a dot on its codex
+## tab while anything written is unread, and marks on a page what is new since it was read.
+const CODEX_READ_PREFIX := "codex_read:"
+const CODEX_PHASES_READ_PREFIX := "codex_phases_read:"
+
+
+## {"pages": how many of `key`'s pages were read, "phases": how far into its phases the second page was then}.
+func codex_read_as(key: String) -> Dictionary:
+	return {"pages": int(flags.get(CODEX_READ_PREFIX + key, 0)), "phases": int(flags.get(CODEX_PHASES_READ_PREFIX + key, 0))}
+
+
+## Whether anything is written of `key` that has not been read: a page, or phases its second page tells of since.
+func codex_unread(key: String) -> bool:
+	var read := codex_read_as(key)
+	var pages := codex_pages(key)
+	return pages > read.pages or (pages >= 2 and codex_phases_seen(key) > read.phases)
+
+
+## Whether anything in the codex is unread.
+func codex_any_unread() -> bool:
+	for key in codex_enemies():
+		if codex_unread(key):
+			return true
+	return false
+
+
+## `key`'s page `page` has been read, as it is written now.
+func read_codex(key: String, page: int):
+	if page > int(flags.get(CODEX_READ_PREFIX + key, 0)) and page <= codex_pages(key):
+		flags[CODEX_READ_PREFIX + key] = page
+	if page == 2 and codex_pages(key) >= 2:
+		flags[CODEX_PHASES_READ_PREFIX + key] = codex_phases_seen(key)
 
 
 ## Writes `key`'s page `page` - the first, or a boss's second once the first is

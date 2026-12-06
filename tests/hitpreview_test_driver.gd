@@ -231,6 +231,209 @@ func what_lies_about(combat: Combat, ui, controller, caster: Dictionary, mark: D
 	combat.zones.erase(laid)
 
 
+## The bar in `bars` (CController.health_bars) for `who`, or {}.
+func bar_of(bars: Array, who) -> Dictionary:
+	for bar in bars:
+		if typeof(bar.who) == typeof(who) and bar.who == who:
+			return bar
+	return {}
+
+
+## Whether no two of `bars` lie on one another.
+func bars_apart(bars: Array) -> bool:
+	for i in bars.size():
+		for j in range(i + 1, bars.size()):
+			if bars[i].rect.intersects(bars[j].rect):
+				return false
+	return true
+
+
+## Waits until the move let go by the controller has played out (its target_selection_finished; the animation is waited for in
+## the game's time, which headless frames outrun), ten seconds at most.
+func until_spent(controller):
+	var done := [false]
+	var finished = func(): done[0] = true
+	controller.target_selection_finished.connect(finished)
+	var began := Time.get_ticks_msec()
+	while not done[0] and Time.get_ticks_msec() - began < 10000:
+		await get_tree().process_frame
+	controller.target_selection_finished.disconnect(finished)
+	await get_tree().process_frame
+
+
+## The designer, 2026-12-05: "the damage preview of several stuff on the same tile show one over the other. also if theres more
+## than one creature in one tile or objects or both, allow the player to choose what to attack" (Combat "Several on one tile").
+func several_on_one_tile(combat: Combat, ui, controller, shooter: Dictionary):
+	combat.current_combatant = combat.combatants.find(shooter)
+	shooter.skill_used_this_turn = false
+	controller.set_controlled_combatant(shooter)
+	var gun: SkillDefinition = SkillDatabase.skills["gun"]
+	var foes: Array = combat.combatants.filter(func(c): return c.side == 1 and c.alive and not c.has("object") and c.get("span", 1) == 1)
+	ok(foes.size() >= 2, "two of the other side to put on one tile", "%d" % foes.size())
+	if foes.size() < 2:
+		return
+	var first: Dictionary = foes[0]
+	var second: Dictionary = foes[1]
+	combat.resize(first, Sizes.Size.SMALL, true)
+	combat.resize(second, Sizes.Size.SMALL, true)
+	var spot := open_tile_near(combat, shooter, first, 3)
+	combat.teleport_to(first, spot)
+	combat.teleport_to(second, spot)
+	ok(first.position == spot and second.position == spot and combat.combatants_at(spot).size() == 2, "two small ones share a tile in Gun's reach", "%s" % spot)
+	first.hp = first.max_hp - 1
+	second.hp = second.max_hp - 1
+
+	# Their bars, each under its own figure, none on another.
+	var bars: Array = controller.health_bars()
+	var one := bar_of(bars, first.id)
+	var two := bar_of(bars, second.id)
+	ok(not one.is_empty() and not two.is_empty() and not one.rect.intersects(two.rect), "their health bars lie apart",
+		"%s / %s" % [one.get("rect"), two.get("rect")])
+	for each in [first, second]:
+		var bar := bar_of(bars, each.id)
+		var middle: float = controller._tile_rect(each.position).get_center().x + combat.drawing_offset(each).x
+		ok(not bar.is_empty() and absf(bar.rect.get_center().x - middle) < 1.0 and bar.rect.size.x < Grid.TILE_SIZE * 0.5,
+			"  %s's under their own figure, as narrow as they are drawn" % each.name, "%s, figure at x %.0f" % [bar.get("rect"), middle])
+	ok(bars_apart(bars), "and no bar on the board on another")
+
+	# What there is to choose.
+	var choices: Array = combat.choices_at(shooter, gun, spot)
+	var ids := choices.map(func(choice): return choice.id)
+	ok(choices.size() == 2 and ids.has(first.id) and ids.has(second.id), "Gun at that tile: a choice of the two", "%s" % [ids])
+	ok(combat.choices_at(shooter, SkillDatabase.skills["wildfire"], spot).is_empty(), "an area lands on both: nothing to choose")
+	controller.set_selected_skill("gun")
+	controller.begin_target_selection()
+	controller._preview_hits(spot)
+	ok(prompt_text(ui).contains("2 here") and prompt_text(ui).contains(first.name), "the prompt says there are two, and that it lands on one",
+		prompt_text(ui))
+
+	# Let go there, it asks; put away, nothing is spent and aiming goes on.
+	var hp_one: int = first.hp
+	var hp_two: int = second.hp
+	controller.confirm_skill_target(spot)
+	await get_tree().process_frame
+	var picker = ui.target_picker()
+	ok(picker != null and controller.picking_a_target and controller.a_menu_is_over_the_map(), "let go there, it asks which, the board waiting")
+	if picker == null:
+		controller.cancel_skill_selection()
+		return
+	var texts := []
+	for button in picker.find_children("Choice*", "Button", true, false):
+		texts.append(button.text)
+	var promised: int = combat.predict_hit(shooter, second, gun).damage
+	ok(texts.size() == 2 and texts[0].begins_with("1   ") and texts[1].begins_with("2   ") and texts.any(func(text): return text.contains(first.name))
+		and texts.any(func(text): return text.contains("%d / %d" % [second.hp, second.max_hp]) and text.contains("%d damage" % promised)),
+		"a button each, numbered: who, their health, what it would do",
+		"%s" % [texts])
+	ok(controller._lit_choice == aim_subject_id(controller, spot), "the one under the pointer lit first, ringed on the board",
+		"%d" % controller._lit_choice)
+	picker.put_away()
+	for i in 3:
+		await get_tree().process_frame
+	ok(ui.target_picker() == null and not controller.picking_a_target and controller._skill_selected and not shooter.skill_used_this_turn
+		and first.hp == hp_one and second.hp == hp_two and controller._lit_choice == CController.NOBODY_CHOSEN,
+		"put away: nothing spent, nobody hurt, still aiming")
+
+	# The second chosen: it lands on them alone.
+	controller.confirm_skill_target(spot)
+	await get_tree().process_frame
+	picker = ui.target_picker()
+	var at: int = picker._ids.find(second.id) if picker != null else -1
+	ok(at >= 0, "asked again")
+	if at < 0:
+		controller.cancel_skill_selection()
+		return
+	picker.press(at)
+	await until_spent(controller)
+	var sure: bool = combat.hit_chance(shooter, gun, second) >= 100
+	ok(first.hp == hp_one and (second.hp < hp_two or not sure), "the second chosen: the shot lands on them, and the first is untouched",
+		"%d -> %d, %d -> %d (%d%% to hit)" % [hp_one, first.hp, hp_two, second.hp, combat.hit_chance(shooter, gun, second)])
+	ok(combat.aim_choice == -1, "and the choice is spent with the move")
+
+	# A face clicked says who: nothing asked.
+	shooter.skill_used_this_turn = false
+	controller.set_controlled_combatant(shooter)
+	controller.set_selected_skill("gun")
+	controller.begin_target_selection()
+	hp_one = first.hp
+	hp_two = second.hp
+	ok(controller.aim_at_combatant(first), "aimed at the first one's face")
+	await get_tree().process_frame
+	ok(ui.target_picker() == null, "  nothing asked: the face said who")
+	await until_spent(controller)
+	ok(second.hp == hp_two and (first.hp < hp_one or combat.hit_chance(shooter, gun, first) < 100), "  and it lands on them",
+		"%d -> %d" % [hp_one, first.hp])
+
+	# Somebody flying over a barrel of the map: the barrel or them.
+	var barrel := open_tile_near(combat, shooter, second, 2)
+	ok(barrel.x > -99999, "an open tile for a barrel in reach", "%s" % barrel)
+	if barrel.x == -99999:
+		return
+	controller.tile_map.set_cell(0, barrel, 0, Vector2i(5, 2))
+	controller.retile(barrel)
+	combat._breakables_read = false
+	controller.update_points_weight()
+	second.base_movement_class = 1
+	combat.resync_movement_class(second)
+	ok(combat.teleport_to(second, barrel) and combat.is_breakable_tile(barrel), "a flier over a barrel")
+	combat.hurt_tile(barrel, 10, shooter)
+	bars = controller.health_bars()
+	one = bar_of(bars, barrel)
+	two = bar_of(bars, second.id)
+	ok(not one.is_empty() and not two.is_empty() and not one.rect.intersects(two.rect), "the barrel's bar and theirs lie apart",
+		"%s / %s" % [one.get("rect"), two.get("rect")])
+	# With no move chosen, the pointer over them: their card, and the barrel under them said against it, not over it (the
+	# designer, 2026-12-05: "On the mouse preview while idle, it still shows one window over the other").
+	controller.cancel_skill_selection()
+	await get_tree().process_frame
+	ui.show_unit_card(second)
+	controller._say_the_ground(barrel)
+	var card: Rect2 = ui.unit_card_rect()
+	var said := Rect2(ui._hit_preview.global_position, ui._hit_preview.get_combined_minimum_size() * ui._ui_scale)
+	ok(card.has_area() and ui._hit_preview.visible and prompt_text(ui).contains("Barrel") and not card.intersects(said),
+		"their card and what lies under them, one against the other", "%s / %s" % [card, said])
+	ui.hide_unit_card()
+	ui.hide_hit_preview()
+	var screen := Vector2(1920, 1080)
+	var each_way_clear := true
+	for example in [[Rect2(100, 100, 200, 100), Vector2(90, 90)], [Rect2(100, 950, 200, 100), Vector2(90, 1000)],
+			[Rect2(1700, 400, 200, 600), Vector2(1690, 390)], [Rect2(0, 0, 1900, 1060), Vector2(10, 10)]]:
+		var placed_at: Vector2 = ui.clear_of_the_card(example[0], Vector2(260, 120), example[1], screen)
+		if example[0].intersects(Rect2(placed_at, Vector2(260, 120))) and example[0].size.x < 1000:
+			each_way_clear = false
+	ok(each_way_clear, "  under the card, over it near the bottom, beside it when neither fits")
+	controller.set_selected_skill("gun")
+	controller.begin_target_selection()
+	choices = combat.choices_at(shooter, gun, barrel)
+	ids = choices.map(func(choice): return choice.id)
+	ok(choices.size() == 2 and ids.has(second.id) and ids.has(Combat.AIM_AT_THE_TILE), "Gun there: them or the barrel", "%s" % [ids])
+	var wood: int = combat.tile_health_of(barrel)
+	hp_two = second.hp
+	shooter.skill_used_this_turn = false
+	combat.aim_choice = Combat.AIM_AT_THE_TILE
+	await combat.use_skill("gun", shooter, barrel, false)
+	ok(combat.tile_health_of(barrel) < wood and second.hp == hp_two, "the barrel chosen: the barrel hurt, and they are not",
+		"barrel %d -> %d, %d -> %d" % [wood, combat.tile_health_of(barrel), hp_two, second.hp])
+	wood = combat.tile_health_of(barrel)
+	shooter.skill_used_this_turn = false
+	combat.aim_choice = second.id
+	await combat.use_skill("gun", shooter, barrel, false)
+	ok(combat.tile_health_of(barrel) == wood and (second.hp < hp_two or combat.hit_chance(shooter, gun, second) < 100),
+		"them chosen: they are hit, and the barrel under them is left be", "barrel %d -> %d, %d -> %d" % [wood, combat.tile_health_of(barrel), hp_two, second.hp])
+	# Asked of nobody (the AI, a replay with none): the creature, the barrel left be.
+	hp_two = second.hp
+	shooter.skill_used_this_turn = false
+	await combat.use_skill("gun", shooter, barrel, false)
+	ok(combat.tile_health_of(barrel) == wood, "chosen by nobody: the barrel is still left be", "%d" % combat.tile_health_of(barrel))
+	controller.cancel_skill_selection()
+	await get_tree().process_frame
+
+
+## Whoever aiming at `tile` would be pointed at (CController.aim_subject_at), by id.
+func aim_subject_id(controller, tile: Vector2i) -> int:
+	return controller.aim_subject_at(tile).get("id", -1)
+
+
 func run_test():
 	Campaign.reset()
 	Campaign.current_encounter = load("res://data/encounters/encounter_02_sappers.tres")
@@ -364,6 +567,10 @@ func run_test():
 
 	log_line("======== what breaks, the weather, and the ground ========")
 	what_lies_about(combat, ui, controller, caster, mark)
+	log_line("")
+
+	log_line("======== several on one tile ========")
+	await several_on_one_tile(combat, ui, controller, shooter)
 	log_line("")
 
 	game.queue_free()

@@ -452,7 +452,7 @@ var scales_every_skill_with: int = -1
 ## Never below this share of the most health they had.
 @export_range(0.0, 1.0, 0.05) var devours_down_to: float = 0.25
 ## Each round they devour nothing, their blows land this much harder (0.1 is +10% Output Efficiency), up to Starving Most; the
-## next thing they devour ends it (Combat "Devouring"). Erysichthon's Starving: 0.1, up to 0.3 (the designer, 2026-11-27).
+## next thing they devour ends it (Combat "Devouring"). Erysichthon's Starving: 0.3, up to 1.0 (the designer, 2026-12-05; it was 0.1 up to 0.3).
 @export_range(0.0, 1.0, 0.05) var starving_step: float = 0.0
 @export_range(0.0, 3.0, 0.05) var starving_most: float = 0.0
 

@@ -360,6 +360,18 @@ func falling():
 		if child is FightCards and child._layer != null and child._layer.get_node_or_null("LastWords") != null:
 			said = child._layer.get_node("LastWords").text.contains("Worth it.")
 	ok(said, "and then they say them")
+	# Two fallen together: her card still up, his goes under it, never over it (the designer, 2026-12-05: "when many die together,
+	# it overlaps the message one over the other").
+	var drawn: Array = []
+	for child in combat.get_children():
+		if child is FightCards and child._layer != null and child._layer.get_node_or_null("Fallen") != null:
+			var rect := Rect2()
+			for line in child._layer.get_children():
+				if line is Control and line.name in ["Fallen", "LastWords"]:
+					rect = Rect2(line.position, line.size) if not rect.has_area() else rect.merge(Rect2(line.position, line.size))
+			drawn.append(rect)
+	ok(drawn.size() == 2 and not drawn[0].intersects(drawn[1]) and drawn[1].position.y > drawn[0].position.y,
+		"two fallen at once are laid one under the other", "%s" % [drawn])
 	combat.encounter.last_words = {}
 	MoveFeel.plays_headless = false
 	FightCards.plays_headless = false

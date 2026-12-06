@@ -30,5 +30,5 @@ reaction_only = true
 can_be_copied = false
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_cancel"), SubResource("Effect_devour")])
 deals_damage = false
-projectile_look = 11
-impact_look = 25
+projectile_look = 18
+impact_look = 1

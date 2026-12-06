@@ -5,10 +5,10 @@
 
 [resource]
 script = ExtResource("1_item")
-name = "Turn Aside Spellbook"
-description = "A spellbook of Turn Aside. Prometheus can learn Turn Aside from it - on the Moves page of his character sheet, between fights - and it is used up as he does."
+name = "Minor Forcefield Spellbook"
+description = "A spellbook of Minor Forcefield. Prometheus can learn Minor Forcefield from it - on the Moves page of his character sheet, between fights - and it is used up as he does."
 icon = ExtResource("2_icon")
 can_be_copied = false
 deals_damage = false
 price = 150
-teaches = "turn_aside"
+teaches = "minor_forcefield"

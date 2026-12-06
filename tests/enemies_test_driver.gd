@@ -312,6 +312,17 @@ func intuition():
 	ok("would finish Cyrus" in combat.intent_text(foe), "and said", combat.intent_text(foe))
 	cyrus.hp = cyrus_hp
 	ok(combat.foreseen_doom(foe).is_empty(), "healed, the death is gone from the vision")
+	# A blow that lands on more than one says all of them, whoever it is aimed at first (the designer, 2026-12-06).
+	var also := who("enfina")
+	foe["intent"] = {"skill": "greatsword_attack", "tile": foe.position, "aim": cyrus.position,
+		"tiles": [also.position, cyrus.position], "target": cyrus.id, "read_by": "Alithia", "reader_id": alithia.id}
+	var both: String = combat.intent_text(foe)
+	ok(both.begins_with("%s on Cyrus and Enfina" % SkillDatabase.skills.greatsword_attack.name), "a blow on two names both, the one aimed at first", both)
+	foe.intent.tiles = [also.position, cyrus.position, alithia.position]
+	ok("on Cyrus, Enfina and Alithia" in combat.intent_text(foe) or "on Cyrus, Alithia and Enfina" in combat.intent_text(foe),
+		"  and three, all three", combat.intent_text(foe))
+	ok(Combat.names_together(["A"]) == "A" and Combat.names_together(["A", "B"]) == "A and B" and Combat.names_together(["A", "B", "C"]) == "A, B and C",
+		"  said as a list is")
 	foe.erase("intent")
 	# A path can add to a reading (PassiveDefinition, Intuition).
 	var path := PassiveDefinition.new()

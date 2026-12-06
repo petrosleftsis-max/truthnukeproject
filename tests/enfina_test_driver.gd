@@ -154,6 +154,19 @@ func open_ground(probe: Dictionary, room: int) -> Vector2i:
 	return Combat.NO_AREA
 
 
+## The tiles of the walk the controller last found (find_path).
+func _path_tiles() -> Array:
+	var tiles := []
+	for point in controller._path:
+		tiles.append(controller.tile_map.local_to_map(point))
+	return tiles
+
+
+## Whether the walk the controller last found goes over `tile`.
+func _path_has(tile: Vector2i) -> bool:
+	return _path_tiles().has(tile)
+
+
 ## Lights her, as Trailblaze does.
 func light_her(enfina: Dictionary):
 	await their_turn(enfina)
@@ -544,8 +557,21 @@ func things_that_break():
 	put_barrel(barrel)
 	ok(combat.breakable_health(barrel) == 150 and combat.is_breakable_tile(barrel), "a barrel has the TileSet's Health, 150", "%d" % combat.breakable_health(barrel))
 	ok(controller.is_tile_blocking(barrel, 0), "and stands in the way")
+	var logged := []
+	var logging = func(text): logged.append(text)
+	combat.update_information.connect(logging)
 	combat.hurt_tile(barrel, 50, cyrus)
+	combat.update_information.disconnect(logging)
 	ok(combat.tile_health_of(barrel) == 100 and controller.is_tile_blocking(barrel, 0), "anybody wears it down: 100 left, still standing")
+	# Said as a creature's damage is (the designer, 2026-12-05: "just mention how much damage it takes like creatures would,
+	# instead of saying how much is left for it to crack").
+	var said_of_it := "".join(logged)
+	ok(said_of_it.contains("dealt") and said_of_it.contains("50 physical damage") and said_of_it.contains("Barrel")
+		and not said_of_it.contains("left before"), "the log says the damage it took, as a creature's", said_of_it.strip_edges())
+	var swing: SkillDefinition = SkillDatabase.skills["rapier"]
+	var line: String = combat.tile_hurt_line(barrel, 52, cyrus, swing)
+	ok(line.contains("Cyrus[/color] used %s on [color=red]Barrel[/color], dealing" % swing.name) and line.contains("52 physical damage"),
+		"  a move's blow: \"<who> used <move> on Barrel, dealing 52 physical damage\"", line.strip_edges())
 	combat.hurt_tile(barrel, 100, cyrus)
 	ok(combat.broken_tiles.has(barrel) and not combat.is_breakable_tile(barrel) and not controller.is_tile_blocking(barrel, 0),
 		"at nothing it breaks, floor now")
@@ -601,9 +627,14 @@ func burn_through():
 	put_barrel(barrel)
 	await their_turn(enfina)
 	ok(not combat.bursts_for(enfina).has(barrel), "not burning, a barrel stops her")
+	var beyond: Vector2i = barrel + Vector2i(1, 0)
+	controller.find_path(beyond)
+	ok(not _path_has(barrel), "  and her walk goes round it", str(_path_tiles()))
+	# Alight in the middle of her turn (Trailblaze), with no step taken since: the walk is planned afresh (the designer, 2026-12-06).
 	await light_her(enfina)
-	controller.update_points_weight()
 	ok(combat.bursts_for(enfina).has(barrel), "burning, she goes straight through it")
+	controller.find_path(beyond)
+	ok(_path_has(barrel), "  her walk goes through it now, with no step taken since she lit herself", str(_path_tiles()))
 	ok(controller.get_reachable_tiles(enfina.position, 0, 6, enfina).has(barrel), "  somewhere she can walk to")
 	var foe: Dictionary = foes()[0]
 	combat.teleport_to(foe, barrel + Vector2i(0, 1))
@@ -905,6 +936,7 @@ func weak_points_and_the_kit():
 	var caught: EffectDefinition = SkillDatabase.skills.blazed_path.effects[0]
 	ok(caught.condition_duration == 5 and is_equal_approx(caught.condition_dot_modifier, 0.4), "Blazed Path burns the other side longer and harder: 5 turns at 0.4")
 	ok(enfina.skill_list.has("breakthrough"), "Breakthrough is hers")
+	ok(SkillDatabase.skills.breakthrough.required_level == 20, "Breakthrough comes at 20, early in Chapter II (the designer, 2026-12-06)")
 	log_line("")
 
 

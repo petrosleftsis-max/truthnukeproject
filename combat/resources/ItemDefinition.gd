@@ -53,6 +53,11 @@ class_name ItemDefinition
 ## Food: devoured out of somebody's hands (EffectType.DEVOUR, Feast), it does to whoever devoured it what it does to whoever
 ## eats it - and it is eaten, never given back (Combat "Devouring"). The Rotten Meal.
 @export var devoured_like_eaten: bool = false
+## Devoured out of somebody's hands, it spares them half of the blow that took it: whoever it was taken from takes half its
+## damage, and half of what it drains of their main stat and maximum health (Combat "Devouring"). Only from whoever it is
+## devoured from - somebody else carrying one that the blow did not take is hit in full. The Rotten Meal (the designer,
+## 2026-12-05).
+@export var halves_its_devouring: bool = false
 
 @export_group("Light")
 ## Lights the way from the Baldric, this many tiles out, the nearer half Bright. In a pouch or a backpack it gives none.

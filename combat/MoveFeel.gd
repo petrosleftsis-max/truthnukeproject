@@ -35,7 +35,8 @@ const SECONDS := {
 	&"disarm": 0.9, &"settle": 1.0, &"spark_beside": 0.45, &"rock_break": 0.6, &"edge": 0.4,
 	&"wildfire": 0.9, &"whiff": 0.35, &"shatter": 0.55, &"motes": 0.9, &"line": 0.35,
 	&"exclaim": 0.85, &"outline": 0.5, &"dust": 0.5, &"item": 0.5, &"gather": 0.5, &"glance": 0.4,
-	&"glow": 0.5, &"grit": 1.3, &"board_out": 1.0,
+	&"glow": 0.5, &"grit": 1.3, &"board_out": 1.0, &"rake": 0.45, &"jaws": 0.55, &"thread": 0.9, &"essence": 0.75,
+	&"devoured": 1.1, &"gulp": 0.55,
 }
 ## How a mark on the ground lasts: gone this many rounds after it was left.
 const MARK_ROUNDS := 2
@@ -78,6 +79,8 @@ var points: Array = []
 var on: Dictionary = {}
 var on_offset := Vector2.ZERO
 var texture: Texture2D = null
+## The part of `texture` to draw, when not all of it (a figure's frame, gulped).
+var region := Rect2()
 var text := ""
 ## The fight, for what lasts by its rounds or its marks (a mark on the ground,
 ## a declared move's glyphs, a zone spreading).
@@ -251,6 +254,11 @@ static func strike(combat: Combat, user: Dictionary, skill: SkillDefinition, aim
 	# An effort as they throw it (Voices in a fight).
 	if at_somebody_else and (skill.deals_damage or skill.melee):
 		voice(combat, user, &"effort")
+	# A picture that lives a little leans into what it throws, its own animation or not (CombatantSprite "A body that lives a
+	# little").
+	if at_somebody_else and sprite.placeholder_life and (skill.deals_damage or skill.melee):
+		sprite.lean_into(toward)
+		felt[&"leaned"] = int(felt.get(&"leaned", 0)) + 1
 	if not strikes or not at_somebody_else or not (skill.deals_damage or skill.melee):
 		return 0.0
 	# Their own animation shows the blow alone: nothing stepped back and forth on top of it.
@@ -344,6 +352,18 @@ static func impact(combat: Combat, attacker: Dictionary, target: Dictionary, ski
 			settings["reach"] = Grid.TILE_SIZE * (1.0 + combat.aoe_radius_of(attacker, skill))
 		SkillDefinition.ImpactLook.SHOCKWAVE:
 			combat.shake_camera(18.0)
+		SkillDefinition.ImpactLook.RAKE:
+			# Back the other way each time the same one rakes (Erysichthon's Claw, two a turn).
+			var raker: int = int(attacker.get("id", -1))
+			_raked[raker] = not bool(_raked.get(raker, false))
+			settings["text"] = "mirrored" if _raked[raker] else ""
+			felt[&"raked"] = int(felt.get(&"raked", 0)) + 1
+		SkillDefinition.ImpactLook.JAWS:
+			felt[&"bitten"] = int(felt.get(&"bitten", 0)) + 1
+			# A picture that lives a little squashes as it bites.
+			var biter = attacker.get("sprite")
+			if shown() and biter != null and is_instance_valid(biter) and biter is CombatantSprite and biter.placeholder_life:
+				biter.squash(heading)
 	spawn(combat, kind, at, settings)
 	match look:
 		SkillDefinition.ImpactLook.RIPPLES:
@@ -924,8 +944,8 @@ static func puff(combat: Combat, at: Vector2, tint: Color = Color(0.86, 0.86, 0.
 
 
 ## `item_key` taken off `from` and carried to `to` - a steal, a loot: its icon
-## flying across.
-static func item_flies(combat: Combat, from: Dictionary, to: Dictionary, item_key: String):
+## flying across - into their belly, `belly` (MoveFeel.belly_of: devoured).
+static func item_flies(combat: Combat, from: Dictionary, to: Dictionary, item_key: String, belly: bool = false):
 	if not shown() or from.is_empty() or to.is_empty():
 		return
 	var icon: Texture2D = null
@@ -933,7 +953,8 @@ static func item_flies(combat: Combat, from: Dictionary, to: Dictionary, item_ke
 		var item: ItemDefinition = ItemDatabase.item(item_key)
 		icon = item.icon if item != null else null
 	var start := middle_of(combat, from)
-	spawn(combat, &"item", start, {"points": [middle_of(combat, to) - start], "texture": icon, "colour": Color("ffd166")})
+	var end := belly_of(combat, to) if belly else middle_of(combat, to)
+	spawn(combat, &"item", start, {"points": [end - start], "texture": icon, "colour": Color("ffd166")})
 
 
 ## A summon bounding out of whoever called it, onto its tile.
@@ -979,6 +1000,186 @@ static func _lift(target: Dictionary):
 	var sprite = target.get("sprite")
 	if sprite != null and is_instance_valid(sprite):
 		sprite.fly_in(Vector2(0.0, -Grid.TILE_SIZE * 0.3), 0.6, Grid.TILE_SIZE * 0.25)
+
+
+## --- Erysichthon, until he is drawn ---
+##
+## Placeholders for his moves until his artist draws and animates him (the designer, 2026-12-05: "Sure let's try all of this",
+## of the proposals that day, the Feast as they pictured it - "the screen can grow dark as shadows of it spread towards each
+## player slowly, before damaging them all at once"). Claw rakes four lines across, the other way each time (ImpactLook RAKE);
+## Chomp's jaws snap shut (JAWS); Feast drains the light and sends a shadow crawling to everybody, which bite all at once, the
+## world slowed a beat, and bring what they took back along themselves (feast, from Projectile.fly for ProjectileStyle SHADOWS:
+## the bite waits on them); Gate Devour's tongue lashes out to the caster (ProjectileLook TONGUE) and the spell cracks into
+## shards in its gate's colour, dragged into his belly (spell_devoured); health he drains comes in along a thin red thread, the
+## devoured end of their bar flashing, a stat as a mote of light, an item flying in (drained, item_flies); whoever he swallows
+## shrinks into him with a gulp (gulped) and comes heaving back out (heaved); a phase dims the screen and lights his eyes
+## (phase_begins, CombatantSprite.set_eyes_glow), and Reeling tilts and wobbles him (CombatantSprite.set_reeling). Only to look
+## at, nothing rolled; every number PROPOSAL.
+
+## Feast: how long the shadows crawl before they bite, the bite, and their going home with what they took (seconds); how dark the
+## board grows; the beat the world is slowed as they bite, and the shake.
+const FEAST_CRAWL_SECONDS := 1.5
+const FEAST_BITE_SECONDS := 0.3
+const FEAST_BACK_SECONDS := 1.0
+const FEAST_DARK := 0.55
+const FEAST_SLOW_SECONDS := 0.35
+const FEAST_SHAKE := 16.0
+## A phase beginning: how dark the screen goes, and how long it takes to come back.
+const PHASE_DIM := 0.5
+const PHASE_DIM_SECONDS := 1.4
+## The red of what is devoured, and the shadows' own colour.
+const DEVOURED_RED := Color(0.85, 0.08, 0.1)
+const SHADOW_COLOUR := Color(0.05, 0.02, 0.07)
+## How long a swallowed body takes to come heaving back out, and how high it goes.
+const HEAVE_SECONDS := 0.5
+const HEAVE_TILES := 1.1
+
+## Whether each raker's last rake went the other way (by id), so the next goes back across.
+static var _raked := {}
+
+
+## Where `comb`'s belly is on the board - the middle of its part, or of them while it has none.
+static func belly_of(combat: Combat, comb: Dictionary) -> Vector2:
+	if comb.is_empty() or not comb.has("position"):
+		return Vector2.ZERO
+	if not comb.has("belly") or not comb.has("parts"):
+		return middle_of(combat, comb)
+	var index: int = int(comb.belly.get("index", -1))
+	if index < 0 or index >= comb.parts.size() or comb.parts[index] == null:
+		return middle_of(combat, comb)
+	var sum := Vector2.ZERO
+	var count := 0
+	for cell in comb.parts[index].tiles:
+		sum += combat.sprite_point({}, comb.position + Combat._folded(comb, cell))
+		count += 1
+	return sum / float(count) if count > 0 else middle_of(combat, comb)
+
+
+## Feast: the board grows dark and a shadow crawls from `user` to each of `reaching`, jaws opening at its tip, for
+## FEAST_CRAWL_SECONDS; then they bite, all at once, the world slowed a beat - which is when this returns, so the blows land
+## then - and they go home with what they took as the light comes back.
+static func feast(combat: Combat, user: Dictionary, skill: SkillDefinition, reaching: Array) -> void:
+	if not shown() or user.is_empty() or not user.has("position"):
+		return
+	var from := middle_of(combat, user)
+	var ends := []
+	for target in reaching:
+		if typeof(target) == TYPE_DICTIONARY and target.has("position"):
+			ends.append(middle_of(combat, target) - from)
+	var shadows := spawn(combat, &"feast", from, {"points": ends, "colour": DEVOURED_RED,
+		"seconds": FEAST_CRAWL_SECONDS + FEAST_BITE_SECONDS + FEAST_BACK_SECONDS})
+	if shadows == null:
+		return
+	felt[&"feasted"] = int(felt.get(&"feasted", 0)) + 1
+	var sprite = user.get("sprite")
+	if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite:
+		sprite.eyes_over(true)
+	SoundFollows.give_way(FEAST_CRAWL_SECONDS)
+	sound(combat, skill.travel_sound, "travel_spray", user, -4.0)
+	# On the fight's own clock, as the shadows are: slower in slow motion, held while the game is.
+	await combat.get_tree().create_timer(FEAST_CRAWL_SECONDS, false).timeout
+	if not is_instance_valid(combat) or not combat.is_inside_tree():
+		return
+	sound(combat, skill.impact_sound, "impact_physical", user)
+	combat.shake_camera(FEAST_SHAKE)
+	combat.slow_motion(FEAST_SLOW_SECONDS, Combat.HIT_STOP_SLOW)
+	if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite:
+		sprite.squash(Vector2.DOWN)
+		combat.get_tree().create_timer(FEAST_BITE_SECONDS + FEAST_BACK_SECONDS, false).timeout.connect(func(): _eyes_back(sprite))
+
+
+## `sprite`'s eyes back among the figures, once a Feast's dark has gone.
+static func _eyes_back(sprite):
+	if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite:
+		sprite.eyes_over(false)
+
+
+## `devourer` drains `what` of `target` (&"health" or &"stat"): health pulled in along a thin red thread, the devoured end of
+## their bar flashing (CController.flash_devoured); a stat as a mote of light flying into the belly.
+static func drained(combat: Combat, devourer: Dictionary, target: Dictionary, what: StringName):
+	if not shown() or devourer.is_empty() or target.is_empty() or not target.has("position"):
+		return
+	var at := middle_of(combat, target)
+	var into := belly_of(combat, devourer) - at
+	if what == &"health":
+		felt[&"threaded"] = int(felt.get(&"threaded", 0)) + 1
+		spawn(combat, &"thread", at, {"points": [into], "colour": DEVOURED_RED})
+		if combat.controller != null and combat.controller.has_method("flash_devoured"):
+			combat.controller.flash_devoured(target)
+		return
+	felt[&"essence"] = int(felt.get(&"essence", 0)) + 1
+	spawn(combat, &"essence", at, {"points": [into], "colour": Color("ffd166")})
+
+
+## The spell `caster` was casting, devoured by `devourer` (Gate Devour): its glyph cracks over them and goes to shards in its
+## gate's colour, dragged into the belly.
+static func spell_devoured(combat: Combat, devourer: Dictionary, caster: Dictionary, spell: SkillDefinition):
+	if not shown() or caster.is_empty() or not caster.has("position") or devourer.is_empty():
+		return
+	felt[&"spell_devoured"] = int(felt.get(&"spell_devoured", 0)) + 1
+	var at := head_of(combat, caster)
+	spawn(combat, &"devoured", at, {"points": [belly_of(combat, devourer) - at],
+		"colour": Stats.gate_colour(spell.spell_slot_level if spell != null else 1)})
+	sound(combat, null, "impact_shatter", caster, -4.0)
+
+
+## `swallowed` taken into `swallower`: their picture shrinks into its belly and is gone, and it gulps.
+static func gulped(combat: Combat, swallower: Dictionary, swallowed: Dictionary):
+	if not shown() or swallowed.is_empty() or not swallowed.has("position") or swallower.is_empty():
+		return
+	felt[&"gulped"] = int(felt.get(&"gulped", 0)) + 1
+	var sprite = swallowed.get("sprite")
+	var frame: Dictionary = sprite.current_frame() if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite else {}
+	var size := absf(sprite.scale.x) if sprite != null and is_instance_valid(sprite) else 1.0
+	var at := middle_of(combat, swallowed) + Vector2(frame.get("offset", Vector2.ZERO)) * size
+	spawn(combat, &"gulp", at, {"points": [belly_of(combat, swallower) - at], "texture": frame.get("texture"),
+		"region": frame.get("region", Rect2()), "text": "flip" if frame.get("flip", false) else "", "strength": size,
+		"colour": swallowed.get("tint", Color.WHITE)})
+	var big = swallower.get("sprite")
+	if big != null and is_instance_valid(big) and big is CombatantSprite:
+		big.squash(Vector2.DOWN)
+	sound(combat, null, "impact_earth", swallower, -3.0)
+
+
+## `rider` let out of `swallower` (heaved up, torn out, or a body that died in there): they come out of its belly in an arc and
+## land with a thud - a body lying where it lands.
+static func heaved(combat: Combat, rider: Dictionary, swallower: Dictionary):
+	var sprite = rider.get("sprite")
+	if not shown() or sprite == null or not is_instance_valid(sprite) or swallower.is_empty() or not rider.has("position"):
+		return
+	felt[&"heaved"] = int(felt.get(&"heaved", 0)) + 1
+	var from := belly_of(combat, swallower)
+	var at := middle_of(combat, rider)
+	sprite.fly_in(from - at, HEAVE_SECONDS, Grid.TILE_SIZE * HEAVE_TILES, not rider.get("alive", true))
+	puff(combat, from, Color(0.55, 0.68, 0.35))
+	var big = swallower.get("sprite")
+	if big != null and is_instance_valid(big) and big is CombatantSprite:
+		big.squash(Vector2.UP)
+	await combat.get_tree().create_timer(HEAVE_SECONDS, false).timeout
+	if is_instance_valid(combat) and combat.is_inside_tree():
+		thud(combat, at)
+
+
+## A phase of `comb`'s begins (Combat._begin_phase): the screen dims a moment, and its eyes glow, brighter with each phase.
+## The eyes whatever is shown, so a fight caught up with has them too.
+static func phase_begins(combat: Combat, comb: Dictionary):
+	var sprite = comb.get("sprite")
+	if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite:
+		sprite.set_eyes_glow(int(comb.get("phase", 1)))
+	var layer := _overlay(combat)
+	if layer == null:
+		return
+	felt[&"phase"] = int(felt.get(&"phase", 0)) + 1
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.0, 0.02, 0.0)
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var fade := dim.create_tween()
+	fade.tween_property(dim, "color:a", PHASE_DIM, 0.25).set_ease(Tween.EASE_OUT)
+	fade.tween_interval(0.45)
+	fade.tween_property(dim, "color:a", 0.0, PHASE_DIM_SECONDS).set_ease(Tween.EASE_IN_OUT)
+	fade.tween_callback(dim.queue_free)
 
 
 ## --- Over the whole screen ---
@@ -1110,6 +1311,11 @@ func _ready():
 				_bits.append({"p": Vector2.from_angle(angle) * reach * _rng.randf_range(0.35, 0.8), "a": angle})
 		&"item":
 			pass
+		&"devoured":
+			for i in 9:
+				var angle := TAU * float(i) / 9.0 + _rng.randf_range(-0.25, 0.25)
+				_bits.append({"p": Vector2.from_angle(angle) * Grid.TILE_SIZE * _rng.randf_range(0.08, 0.34), "a": _rng.randf_range(0.0, TAU),
+					"r": Grid.TILE_SIZE * _rng.randf_range(0.05, 0.09), "delay": _rng.randf_range(0.0, 0.18), "spin": _rng.randf_range(-7.0, 7.0)})
 
 
 ## Its bits flung out from the middle: `count` of them, from within `spread`, at
@@ -1199,6 +1405,10 @@ func _process(delta: float):
 			if combat == null or not is_instance_valid(combat) or not on.get("alive", false) or not on.has("declared"):
 				queue_free()
 				return
+		&"thread":
+			# The devoured end of their bar flashing meanwhile (CController.flash_devoured).
+			if combat != null and is_instance_valid(combat) and combat.controller != null:
+				combat.controller.queue_redraw()
 		&"spread":
 			if combat != null and is_instance_valid(combat) and combat.controller != null:
 				combat.controller.queue_redraw()
@@ -1271,6 +1481,20 @@ func _draw():
 			if t > 0.15:
 				var flare := clampf((t - 0.15) / 0.5, 0.0, 1.0)
 				draw_colored_polygon(_star(Vector2.ZERO, 4, tile * 0.2 * (1.0 - flare), tile * 0.04, 0.3), Color(1, 1, 1, 1.0 - flare))
+		&"rake":
+			_draw_rake(t, tile)
+		&"jaws":
+			_draw_jaws(t, tile)
+		&"feast":
+			_draw_feast(tile)
+		&"thread":
+			_draw_thread(t, tile)
+		&"essence":
+			_draw_essence(t, tile)
+		&"devoured":
+			_draw_devoured(t, tile)
+		&"gulp":
+			_draw_gulp(t, tile)
 		&"claw":
 			var across := Vector2.from_angle(-PI / 3.0)
 			var sideways := across.orthogonal()
@@ -1809,6 +2033,197 @@ func _draw_band(centre: Vector2, radius: float, from: float, to: float, thick: f
 
 
 ## A slash: a line thick in the middle, pointed at both ends.
+## Claw: four claws torn across them, one after another - down to the right, or to the left when `text` is "mirrored".
+func _draw_rake(t: float, tile: float):
+	var across := Vector2.from_angle(PI * 2.0 / 3.0 if text == "mirrored" else PI / 3.0)
+	var sideways := across.orthogonal()
+	var fade := 1.0 - clampf((t - 0.35) / 0.65, 0.0, 1.0)
+	for i in 4:
+		var own := clampf((t - 0.05 * float(i)) / 0.28, 0.0, 1.0)
+		if own <= 0.0:
+			continue
+		var middle := sideways * tile * 0.17 * (float(i) - 1.5)
+		var half := across * tile * 0.62 * strength
+		var start := middle - half
+		var reached := start + half * 2.0 * minf(own * 2.2, 1.0)
+		_draw_slash(start, reached, 13.0 * strength, Color(0.45, 0.02, 0.04, 0.85 * fade))
+		_draw_slash(start, reached, 6.0 * strength, Color(1.0, 0.55, 0.5, fade))
+
+
+## Chomp: two jaws closing on them, faster and faster, snapping shut with a flash, and gone.
+func _draw_jaws(t: float, tile: float):
+	var bite := minf(t / 0.35, 1.0)
+	var gap := tile * 0.7 * (1.0 - bite * bite) + tile * 0.02
+	var wide := tile * 0.5 * strength
+	var fade := 1.0 - clampf((t - 0.55) / 0.45, 0.0, 1.0)
+	_draw_jaw(Vector2(0.0, -gap), wide, 1.0, fade)
+	_draw_jaw(Vector2(0.0, gap), wide, -1.0, fade)
+	if t >= 0.35:
+		var flash := clampf((t - 0.35) / 0.3, 0.0, 1.0)
+		draw_colored_polygon(_star(Vector2.ZERO, 6, tile * 0.42 * (1.0 - flash * 0.3), tile * 0.07, 0.2), Color(1.0, 0.86, 0.8, 0.9 * (1.0 - flash)))
+
+
+## A jaw at `at`, `wide` either side, its teeth pointing `way` (1 down, -1 up), `alpha` strong: a gum curling away at its ends,
+## and a row of teeth.
+func _draw_jaw(at: Vector2, wide: float, way: float, alpha: float):
+	if wide < 2.0 or alpha <= 0.0:
+		return
+	var edge := PackedVector2Array()
+	var back := PackedVector2Array()
+	for i in 9:
+		var x := lerpf(-wide, wide, float(i) / 8.0)
+		var y := at.y - way * (x / wide) * (x / wide) * wide * 0.35
+		edge.append(Vector2(at.x + x, y))
+		back.append(Vector2(at.x + x, y - way * wide * 0.32))
+	var gum := edge.duplicate()
+	for i in range(back.size() - 1, -1, -1):
+		gum.append(back[i])
+	draw_colored_polygon(gum, Color(0.32, 0.04, 0.07, alpha))
+	var teeth := 6
+	for k in teeth:
+		var x0 := lerpf(-wide, wide, float(k) / float(teeth))
+		var x1 := lerpf(-wide, wide, float(k + 1) / float(teeth))
+		var mid := (x0 + x1) * 0.5
+		var y0 := at.y - way * (x0 / wide) * (x0 / wide) * wide * 0.35
+		var y1 := at.y - way * (x1 / wide) * (x1 / wide) * wide * 0.35
+		var ym := at.y - way * (mid / wide) * (mid / wide) * wide * 0.35
+		draw_colored_polygon(PackedVector2Array([Vector2(at.x + x0, y0), Vector2(at.x + x1, y1), Vector2(at.x + mid, ym + way * wide * 0.38)]),
+			Color(0.96, 0.93, 0.84, alpha))
+
+
+## Feast: the board dark, a shadow out to each in `points`, swaying as it creeps, jaws opening at its tip, biting, and drawn
+## home with motes of what it took running back along it.
+func _draw_feast(tile: float):
+	var crawl := clampf(_clock / FEAST_CRAWL_SECONDS, 0.0, 1.0)
+	var after := maxf(_clock - FEAST_CRAWL_SECONDS, 0.0)
+	var back := clampf((after - FEAST_BITE_SECONDS) / FEAST_BACK_SECONDS, 0.0, 1.0)
+	var dark := FEAST_DARK * minf(_clock / 0.6, 1.0) * (1.0 - back)
+	var far := tile * 120.0
+	draw_rect(Rect2(-far, -far, far * 2.0, far * 2.0), Color(0.02, 0.0, 0.04, dark))
+	var out := crawl * crawl * (3.0 - 2.0 * crawl)
+	if after > 0.0:
+		out = 1.0 - back * back
+	for i in points.size():
+		var end: Vector2 = points[i]
+		var length := end.length()
+		if length < 1.0:
+			continue
+		var line := _feast_line(end, length * out, float(i))
+		var steps := line.size() - 1
+		for s in steps:
+			var share := float(s) / float(steps)
+			draw_line(line[s], line[s + 1], Color(SHADOW_COLOUR, 0.35), lerpf(tile * 0.42, tile * 0.12, share))
+		for s in steps:
+			var share := float(s) / float(steps)
+			draw_line(line[s], line[s + 1], Color(SHADOW_COLOUR, 0.92), lerpf(tile * 0.22, tile * 0.05, share))
+		var tip: Vector2 = line[steps]
+		# Jaws at the tip, opening as it nears them, shut as it bites, gone as it goes home.
+		var gap := tile * 0.3 * clampf((crawl - 0.4) / 0.5, 0.0, 1.0) * (1.0 - clampf(after / 0.08, 0.0, 1.0)) + tile * 0.02
+		var jaws := 1.0 - back
+		_draw_jaw(tip + Vector2(0.0, -gap), tile * 0.3, 1.0, jaws)
+		_draw_jaw(tip + Vector2(0.0, gap), tile * 0.3, -1.0, jaws)
+		if after > 0.0 and after < 0.35:
+			var flash := after / 0.35
+			draw_colored_polygon(_star(tip, 6, tile * 0.45 * (1.0 - flash * 0.3), tile * 0.07, 0.2), Color(colour.lerp(Color.WHITE, 0.4), 0.9 * (1.0 - flash)))
+		# What it took, running home along it.
+		for k in 3:
+			var home := clampf((back - 0.15 * float(k)) / 0.7, 0.0, 1.0)
+			if home <= 0.0 or home >= 1.0:
+				continue
+			var mote := _feast_line(end, length * (1.0 - home), float(i))
+			draw_circle(mote[mote.size() - 1], tile * 0.07, Color(colour, 0.5))
+			draw_circle(mote[mote.size() - 1], tile * 0.035, Color(1.0, 0.85, 0.5, 0.95))
+
+
+## A Feast shadow's line towards `end`, `reach` of the way along it, swaying - the `index`th, so they sway apart.
+func _feast_line(end: Vector2, reach: float, index: float) -> PackedVector2Array:
+	var length := maxf(end.length(), 1.0)
+	var along := end / length
+	var side := along.orthogonal()
+	var line := PackedVector2Array()
+	var steps := 20
+	for s in steps + 1:
+		var share := float(s) / float(steps)
+		var sway := sin(share * 7.0 - _clock * 5.0 + index * 1.7) * Grid.TILE_SIZE * 0.12 * share * (1.0 - share * 0.4)
+		line.append(along * reach * share + side * sway * clampf(reach / Grid.TILE_SIZE, 0.0, 1.0))
+	return line
+
+
+## Health drained: a thin red thread from them to the belly, motes running along it, reeled in from their end.
+func _draw_thread(t: float, tile: float):
+	var end: Vector2 = points[0] if not points.is_empty() else Vector2.ZERO
+	var reached := minf(t / 0.2, 1.0)
+	var pulled := clampf((t - 0.45) / 0.55, 0.0, 1.0)
+	var start := end * pulled * pulled
+	var tip := end * reached
+	if start.distance_to(tip) < 1.0:
+		return
+	var side := (tip - start).orthogonal().normalized()
+	var line := PackedVector2Array()
+	for s in 13:
+		var share := float(s) / 12.0
+		line.append(start.lerp(tip, share) + side * sin(share * PI * 3.0 - _clock * 14.0) * tile * 0.04 * sin(share * PI))
+	draw_polyline(line, Color(colour, 0.9 * (1.0 - pulled * 0.3)), 3.0)
+	draw_polyline(line, Color(1.0, 0.65, 0.6, 0.55), 1.0)
+	for k in 3:
+		var along := fmod(_clock * 1.6 + float(k) / 3.0, 1.0)
+		var at := line[mini(int(along * 12.0), 12)]
+		draw_circle(at, 3.5, Color(colour.lerp(Color.WHITE, 0.3), 0.9))
+	draw_circle(start, tile * 0.05 * (1.0 - pulled), Color(colour, 0.8))
+
+
+## A stat drained: a mote of light leaving them and arcing into the belly, a flash as it goes in.
+func _draw_essence(t: float, tile: float):
+	var end: Vector2 = points[0] if not points.is_empty() else Vector2.ZERO
+	var flight := clampf((t - 0.1) / 0.75, 0.0, 1.0)
+	var grown := minf(t / 0.1, 1.0)
+	for trail in 4:
+		var behind := maxf(flight - 0.06 * float(trail), 0.0)
+		var at := end * behind * behind + Vector2(0.0, -tile * 0.6 * 4.0 * behind * (1.0 - behind))
+		var size := tile * 0.09 * grown * (1.0 - 0.5 * behind) * (1.0 - 0.22 * float(trail))
+		draw_circle(at, size * 1.8, Color(colour, 0.25 * (1.0 - 0.25 * float(trail))))
+		draw_circle(at, size, Color(colour.lerp(Color.WHITE, 0.5), 0.95 * (1.0 - 0.25 * float(trail))))
+	if flight >= 1.0:
+		var gone := clampf((t - 0.85) / 0.15, 0.0, 1.0)
+		draw_colored_polygon(_star(end, 5, tile * 0.25 * (1.0 - gone), tile * 0.05, 0.4), Color(colour, 1.0 - gone))
+
+
+## A spell devoured: its glyph cracking over its caster, then its shards dragged off into the belly.
+func _draw_devoured(t: float, tile: float):
+	var end: Vector2 = points[0] if not points.is_empty() else Vector2.ZERO
+	var crack := 0.25
+	if t < crack:
+		var c := t / crack
+		_draw_glyph(Vector2.ZERO, tile * 0.34, t * 6.0, Color(colour, 1.0), 3.0)
+		for i in 4:
+			var angle := 0.4 + TAU * float(i) / 4.0
+			draw_line(Vector2.ZERO, Vector2.from_angle(angle) * tile * 0.36 * c, Color(1, 1, 1, 0.9), 2.0)
+		return
+	if t < crack + 0.12:
+		var flash := (t - crack) / 0.12
+		draw_colored_polygon(_star(Vector2.ZERO, 8, tile * 0.5 * (0.6 + flash * 0.4), tile * 0.08, 0.1), Color(colour.lerp(Color.WHITE, 0.6), 1.0 - flash))
+	for bit in _bits:
+		var own := clampf((t - crack - float(bit.delay)) / 0.55, 0.0, 1.0)
+		var at: Vector2 = Vector2(bit.p).lerp(end, own * own)
+		draw_colored_polygon(_shard(at, float(bit.r) * (1.0 - 0.6 * own), float(bit.a) + float(bit.spin) * own), Color(colour, 1.0 - own * 0.5))
+
+
+## Swallowed: their picture drawn shrinking into the belly, faster as it goes, fading.
+func _draw_gulp(t: float, tile: float):
+	var end: Vector2 = points[0] if not points.is_empty() else Vector2.ZERO
+	var own := t * t
+	var at := end * own
+	var size := lerpf(strength, strength * 0.08, own)
+	var shade := Color(colour, 1.0 - own * 0.7)
+	if texture == null:
+		draw_circle(at, tile * 0.3 * size, shade)
+		return
+	var part := region if region.size.x > 0.0 else Rect2(Vector2.ZERO, texture.get_size())
+	draw_set_transform(at, 0.0, Vector2(-size if text == "flip" else size, size))
+	draw_texture_rect_region(texture, Rect2(-part.size / 2.0, part.size), part, shade)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw_slash(from: Vector2, to: Vector2, thick: float, tint: Color):
 	if from.distance_to(to) < 1.0:
 		return

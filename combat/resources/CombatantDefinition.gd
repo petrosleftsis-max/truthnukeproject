@@ -192,6 +192,20 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## The Summoner's Bound Beast.
 @export var summon_at_start: String = ""
 
+@export_subgroup("Called out of things")
+## Who comes out of the map's things for them, by key, as each of their turns begins: Calls Each out of every standing thing
+## of the kind Calls Out Of, once their health is at Calls Below Health of their most or under (Combat "Called out of the
+## grove"). At their level, on their side. Erysichthon's Gnawers, out of Demeter's trees (the designer, 2026-12-06). Empty: nobody.
+@export var calls_creature: String = ""
+## The things they come out of, by key - the BattleObjectDefinition's file name ("sacred_tree").
+@export var calls_out_of: String = ""
+## From what share of their most health, and under, they call.
+@export_range(0.0, 1.0, 0.01) var calls_below_health: float = 0.75
+## How many come out of each thing at a turn.
+@export_range(1, 4, 1) var calls_each: int = 1
+## The weapon base of whoever comes: 0 for a spawn's own default.
+@export_range(0, 100, 1) var calls_weapon_base: int = 0
+
 @export_group("Turns")
 ## Turns they get each round, spread through it. A boss facing a whole party
 ## usually wants more than one.
@@ -307,7 +321,8 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## anybody: what it takes off it, they eat - healed by as much, and into their belly. Erysichthon's Claw, at a sacred tree.
 @export var feeds_with: Array[String] = []
 ## What falls out of their belly the first time it breaks, besides what it gives back: one of these items, at random - something
-## an earlier victim carried - for whoever broke it.
+## an earlier victim carried - for whoever broke it. A stage can name its own (EncounterDefinition.belly_prize), which
+## comes first: Erysichthon's are his stages'.
 @export var belly_prize: Array[String] = []
 
 @export_group("Party")
@@ -454,6 +469,14 @@ enum AiKnows { GROUND = 1, TELEGRAPHS = 2, KEEPS_FROM_HAZARDS = 4, SETS_OFF_HAZA
 ## Goes for whoever carries the most, and once it has stolen something, leaves with it. It needs a
 ## Steal in its skills to do the second.
 @export var ai_greedy: bool = false
+@export_group("Placeholder Life")
+## A picture made to live a little until it has animations of its own (CombatantSprite "A body that lives a little"; the
+## designer, 2026-12-05, Erysichthon's): it breathes while it stands, leans into a blow it throws and squashes as it bites.
+## Untick it once its own animations come.
+@export var placeholder_life: bool = false
+## Where its eyes are on its idle picture, as shares of the frame across and down (0.5, 0.3: the middle, near the top). They
+## glow once a boss phase of its begins, brighter with each (MoveFeel.phase_begins). Empty, no eyes.
+@export var glowing_eyes: PackedVector2Array = PackedVector2Array()
 
 
 

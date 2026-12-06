@@ -20,11 +20,11 @@
 
 [sub_resource type="Resource" id="Set_first"]
 script = ExtResource("6_set")
-skills = Array[String](["claw", "claw", "chomp"])
+skills = Array[String](["claw", "chomp"])
 
 [sub_resource type="Resource" id="Set_second"]
 script = ExtResource("6_set")
-skills = Array[String](["claw", "claw", "chomp"])
+skills = Array[String](["claw", "chomp"])
 reach = 6
 lunges = true
 another_target = true
@@ -72,24 +72,28 @@ frees_the_swallowed = true
 script = ExtResource("5_comb")
 name = "Erysichthon"
 glossary_text = "An undead wolf grown to an abomination, that never stops eating and is never full. Whatever it bites, it drains; whatever it devours - strength, spells, the things you carry - goes into its belly, where it can be torn back out."
-max_hp = 300
-max_hp_level_20 = 2100
+max_hp = 225
+max_hp_level_20 = 1575
 size = 4
 movement = 8
-initiative = 6
+initiative = 7
 sprite_frames = ExtResource("7_frames")
 tint = Color(0.62, 0.72, 0.52, 1)
+placeholder_life = true
+glowing_eyes = PackedVector2Array(0.5, 0.31, 0.565, 0.32)
 skills = Array[String](["claw", "chomp", "gate_devour"])
 passives = Array[ExtResource("9_passive")]([ExtResource("10_hollow"), ExtResource("11_vitality"), ExtResource("12_immunities"), ExtResource("13_starving")])
 resist_fire = 100
 resist_earth = 100
-resist_poison = -25
+resist_poison = -50
 reactions_per_round = 3
 attack_sets = Array[ExtResource("6_set")]([SubResource("Set_first")])
 boss = SubResource("Boss")
 parts = Array[ExtResource("4_part")]([SubResource("Part_belly")])
 feeds_with = Array[String](["claw"])
-belly_prize = Array[String](["potent_cure_potion", "big_bomb", "wildfire_gate_nade"])
+calls_creature = "gnawer"
+calls_out_of = "sacred_tree"
+calls_weapon_base = 8
 ai_function = "ai_attack_sets"
 ai_smarts = 2
 ai_never_knows = 4

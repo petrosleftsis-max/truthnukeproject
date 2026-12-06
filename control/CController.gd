@@ -429,6 +429,9 @@ func reading_a_character_sheet() -> bool:
 ## the character sheet, or the pause menu and its options. Neither the map nor
 ## the End Turn key is theirs to drive while one of those is up.
 func a_menu_is_over_the_map() -> bool:
+	# Choosing which of several on one tile a blow is for.
+	if picking_a_target:
+		return true
 	if reading_a_character_sheet():
 		return true
 	# Party Management, a question from the other player... Over a network none
@@ -2893,7 +2896,14 @@ func landable_tiles(tiles: Array, traveller: Dictionary) -> Array:
 	return landable
 
 
-func confirm_skill_target(position: Vector2i):
+## What confirm_skill_target is given while nobody in particular has been chosen: whoever is on the tile, asked of the player when
+## there is more than one (Combat "Several on one tile"). The same as the target picker's own.
+const NOBODY_CHOSEN := -99
+## Whether the player is choosing which of several on one tile a blow is for (combat_ui.pick_target): the board waits meanwhile.
+var picking_a_target := false
+
+
+func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 	# Only looking: nothing is chosen and nothing is spent, whatever asks.
 	if _look_only:
 		return
@@ -2924,8 +2934,23 @@ func confirm_skill_target(position: Vector2i):
 			_range_preview_positions = landable_tiles(_range_preview_positions, subject_comb)
 		queue_redraw()
 		return
-	# Among several small ones sharing the tile, the one pointed at.
-	combat.aim_choice = aim_subject_at(position).get("id", -1)
+	# More than one thing on the tile for a blow at one - small ones sharing it, somebody over a barrel: the player picks which
+	# (Combat "Several on one tile"). Put away, or the aim changed meanwhile, and nothing is spent: aiming goes on.
+	if chosen == NOBODY_CHOSEN and not aimed_twice(skill):
+		var choices: Array = combat.choices_at(aiming_caster(), skill, position)
+		if choices.size() > 1 and combat.game_ui != null and combat.game_ui.has_method("pick_target"):
+			var key := _selected_skill
+			var acting: Dictionary = combat.get_current_combatant()
+			_picking_tile = position
+			picking_a_target = true
+			chosen = await combat.game_ui.pick_target(aiming_caster(), key, choices, aim_subject_at(position).get("id", -1))
+			picking_a_target = false
+			if chosen == NOBODY_CHOSEN or not _skill_selected or _selected_skill != key or not is_same(combat.get_current_combatant(), acting):
+				if _skill_selected:
+					_preview_hits(position)
+				return
+	# Whoever was picked, or among several small ones sharing the tile the one pointed at.
+	combat.aim_choice = chosen if chosen != NOBODY_CHOSEN else aim_subject_at(position).get("id", -1)
 	var subject = _teleport_subject
 	_teleport_subject = Vector2i(-99999, -99999)
 	# Leave aiming mode immediately so input state is correct, but hold the
@@ -3106,7 +3131,7 @@ func aim_at_combatant(comb: Dictionary) -> bool:
 		return false
 	if _look_only or aim_refusal(comb) != "":
 		return false
-	confirm_skill_target(face_aim_tile(comb))
+	confirm_skill_target(face_aim_tile(comb), comb.get("id", NOBODY_CHOSEN))
 	return true
 
 
@@ -3428,7 +3453,7 @@ func _note_hover(tile: Vector2i):
 	var was_on_somebody: bool = _hover_tile != NO_HOVER and combat != null and _soft_fills != null \
 		and (not combat.combatants_at(_hover_tile).is_empty() or combat.is_breakable_tile(_hover_tile))
 	_hover_tile = tile
-	# A barrel's health shows while the pointer is on it too (_draw_tiles_health).
+	# A barrel's health shows while the pointer is on it too (health_bars).
 	if combat != null and _soft_fills != null and combat.is_breakable_tile(tile):
 		was_on_somebody = true
 	_light_their_face(tile)
@@ -3532,57 +3557,146 @@ func combatants_with_bars() -> Array:
 		and (not comb.has("object") or Combat.is_structure(comb)))
 
 
-## A barrel of the map (a tile with Health): a bar over it as over somebody - while it is hurt, the pointer is on it, or the danger
-## key is held.
-func _draw_tiles_health():
+## Room between two bars that would otherwise lie on one another (_unstacked).
+const HEALTH_BAR_GAP := 6.0
+
+
+## Every bar on the board now, placed: [{who, rect, share, fill, devoured, over}] - `who` an id, or the tile of a barrel of the
+## map; `share` how full, `devoured` and `over` the shares at its end (Combat "Devouring", overhealth). A barrel's while it is
+## hurt, the pointer is on it or the danger key is held; somebody's the same (the designer's pick of 2026-11-07). Small ones
+## sharing a tile each have theirs under their own figure, and no two bars lie on one another: a later one goes up a bar's
+## height until it is clear (the designer, 2026-12-05: several on one tile showed "one over the other").
+func health_bars() -> Array:
+	var bars := []
 	for tile in combat.breakable_tiles():
 		if not combat.tile_health.has(tile) and not _showing_danger and _hover_tile != tile:
 			continue
 		var square := _tile_rect(tile)
-		var whole := Rect2(Vector2(square.position.x + square.size.x * 0.14, square.end.y - 7.0 - HEALTH_BAR_HEIGHT - 2.0),
-			Vector2(square.size.x * 0.72, HEALTH_BAR_HEIGHT))
-		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
-		var share: float = clampf(float(combat.tile_health_of(tile)) / maxf(float(combat.breakable_health(tile)), 1.0), 0.0, 1.0)
-		draw_rect(Rect2(whole.position, Vector2(whole.size.x * share, whole.size.y)), HEALTH_BAR_THING)
-
-
-func _draw_health():
-	if _soft_fills == null:
-		return
-	_draw_tiles_health()
+		bars.append({"who": tile, "rect": Rect2(Vector2(square.position.x + square.size.x * 0.14, square.end.y - 7.0 - HEALTH_BAR_HEIGHT - 2.0),
+			Vector2(square.size.x * 0.72, HEALTH_BAR_HEIGHT)),
+			"share": clampf(float(combat.tile_health_of(tile)) / maxf(float(combat.breakable_health(tile)), 1.0), 0.0, 1.0),
+			"fill": HEALTH_BAR_THING, "devoured": 0.0, "over": 0.0})
 	for comb in combatants_with_bars():
 		if combat.unseen_by_party(comb):
 			continue
 		var hurt: bool = comb.hp < comb.get("max_hp", comb.hp)
 		if not hurt and not _showing_danger and not (_hover_tile != NO_HOVER and combat.covers(comb, _hover_tile)):
 			continue
-		var square := combat.rect_of(comb)
-		var left := _tile_rect(square.position).position.x
-		var right := _tile_rect(square.end - Vector2i.ONE).end.x
-		var bottom := _tile_rect(square.end - Vector2i.ONE).end.y
-		# Up on raised ground, the bar goes up with them (Depth).
-		var bar_sprite = comb.get("sprite")
-		if bar_sprite != null and is_instance_valid(bar_sprite):
-			bottom -= bar_sprite.ground_lift
-		var whole := Rect2(Vector2(left + (right - left) * 0.14, bottom - 7.0 - HEALTH_BAR_HEIGHT - 2.0), Vector2((right - left) * 0.72, HEALTH_BAR_HEIGHT))
-		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
 		var most: float = maxf(float(comb.get("max_hp", 1)), 1.0)
 		var share: float = clampf(float(comb.hp) / most, 0.0, 1.0)
 		var fill := HEALTH_BAR_ALLY if comb.get("side", 0) == 0 else HEALTH_BAR_FOE
 		if comb.has("object"):
 			fill = HEALTH_BAR_THING
-		draw_rect(Rect2(whole.position, Vector2(whole.size.x * share, whole.size.y)), fill)
-		# What has been devoured of their maximum health (Combat "Devouring"), at the bar's end: no heal reaches it.
-		var devoured := clampf(float(Combat.drained_of(comb, "max_hp")) / most, 0.0, 1.0)
-		if devoured > 0.0:
-			draw_rect(Rect2(Vector2(whole.end.x - whole.size.x * devoured, whole.position.y), Vector2(whole.size.x * devoured, whole.size.y)), HEALTH_BAR_DEVOURED)
-		var over: float = float(comb.get("temp_hp", 0))
-		if over > 0.0:
-			var over_share: float = clampf(over / most, 0.0, 1.0 - share)
-			draw_rect(Rect2(whole.position + Vector2(whole.size.x * share, 0.0), Vector2(whole.size.x * over_share, whole.size.y)), HEALTH_BAR_OVER)
+		bars.append({"who": comb.get("id", -1), "rect": _bar_rect_of(comb), "share": share, "fill": fill,
+			"devoured": clampf(float(Combat.drained_of(comb, "max_hp")) / most, 0.0, 1.0),
+			"over": clampf(float(comb.get("temp_hp", 0)) / most, 0.0, 1.0 - share)})
+	return _unstacked(bars)
 
 
-## What is in a devourer's belly (Combat "Devouring", belly_marks), always on show: the spells and items it holds, their icons
+## Where `comb`'s bar goes: along the bottom of the square they cover, up with them on raised ground (Depth); or, one of several
+## small ones on a tile, under their own figure (Combat.drawing_offset), as narrow as they are drawn.
+func _bar_rect_of(comb: Dictionary) -> Rect2:
+	var lift := 0.0
+	var bar_sprite = comb.get("sprite")
+	if bar_sprite != null and is_instance_valid(bar_sprite):
+		lift = bar_sprite.ground_lift
+	var size: int = comb.get("size", Sizes.Size.HUMAN)
+	if Sizes.shares(size) and combat.combatants_at(comb.position).size() > 1:
+		var scale := Sizes.draw_scale(size)
+		var middle: Vector2 = _tile_rect(comb.position).get_center() + combat.drawing_offset(comb) - Vector2(0.0, lift)
+		var width := Grid.TILE_SIZE * 0.72 * scale
+		var height := HEALTH_BAR_HEIGHT * clampf(scale * 2.0, 0.5, 1.0)
+		return Rect2(Vector2(middle.x - width / 2.0, middle.y + Grid.TILE_SIZE * 0.42 * scale + 2.0), Vector2(width, height))
+	var square := combat.rect_of(comb)
+	var left := _tile_rect(square.position).position.x
+	var right := _tile_rect(square.end - Vector2i.ONE).end.x
+	var bottom := _tile_rect(square.end - Vector2i.ONE).end.y - lift
+	return Rect2(Vector2(left + (right - left) * 0.14, bottom - 7.0 - HEALTH_BAR_HEIGHT - 2.0), Vector2((right - left) * 0.72, HEALTH_BAR_HEIGHT))
+
+
+## `bars` (anything with a `rect`: health bars, part names) with none on another: each, in order, raised by its own height and
+## HEALTH_BAR_GAP until it touches none placed before.
+static func _unstacked(bars: Array) -> Array:
+	var placed: Array[Rect2] = []
+	for bar in bars:
+		var rect: Rect2 = bar.rect
+		for i in 16:
+			if not placed.any(func(other: Rect2): return other.grow(HEALTH_BAR_GAP / 2.0).intersects(rect.grow(HEALTH_BAR_GAP / 2.0))):
+				break
+			rect.position.y -= rect.size.y + HEALTH_BAR_GAP
+		bar.rect = rect
+		placed.append(rect)
+	return bars
+
+
+func _draw_health():
+	if _soft_fills == null:
+		return
+	for bar in health_bars():
+		var whole: Rect2 = bar.rect
+		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
+		draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)), bar.fill)
+		# What has been devoured of their maximum health (Combat "Devouring"), at the bar's end: no heal reaches it. Flashing just
+		# after it grows (flash_devoured).
+		if bar.devoured > 0.0:
+			var devoured := Rect2(Vector2(whole.end.x - whole.size.x * bar.devoured, whole.position.y), Vector2(whole.size.x * bar.devoured, whole.size.y))
+			draw_rect(devoured, HEALTH_BAR_DEVOURED)
+			var flash := _devoured_flash_now(bar.who)
+			if flash > 0.0:
+				draw_rect(devoured.grow(1.0), Color(1.0, 0.35, 0.3, 0.85 * flash))
+		if bar.over > 0.0:
+			draw_rect(Rect2(whole.position + Vector2(whole.size.x * bar.share, 0.0), Vector2(whole.size.x * bar.over, whole.size.y)), HEALTH_BAR_OVER)
+
+
+## How long the devoured end of a bar flashes once it grows (MoveFeel.drained), in seconds. PROPOSAL.
+const DEVOURED_FLASH_SECONDS := 0.7
+## Whose bar's devoured end is flashing: id -> the time it stops, in msec.
+var _devoured_flash := {}
+
+
+## The devoured end of `comb`'s bar flashing a moment (MoveFeel.drained, which keeps the board drawn meanwhile).
+func flash_devoured(comb: Dictionary):
+	_devoured_flash[comb.get("id", -1)] = Time.get_ticks_msec() + int(DEVOURED_FLASH_SECONDS * 1000.0)
+	queue_redraw()
+
+
+## How strong the flash on `who`'s bar is now, 1 as it begins to 0 when it is over.
+func _devoured_flash_now(who) -> float:
+	if typeof(who) != TYPE_INT or not _devoured_flash.has(who):
+		return 0.0
+	var left := float(int(_devoured_flash[who]) - Time.get_ticks_msec()) / (DEVOURED_FLASH_SECONDS * 1000.0)
+	if left <= 0.0:
+		_devoured_flash.erase(who)
+		return 0.0
+	return absf(sin(left * PI * 3.0)) * left
+
+
+## Which of several on one tile the target picker has lit (combat_ui.pick_target): ringed on the board, so four rats alike are
+## told apart. NOBODY_CHOSEN for none, Combat.AIM_AT_THE_TILE for the barrel there.
+var _lit_choice := NOBODY_CHOSEN
+var _picking_tile := Vector2i.ZERO
+
+
+func light_choice(id: int):
+	_lit_choice = id
+	queue_redraw()
+
+
+func _draw_lit_choice():
+	if not picking_a_target or _lit_choice == NOBODY_CHOSEN:
+		return
+	if _lit_choice == Combat.AIM_AT_THE_TILE:
+		draw_rect(_tile_rect(_picking_tile).grow(-Grid.TILE_SIZE * 0.06), HIGHLIGHT_EDGE, false, EDGE_WIDTH)
+		return
+	var comb: Dictionary = combat.combatant_with_id(_lit_choice)
+	if comb.is_empty() or not comb.has("position"):
+		return
+	var middle: Vector2 = _tile_rect(comb.position).get_center() + combat.drawing_offset(comb)
+	var across: float = Grid.TILE_SIZE * float(comb.get("span", 1)) * Sizes.draw_scale(comb.get("size", Sizes.Size.HUMAN), comb.get("span", 1)) / float(maxi(comb.get("span", 1), 1))
+	draw_arc(middle, maxf(across * 0.55, Grid.TILE_SIZE * 0.12), 0.0, TAU, 40, HIGHLIGHT_EDGE, EDGE_WIDTH)
+
+
+## What is in a devourer's belly (Combat "Devouring", belly_marks)), always on show: the spells and items it holds, their icons
 ## in a row over the belly, so everybody can see what tearing it open gives back.
 const BELLY_ICON_SHARE := 0.42
 
@@ -3612,6 +3726,7 @@ func _draw_parts():
 	# Aiming something with an area, no part is aimed at (Combat.aims_at_parts):
 	# they are all shown, none lit.
 	var aims_at_one: bool = not _skill_selected or combat.aims_at_parts(aiming_caster(), SkillDatabase.skills.get(_selected_skill))
+	var names := []
 	for mark in combat.part_marks():
 		if not _skill_selected and (pointed == null or pointed.get("id", -1) != mark.id):
 			continue
@@ -3631,21 +3746,35 @@ func _draw_parts():
 			var note: String = combat.part_note(combat.combatant_with_id(mark.id), _hover_tile)
 			if note != "":
 				text = note
-		_draw_part_name(mark, text, colour, under)
-
-
-## `text` across the middle of `mark`'s tiles.
-func _draw_part_name(mark: Dictionary, text: String, colour: Color, under: bool):
+		names.append({"mark": mark, "text": text, "colour": colour, "under": under})
 	var font := ThemeDB.fallback_font
-	var size := int(Grid.TILE_SIZE * PART_NAME_SIZE * (1.15 if under else 1.0))
-	var middle := Vector2.ZERO
-	for tile in mark.tiles:
-		middle += tile_map.map_to_local(tile)
-	middle /= maxf(mark.tiles.size(), 1.0)
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	var at := middle + Vector2(-width / 2.0, size * 0.35)
-	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, int(size * 0.25), Color(0, 0, 0, 0.85))
-	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, colour.lightened(0.35))
+	for named in part_names_placed(names):
+		draw_string_outline(font, named.at, named.text, HORIZONTAL_ALIGNMENT_LEFT, -1, named.size, int(named.size * 0.25), Color(0, 0, 0, 0.85))
+		draw_string(font, named.at, named.text, HORIZONTAL_ALIGNMENT_LEFT, -1, named.size, named.colour.lightened(0.35))
+
+
+## Where each of `names` ({mark, text, colour, under}) is written: across the middle of its part's tiles, and none over another
+## (the designer, 2026-12-05: a part's note under the pointer ran over the name beside it) - the one under the pointer where it is,
+## any other lifted clear of those placed before it (_unstacked). Each comes back with `size` (its font size), `rect` and `at` (where
+## its line of text sits).
+func part_names_placed(names: Array) -> Array:
+	var font := ThemeDB.fallback_font
+	var placed: Array = names.filter(func(named): return named.under) + names.filter(func(named): return not named.under)
+	for named in placed:
+		var size := int(Grid.TILE_SIZE * PART_NAME_SIZE * (1.15 if named.under else 1.0))
+		var middle := Vector2.ZERO
+		for tile in named.mark.tiles:
+			middle += tile_map.map_to_local(tile)
+		middle /= maxf(named.mark.tiles.size(), 1.0)
+		var width := font.get_string_size(named.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var at := middle + Vector2(-width / 2.0, size * 0.35)
+		named["size"] = size
+		named["ascent"] = font.get_ascent(size)
+		named["rect"] = Rect2(Vector2(at.x, at.y - named.ascent), Vector2(width, font.get_height(size)))
+	_unstacked(placed)
+	for named in placed:
+		named["at"] = named.rect.position + Vector2(0.0, named.ascent)
+	return placed
 
 
 ## --- The danger view ---
@@ -4043,6 +4172,7 @@ func _draw_board():
 		_draw_bellies()
 		_draw_tether()
 		_draw_health()
+		_draw_lit_choice()
 	# Where to climb, and who is on another floor (Combat "Heights").
 	if combat != null and combat.heights_in_play():
 		_draw_ladders()

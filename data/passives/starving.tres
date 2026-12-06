@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1_passive")
 name = "Starving"
-description = "Each round it devours nothing, its blows gain +10% Output Efficiency, up to +30%. The next thing it devours ends it."
-starving_step = 0.1
-starving_most = 0.3
+description = "Each round it devours nothing, its blows gain +30% Output Efficiency, up to +100%. The next thing it devours ends it."
+starving_step = 0.3
+starving_most = 1.0

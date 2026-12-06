@@ -763,6 +763,12 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 	# Their colour, how many they hold at once, and what they eat (see
 	# "Swallowing" and "Gluttony").
 	comb["tint"] = definition.tint
+	# A picture made to live a little until it is animated, and its eyes (CombatantSprite "A body that lives a little"). Only to
+	# look at.
+	if definition.placeholder_life:
+		comb["placeholder_life"] = true
+	if not definition.glowing_eyes.is_empty():
+		comb["glowing_eyes"] = definition.glowing_eyes
 	comb["holds_at_once"] = definition.holds_at_once
 	if definition.eats != 0:
 		comb["eats"] = definition.eats
@@ -1088,6 +1094,8 @@ func add_combatant(combatant: Dictionary, side: int, position: Vector2i):
 	var facing_flip = side == 0
 	new_combatant_sprite.setup(combatant.sprite_frames, combatant.map_sprite, facing_flip)
 	new_combatant_sprite.set_tint(combatant.get("tint", Color.WHITE))
+	new_combatant_sprite.placeholder_life = combatant.get("placeholder_life", false)
+	new_combatant_sprite.glowing_eyes = combatant.get("glowing_eyes", PackedVector2Array())
 	# Drawn to their size (Sizes.draw_scale): a quarter for Tiny, four times for
 	# Enormous.
 	var drawn := Sizes.draw_scale(combatant.get("size", Sizes.Size.HUMAN), combatant.get("span", 1))
@@ -1969,6 +1977,12 @@ func casts_without_gates(comb: Dictionary) -> bool:
 	return comb.has("status_effects") and has_restriction(comb, "casts_freely")
 
 
+## Whether `comb`, the one whose turn it is, is down - felled by their own move, or by what it set off - with the fight still on:
+## their turn has nothing left in it (the designer, 2026-12-05). A walk felled midway hands the turn on in CController.
+func _fell_on_their_own_turn(comb: Dictionary) -> bool:
+	return not comb.get("alive", false) and not combat_over and still_running() and is_same(get_current_combatant(), comb)
+
+
 ## Whether `comb` still has either action available. Used to decide when a turn
 ## has nothing left to do and can end on its own.
 ##
@@ -2083,6 +2097,10 @@ func use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2
 	await _use_skill(skill_key, attacker, impact_position, end_turn_after, as_secondary, destination, landing)
 	ai_believes = believed
 	_end_the_frame()
+	# The walk is planned afresh after any move: somebody alight now walks through what breaks (Burn Through, Trailblaze in
+	# the middle of her turn; the designer, 2026-12-06), a root lifted, a thing gone. Only a step or a new turn did it before.
+	if controller != null and still_running() and get_current_combatant().get("alive", false):
+		controller.update_points_weight()
 
 
 func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2i, end_turn_after: bool, as_secondary: bool, destination: Vector2i, landing: bool):
@@ -2281,7 +2299,9 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		game_ui.refresh_action_buttons()
 		if not attacker.alive:
 			# Something else killed them while their own skill's animation
-			# was still playing - nothing left to resolve.
+			# was still playing - nothing left to resolve, and their turn is over.
+			if _fell_on_their_own_turn(attacker):
+				await advance_turn()
 			return
 		if attacker.side == 0 and skill.can_be_copied:
 			# The Mimic copies the last thing it can: Run, Study and the like
@@ -2316,12 +2336,20 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			targets = combatants.filter(func(each): return each.get("alive", false) and not each.has("object") \
 				and not each.get("illusion", false) and (each.get("side", -1) == attacker.get("side", -2)) == skill.targets_ally \
 				and not is_same(each, attacker) and not is_inside(each))
-		# One target, on a tile several small ones share: only the one picked
-		# (aim_choice - whoever the pointer was over), or else the first.
-		if radius == 0 and aoe_shape_of(attacker, skill) == SkillDefinition.AoEShape.DIAMOND and targets.size() > 1 and not skill.whole_field:
+		# One target, on a tile with more than one thing on it - small ones sharing it, somebody over a barrel - only the one picked
+		# (aim_choice: the player chooses as they let it go, CController.confirm_skill_target), or else the first of them; the
+		# barrel only when it is the one picked ("Several on one tile").
+		var on_one_tile := lands_on_one(attacker, skill)
+		var at_the_tile: bool = on_one_tile and aim_choice == AIM_AT_THE_TILE and tile_blow(attacker, skill) > 0 \
+			and is_breakable_tile(impact_position)
+		if at_the_tile:
+			targets = []
+		elif on_one_tile and targets.size() > 1:
 			var picked = targets.filter(func(each): return each.get("id", -1) == aim_choice)
 			targets = [picked[0] if not picked.is_empty() else targets[0]]
 		aim_choice = -1
+		# A blow at one that lands on somebody leaves the barrel under them be.
+		var spares_the_tile: bool = on_one_tile and not targets.is_empty()
 		# Everybody the opening blow caught on the map, wherever the fight has put them.
 		for struck in _struck_first:
 			if struck.get("alive", false) and not targets.has(struck):
@@ -2343,7 +2371,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			# begun while it flies, as while the move's animation plays.
 			controller.action_locked = true
 			game_ui.lock_action_buttons()
-			await Projectile.fly(self, attacker, skill, impact_position, tiles)
+			await Projectile.fly(self, attacker, skill, impact_position, tiles, {}, targets)
 			if not still_running() or not attacker.alive:
 				return
 			controller.action_locked = false
@@ -2508,7 +2536,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			if skill.deals_damage and target.get("side", -1) != attacker.get("side", -1):
 				struck.append(target)
 		# A barrel, a crate - whatever the map has that breaks - under the blow or in the blast (see "Things that break").
-		_hurt_breakables_in(attacker, skill, tiles)
+		_hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
 		# Every blow told: whatever is still flying has hit (Projectile). What it
 		# leaves on the ground, and how it looks over the whole of an area - a dome
 		# settling, a storm turning (MoveFeel).
@@ -2667,6 +2695,10 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 				await advance_turn()
 			# else: the AI behavior that called this will act further and
 			# end the turn itself when it's actually done.
+		elif _fell_on_their_own_turn(attacker):
+			# Felled by their own move - a bomb at their own feet - or by what it set off: nothing more is theirs to do, so the
+			# turn goes on at once (the designer, 2026-12-05: "when an ally kills themselves in their own turn, end their turn").
+			await advance_turn()
 		elif not can_still_walk(attacker) and not has_action_left(attacker):
 			# No movement and neither action slot left - nothing more this turn
 			# can do.
@@ -5283,8 +5315,44 @@ func _first_other_in(comb: Dictionary, anchor: Vector2i) -> Dictionary:
 
 ## The id of whoever a single-target skill being let go was pointed at, among
 ## several small ones sharing a tile - set by the controller as it lets go, and
-## spent by use_skill. -1 for nobody in particular.
+## spent by use_skill. -1 for nobody in particular; AIM_AT_THE_TILE for the barrel
+## or crate of the map on the tile rather than anybody over it.
 var aim_choice := -1
+
+
+## --- Several on one tile ---
+##
+## A tile can hold more than one thing a blow at one could land on: small ones of a side sharing it (Sizes), somebody flying or
+## big over a barrel of the map. Such a blow lands on one of them, the one the player picks as they let it go (CController asks
+## through combat_ui.pick_target; the designer, 2026-12-05: "if theres more than one creature in one tile or objects or both,
+## allow the player to choose what to attack"), and it goes over a network as the move's aim_choice. Anybody else - the AI, a
+## replay with none - lands on the first creature there, and a barrel under somebody is left be.
+
+## aim_choice for the barrel or crate of the map on the tile aimed at.
+const AIM_AT_THE_TILE := -2
+
+
+## Whether `skill` of `caster`'s lands on one only: aimed at a tile, no area of its own or grown, not everybody on the field.
+func lands_on_one(caster: Dictionary, skill: SkillDefinition) -> bool:
+	return skill != null and not skill.whole_field and aoe_radius_of(caster, skill) == 0 \
+		and aoe_shape_of(caster, skill) == SkillDefinition.AoEShape.DIAMOND
+
+
+## What `skill`, a blow at one aimed at `aim` by `caster`, could land on there, when there is a choice: [{id, name, comb, tile}]
+## - everybody it would catch (targets_if_aimed, so nobody hidden from them), and a barrel or crate of the map with `id`
+## AIM_AT_THE_TILE and `thing` (breakables_if_aimed's entry). Empty with fewer than two, or for a charge, a move at the fallen
+## and a move that only teleports.
+func choices_at(caster: Dictionary, skill: SkillDefinition, aim: Vector2i) -> Array:
+	if not lands_on_one(caster, skill) or skill.charges_through or skill.targets_fallen \
+			or skill.teleports == SkillDefinition.TeleportWho.CASTER:
+		return []
+	var found := []
+	for target in targets_if_aimed(caster, skill, aim):
+		found.append({"id": target.get("id", -1), "name": target.get("name", "?"), "comb": target, "tile": aim})
+	for thing in breakables_if_aimed(caster, skill, aim):
+		if thing.tile == aim:
+			found.append({"id": AIM_AT_THE_TILE, "name": thing.name, "comb": {}, "tile": aim, "thing": thing})
+	return found if found.size() > 1 else []
 
 
 ## Of everybody on `tile`, whoever is drawn nearest `point` in the world - for
@@ -6297,6 +6365,8 @@ func _advance_turn():
 		# nothing devoured, a step more starving ("Devouring").
 		_glutton_turn_begins(comb)
 		_starving_turn_begins(comb)
+		# Low enough, out of the grove they come (Erysichthon's Gnawers: "Called out of the grove").
+		_called_out_of_things(comb)
 		if not still_running() or combat_over:
 			return
 		if not comb.alive:
@@ -6495,8 +6565,7 @@ func _pace_turn(comb: Dictionary):
 	# Joined under way and playing the fight through to catch up (Net): fast.
 	if Net.catching_up():
 		_turn_scale = Net.CATCH_UP_SPEED
-	if _hit_stop_depth == 0:
-		Engine.time_scale = _turn_scale
+	_set_time(_time_after_stop())
 
 ## The time scale the current turn runs at, for a hit-stop to come back to.
 var _turn_scale := 1.0
@@ -6524,9 +6593,8 @@ func combat_finish():
 		SpeechBubbles.somebody_says(self, &"won")
 	# Whatever comes after the fight - the log, the result, the map - at normal speed.
 	_turn_scale = 1.0
-	if _hit_stop_depth == 0:
-		# Slowed for the last blow (slow_motion), until that is over.
-		Engine.time_scale = _time_after_stop()
+	# Slowed for the last blow (slow_motion), until that is over.
+	_set_time(_time_after_stop())
 	if combat_over:
 		return
 	combat_over = true
@@ -6965,17 +7033,23 @@ func show_damage(target: Dictionary, amount: int, type: int, flash: bool = false
 	var shake := shake_for(share, lethal)
 	if shake > 0.0:
 		shake_camera(shake)
-	if lethal and not target.get("illusion", false) and not target.has("object") \
-			and (target.has("boss") or _last_standing(target)):
-		slow_motion(SLOW_MOTION_SECONDS, SLOW_MOTION_SHARE)
+	# Anybody felled slows the world a moment, a boss or the last of a side longer; a blow that lands and fells nobody, a little
+	# (the designer, 2026-12-05). Not a thing on the map breaking, nor an image shattering.
+	if not target.get("illusion", false) and not target.has("object"):
+		if lethal and (target.has("boss") or _last_standing(target)):
+			slow_motion(LAST_FALL_SLOW_SECONDS, LAST_FALL_SLOW)
+		elif lethal:
+			slow_motion(FALL_SLOW_SECONDS, FALL_SLOW)
+		elif how.get("blow", false):
+			slow_motion(hit_slow_for(share), HIT_SLOW)
 
 
 ## --- Hit stop ---
 ##
-## A beat of frozen time on impact. It is most of what makes a hit feel like it
-## weighs something, and it costs nothing to produce - no art, no sound, no
-## animation. Scaled by how much of the target it took off, so a scratch does
-## not stop the world.
+## A beat of slowed time on impact - frozen until the designer's word of 2026-12-05: "instead of freezing time, it'd be cooler if
+## it just got slower". It is most of what makes a hit feel like it weighs something, and it costs nothing to produce - no art, no
+## sound, no animation. Scaled by how much of the target it took off, so a scratch does not slow the world. It is a slow motion
+## (below), so the Comfort switch turns it off and time eases back after it.
 
 const HIT_STOP_MINIMUM = 0.03
 const HIT_STOP_MAXIMUM = 0.13
@@ -6993,27 +7067,16 @@ const SHAKE_KILL := 12.0
 ## A declared move landing comes down harder than any blow of a turn.
 const DECLARED_SHAKE := 20.0
 const DECLARED_HIT_STOP := 0.12
-
-## How many hit stops are currently waiting to end. Time only starts again
-## when the last of them does - otherwise two hits landing together would have
-## the first one's release cut the second one short.
-var _hit_stop_depth := 0
+## How fast time runs through an impact's beat, and how many times the length it was frozen for the beat lasts now. PROPOSAL.
+const HIT_STOP_SLOW := 0.2
+const HIT_STOP_STRETCH := 2.0
 
 
-## Freezes everything for `seconds` of real time. Deliberately not awaited by
-## its callers: the freeze is a garnish on a hit that has already resolved, and
-## making the whole combat coroutine wait on it would put it in the path of
-## everything that follows.
+## Slows everything for `seconds` (HIT_STOP_STRETCH times it, in real time) to HIT_STOP_SLOW. Deliberately not awaited by its
+## callers: the beat is a garnish on a hit that has already resolved, and making the whole combat coroutine wait on it would put
+## it in the path of everything that follows.
 func hit_stop(seconds: float):
-	_hit_stop_depth += 1
-	Engine.time_scale = 0.0
-	# Real seconds, not scaled ones - a timer running on scaled time would
-	# never tick while the scale is zero, and the freeze would be permanent.
-	await get_tree().create_timer(seconds, true, false, true).timeout
-	_hit_stop_depth = maxi(_hit_stop_depth - 1, 0)
-	if _hit_stop_depth == 0:
-		# Back to whatever this turn runs at - an enemy's may be sped up.
-		Engine.time_scale = _time_after_stop()
+	slow_motion(seconds * HIT_STOP_STRETCH, HIT_STOP_SLOW)
 
 
 ## The freeze for a hit that took `damage` off a target with `max_hp`, or 0 for
@@ -7065,7 +7128,23 @@ func _last_standing(comb: Dictionary) -> bool:
 
 const SLOW_MOTION_SECONDS := 0.3
 const SLOW_MOTION_SHARE := 0.4
+## Anybody felled, whoever they are (the designer, 2026-12-05: "Whenever anybody dies, have slow down time for a bit, to add
+## impact to the hit"): this long, at this share. A boss or the last of a side, longer and slower. PROPOSAL.
+const FALL_SLOW_SECONDS := 0.5
+const FALL_SLOW := 0.35
+const LAST_FALL_SLOW_SECONDS := 0.8
+const LAST_FALL_SLOW := 0.25
+## A blow that lands and fells nobody, less (the same: "this might also be good when attacks connect as well, just less"): longer
+## the more of their health it took, from HIT_SLOW_SECONDS to HIT_SLOW_MOST_SECONDS at HEAVY_SHARE or more. PROPOSAL.
+const HIT_SLOW_SECONDS := 0.08
+const HIT_SLOW_MOST_SECONDS := 0.22
+const HIT_SLOW := 0.6
+## How many times as long as it asks for every slow motion lasts - an impact's beat, a fall, a blow that lands, Feast's bite: the
+## one dial for all of them (the designer, 2026-12-05: "have the time slow be longer than it is"; it was 1). PROPOSAL.
+const SLOW_MOTION_LENGTH := 2.0
 var _slowed := 0
+## The share each slow motion now on asked for: time runs at the slowest of them.
+var _slow_shares: Array = []
 
 
 func slow_motion(seconds: float, share: float):
@@ -7073,18 +7152,51 @@ func slow_motion(seconds: float, share: float):
 	if not MoveFeel.shown() or not Comfort.slow_motion():
 		return
 	_slowed += 1
-	if _hit_stop_depth == 0:
-		Engine.time_scale = _turn_scale * share
-	await get_tree().create_timer(seconds, true, false, true).timeout
+	_slow_shares.append(share)
+	_set_time(_time_after_stop())
+	# Real seconds, not scaled ones: slowed, a scaled timer would drag on.
+	await get_tree().create_timer(seconds * SLOW_MOTION_LENGTH, true, false, true).timeout
 	_slowed = maxi(_slowed - 1, 0)
-	if _slowed == 0 and _hit_stop_depth == 0:
-		Engine.time_scale = _turn_scale
+	_slow_shares.erase(share)
+	# Back up to what is asked now, eased rather than snapped (the designer, 2026-12-05: "the time slow being not that smooth").
+	_set_time(_time_after_stop(), true)
 
 
-## What time runs at once a hit stop lets go: the turn's own, slowed while a
-## slow motion is on.
+## How long time takes to come back up as a slow motion ends, in real seconds (0.15 until the slow motions were made longer,
+## 2026-12-05). PROPOSAL.
+const EASE_BACK_SECONDS := 0.25
+var _time_ease: Tween = null
+
+
+## Time to run at `scale`: at once, or `eased` up to it over EASE_BACK_SECONDS when that is faster than now. Slowing down is always
+## at once - the moment of impact.
+func _set_time(scale: float, eased: bool = false):
+	if _time_ease != null and _time_ease.is_valid():
+		_time_ease.kill()
+	_time_ease = null
+	if eased and scale > Engine.time_scale + 0.01 and is_inside_tree():
+		_time_ease = create_tween().set_ignore_time_scale(true)
+		_time_ease.tween_property(Engine, "time_scale", scale, EASE_BACK_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
+	Engine.time_scale = scale
+
+
+## How long a blow that took `share` of somebody's health and felled nobody slows the world (HIT_SLOW_SECONDS).
+static func hit_slow_for(share: float) -> float:
+	return lerpf(HIT_SLOW_SECONDS, HIT_SLOW_MOST_SECONDS, clampf(share / HEAVY_SHARE, 0.0, 1.0))
+
+
+## What time runs at: the turn's own, slowed as much as the slowest slow motion now on asks (an impact's beat among them). Slowed,
+## it is never faster than the world's own pace, whatever an enemy's turn runs at: on a turn sped up three times, a blow's 0.6
+## would have run at 1.8 and looked like nothing at all (the designer, 2026-12-05: "the slow time should also be for enemy attacks at
+## players"). A turn slowed down is slowed further.
 func _time_after_stop() -> float:
-	return _turn_scale * (SLOW_MOTION_SHARE if _slowed > 0 else 1.0)
+	if _slowed <= 0 or _slow_shares.is_empty():
+		return _turn_scale
+	var least := 1.0
+	for share in _slow_shares:
+		least = minf(least, float(share))
+	return minf(_turn_scale, 1.0) * least
 
 
 ## Time scale is global, so a battle torn down mid-freeze would leave the whole
@@ -7097,8 +7209,11 @@ func _exit_tree():
 	# the menu just opened.
 	# An enemy's turn may have been sped up too, and a menu running at three
 	# times its speed is no menu at all.
-	_hit_stop_depth = 0
+	if _time_ease != null and _time_ease.is_valid():
+		_time_ease.kill()
+	_time_ease = null
 	_slowed = 0
+	_slow_shares.clear()
 	_turn_scale = 1.0
 	Engine.time_scale = 1.0
 	stop_watching()
@@ -7171,9 +7286,10 @@ func power_behind(attacker: Dictionary, skill: SkillDefinition) -> float:
 		attacker.get("weapon_base", Stats.WEAPON_BASE))
 
 
-func skill_damage(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, power: float = 1.0) -> int:
+## `element` is the part of the blow being worked out (a blow may hurt with more than one); below 0, the skill's own.
+func skill_damage(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, power: float = 1.0, element: int = -1) -> int:
 	return Stats.final_damage(power_behind(attacker, skill),
-		modifier_of(attacker, skill) * power * damage_dealt_multiplier(attacker, target, skill),
+		modifier_of(attacker, skill) * power * damage_dealt_multiplier(attacker, target, skill, element),
 		0 if _pierces_read(attacker, target, skill) else defense_against(target, skill))
 
 
@@ -7201,14 +7317,17 @@ func defense_against(target: Dictionary, skill: SkillDefinition) -> int:
 ##
 ## - a faction the party has learned about (FactionDefinition.known_damage_bonus)
 ## - the attacker's path: empowered, or amplifying (path_damage_multiplier)
-func damage_dealt_multiplier(attacker: Dictionary, target: Dictionary, skill: SkillDefinition) -> float:
+## `element` is the part of the blow (below 0, the skill's own element), for what wards only some (Braced).
+func damage_dealt_multiplier(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, element: int = -1) -> float:
 	var multiplier := path_damage_multiplier(attacker, skill)
 	if attacker.get("side", 0) == 0 and target.get("known_faction", "") != "":
 		var faction := FactionDefinition.named(target.known_faction)
 		if faction != null:
 			multiplier *= 1.0 + faction.known_damage_bonus
-	# Staggered, a boss is hit harder (StaggerDefinition.damage_taken).
-	multiplier *= damage_taken_multiplier(target)
+	# Staggered, a boss is hit harder (StaggerDefinition.damage_taken); and a ward of only some elements (Braced) by the part landing.
+	if element < 0 and skill != null:
+		element = effective_damage_type(attacker, skill.damage_type)
+	multiplier *= damage_taken_multiplier(target, element)
 	# Broken parts - arms that hit for less, a plate that lets more through -
 	# and a blow struck from on top of whoever it lands on.
 	multiplier *= parts_multiplier(attacker, target)
@@ -7223,6 +7342,9 @@ func damage_dealt_multiplier(attacker: Dictionary, target: Dictionary, skill: Sk
 	multiplier *= progression_damage_bonus(attacker, target, skill)
 	# Rounds of devouring nothing (Starving - "Devouring").
 	multiplier *= 1.0 + starving_bonus(attacker)
+	# A blow that devours from them what spares them half of it (the Rotten Meal - "Devouring").
+	if _devouring_halved(target, skill):
+		multiplier *= meal_share(target)
 	# Disarmed, a weapon attack lands for less ("Disarmed").
 	multiplier *= weapon_damage_factor(attacker, skill)
 	# Lying down, less from afar and more from close to ("Prone").
@@ -7703,7 +7825,7 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 			EffectDefinition.EffectType.DAMAGE:
 				result.deals_damage = true
 				var element = Damage.upgraded_form(effect.damage_type) if raising else effect.damage_type
-				result.damage += resisted_damage(target, element, skill_damage(attacker, target, skill, power))
+				result.damage += resisted_damage(target, element, skill_damage(attacker, target, skill, power, element))
 			EffectDefinition.EffectType.HEAL:
 				if result.wins:
 					result.heal += roundi(float((0 if effect.heals_share_only else heal_amount(attacker, skill, effect)) + heal_share_from(attacker, target, skill, effect)) * _blessed_factor(attacker, target))
@@ -7751,7 +7873,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 	# A skill's damage comes from the caster's stat and the skill's modifier.
 	# The effect's own min/max only stand in when there is no skill behind the
 	# damage at all - a condition burning away, a shove into a wall.
-	var raw = skill_damage(attacker, target, skill, power) if skill != null else rng.randi_range(effect.min_amount, effect.max_amount)
+	var raw = skill_damage(attacker, target, skill, power, element) if skill != null else rng.randi_range(effect.min_amount, effect.max_amount)
 	var damage = resisted_damage(target, element, raw)
 	# Something that breaks takes more from whoever is made for breaking things (Breaker: twice); and breaks at once under the blow
 	# of anybody who breaks things outright.
@@ -7785,7 +7907,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 	# A hit on a boss counts on its stagger bar, beyond the damage it did.
 	_stagger_from_hit(target, skill)
 	# Resisted, or found weak: the number says which (FloatingNumber).
-	show_damage(target, damage, element, false, {"resisted": resistance > 0, "vulnerable": resistance < 0})
+	show_damage(target, damage, element, false, {"resisted": resistance > 0, "vulnerable": resistance < 0, "blow": true})
 	update_combatants.emit(combatants)
 	if mention_skill and skill != null:
 		update_information.emit("[color=yellow]%s[/color] used %s on [color=red]%s[/color], dealing [color=%s]%d %s[/color].\n" % [
@@ -7797,7 +7919,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 		])
 	# Talked into standing down, then hit: that is the end of that.
 	if damage > 0 and target.hp > 0:
-		_hurt_ends_conditions(target)
+		_hurt_ends_conditions(target, element, attacker, skill, effect)
 	# Half their health or more in one blow: something to say about it, both of them.
 	_say_of_a_big_hit(attacker, target, damage)
 	# Every blow of somebody who measures as they fight (Enfina's) studies.
@@ -7925,7 +8047,8 @@ func combatant_die(combatant: Dictionary):
 	# Whoever was up on them comes down with them (Climb), and they come down
 	# off whoever they were up on.
 	_drop_riders(combatant)
-	if combatant.has("riding"):
+	# Dead inside somebody, the body stays in there until it is let out (bodies_inside).
+	if combatant.has("riding") and not is_inside(combatant):
 		dismount(combatant)
 	# Felled by the party while they are taking them alive: knocked out, and
 	# taken (see "Nerve").
@@ -8020,7 +8143,8 @@ const WEAKENED_FIGURES := ["max_hp", "initiative", "weapon_base"]
 func fallen_at(tile: Vector2i, side: int) -> Dictionary:
 	var found := {}
 	for comb in combatants:
-		if not comb.alive and comb.side == side and comb.position == tile and not comb.get("illusion", false) and not comb.has("object") and not comb.has("taken") and not comb.get("eaten", false):
+		if not comb.alive and comb.side == side and comb.position == tile and not comb.get("illusion", false) and not comb.has("object") and not comb.has("taken") and not comb.get("eaten", false) \
+				and not is_inside(comb):
 			found = comb
 	return found
 
@@ -9560,12 +9684,16 @@ func _check_phases(comb: Dictionary):
 		_banner(comb.name, began.name, BOSS_COLOUR)
 		shake_camera(PHASE_SHAKE)
 		update_combatants.emit(combatants)
+		# What the party knew of them is out of date ("What a study read").
+		_say_the_sheet_changed(comb)
 
 
 func _begin_phase(comb: Dictionary, phase: BossPhase):
 	SpeechBubbles.on_event(self, comb, &"phase")
 	if comb.has("boss") and comb.boss.phase_sound != null and MoveFeel.shown():
 		play_stream(comb.boss.phase_sound)
+	# The screen dims a moment and its eyes glow, brighter with each phase (MoveFeel.phase_begins).
+	MoveFeel.phase_begins(self, comb)
 	if phase.message != "":
 		update_information.emit("[color=red]%s[/color]: %s\n" % [comb.name, phase.message])
 	cue("phase:%s" % phase.name)
@@ -9695,11 +9823,12 @@ func is_staggered(comb: Dictionary) -> bool:
 	return false
 
 
-## How much harder `target` is hit right now: more while staggered.
-func damage_taken_multiplier(target: Dictionary) -> float:
+## How much harder `target` is hit right now: more while staggered. `element`, the hit's, for a condition warding only some
+## (Damage Taken Only From); below 0, every one counts.
+func damage_taken_multiplier(target: Dictionary, element: int = -1) -> float:
 	var staggered: float = target.get("stagger_hit_bonus", 1.0) if is_staggered(target) else 1.0
 	# Iron Hide, Bulwark, Radiant Guardian and the like ("Progression").
-	return staggered * (1.0 - damage_reduction_of(target))
+	return staggered * (1.0 - damage_reduction_of(target, element))
 
 
 ## Adds `amount` to `comb`'s stagger bar - more while they are readying
@@ -10027,7 +10156,7 @@ func _ground_under(comb: Dictionary):
 func hit_by_the_arena(target: Dictionary, damage: int, type: int, condition: ConditionDefinition, condition_turns: int,
 		stagger_amount: float, source: String):
 	if damage > 0 and not (target.has("object") and not target.object.breakable):
-		var raw := Stats.final_damage(float(damage), damage_taken_multiplier(target), stat_of(target, Stats.Type.DEFENSE))
+		var raw := Stats.final_damage(float(damage), damage_taken_multiplier(target, type), stat_of(target, Stats.Type.DEFENSE))
 		var amount := _burden_share(target, resisted_damage(target, type, raw), type, {})
 		flash_target({}, target, Damage.type_colour(type), target.position)
 		lose_hp(target, amount, type)
@@ -10535,7 +10664,7 @@ func bursts_for(mover: Dictionary) -> Dictionary:
 
 
 ## Hurts the breakable tile `tile` by `amount`, `by` somebody: at nothing, or at once for somebody who breaks things, it breaks.
-func hurt_tile(tile: Vector2i, amount: int, by: Dictionary = {}):
+func hurt_tile(tile: Vector2i, amount: int, by: Dictionary = {}, skill: SkillDefinition = null):
 	if not is_breakable_tile(tile):
 		return
 	if breaks_things(by):
@@ -10543,12 +10672,35 @@ func hurt_tile(tile: Vector2i, amount: int, by: Dictionary = {}):
 		return
 	var left := tile_health_of(tile) - maxi(amount, 0)
 	_metric("tile_hurt", {"tile": tile, "amount": amount})
+	# The damage it takes, said as a creature's is (the designer, 2026-12-05: "just mention how much damage it takes like creatures
+	# would, instead of saying how much is left for it to crack"); its bar and the prompt say what is left.
+	if amount > 0:
+		update_information.emit(tile_hurt_line(tile, amount, by, skill))
 	if left <= 0:
 		break_tile(tile, by)
 		return
 	tile_health[tile] = left
 	MoveFeel.puff(self, sprite_point({}, tile))
-	update_information.emit("%s it: %d left before it breaks.\n" % ["[color=yellow]%s[/color] cracks" % by.name if not by.is_empty() else "It cracks", left])
+
+
+## The log's line for `amount` dealt to the thing on `tile` by `by` with `skill`, as do_damage says a creature's: "Enfina used Blink
+## Strike on Barrel, dealing 52 physical damage." Without a move, "dealt ... to"; without anybody, "takes".
+func tile_hurt_line(tile: Vector2i, amount: int, by: Dictionary = {}, skill: SkillDefinition = null) -> String:
+	var what := breakable_name(tile)
+	var element: int = Damage.Type.PHYSICAL
+	if skill != null:
+		for effect in skill.all_effects():
+			if effect != null and effect.type == EffectDefinition.EffectType.DAMAGE:
+				element = effect.damage_type
+				break
+	if not by.is_empty():
+		element = effective_damage_type(by, element)
+	var dealt := "[color=%s]%d %s damage[/color]" % [damage_colour(element), amount, Damage.type_name(element).to_lower()]
+	if not by.is_empty() and skill != null:
+		return "[color=yellow]%s[/color] used %s on [color=red]%s[/color], dealing %s.\n" % [by.name, skill.name, what, dealt]
+	if not by.is_empty():
+		return "[color=yellow]%s[/color] dealt %s to [color=red]%s[/color].\n" % [by.name, dealt, what]
+	return "[color=red]%s[/color] takes %s.\n" % [what, dealt]
 
 
 ## Breaks the tile `tile`: what stood there is floor now, the floor most of its neighbours are, and everything that reads the map
@@ -10618,7 +10770,7 @@ func _hurt_breakables_in(attacker: Dictionary, skill: SkillDefinition, tiles: Ar
 	var blow := tile_blow(attacker, skill)
 	for tile in tiles:
 		if is_breakable_tile(tile):
-			hurt_tile(tile, blow, attacker)
+			hurt_tile(tile, blow, attacker, skill)
 
 
 ## What `skill` of `attacker`'s does to a barrel or a crate of the map: the blow as they strike it, with their path's share, against
@@ -13223,6 +13375,90 @@ func _has_studied(attacker: Dictionary, target: Dictionary) -> bool:
 	return attacker.get("id", -1) in target.get("studied_by", [])
 
 
+## --- What a study read ---
+##
+## The designer, 2026-12-05 ("As the phases progress, new stuff are added to its sheet which needs to be discovered again"; the
+## hints 3 and 5 they chose). A study notes on whoever it read what there was to read (`kit_read`: their moves, their passives' names,
+## how far into their phases they were) as `read_as`, and keeps the reading before it as `read_before` when anything differs, counting
+## the readings that found something (`readings`). The sheet shows what has come since `read_as` as "???" (`unread_of`) and marks
+## what `read_as` has that `read_before` had not "New" (`newly_read_of`); a party member who has a line says so as a phase leaves
+## the sheet out of date (`_say_the_sheet_changed`, CombatLines.sheet_changed). Placeholder looks; nothing here rolls.
+
+
+## What a study of `comb` would read now.
+func kit_read(comb: Dictionary) -> Dictionary:
+	var passives := []
+	for passive in comb.get("passives", []):
+		if passive != null and not passives.has(passive.name):
+			passives.append(passive.name)
+	return {"skills": Array(comb.get("skill_list", [])).duplicate(), "passives": passives, "phase": int(comb.get("phase", 0))}
+
+
+func _note_what_was_read(target: Dictionary):
+	if target.get("side", 0) == Group.PLAYERS:
+		return
+	var now := kit_read(target)
+	var before: Dictionary = target.get("read_as", {})
+	if not before.is_empty() and _same_reading(before, now):
+		return
+	if not before.is_empty():
+		target["read_before"] = before
+	target["read_as"] = now
+	target["readings"] = int(target.get("readings", 0)) + 1
+
+
+static func _same_reading(a: Dictionary, b: Dictionary) -> bool:
+	return a.get("phase", 0) == b.get("phase", 0) and _same_set(a.get("skills", []), b.get("skills", [])) \
+		and _same_set(a.get("passives", []), b.get("passives", []))
+
+
+static func _same_set(a: Array, b: Array) -> bool:
+	for thing in a:
+		if not b.has(thing):
+			return false
+	for thing in b:
+		if not a.has(thing):
+			return false
+	return true
+
+
+## What `comb` has that their last study did not read: {"skills": keys, "passives": names, "phase": whether a phase has begun since}.
+## Empty for somebody never studied, or nothing new.
+func unread_of(comb: Dictionary) -> Dictionary:
+	var read: Dictionary = comb.get("read_as", {})
+	if read.is_empty():
+		return {}
+	return _read_since(read, kit_read(comb))
+
+
+## What `comb`'s last study read that the one before it had not, in the same shape. Empty after the first.
+func newly_read_of(comb: Dictionary) -> Dictionary:
+	var before: Dictionary = comb.get("read_before", {})
+	if before.is_empty():
+		return {}
+	return _read_since(before, comb.get("read_as", {}))
+
+
+static func _read_since(then: Dictionary, now: Dictionary) -> Dictionary:
+	var skills: Array = now.get("skills", []).filter(func(key): return not then.get("skills", []).has(key))
+	var passives: Array = now.get("passives", []).filter(func(called): return not then.get("passives", []).has(called))
+	var phase: bool = int(now.get("phase", 0)) > int(then.get("phase", 0))
+	if skills.is_empty() and passives.is_empty() and not phase:
+		return {}
+	return {"skills": skills, "passives": passives, "phase": phase}
+
+
+## A phase of `comb`'s has begun: with them studied in this fight, their sheet is out of date now; with a page of their kind in the
+## codex that has not seen this far into their phases, that is out of date. Either way one of the other side who has a line for it
+## says so (Prometheus's or Enfina's; which, SpeechBubbles chooses).
+func _say_the_sheet_changed(comb: Dictionary):
+	var key: String = comb.get("combatant_key", "")
+	var sheet_behind: bool = comb.get("studied", false) and not unread_of(comb).is_empty()
+	var codex_behind: bool = key != "" and Campaign.codex_pages(key) > 0 and int(comb.get("phase", 0)) > Campaign.codex_phases_seen(key)
+	if sheet_behind or codex_behind:
+		SpeechBubbles.somebody_says(self, &"sheet_changed", Group.PLAYERS if comb.get("side", 1) != Group.PLAYERS else Group.ENEMIES)
+
+
 ## `attacker` studies `target` - what Study does (EffectType.REVEAL), and what
 ## every hit of somebody with studies_on_hit does (Enfina's Measured Eye). A hit
 ## that studies says so only the first time, and says nothing to an immunity.
@@ -13239,6 +13475,8 @@ func study(attacker: Dictionary, target: Dictionary, by_a_hit: bool = false):
 	var already_known = _has_studied(attacker, target)
 	# The codex first: a boss's second page is written by studying it again.
 	_write_codex(attacker, target)
+	# What the sheet can read of them now ("What a study read").
+	_note_what_was_read(target)
 	if already_known and by_a_hit:
 		return
 	target["studied"] = true
@@ -13820,6 +14058,38 @@ func foreseen_victims(comb: Dictionary) -> Array:
 		and not other.has("object") and tiles_of(other).any(func(tile): return tile in tiles))
 
 
+## Everybody `comb`'s read move would land on, as things stand, for the words of a reading (intent_text): the side a blow means
+## to hurt (foreseen_victims), or its own side for a move that helps, whoever it is aimed at first. Not those the party cannot see.
+## A blast or a line says all it catches, not only the one it was aimed at (the designer, 2026-12-06).
+func foreseen_caught(comb: Dictionary) -> Array:
+	var intent: Dictionary = comb.get("intent", {})
+	var skill: SkillDefinition = SkillDatabase.skills.get(intent.get("skill", ""))
+	if skill == null:
+		return []
+	var tiles: Array = intent.get("tiles", [])
+	var caught := []
+	if skill.targets_ally:
+		for other in combatants:
+			if other.get("alive", false) and other.side == comb.side and not other.has("object") and not other.get("illusion", false) \
+					and tiles_of(other).any(func(tile): return tile in tiles):
+				caught.append(other)
+	else:
+		caught = foreseen_victims(comb)
+	caught = caught.filter(func(other): return not unseen_by_party(other))
+	var first := _combatant_by_id(intent.get("target", -1))
+	if not first.is_empty() and caught.has(first):
+		caught.erase(first)
+		caught.push_front(first)
+	return caught
+
+
+## Names said together: "Enfina", "Enfina and Cyrus", "Enfina, Cyrus and Alithia".
+static func names_together(names: Array) -> String:
+	if names.size() <= 1:
+		return "" if names.is_empty() else str(names[0])
+	return "%s and %s" % [", ".join(names.slice(0, names.size() - 1).map(func(name): return str(name))), names[-1]]
+
+
 ## Of foreseen_victims, whoever the read blow would knock out as things stand -
 ## a death in the vision, marked red (see intent_marks).
 func foreseen_doom(comb: Dictionary) -> Array:
@@ -13842,7 +14112,12 @@ func intent_text(comb: Dictionary) -> String:
 			return "they mean to hold their ground"
 		return "they mean to close in on %s" % target.name
 	var skill: SkillDefinition = SkillDatabase.skills[intent.skill]
-	var on := " on %s" % target.name if not target.is_empty() else ""
+	var caught := foreseen_caught(comb)
+	var on := ""
+	if not caught.is_empty():
+		on = " on %s" % names_together(caught.map(func(other): return other.name))
+	elif not target.is_empty():
+		on = " on %s" % target.name
 	var said := "%s%s%s" % [skill.name, on, ", after moving to the marked tile" if moving else ", from where they stand"]
 	# A death in the vision is said too, as well as marked red.
 	var doomed := foreseen_doom(comb)
@@ -15493,19 +15768,44 @@ func has_leverage(target: Dictionary) -> bool:
 
 ## Conditions that come off the moment their bearer is hurt (ends_when_hit, or the
 ## skill's Comes Off When Hurt). What a tether held comes off with it, and a tether with
-## nothing left to hold lets go.
-func _hurt_ends_conditions(target: Dictionary):
+## nothing left to hold lets go. A condition warding only some elements (Damage Taken Only From:
+## Braced) comes off only for a hit of one of them, and holds while a later part of the same blow,
+## `effect` of `skill`, is one too: it wards the whole of one blow, however many elements it hurts with.
+func _hurt_ends_conditions(target: Dictionary, element: int = -1, attacker: Dictionary = {}, skill: SkillDefinition = null,
+		effect: EffectDefinition = null):
 	var i: int = target.get("status_effects", []).size() - 1
 	var any := false
 	while i >= 0:
 		var entry: Dictionary = target.status_effects[i]
-		if entry.get("stat", "") == "condition" and entry.condition != null and (entry.condition.ends_when_hit or entry.get("ends_when_hit", false)):
+		if entry.get("stat", "") == "condition" and entry.condition != null and (entry.condition.ends_when_hit or entry.get("ends_when_hit", false)) \
+				and (entry.get("ends_when_hit", false) or _ward_is_spent(entry.condition, element, attacker, skill, effect)):
 			target.status_effects.remove_at(i)
 			any = true
 			update_information.emit("[color=red]%s[/color] is no longer %s.\n" % [target.name, entry.condition.display_name.to_lower()])
 		i -= 1
 	if any:
 		_release_idle_tethers()
+
+
+## Whether a hit of `element`, `effect` of `skill`, is the last of its blow that `condition` wards (Damage Taken Only From).
+func _ward_is_spent(condition: ConditionDefinition, element: int, attacker: Dictionary, skill: SkillDefinition, effect: EffectDefinition) -> bool:
+	if condition.damage_taken_only_from.is_empty():
+		return true
+	if not condition.changes_damage_from(element):
+		return false
+	if skill == null or effect == null:
+		return true
+	var parts: Array = []
+	for part in skill.all_effects():
+		if part != null and part.type == EffectDefinition.EffectType.DAMAGE and not part.applies_to_caster:
+			parts.append(part)
+	var at := parts.find(effect)
+	if at < 0:
+		return true
+	for part in parts.slice(at + 1):
+		if condition.changes_damage_from(effective_damage_type(attacker, part.damage_type)):
+			return false
+	return true
 
 
 ## --- Nerve ---
@@ -16152,6 +16452,8 @@ func _drop_riders(mount: Dictionary):
 			update_information.emit("[color=yellow]%s[/color] claws their way out of [color=red]%s[/color].\n" % [rider.name, mount.name])
 		else:
 			update_information.emit("[color=yellow]%s[/color] jumps clear of [color=red]%s[/color].\n" % [rider.name, mount.name])
+	# And whoever died in there falls out with them.
+	_let_out_the_bodies(mount)
 
 
 ## --- Holding on ---
@@ -16981,7 +17283,8 @@ func _afflicted_by(comb: Dictionary, by: Dictionary) -> bool:
 
 ## The share less `target` takes of a hit - more, below 0: their passives, in
 ## cover too; their conditions; and anybody of their side who shields them all.
-func damage_reduction_of(target: Dictionary) -> float:
+## `element` is the hit's, for a condition that changes only some (Damage Taken Only From); below 0, every one counts.
+func damage_reduction_of(target: Dictionary, element: int = -1) -> float:
 	if not target.has("status_effects"):
 		return 0.0
 	var reduction := 0.0
@@ -16991,7 +17294,7 @@ func damage_reduction_of(target: Dictionary) -> float:
 			reduction += passive.damage_reduction_in_cover
 	for entry in target.status_effects:
 		var condition = entry.get("condition") if entry.get("stat", "") == "condition" else null
-		if condition != null:
+		if condition != null and condition.changes_damage_from(element):
 			reduction -= condition.damage_taken_change
 	for ally in combatants:
 		if not ally.get("alive", false) or ally.get("side", -1) != target.get("side", -2) or ally.get("illusion", false):
@@ -18206,7 +18509,7 @@ func _zone_strikes(zone: Dictionary, comb: Dictionary):
 					_apply_effect_by_type(caster, comb, leaving, skill, false, 1.0)
 		update_combatants.emit(combatants)
 		return
-	var raw := Stats.final_damage(power_behind(caster, skill) * effect.zone_turn_damage, damage_taken_multiplier(comb), stat_of(comb, Stats.Type.DEFENSE))
+	var raw := Stats.final_damage(power_behind(caster, skill) * effect.zone_turn_damage, damage_taken_multiplier(comb, element), stat_of(comb, Stats.Type.DEFENSE))
 	var amount := _burden_share(comb, resisted_damage(comb, element, raw), element, caster)
 	flash_target({}, comb, Damage.type_colour(element), comb.position)
 	lose_hp(comb, amount, element, caster, zone.name)
@@ -19117,6 +19420,8 @@ func _show_conditions_on_figures(_list: Array = []):
 				_condition_lands(comb, sprite, now[path])
 		sprite.conditions_on_show = now
 		sprite.show_conditions(entries)
+		# Reeling, they tilt and wobble until they steady (CombatantSprite.set_reeling).
+		sprite.set_reeling(REELING != null and now.has(REELING.resource_path))
 
 
 ## `condition` has just landed on `comb`: a flash, and its word over them.
@@ -19522,8 +19827,9 @@ func _run_from_terror(comb: Dictionary):
 
 
 ## Whether `reacting` answers `incoming` from `attacker`: anything does, but one that
-## answers only blows of a base element or Physical (answers_base_elements).
-func _answers_this_blow(reacting: SkillDefinition, attacker: Dictionary, incoming: SkillDefinition) -> bool:
+## answers only blows of a base element or Physical (answers_base_elements) - and, aimed at
+## `victim`, only one that would hurt them.
+func _answers_this_blow(reacting: SkillDefinition, attacker: Dictionary, incoming: SkillDefinition, victim: Dictionary = {}) -> bool:
 	# Stepping in is for one blow at one person.
 	if reacting != null and reacting.steps_in and (incoming == null or not incoming.deals_damage or aoe_radius_of(attacker, incoming) > 0):
 		return false
@@ -19531,8 +19837,32 @@ func _answers_this_blow(reacting: SkillDefinition, attacker: Dictionary, incomin
 		return true
 	if incoming == null or not incoming.deals_damage:
 		return false
-	var element: int = effective_damage_type(attacker, incoming.damage_type)
-	return element == Damage.Type.PHYSICAL or Damage.category_of(element) == Damage.Category.BASE
+	# Any part of it of a base element or Physical: a blow of fire and plasma is answered, and the plasma goes through
+	# (Braced's Damage Taken Only From; the designer, 2026-12-06). Aimed at `victim`, a part of those they would take.
+	var warded := false
+	for part in incoming.all_effects():
+		if part == null or part.type != EffectDefinition.EffectType.DAMAGE or part.applies_to_caster:
+			continue
+		var element: int = effective_damage_type(attacker, part.damage_type)
+		if element != Damage.Type.PHYSICAL and Damage.category_of(element) != Damage.Category.BASE:
+			continue
+		if victim.is_empty() or resisted_damage(victim, element, 100) > 0:
+			warded = true
+	if not warded:
+		return false
+	# Only when they are about to take damage from it (the designer, 2026-12-05, of Minor Forcefield: "show the window to activate
+	# Minor Forcefield only when he is about to take damage from one of the elements that hte spell protects from").
+	return victim.is_empty() or _would_hurt(attacker, victim, incoming)
+
+
+## Whether `incoming` from `attacker` would hurt `victim` if it lands: it can land at all, they do not shrug it off whole (a
+## resistance of 100, say), and it does not swallow them instead of hitting them (Erysichthon's - "Devouring"). The prompt's
+## own arithmetic (predict_hit), so nothing is rolled.
+func _would_hurt(attacker: Dictionary, victim: Dictionary, incoming: SkillDefinition) -> bool:
+	if _swallowing_effect(attacker, victim, incoming) != null:
+		return false
+	var hit := predict_hit(attacker, victim, incoming)
+	return int(hit.get("hit_chance", 0)) > 0 and int(hit.get("damage", 0)) > 0
 
 
 ## --- Dispelling ---
@@ -20774,6 +21104,8 @@ func _take_inside(attacker: Dictionary, target: Dictionary, condition: Condition
 			"sound" = (skill.sound if skill.sound != null else skill.impact_sound) if skill != null else null,
 			"sound_db" = skill.sound_volume_db if skill != null else 0.0,
 		})
+	# Seen going in, from where they stood (MoveFeel.gulped).
+	MoveFeel.gulped(self, attacker, target)
 	var from: Vector2i = target.position
 	target.position = attacker.position
 	if controller != null:
@@ -20816,6 +21148,8 @@ func _out_of(swallower: Dictionary, rider: Dictionary, through_the_hole: bool) -
 ## not - `through_the_hole` behind it, or heaved up in front.
 func _release(rider: Dictionary, swallower: Dictionary, through_the_hole: bool, alive: bool):
 	dismount(rider, _out_of(swallower, rider, through_the_hole))
+	# Seen coming out of its belly, onto where they land (MoveFeel.heaved).
+	MoveFeel.heaved(self, rider, swallower)
 	if alive and rider.alive:
 		var bile: ConditionDefinition = swallower.get("spat_out_with")
 		if bile != null:
@@ -20828,10 +21162,57 @@ func _free_the_swallowed(swallower: Dictionary, through_the_hole: bool, how: Str
 		_release(rider, swallower, through_the_hole, true)
 		update_information.emit("[color=yellow]%s[/color] %s.\n" % [rider.name, how])
 		_metric("freed", {"who": rider, "by": swallower, "how": how})
+	_let_out_the_bodies(swallower)
+
+
+## The bodies of whoever died inside `swallower` - digested, or worn down in there. They stay inside, out of reach, until it
+## lets out what it holds (the belly torn, heaved up as it reels, or it falling), and then fall on the field, where they can
+## be stood back up (the designer, 2026-12-05: "when the belly tore, their body still fell on the field, so that the player can
+## still resuscitate them").
+func bodies_inside(swallower: Dictionary) -> Array:
+	var bodies := []
+	for id in swallower.get("riders", []):
+		var rider := _combatant_by_id(id)
+		if not rider.is_empty() and not rider.alive and is_inside(rider):
+			bodies.append(rider)
+	return bodies
+
+
+## Every body inside `swallower` falls out on the side of it the other side stands on, where it is seen (behind it, its picture
+## would be drawn over them) and in reach of a friend - each on a tile no other body lies on, since only the last to fall on a
+## tile can be aimed at (fallen_at).
+func _let_out_the_bodies(swallower: Dictionary):
+	for body in bodies_inside(swallower):
+		dismount(body, _tile_for_a_body(body, _out_of(swallower, body, false)))
+		MoveFeel.heaved(self, body, swallower)
+		update_information.emit("What is left of [color=yellow]%s[/color] falls out of [color=red]%s[/color].\n" % [body.name, swallower.name])
+		_metric("freed", {"who": body, "by": swallower, "how": "body"})
+
+
+## The nearest tile to `wanted` that `body` could lie on with no other body there already.
+func _tile_for_a_body(body: Dictionary, wanted: Vector2i, within: int = 6) -> Vector2i:
+	for ring in range(0, within + 1):
+		for dx in range(-ring, ring + 1):
+			var span := ring - absi(dx)
+			for dy in ([-span, span] if span > 0 else [0]):
+				var candidate := wanted + Vector2i(dx, dy)
+				if can_land_on(body, candidate) and not _a_body_lies_on(candidate, body):
+					return candidate
+	return wanted
+
+
+## Whether somebody fallen, but not `but`, lies on `tile` (not inside anybody).
+func _a_body_lies_on(tile: Vector2i, but: Dictionary) -> bool:
+	for comb in combatants:
+		if comb == but or comb.alive or comb.get("position", Vector2i(-99999, -99999)) != tile:
+			continue
+		if not comb.has("object") and not comb.get("illusion", false) and not comb.get("eaten", false) and not is_inside(comb):
+			return true
+	return false
 
 
 ## `swallower`'s turn begins: whoever is inside is one of its turns nearer to
-## being digested - and at none, they are, and fall out through the hole dead.
+## being digested - and at none, they are, and the body stays inside until it is let out (bodies_inside).
 func _digest(swallower: Dictionary):
 	for rider in swallowed_by(swallower):
 		rider.digest_left = rider.get("digest_left", 1) - 1
@@ -20839,9 +21220,9 @@ func _digest(swallower: Dictionary):
 			update_information.emit("[color=yellow]%s[/color] is being digested - %s left to get out.\n" % [
 				rider.name, "one more of its turns" if rider.digest_left == 1 else "%d of its turns" % rider.digest_left])
 			continue
-		update_information.emit("[color=red]%s[/color] is digested - and what is left falls out of [color=red]%s[/color].\n" % [rider.name, swallower.name])
+		update_information.emit("[color=red]%s[/color] is digested - what is left stays inside [color=red]%s[/color] until it is let out.\n" % [
+			rider.name, swallower.name])
 		_metric("digested", {"who": rider, "by": swallower})
-		_release(rider, swallower, true, false)
 		rider.hp = 0
 		combatant_die(rider)
 		cue("digested")
@@ -21369,7 +21750,7 @@ func _react_before(attacker: Dictionary, skill: SkillDefinition, skill_key: Stri
 	if _hostile(skill) and not victims.is_empty():
 		for victim in victims:
 			var only_them := func(reactor: Dictionary, reacting: SkillDefinition, _readied: Dictionary) -> bool:
-				return is_same(reactor, victim) and _answers_this_blow(reacting, attacker, skill)
+				return is_same(reactor, victim) and _answers_this_blow(reacting, attacker, skill, victim)
 			asks.append({"trigger": Trigger.TARGETED, "why": "%s is about to hit %s" % [attacker.name, victim.name], "protected_for": Callable(), "fits": only_them})
 		var not_them := func(reactor: Dictionary, reacting: SkillDefinition, _readied: Dictionary) -> bool:
 			return _answers_this_blow(reacting, attacker, skill) and not victims.any(func(victim): return is_same(victim, reactor)) \
@@ -22290,8 +22671,16 @@ func _set_up_devouring(comb: Dictionary, definition: CombatantDefinition):
 			"per_health": definition.belly_per_health, "per_stat": definition.belly_per_stat,
 			"per_spell": definition.belly_per_spell, "per_item": definition.belly_per_item,
 			"per_meal": definition.belly_per_meal, "spells_held": definition.spells_held,
-			"prize": definition.belly_prize.duplicate()}
+			"prize": belly_prize_for(definition)}
 		return
+
+
+## What falls out of a belly of `definition`'s the first time it breaks: the stage's own (EncounterDefinition.belly_prize; the
+## designer, 2026-12-05: "The item it drops depends on the stage"), else the creature's.
+func belly_prize_for(definition: CombatantDefinition) -> Array:
+	if encounter != null and not encounter.belly_prize.is_empty():
+		return encounter.belly_prize.duplicate()
+	return definition.belly_prize.duplicate()
 
 
 ## Whether `comb`'s part `index` is a belly with nothing in it yet - not there to be aimed at, drawn or broken.
@@ -22373,6 +22762,73 @@ func _starving_turn_begins(comb: Dictionary):
 	comb["devoured_since_turn"] = false
 
 
+## --- Called out of the grove ---
+##
+## Somebody whose CombatantDefinition names `calls_creature` and `calls_out_of` calls one of those (`calls_each`) out of every
+## standing thing of that kind as each of their turns begins, once their health is at `calls_below_health` of their most or
+## under: Erysichthon's Gnawers, out of Demeter's sacred trees from three quarters of his health (the designer, 2026-12-06:
+## "have 1 appear every erysichton's turn from each sacred tree when erysichton reaches 75% of its hp"). They come at the
+## caller's level, on the caller's side, on the free tile nearest the thing, and are seen coming as any late arrival is.
+## A tree felled or burnt calls nobody. Nothing here is rolled.
+
+## The key a thing on the map was made from: its spawn's key, else its definition's file name.
+static func thing_key(thing: Dictionary) -> String:
+	if not thing.has("object"):
+		return ""
+	var key: String = thing.get("combatant_key", "")
+	if key != "":
+		return key
+	var made_from = thing.object
+	return made_from.resource_path.get_file().get_basename() if made_from is Resource else ""
+
+
+## Whether `comb` calls anybody out of the map's things at this turn: their switch set and their health low enough.
+func calls_now(comb: Dictionary) -> bool:
+	var definition = CombatantDatabase.combatants.get(comb.get("combatant_key", ""))
+	if not (definition is CombatantDefinition) or definition.calls_creature == "" or definition.calls_out_of == "":
+		return false
+	if not comb.get("alive", false) or comb.get("max_hp", 0) <= 0:
+		return false
+	return float(comb.hp) <= float(comb.max_hp) * definition.calls_below_health + 0.0001
+
+
+## The standing things `comb` calls out of (calls_out_of), in the order they were placed.
+func things_called_from(comb: Dictionary) -> Array:
+	var definition = CombatantDatabase.combatants.get(comb.get("combatant_key", ""))
+	if not (definition is CombatantDefinition) or definition.calls_out_of == "":
+		return []
+	return combatants.filter(func(thing): return thing.get("alive", false) and thing_key(thing) == definition.calls_out_of \
+		and not thing.get("illusion", false))
+
+
+func _called_out_of_things(comb: Dictionary):
+	if not calls_now(comb):
+		return
+	var definition: CombatantDefinition = CombatantDatabase.combatants[comb.combatant_key]
+	if not CombatantDatabase.combatants.has(definition.calls_creature):
+		push_warning("%s calls '%s' out of its things, which is not a combatant." % [comb.name, definition.calls_creature])
+		return
+	for thing in things_called_from(comb):
+		for i in definition.calls_each:
+			var spawn := SpawnDefinition.new()
+			spawn.combatant_key = definition.calls_creature
+			spawn.side = comb.side
+			spawn.level = clampi(int(comb.get("level", 1)), 1, Stats.MAX_LEVEL)
+			if definition.calls_weapon_base > 0:
+				spawn.weapon_base = definition.calls_weapon_base
+			var arrival: Dictionary = create_combatant(CombatantDatabase.combatants[definition.calls_creature], definition.calls_creature, "", spawn)
+			arrival["side"] = comb.side
+			var tile := _free_tile_for(arrival, thing.position)
+			if tile.x == -99999:
+				break
+			add_mid_round(arrival, comb.side, tile)
+			var came: Dictionary = combatants.back()
+			came["called_out_by"] = comb.get("id", -1)
+			update_information.emit("[color=red]%s[/color] crawls out of the %s.\n" % [came.name, thing.name])
+			_metric("called", {"by": comb.name, "who": came.name, "from": thing.name})
+			_keep_for_showing(came)
+
+
 ## Something devoured by `devourer`: their starving is over (Starving).
 func _fed(devourer: Dictionary):
 	devourer["devoured_since_turn"] = true
@@ -22405,6 +22861,7 @@ func drain_health(devourer: Dictionary, target: Dictionary, amount: int, down_to
 	_drain_into(target, "max_hp", taken)
 	target.hp = mini(target.hp, get_effective_stat(target, "max_hp"))
 	float_number(target, "-%d maximum health" % taken, DEVOUR_COLOUR)
+	MoveFeel.drained(self, devourer, target, &"health")
 	update_information.emit("[color=red]%s[/color] devours %d of [color=yellow]%s[/color]'s maximum health.\n" % [devourer.name, taken, target.name])
 	_mend_by(devourer, taken)
 	_feed_belly(devourer, roundi(taken * float(devourer.get("belly", {}).get("per_health", 1.0))),
@@ -22428,6 +22885,7 @@ func drain_stat(devourer: Dictionary, target: Dictionary, amount: int, floor: in
 		return 0
 	_drain_into(target, key, taken)
 	float_number(target, "-%d %s" % [taken, Stats.stat_name(target.main_stat)], DEVOUR_COLOUR)
+	MoveFeel.drained(self, devourer, target, &"stat")
 	update_information.emit("[color=red]%s[/color] devours %d of [color=yellow]%s[/color]'s %s.\n" % [
 		devourer.name, taken, target.name, Stats.stat_name(target.main_stat)])
 	_feed_belly(devourer, roundi(taken * float(devourer.get("belly", {}).get("per_stat", 3.0))),
@@ -22462,6 +22920,7 @@ func devour_item(devourer: Dictionary, target: Dictionary) -> String:
 		pocket.erase(key)
 	elif not Campaign.take_item(target.get("combatant_key", ""), key):
 		return ""
+	MoveFeel.item_flies(self, target, devourer, key, true)
 	if item.devoured_like_eaten:
 		update_information.emit("[color=red]%s[/color] devours [color=yellow]%s[/color]'s %s - and it does not sit well.\n" % [devourer.name, target.name, item.name])
 		# Its damage too, which is no entry of its own (SkillDefinition.all_effects).
@@ -22493,6 +22952,7 @@ func devour_spell(devourer: Dictionary, caster: Dictionary):
 	caster["devoured_spells"] = held
 	update_information.emit("[color=red]%s[/color] swallows [color=yellow]%s[/color]'s %s whole - it is gone into its belly.\n" % [devourer.name, caster.name, spell.name])
 	float_number(caster, "%s devoured" % spell.name, DEVOUR_COLOUR)
+	MoveFeel.spell_devoured(self, devourer, caster, spell)
 	_feed_belly(devourer, int(devourer.get("belly", {}).get("per_spell", 25)),
 		{"kind": "spell", "from": caster.get("id", -1), "key": key})
 	if not devourer.has("belly"):
@@ -22664,12 +23124,40 @@ func _devour(devourer: Dictionary, target: Dictionary, effect: EffectDefinition)
 		devour_spell(devourer, target)
 	if not _devourable(target):
 		return
+	# What it is about to devour may spare them half of the rest (the Rotten Meal): asked before the item goes.
+	var share := meal_share(target) if effect.devour_item else 1.0
 	if effect.devour_health > 0:
-		drain_health(devourer, target, effect.devour_health, effect.devour_health_floor_share)
+		drain_health(devourer, target, roundi(effect.devour_health * share), effect.devour_health_floor_share)
 	if effect.devour_stat > 0:
-		drain_stat(devourer, target, effect.devour_stat, effect.devour_stat_floor, effect.devour_stat_floor_share)
+		drain_stat(devourer, target, roundi(effect.devour_stat * share), effect.devour_stat_floor, effect.devour_stat_floor_share)
 	if effect.devour_item:
 		devour_item(devourer, target)
+
+
+## What of a blow lands on whoever it devours a Rotten Meal from (ItemDefinition.halves_its_devouring).
+const MEAL_SPARES := 0.5
+
+
+## What share of a blow that devours `target`'s first item ready lands on them: half, when that item Halves Its Devouring (the
+## Rotten Meal; the designer, 2026-12-05: "if cyrus and alithia have one and it gets devoured, they take half the damage, while
+## enfina who might have it, but isn't eaten by erysichton, takes normal damage"), else all of it.
+func meal_share(target: Dictionary) -> float:
+	var ready: Array = items_of(target)
+	if ready.is_empty():
+		return 1.0
+	var item: ItemDefinition = ItemDatabase.item(String(ready[0]))
+	return MEAL_SPARES if item != null and item.halves_its_devouring else 1.0
+
+
+## Whether `skill`'s blow at `target` devours an item of theirs (Devour Item - Feast) that spares them half of it.
+## The skill asked first: the AI's planner asks this of every blow it weighs.
+func _devouring_halved(target: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null:
+		return false
+	for effect in skill.effects:
+		if effect != null and effect.type == EffectDefinition.EffectType.DEVOUR and effect.devour_item:
+			return _devourable(target) and meal_share(target) < 1.0
+	return false
 
 
 ## --- A turn of several blows ---

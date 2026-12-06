@@ -1,15 +1,21 @@
 # Erysichthon, started over (2026-11-27)
 
 The designer's redesign: "Remove anything else it already has, we are starting over with Erysichthon", then two rounds of answers
-the same day. Everything here is built. **PROPOSAL** marks my numbers; the designer took them as trials to play ("Your picks sound
-good, I'll test them out"), the rest is theirs. His file is still `data/enemies/glutton.tres` (key `glutton`), so everything that
-names him finds him. Suite: `erysichthon`.
+the same day. Everything here is built. His file is still `data/enemies/glutton.tres` (key `glutton`), so everything that names him
+finds him. Suite: `erysichthon`.
+
+**Approved for now** (2026-12-05). After playing him, the designer changed a handful of numbers (below, each marked 2026-12-05) and
+approved the rest: "Every other pick seems good for now, but of course everything is always subject to change with playtesting etc.
+but the values of Erysichton.md with the changes i just mentioned are approved for now". So every value on this page is an approved
+trial (APPROVED_TRIAL in the ledger), my earlier picks included, but for the two items that fall out of his belly on each stage,
+which are new picks of mine: **PROPOSAL**.
 
 ## What he is
 
-- Enormous, 4 x 4. Health 300 at level 1, 2100 at 64 (900 at 22, 786 at 18). Movement 8, initiative 6 (5 in the turn order, as
-  every enemy is one lower so the party goes first on a tie).
-- Immune to fire and earth (resistance 100), weak to poison (-25, **PROPOSAL**).
+- Enormous, 4 x 4. Health 225 at level 1, 1575 at 64 (589 at 18; the designer, 2026-12-06: "try reducing erysichton's max hp to
+  3/4 of what it is now" - it was 300 and 2100, 786 at 18). Movement 8, initiative 7 (6 in the turn order, as
+  every enemy is one lower so the party goes first on a tie; it was 6 until 2026-12-05).
+- Immune to fire and earth (resistance 100), weak to poison (-50; it was -25 until 2026-12-05).
 - Passives: **Hollow Frame** (kept: he folds to fit gaps), **Vitality Devour**, **Boss Immunities**, **Starving**.
 - Skills: **Claw**, **Chomp**, **Gate Devour**; **Feast** from half health.
 - Three reactions a round (`CombatantDefinition.reactions_per_round`, anybody can have it).
@@ -25,7 +31,7 @@ names him finds him. Suite: `erysichthon`.
 
 A passive for bosses to share. Cannot be Prone, Stunned, Hesitating, Confused, Deceived, Compelled, Frightened (Fear), Blind,
 Deafened or Off Guard. It also carries his old non-condition immunities - never breaks and flees, cannot be taken alive, cannot be
-thrown - so a boss never runs from the fight (**PROPOSAL**). He is the only boss in the game now (below).
+thrown - so a boss never runs from the fight. He is the only boss in the game now (below).
 
 ## Vitality Devour (passive)
 
@@ -37,19 +43,24 @@ board show what has been drained as a dark end no heal reaches. Rules: `PassiveD
 
 ## Starving (passive)
 
-Each round he devours nothing - counted at the start of his turn, from his second - his blows gain +10% Output Efficiency, up to
-+30%. The next thing he devours ends it. Rules: `PassiveDefinition.starving_step` and `starving_most`,
-`Combat._starving_turn_begins`, `starving_bonus` (in `damage_dealt_multiplier`), `_fed`.
+Each round he devours nothing - counted at the start of his turn, from his second - his blows gain +30% Output Efficiency, up to
++100% (2026-12-05; it was +10% up to +30%): +30, +60, +90, then +100 from his fifth turn. The next thing he devours ends
+it - and every hit of his that lands devours health (Vitality Devour), so it builds only over rounds in which nothing he does
+devours anything. Rules: `PassiveDefinition.starving_step` and `starving_most`, `Combat._starving_turn_begins`, `starving_bonus` (in
+`damage_dealt_multiplier`), `_fed`.
 
 ## Claw, Chomp and his turn
 
-- **Claw**: one target within 2 tiles, x0.8 (Rending Claws' strength).
+- **Claw**: one target within 2 tiles, x0.8 (Rending Claws' strength). A reaction too (the designer, 2026-12-05: "make claw
+  reactive"): whoever walks out of its two tiles is clawed as they go (Leaves Reach, as the party's own melee weapons do). It
+  comes out of his three reactions a round, the same three Gate Devour uses, so walking away from him spends what would swallow a
+  spell. On his own turn it is still one of his blows.
 - **Chomp**: one target within 2 tiles, x1.2 (Ravenous Bite's), and 5 off their main stat for the fight - never below 10 or a
   quarter of what it was, whichever is more.
-- **A turn** (`AttackSet`, `ai_attack_sets`): two Claws and a Chomp, one after another, at one target. From half health a second
+- **A turn** (`AttackSet`, `ai_attack_sets`): a Claw and a Chomp, one after the other, at one target (2026-12-05: "Make only one
+  claw attack with one set, instead of two"; it was two Claws and a Chomp). From half health a second
   set at somebody else within 6 tiles - he lunges at them first, landing as near as there is room (`Combat.lunge_at`). With nobody
-  else to go for, there is no second set. If a set's target falls, the rest of its blows go at whoever else is in reach
-  (**PROPOSAL**).
+  else to go for, there is no second set. If a set's target falls, the rest of its blows go at whoever else is in reach.
 
 ## Gate Devour (reaction)
 
@@ -59,7 +70,7 @@ tooltip. He holds two; a third pushes the first back out to its caster. Not a sp
 no gate (he has none); the caster keeps the gate and loses the action, as with InstaHack.
 
 **The contest** (a trial: "Let's try contest for now"): he only swallows a spell from a caster whose casting stat is below his
-Physical. At the same level they are equal (35 each at 22), so spells get through until Chomp and Feast wear the caster down;
+Physical. At the same level they are equal (30 each at 18, 35 each at 22), so spells get through until Chomp and Feast wear the caster down;
 breaking the belly gives the stat back. Otherwise he does not react at all, so no reaction is spent (`Combat.out_devours`,
 `EffectDefinition.devour_spell_contested`).
 
@@ -67,10 +78,13 @@ breaking the belly gives the stat back. Otherwise he does not react at all, so n
 
 Not there until he devours something; then a 2 x 2 part where the Belly Hole was. Everything he devours grows its health and
 maximum health: 1 a point of maximum health, 3 a point of main stat, 25 a spell, 15 an item, 1 a point eaten off a tree, and the
-health left in somebody swallowed (**PROPOSAL**). Hits on it come off his own health too. Torn open, it lets out whoever is inside,
+health left in somebody swallowed. Hits on it come off his own health too. Torn open, it lets out whoever is inside,
 alive, and gives everything back to whoever it came from - maximum health, main stat, spells, items (not the Rotten Meal, which he
-ate) - and he does not lose a turn. The first time, something an earlier victim carried falls out for whoever broke it: a Potent
-Cure Potion, a Big Bomb or a Wildfire Gate Nade, at random (**PROPOSAL**). The next thing he devours grows it again. Everything
+ate) - and he does not lose a turn. The first time, something an earlier victim carried falls out for whoever broke it, and what it
+is depends on the stage (2026-12-05: "The item it drops depends on the stage"; it was one of a Potent Cure Potion, a Big Bomb or a
+Wildfire Gate Nade, at random): each encounter names it under What Falls Out (`EncounterDefinition.belly_prize`; one at random if
+it names several, the creature's own Belly Prize if it names none, and he has none). A **Big Bomb** in Arena Mode's stage, a **Potent
+Cure Potion** in the laboratory's Stage C (**PROPOSAL**, both). The next thing he devours grows it again. Everything
 also comes back when he falls and when the fight ends. Its icons show what is inside over it, and he swells as he eats.
 
 ## Swallowed whole
@@ -81,26 +95,52 @@ able only to strike at him - at his belly - and digested in two of his turns unl
 belly is torn open, when he is staggered, or when he falls. A Feast passes over whoever is inside. Rules:
 `EffectDefinition.devour_swallows_under`, `Combat._swallowing_effect`, `swallow_whole`, `_take_inside`.
 
+**Who dies inside him stays inside** (2026-12-05; the designer: "When someone gets swallowed and dies, they disappear from the
+fight. I'd like it if when the belly tore, their body still fell on the field, so that the player can still resuciate them").
+Digested or worn down in there, the body stays inside him, out of reach - no body to aim a Resuscitate at - until he lets out what
+he holds: the belly torn open, heaved up as he reels, or him falling. Then each body falls on the party's side of him, where it is
+seen, a tile each (only the last body on a tile can be aimed at), lying where it lands; Resuscitate stands it up as any other.
+`Combat.bodies_inside`, `_let_out_the_bodies` (from `_free_the_swallowed` and `_drop_riders`), `_tile_for_a_body`; `fallen_at`
+passes over a body still inside.
+
 ## Feast
 
 From the first time he drops to half health (phase **Famished**), once; from a quarter (phase **Insatiable**), every turn, and
-nothing else. It takes his whole turn and is not telegraphed. It hits everybody of the party, anywhere on the field: four times a
-Chomp's damage (x4.8), 10 off their main stat, 30 off their maximum health (only the quarter floor holds it back), and the first
-item they have ready. He uses it as soon as he has it (**PROPOSAL**). Study shows Feast only once he has it. Phase names and lines:
-**PROPOSAL**.
+nothing else. It takes his whole turn and is not telegraphed. It hits everybody of the party, anywhere on the field: twice a
+Chomp's damage (x2.4; 2026-12-05: "Halve the modifier of feast"; it was x4.8), 10 off their main stat, 30 off their maximum health
+(only the quarter floor holds it back), and the first item they have ready. He uses it as soon as he has it. Study shows Feast
+only once he has it.
 
-At 22, in the armour a party of that level wears (the best of the level-17 tier each may: there is no better cloth than
-Prometheus's own):
+At 18, the end of Chapter I, where his fight is set (the designer, 2026-12-06: "it'll be the final fight of that chapter"), in the
+armour a party of that level wears (the best of the level-17 tier each may: there is no better cloth than Prometheus's own):
 
-| | Health | Armour | Defense | Feast |
-|---|---|---|---|---|
-| Enfina | 150 | Plate Harness | 36 | 83 (Iron Hide takes 10% off) |
-| Cyrus | 88 | Hardened Leather | 28 | 103 |
-| Alithia | 88 | Scale Coat | 32 | 97 |
-| Prometheus | 39 | Basic Cloth Armour | 24 | 110 |
+| | Health | Armour | Defense | Feast | Starving the most (+100%) | Their Rotten Meal taken |
+|---|---|---|---|---|---|---|
+| Enfina | 146 | Plate Harness | 36 | **38** (Iron Hide takes 10% off) | 75 | about 19 |
+| Cyrus | 86 | Hardened Leather | 28 | **47** | 93 | 23 |
+| Alithia | 86 | Scale Coat | 32 | **44** | 88 | about 22 |
+| Prometheus | 38 | Basic Cloth Armour | 24 | **50** | 99 | about 25 |
 
-Damage = (weapon base 12 + 0.7 x his Physical 35) x 4.8 x 40 / (40 + Defense); the `erysichthon` suite measures the same in the
-game. Three of the four go down from full health.
+Damage = (weapon base 12 + 0.7 x his Physical 30) x 2.4 x 40 / (40 + Defense), times 2 at the most Starving and a half for whoever
+it takes a Rotten Meal from; the `erysichthon` suite measures each in the game and logs it (Cyrus's 23 with his meal taken among
+them; the others' "about" are worked out, not measured). From full health only Prometheus goes down to a Feast; starving the most,
+Cyrus, Alithia and Prometheus do, and Enfina keeps 71 of 146. It also takes 30 of their maximum health (15 with their meal taken),
+which is no damage but lowers what they can be healed back to, and 10 of their main stat, 30 at 18 (5 with their meal).
+
+At 22, before the fight was set at 18: his health 900 and Physical 35, theirs 150 / 88 / 88 / 39, and Feast 41 / 52 / 49 / 55.
+
+**The rest of it at 18** (all measured by the `erysichthon` suite, which logs it):
+
+| | Claw | Chomp | Claw and Chomp, one turn | Their best blow on him, at will | Through a gate |
+|---|---|---|---|---|---|
+| Enfina | 13 | 19 | 32 | 33 (Greatsword Attack) | - |
+| Cyrus | 16 | 23 | 39 | 33 (Rapier) | - |
+| Alithia | 15 | 22 | 37 | 23 (Sass Club) | 40 (Frozen River, Pandora) |
+| Prometheus | 17 | 25 | **42** (more than his 38) | 15 (Zephyr Dart) | 26 (Wind Shot, World) |
+
+Him at 18: health 589 (786 before 2026-12-06), Physical 30, Defense 20, weapon base 12, stagger bar 150. One blow each at will is
+about 104 a round, so about six rounds to bring him down (eight at 786) before what he eats back; the Rotten Meal does 38 to him. The Gate Devour contest is a tie at 30, so
+spells get through until he wears a caster's stat down. A turn of Claw and Chomp on Prometheus downs him from full.
 
 ## Staggered
 
@@ -110,20 +150,45 @@ turn he was staggered in, and his bar cannot fill until then (the designer: "kee
 turn of the creature in whose turn the boss got staggered. When the damage vulnerability leaves, its stagger bar can increase
 again. For Erysichthon lets have it like this for now"). Staggered, he heaves up whoever he has swallowed. Rules:
 `StaggerDefinition.harder_until` (THE_STAGGERERS_NEXT_TURN), `Combat.REELING` (`data/conditions/reeling.tres`), `stagger`,
-`_reeling_ends_for`. Other bosses' bars still cost them their turn (Its Lost Turns, the default). The hint line is **PROPOSAL**.
+`_reeling_ends_for`.
+
+**Every boss its own rule** (the designer, 2026-12-05: "Every boss will have their own unique stagger rule"). Erysichthon's is the
+one above; each boss to come is given its own as it is made, so there is no rule for bosses in general to settle. Meanwhile the
+bar's Harder Until keeps its default, Its Lost Turns (staggered, a boss loses its turns), for the test bosses in `tests/fixtures/`.
 
 ## The Rotten Meal (`data/items/rotten_meal.tres`)
 
 A consumable that does 25 poison damage to whoever eats it, through any armour. Its description says nothing of him. Devoured by
-Feast, it does the same to him - 31, since he is weak to poison - and is gone. 30 gold (**PROPOSAL**: below the 40-60 of Tier I in
-`docs/consumables.csv`, since it only hurts), sold by the Travelling Merchant, first in Cyrus's belt on the arena stage.
+Feast, it does the same to him - 38, since he is weak to poison (-50) - and is gone. 1 gold (2026-12-05; it was 30), sold by the
+Travelling Merchant, first in Cyrus's belt on the arena stage.
+
+**It spares whoever it is taken from** (2026-12-05: "alongside the damage it inflicts to Erysichton, it shold also halve the damage
+taken and stats stolen by the one whose rotten meal got stolen (so if cyrus and alithia have one and it gets devoured, they take
+half the damage, while enfina who might have it, but isn't eaten by erysichton, takes normal damage)"). When Feast's blow at somebody
+is the one that takes their Rotten Meal - it is the first thing they have ready - they take half its damage, and it drains half as
+much: 5 of their main stat and 15 of their maximum health. Anybody else, carrying one or not, takes all of it. The aim prompt's
+arithmetic knows it too. Rules: `ItemDefinition.halves_its_devouring`, `Combat.meal_share` (`MEAL_SPARES`, 0.5), read in
+`damage_dealt_multiplier` (`_devouring_halved`) and in `_devour` before the item goes.
 
 ## Demeter's grove (`data/objects/sacred_tree.tres`)
 
 Sacred trees on the field. A Claw can go at one in reach instead of anybody: what it tears off the tree, he eats - healed by as
 much, and into the belly. He does that when nobody is in that Claw's reach, or once a set when he is under half health. The trees
-burn: weak to fire, -50. Health 40 at level 1, 400 at 64 (160 at 22, 137 at 18), Defense 0. All **PROPOSAL**. Picture: a
-placeholder in `art/objects/sacred_tree_*.png`.
+burn: weak to fire, -50. Health 100 at every level (2026-12-05: "Make the trees have 100 hp"; it was 40 at 1 to 400 at 64),
+Defense 0. Picture: a placeholder in `art/objects/sacred_tree_*.png`.
+
+## The Gnawers, out of the grove (2026-12-06)
+
+The designer: "change the gnawers' damage modifier to 0.4, have 1 appear every erysichton's turn from each sacred tree when
+erysichton reaches 75% of its hp". From the turn he begins at three quarters of his health or under, a Gnawer crawls out of every
+sacred tree still standing as each of his turns begins - four a turn while all four stand, none out of a tree felled or burnt. They
+come at his level (18), weapon base 8 as the waves had, on the free tile nearest their tree, seen coming as anybody arriving late
+is, and the log says "Gnawer crawls out of the Sacred Tree". Their Ravenous Bite is x0.4 (it was x1.2); nobody else has it. A bite on Enfina in her stage armour: 5 (about 15 before). The
+waves that came before are gone from both stages (I took them out, reading "from each tree" as how they come now; they are three
+spawns each to put back if not). So the trees are worth burning for a second reason. Rules: `CombatantDefinition` "Called out of
+things" (`calls_creature`, `calls_out_of`, `calls_below_health`, `calls_each`, `calls_weapon_base`), Combat "Called out of the
+grove" (`_called_out_of_things`, from the turn's start after `_starving_turn_begins`; `calls_now`, `things_called_from`,
+`thing_key`). Anybody can have it. Numbers past the designer's: PROPOSAL.
 
 ## What Study does not show
 
@@ -131,26 +196,71 @@ Study's sheet reads only what he has now. The boss health bar has no marks where
 codex second page lists only the phases that had begun the furthest time it was studied (`Campaign.codex_phases_seen`,
 `CodexPage.second_page`); the journal no longer says the second page waits on "its first phase".
 
+**But the party hears of a change** (2026-12-05; the designer chose hints 3, 5 and 6 of the suggestions that day; placeholder
+looks). Each study notes what it read on him (`Combat` "What a study read": his moves, his passives, how far into his phases he
+was).
+- **A companion says so** as a phase begins, when he has been studied in this fight or the codex has a page of him that has not seen
+  this phase: Prometheus, "I need to study this further...", or Enfina, "Be careful, I don't recognise this new stance!" - the
+  designer's lines, one of the two (`CombatLines.sheet_changed`, `Combat._say_the_sheet_changed`).
+- **His sheet** shows what has come since the last study as "???" - a move on a shelf of its own, Not yet read, with nothing of what
+  it is, nor its uses among his castings; the phase itself on the Sheet page - and once he is studied again, marks what that study
+  read for the first time New, in gold, with a shorter reveal naming it ("Studied again: Erysichthon - new: Famished, Feast"), once
+  a reading (`CharacterSheet` "What has changed since they were studied", "Studied again, and something new").
+- **The journal**: while anything in the codex is unread, a gold dot on its Enemy Codex button and a mark beside the enemy's name;
+  on his page, what is new since it was last read, in gold over its words - a whole page, or only the phases since
+  (`Campaign.codex_unread`, `read_codex`, flags `codex_read:` and `codex_phases_read:`; `Journal` "What is new in the codex").
+
 ## The stages
 
-- **Arena Mode: Erysichthon** (`data/encounters/boss_erysichthon.tres`, in place of `boss_glutton.tres`): the party and he at 22,
-  four sacred trees (two where the carrion and the keg stood), the Rotten Meal first in Cyrus's belt, and the Gnawers as before -
-  two on round 3, two when his belly first breaks (was: his Jaws), two once three of his side have fallen. The supporting enemy
-  is still the designer's to choose.
-- **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): the same, at 18, as a copy of the arena stage.
+- **Arena Mode: Erysichthon** (`data/encounters/boss_erysichthon.tres`, in place of `boss_glutton.tres`): the party and he at 18,
+  the end of Chapter I (the designer, 2026-12-06; it was 22), four sacred trees (two where the carrion and the keg stood), the
+  Rotten Meal first in Cyrus's belt, and the Gnawers out of the trees (below). The six that came in waves - two on round 3, two
+  when his belly first broke, two once three of his side had fallen - are gone from the stage. The supporting enemy is still the
+  designer's to choose.
+- **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): the same, as a copy of the arena stage, all of it at 18.
+
+## How he looks, until he is drawn (2026-12-05)
+
+His artist is to draw and animate him; meanwhile he borrows the barbarian's frames, tinted green, and these placeholders stand in
+(the designer: "Sure let's try all of this", of the proposals that day; Feast as the designer pictured it). All of it is only to look
+at - nothing rolled, nothing in a fight changed, none of it headless or while a network fight is caught up on - and its numbers are
+approved for now with the rest (`MoveFeel` "Erysichthon, until he is drawn", `CombatantSprite` "A body that lives a little"):
+
+- **His body**: a slow breath while nothing else is done to him (3.4 s, 2.2% bigger at its deepest), a lean into each blow he throws.
+  His eyes (`glowing_eyes` on his definition, two points on the picture, under the hat brim) light up as a phase begins: a glow in
+  Famished, brighter in Insatiable.
+- **Claw**: four rake lines across whoever it lands on, the other way each time (ImpactLook RAKE).
+- **Chomp**: jaws snap shut on them, and he squashes along the bite (ImpactLook JAWS).
+- **Vitality Devour**: health he drains comes in along a thin red thread, and the devoured end of their bar flashes red; a stat comes
+  as a mote of gold light into his belly. An item he eats flies into his belly.
+- **Swallowed whole**: a copy of their figure shrinks and fades into him while he swells with a gulp. Heaved up, they are thrown out of
+  his belly with a green puff and land with a thud.
+- **Gate Devour**: a tongue lashes out to the caster (ProjectileLook TONGUE), and the spell's glyph cracks into shards in its gate's
+  colour, dragged into his belly.
+- **Feast** (ProjectileStyle SHADOWS): the light drains, and a shadow crawls from him to each of the party over 1.5 s, jaws at its
+  tip. They bite together - the world slowed a beat, a shake, every number at once - and stream what they took back along themselves
+  as the light returns. The damage waits on the bite, as any blow waits on what flies.
+- **A phase beginning**: the screen dims to half and comes back over 1.4 s, and his eyes light.
+- **Reeling**: he tilts and wobbles until it ends, and heaves up whoever he has swallowed.
+
+Another creature can have the breath, the lean and the eyes: tick `placeholder_life` and give it `glowing_eyes`. The looks of the
+moves are on the skills (`impact_look`, `projectile_look`, `projectile_style`), so the artist's work replaces them one by one.
 
 ## The Ash Warden and the Bellkeeper, gone (2026-11-27)
 
 "Remove ash warden and bell keeper from the game." Their files, their aura and the bell are test fixtures now (`tests/fixtures/`,
 for the `bosses` suite, which tries boss systems on them); the laboratory's Ash Warden variant and its two demo scenes are set aside
-in `docs/set_aside/`; their stages are off Arena Mode. Two things wait on the designer:
-- **The card game's Ash Warden and Bellkeeper elites** are still there (they borrow the barbarian's and the sorcerer's pictures now,
-  the same art). Do they go too?
+in `docs/set_aside/`; their stages are off Arena Mode.
+- **The card game's Ash Warden and Bellkeeper elites went too** (2026-12-05: "Yes the two elites of the card game go too"): their
+  enemies and fights are in `docs/set_aside/card_enemies/` and `card_encounters/`, and `tools/build_card_ai_content.gd` no longer
+  makes them. The elites left are the Bound Beast, the Golem and the Ogre. Toll and Overtime, their traits, stay in the card game,
+  on no enemy for now (the `cards` suite still tries both).
 - **Alithia's Unbowed VI** (from 46) grants only immunity to Choking Ash, which only the Ash Warden inflicted. Choking Ash is kept
-  so her passive still names something; what should Unbowed VI give instead?
+  so her passive still names something: one turn of -15 Accuracy ("Ash in the throat and eyes: everything they do is less likely to
+  land"), and nothing in the game puts it on anybody now. What should Unbowed VI give instead? The designer's to say.
 
 ## Still open
 
-1. The card game's two elites, and Unbowed VI (above).
-2. The stagger rule for other bosses, if any come (the designer: "I'll think about stagger and tell you").
-3. My picks, as the designer tries them.
+1. Unbowed VI (above).
+2. The supporting enemy of his stages (The stages).
+3. Everything here, as playtesting goes on.

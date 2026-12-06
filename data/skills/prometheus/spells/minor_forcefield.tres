@@ -13,8 +13,8 @@ condition = ExtResource("4_cond")
 
 [resource]
 script = ExtResource("3_skill")
-name = "Turn Aside"
-description = "As a blow of fire, water, wind, earth, poison or plain force comes at him, he turns its edge: he takes half."
+name = "Minor Forcefield"
+description = "Allow the system to briefly automatically protect the user from one instance of minor elemental and physical damage."
 icon = ExtResource("2_icon")
 targets_ally = true
 is_reactive = true

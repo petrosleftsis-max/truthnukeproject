@@ -47,7 +47,7 @@ func show_for(comb: Dictionary, combat: Combat):
 		remove_child(child)
 		child.queue_free()
 	for state in states_of(comb, combat):
-		add_child(_mark(state.text, state.helpful, state.get("tag", ""), state.get("turns", 0), state.get("picture")))
+		add_child(_mark(state.text, state.helpful, state.get("tag", ""), state.get("turns", 0), state.get("picture"), state.get("subject", "")))
 
 
 ## How many of their turns `effect` has left, for the number on its mark: 0 for one with no count of its own (on a tether, until they
@@ -77,13 +77,17 @@ func states_of(comb: Dictionary, combat: Combat) -> Array:
 		if condition is ConditionDefinition:
 			state["tag"] = tag_of(condition)
 			state["picture"] = condition.mark_picture
+			# What the glossary opens on it (GlossaryPanel.SUBJECT_META; the designer, 2026-12-06).
+			state["subject"] = "condition:" + condition.resource_path
 		state["turns"] = turns_left(comb, effect)
 		found.append(state)
 	return found
 
 
-func _mark(tooltip: String, helpful: bool, tag: String = "", turns: int = 0, picture = null) -> TextureRect:
+func _mark(tooltip: String, helpful: bool, tag: String = "", turns: int = 0, picture = null, subject: String = "") -> TextureRect:
 	var icon = TextureRect.new()
+	if subject != "":
+		icon.set_meta(GlossaryPanel.SUBJECT_META, subject)
 	icon.texture = picture if picture != null else MARK
 	icon.custom_minimum_size = mark_size
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_lines")
+sheet_changed = Array[String](["I need to study this further..."])
 last_casting = Array[String](["My system is out of power, I leave the rest to you."])
 big_hit_given = Array[String](["This should keep them under control.", "Can't handle the heat?", "Perish!"])
 big_hit_taken = Array[String](["They're on me...!", "Shit!", "I'm... alright."])

@@ -489,6 +489,8 @@ func _play_closing(kind: String):
 
 ## One of the party has fallen: their name across the screen for a moment, and any last
 ## words written for them - the encounter's for them first, then their own. None by default.
+## Several falling together are laid one under the other, never one over the other (the designer, 2026-12-05: "when many die
+## together, it overlaps the message one over the other, making it a bit unclear to read all of them").
 static func fallen(on: Combat, comb: Dictionary):
 	if not shown() or on == null:
 		return
@@ -507,24 +509,45 @@ static func last_words_of(encounter: EncounterDefinition, comb: Dictionary) -> S
 	return definition.last_words if definition != null else ""
 
 
+## The fallen cards still up, oldest first, each with the bottom of what it shows: a new one goes under them.
+static var _fallen_up: Array = []
+const FALLEN_LINE := 60.0
+const FALLEN_WORDS := 40.0
+const FALLEN_GAP := 6.0
+
+
+## Where the next fallen card's name goes: three tenths down the screen, or under the last one still up.
+func fallen_top(screen: Vector2) -> float:
+	_fallen_up = _fallen_up.filter(func(card): return is_instance_valid(card) and card.is_inside_tree())
+	var top := screen.y * 0.3
+	for card in _fallen_up:
+		top = maxf(top, float(card.get_meta(&"fallen_bottom", 0.0)) + FALLEN_GAP)
+	return top
+
+
 func _show_fallen(comb: Dictionary):
 	var layer := _overlay()
 	var screen: Vector2 = get_viewport().get_visible_rect().size
+	var top := fallen_top(screen)
 	saying = "%s has fallen" % comb.get("name", "")
 	var line := _words(saying, 44, BAD_INK)
 	line.name = "Fallen"
-	line.size = Vector2(screen.x, 60.0)
-	line.position = Vector2(0.0, screen.y * 0.3)
+	line.size = Vector2(screen.x, FALLEN_LINE)
+	line.position = Vector2(0.0, top)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	layer.add_child(line)
+	var bottom := top + FALLEN_LINE
 	var words := last_words_of(combat.encounter, comb)
 	if words != "":
 		var said := _words("\"%s\"" % words, 22, Color(INK, 0.9))
 		said.name = "LastWords"
-		said.size = Vector2(screen.x, 40.0)
-		said.position = Vector2(0.0, screen.y * 0.3 + 62.0)
+		said.size = Vector2(screen.x, FALLEN_WORDS)
+		said.position = Vector2(0.0, top + FALLEN_LINE + 2.0)
 		said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		layer.add_child(said)
+		bottom = said.position.y + FALLEN_WORDS
+	set_meta(&"fallen_bottom", bottom)
+	_fallen_up.append(self)
 	var heard: AudioStream = GameSounds.stream(&"party_falls")
 	_sting(heard if heard != null else PlaceholderSounds.make("card_fall"))
 	await get_tree().create_timer(2.0, true, false, true).timeout

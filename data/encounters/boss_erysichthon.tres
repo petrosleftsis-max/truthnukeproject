@@ -8,7 +8,7 @@
 script = ExtResource("2_spawn")
 combatant_key = "enfina"
 position = Vector2i(46, -12)
-level = 22
+level = 18
 weapon_base = 12
 starting_items = Array[String](["cure_potion", "burn_bottle"])
 
@@ -16,7 +16,7 @@ starting_items = Array[String](["cure_potion", "burn_bottle"])
 script = ExtResource("2_spawn")
 combatant_key = "alithia"
 position = Vector2i(44, -11)
-level = 22
+level = 18
 weapon_base = 12
 starting_items = Array[String](["cure_potion", "poison_bottle"])
 
@@ -24,7 +24,7 @@ starting_items = Array[String](["cure_potion", "poison_bottle"])
 script = ExtResource("2_spawn")
 combatant_key = "cyrus"
 position = Vector2i(48, -12)
-level = 22
+level = 18
 weapon_base = 12
 starting_items = Array[String](["rotten_meal", "cure_potion", "medium_bomb", "medicine"])
 
@@ -32,7 +32,7 @@ starting_items = Array[String](["rotten_meal", "cure_potion", "medium_bomb", "me
 script = ExtResource("2_spawn")
 combatant_key = "prometheus"
 position = Vector2i(43, -9)
-level = 22
+level = 18
 weapon_base = 12
 starting_items = Array[String](["cure_potion", "gale_bottle"])
 
@@ -41,7 +41,7 @@ script = ExtResource("2_spawn")
 combatant_key = "glutton"
 side = 1
 position = Vector2i(54, -16)
-level = 22
+level = 18
 weapon_base = 12
 defense = 20
 
@@ -50,88 +50,35 @@ script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(56, -20)
-level = 22
+level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_b"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(53, -5)
-level = 22
+level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_c"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(49, -15)
-level = 22
+level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_d"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(49, -18)
-level = 22
-
-[sub_resource type="Resource" id="Spawn_wave1_a"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(40, -14)
-level = 22
-weapon_base = 8
-arrives_on_round = 3
-
-[sub_resource type="Resource" id="Spawn_wave1_b"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(39, -14)
-level = 22
-weapon_base = 8
-arrives_on_round = 3
-
-[sub_resource type="Resource" id="Spawn_wave2_a"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(44, -25)
-level = 22
-weapon_base = 8
-arrives_on_cue = "broke:Belly"
-
-[sub_resource type="Resource" id="Spawn_wave2_b"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(46, -25)
-level = 22
-weapon_base = 8
-arrives_on_cue = "broke:Belly"
-
-[sub_resource type="Resource" id="Spawn_wave3_a"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(48, -4)
-level = 22
-weapon_base = 8
-arrives_after_deaths = 3
-
-[sub_resource type="Resource" id="Spawn_wave3_b"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(50, -4)
-level = 22
-weapon_base = 8
-arrives_after_deaths = 3
+level = 18
 
 [resource]
 script = ExtResource("1_enc")
 boss_reveal = true
 display_name = "Erysichthon"
-description = "A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - strength, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. Gnawers come in waves: on round 3, when its belly first breaks, and once three of its side have fallen."
+description = "A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - strength, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns."
 terrain_scene = ExtResource("3_map")
-spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d"), SubResource("Spawn_wave1_a"), SubResource("Spawn_wave1_b"), SubResource("Spawn_wave2_a"), SubResource("Spawn_wave2_b"), SubResource("Spawn_wave3_a"), SubResource("Spawn_wave3_b")])
+spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d")])
 music = "Mehul ShaRma - CURSE"
+belly_prize = Array[String](["big_bomb"])

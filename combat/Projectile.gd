@@ -182,9 +182,14 @@ static func look_for(skill: SkillDefinition) -> int:
 
 ## `skill`, used by `user` on `combat`'s board aimed at `aim` - over `tiles`,
 ## what it lands on - flown there, and waited for until it arrives. `following`
-## is who it is aimed at, followed if they move meanwhile.
-static func fly(combat: Combat, user: Dictionary, skill: SkillDefinition, aim: Vector2i, tiles: Array = [], following: Dictionary = {}) -> void:
+## is who it is aimed at, followed if they move meanwhile. `reaching`: everybody
+## it is for, for Shadows (MoveFeel.feast), which go to each and fly nothing.
+static func fly(combat: Combat, user: Dictionary, skill: SkillDefinition, aim: Vector2i, tiles: Array = [], following: Dictionary = {},
+		reaching: Array = []) -> void:
 	_flying = []
+	if skill.projectile_style == SkillDefinition.ProjectileStyle.SHADOWS:
+		await MoveFeel.feast(combat, user, skill, reaching)
+		return
 	if DisplayServer.get_name() == "headless" and not plays_headless:
 		return
 	var sprite = user.get("sprite")
@@ -636,7 +641,7 @@ func _draw():
 	var thin := 0.45 if look in [SkillDefinition.ProjectileLook.TRACER, SkillDefinition.ProjectileLook.TWIN_TRACER,
 		SkillDefinition.ProjectileLook.DART, SkillDefinition.ProjectileLook.NAIL] else 1.0
 	if look != SkillDefinition.ProjectileLook.CHAIN and look != SkillDefinition.ProjectileLook.SWIRL \
-			and look != SkillDefinition.ProjectileLook.VACUUM:
+			and look != SkillDefinition.ProjectileLook.VACUUM and look != SkillDefinition.ProjectileLook.TONGUE:
 		for i in range(1, _trail.size()):
 			var age: float = _clock - _trail[i][1]
 			var fresh := clampf(1.0 - age / reach, 0.0, 1.0) * fading
@@ -648,6 +653,8 @@ func _draw():
 	var flying := not _arrived or (_verdict == Verdict.MISSED and _settled and fading > 0.0)
 	if look == SkillDefinition.ProjectileLook.CHAIN:
 		_draw_chain()
+	elif look == SkillDefinition.ProjectileLook.TONGUE:
+		_draw_tongue()
 	elif flying:
 		var head: Vector2 = _trail.back()[0]
 		var going: Vector2 = head - (_trail[_trail.size() - 2][0] if _trail.size() > 1 else from)
@@ -781,6 +788,31 @@ func _draw_chain():
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	draw_colored_polygon(PackedVector2Array([head + along * 14.0, head + along.orthogonal() * 9.0, head - along.orthogonal() * 9.0]),
 		Color(0.8, 0.82, 0.86))
+
+
+## A tongue lashing out from its user to where it is now, writhing - and, landed, drawn back slower than a chain, with what it
+## caught (Gate Devour; MoveFeel.spell_devoured).
+func _draw_tongue():
+	var head: Vector2 = _trail.back()[0] if not _arrived else _end()
+	if _arrived:
+		head = _end().lerp(from, minf(_burst_clock / 0.3, 1.0))
+	var length := from.distance_to(head)
+	if length < 4.0:
+		return
+	var along := (head - from) / length
+	var side := along.orthogonal()
+	var steps := 16
+	var line := PackedVector2Array()
+	for s in steps + 1:
+		var share := float(s) / float(steps)
+		line.append(from + along * length * share + side * sin(share * TAU - _clock * 18.0) * Grid.TILE_SIZE * 0.07 * sin(share * PI))
+	for s in steps:
+		var width := lerpf(Grid.TILE_SIZE * 0.16, Grid.TILE_SIZE * 0.08, float(s) / float(steps))
+		draw_line(line[s], line[s + 1], Color(0.45, 0.05, 0.12), width + 4.0)
+		draw_line(line[s], line[s + 1], Color(0.86, 0.32, 0.42), width)
+	var tip: Vector2 = line[steps]
+	draw_line(tip, tip + along.rotated(0.5) * Grid.TILE_SIZE * 0.12, Color(0.86, 0.32, 0.42), 4.0)
+	draw_line(tip, tip + along.rotated(-0.5) * Grid.TILE_SIZE * 0.12, Color(0.86, 0.32, 0.42), 4.0)
 
 
 ## What it leaves behind and pours out.

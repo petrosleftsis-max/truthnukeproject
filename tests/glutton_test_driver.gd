@@ -248,10 +248,14 @@ func run_test():
 	combat._digest(glutton)
 	ok(cyrus.alive and cyrus.digest_left == 1, "a turn digested, still alive")
 	combat._digest(glutton)
-	ok(not cyrus.alive and not combat.is_inside(cyrus) and cyrus.sprite.visible, "a second: digested - dead, and out")
-	ok(not combat.rect_of(glutton).has_point(cyrus.position) and not combat.fallen_at(cyrus.position, 0).is_empty(),
-		"falling out of the hole behind it, a body that can still be stood back up")
+	# What is left stays inside until it is let out (the designer, 2026-12-05: Combat.bodies_inside).
+	ok(not cyrus.alive and combat.is_inside(cyrus) and combat.fallen_at(cyrus.position, 0).is_empty(),
+		"a second: digested - dead, and the body inside it, out of reach")
 	ok(heard("is digested"), "and the log says so")
+	combat._break_part(glutton, belly)
+	ok(not combat.is_inside(cyrus) and cyrus.sprite.visible and not combat.rect_of(glutton).has_point(cyrus.position)
+		and not combat.fallen_at(cyrus.position, 0).is_empty(), "its Belly Hole torn: out falls a body that can still be stood back up")
+	combat._regrow_part(glutton, belly)
 	log_line("")
 
 	log_line("======== out alive ========")

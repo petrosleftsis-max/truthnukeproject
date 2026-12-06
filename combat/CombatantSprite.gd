@@ -880,6 +880,7 @@ func _process(delta):
 	_ease_into_the_dark(delta)
 	_keep_pace(delta)
 	_keep_glance(delta)
+	_keep_alive(delta)
 	if figures_lit and not laid:
 		_fall_of_light()
 	elif _figure_material != null and _drawn() != null and _drawn().material == _figure_material:
@@ -1326,6 +1327,7 @@ func set_facing(flip: bool):
 func set_alive():
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
+	_life_stopped = false
 	set_lying(false)
 	if _static != null:
 		_static.frame = 0
@@ -1360,6 +1362,9 @@ func set_dead():
 	_end_step()
 	_end_skid()
 	_glance_left = 0.0
+	# No breath, lean or reel on the fallen ("A body that lives a little"), nor glowing eyes.
+	_life_stopped = true
+	set_eyes_glow(0)
 	var drawn = _drawn()
 	if drawn != null:
 		drawn.scale = _rest_scale
@@ -1479,8 +1484,8 @@ func _hop_at(t: float, kind: int):
 ## The drawing comes in from `from` (as measured on the map, off where it
 ## stands now) over `seconds`, on an arc `height` high - bounding out of a
 ## summoner, thrown (Hurl), lifted a moment off the ground (MoveFeel). Put
-## home by end_hop, like a hop.
-func fly_in(from: Vector2, seconds: float, height: float):
+## home by end_hop, like a hop - and, `lying_after`, laid down again there as the fallen are (a body let out of a swallower).
+func fly_in(from: Vector2, seconds: float, height: float, lying_after: bool = false):
 	var drawn = _drawn()
 	if drawn == null:
 		return
@@ -1488,6 +1493,8 @@ func fly_in(from: Vector2, seconds: float, height: float):
 	_hop_tween = create_tween()
 	_hop_tween.tween_method(_fly_at.bind(from, height), 0.0, 1.0, maxf(seconds, 0.05))
 	_hop_tween.finished.connect(end_hop)
+	if lying_after:
+		_hop_tween.finished.connect(set_dead)
 
 
 func _fly_at(t: float, from: Vector2, height: float):
@@ -1522,7 +1529,8 @@ func _wobble_at(t: float):
 	var drawn = _drawn()
 	if drawn != null:
 		var swing := 0.09 * sin(t * 28.0) * (1.0 - t)
-		drawn.scale = Vector2(1.0 + swing, 1.0 - swing)
+		# About the size they rest at, swollen or not (set_swell).
+		drawn.scale = _rest_scale * Vector2(1.0 + swing, 1.0 - swing)
 
 
 ## The drawing squashed against a blow come along `direction`, and springing
@@ -1534,11 +1542,11 @@ func squash(direction: Vector2):
 	if _shape_tween != null and _shape_tween.is_valid():
 		_shape_tween.kill()
 	var across := absf(direction.normalized().x)
-	var squashed := Vector2(1.0 - SQUASH * across + SQUASH * 0.6 * (1.0 - across), 1.0 - SQUASH * (1.0 - across) + SQUASH * 0.6 * across)
-	# In a moment rather than this very frame, as the recoil goes - and back.
+	var squashed := _rest_scale * Vector2(1.0 - SQUASH * across + SQUASH * 0.6 * (1.0 - across), 1.0 - SQUASH * (1.0 - across) + SQUASH * 0.6 * across)
+	# In a moment rather than this very frame, as the recoil goes - and back, to the size they rest at (set_swell).
 	_shape_tween = create_tween()
 	_shape_tween.tween_property(drawn, "scale", squashed, RECOIL_SECONDS * 0.15)
-	_shape_tween.tween_property(drawn, "scale", Vector2.ONE, RECOIL_SECONDS).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_shape_tween.tween_property(drawn, "scale", _rest_scale, RECOIL_SECONDS).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## The drawing stretched along `direction` by `amount` (0.2: a fifth longer that way, thinner across) for `seconds`, and springing
@@ -1550,11 +1558,11 @@ func stretch_along(direction: Vector2, amount: float, seconds: float):
 	if _shape_tween != null and _shape_tween.is_valid():
 		_shape_tween.kill()
 	var across := absf(direction.normalized().x)
-	var stretched := Vector2(1.0 + amount * across - amount * 0.5 * (1.0 - across), 1.0 + amount * (1.0 - across) - amount * 0.5 * across)
+	var stretched := _rest_scale * Vector2(1.0 + amount * across - amount * 0.5 * (1.0 - across), 1.0 + amount * (1.0 - across) - amount * 0.5 * across)
 	_shape_tween = create_tween()
 	_shape_tween.tween_property(drawn, "scale", stretched, maxf(seconds, 0.02) * 0.3).set_ease(Tween.EASE_OUT)
 	_shape_tween.tween_interval(maxf(seconds, 0.02) * 0.7)
-	_shape_tween.tween_property(drawn, "scale", Vector2.ONE, RECOIL_SECONDS).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	_shape_tween.tween_property(drawn, "scale", _rest_scale, RECOIL_SECONDS).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## --- Striking ---
@@ -2016,3 +2024,160 @@ func set_ground_lift(lift: float):
 	var drawn = _drawn()
 	if drawn != null:
 		drawn.position = size_offset
+
+
+## --- A body that lives a little ---
+##
+## Until a creature has animations of its own (CombatantDefinition.placeholder_life; the designer, 2026-12-05, of Erysichthon's
+## placeholders: "Sure let's try all of this"): its picture swells and settles with a slow breath while nothing else is done to
+## it, and leans into a blow it throws (lean_into, from MoveFeel.strike). Anybody Reeling (Combat.REELING) tilts and wobbles until
+## they steady (set_reeling), and a creature with eyes (CombatantDefinition.glowing_eyes) has them glow once a phase of theirs
+## begins (set_eyes_glow). Only the picture, nothing rolled. PROPOSAL.
+
+## One breath in and out, in seconds, and how much bigger it draws them at its deepest (a share).
+const BREATH_SECONDS := 3.4
+const BREATH_DEPTH := 0.022
+## A lean into a blow: how far over (radians) and for how long, there and back.
+const LEAN_ANGLE := 0.13
+const LEAN_SECONDS := 0.5
+## Reeling: how far over they tilt each way (radians), how fast, how much they wobble, and how long it takes to come on or off.
+const REEL_TILT := 0.085
+const REEL_RATE := 5.2
+const REEL_WOBBLE := 0.035
+const REEL_EASE_SECONDS := 0.4
+
+var placeholder_life := false
+## Where their eyes are on their idle picture (CombatantDefinition.glowing_eyes).
+var glowing_eyes := PackedVector2Array()
+## Whether they are Reeling (set_reeling).
+var reeling := false
+var _breath_clock := 0.0
+var _lean := 0.0
+var _lean_tween: Tween = null
+var _reel_share := 0.0
+var _reel_clock := 0.0
+## Whether this has turned or shaped the drawing, so it is put back once there is nothing left to do.
+var _turned_by_life := false
+var _shaped_by_life := false
+var _life_stopped := false
+var _eyes: _Eyes = null
+
+
+## Leans into a blow going `toward`, and back (a placeholder body only).
+func lean_into(toward: Vector2):
+	if not placeholder_life or toward == Vector2.ZERO or laid or lying or _life_stopped:
+		return
+	if _lean_tween != null and _lean_tween.is_valid():
+		_lean_tween.kill()
+	var angle := LEAN_ANGLE * clampf(toward.normalized().x * 1.4, -1.0, 1.0)
+	_lean_tween = create_tween()
+	_lean_tween.tween_method(func(value: float): _lean = value, _lean, angle, LEAN_SECONDS * 0.3).set_ease(Tween.EASE_OUT)
+	_lean_tween.tween_interval(LEAN_SECONDS * 0.2)
+	_lean_tween.tween_method(func(value: float): _lean = value, angle, 0.0, LEAN_SECONDS * 0.5).set_ease(Tween.EASE_IN_OUT)
+
+
+## Reeling, or steady again: they tilt and wobble while it lasts, easing into it and out of it.
+func set_reeling(on: bool):
+	reeling = on
+
+
+## Their eyes glowing at `level` (0 none; brighter, bigger and quicker to flicker with each).
+func set_eyes_glow(level: int):
+	var drawn := _drawn()
+	if glowing_eyes.is_empty() or drawn == null:
+		return
+	if _eyes == null or not is_instance_valid(_eyes):
+		_eyes = _Eyes.new()
+		_eyes.name = "GlowingEyes"
+		_eyes.sprite = self
+		drawn.add_child(_eyes)
+	_eyes.set_level(level)
+
+
+## Their eyes drawn over everything on the board - the dark of a Feast (MoveFeel.feast) - or back among the figures.
+func eyes_over(on: bool):
+	if _eyes == null or not is_instance_valid(_eyes):
+		return
+	_eyes.z_as_relative = not on
+	_eyes.z_index = 906 if on else 1
+
+
+## How bright their eyes glow (0: none), for a suite.
+func eyes_glow() -> int:
+	return _eyes.level if _eyes != null and is_instance_valid(_eyes) else 0
+
+
+func _keep_alive(delta: float):
+	var drawn := _drawn()
+	if drawn == null or laid:
+		return
+	_reel_share = move_toward(_reel_share, 1.0 if reeling and not _life_stopped else 0.0, delta / REEL_EASE_SECONDS)
+	if _reel_share > 0.0:
+		_reel_clock += delta
+	var free_to_turn := not lying and not _life_stopped and (_strike_tween == null or not _strike_tween.is_valid())
+	var angle := _lean + REEL_TILT * _reel_share * sin(_reel_clock * REEL_RATE)
+	if free_to_turn and (_turned_by_life or not is_zero_approx(angle)):
+		drawn.rotation = angle
+		_turned_by_life = not is_zero_approx(angle)
+	var shaping := (placeholder_life or _reel_share > 0.0) and not _life_stopped
+	var shape_busy := (_shape_tween != null and _shape_tween.is_valid()) or (_swell_tween != null and _swell_tween.is_valid())
+	if shape_busy:
+		return
+	if not shaping:
+		if _shaped_by_life:
+			drawn.scale = _rest_scale
+			_shaped_by_life = false
+		return
+	var breath := 0.0
+	if placeholder_life:
+		_breath_clock += delta
+		breath = BREATH_DEPTH * sin(TAU * _breath_clock / BREATH_SECONDS)
+	var wobble := REEL_WOBBLE * _reel_share * sin(_reel_clock * REEL_RATE * 1.7)
+	drawn.scale = _rest_scale * Vector2(1.0 + breath * 0.5 + wobble, 1.0 + breath - wobble)
+	_shaped_by_life = true
+
+
+## Glowing eyes on the picture, where CombatantDefinition.glowing_eyes says they are on the idle frame - turned, flipped and
+## swollen with it, being its child. Added light, so they show in the dark.
+class _Eyes extends Node2D:
+	var sprite: CombatantSprite = null
+	var level := 0
+	var _clock := 0.0
+	var _shown := 0.0
+
+	func _ready():
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		add.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		material = add
+		z_index = 1
+
+	func set_level(to: int):
+		level = maxi(to, 0)
+
+	func _process(delta: float):
+		_clock += delta
+		_shown = move_toward(_shown, minf(float(level), 3.0), delta * 1.5)
+		visible = _shown > 0.01
+		if visible:
+			queue_redraw()
+
+	func _draw():
+		var drawn := get_parent()
+		if sprite == null or not is_instance_valid(sprite) or not drawn is AnimatedSprite2D:
+			return
+		var animated: AnimatedSprite2D = drawn
+		if animated.sprite_frames == null or not animated.sprite_frames.has_animation(&"idle") \
+				or animated.sprite_frames.get_frame_count(&"idle") == 0:
+			return
+		var size: Vector2 = animated.sprite_frames.get_frame_texture(&"idle", 0).get_size()
+		var flicker := 0.85 + 0.15 * sin(_clock * (6.0 + 3.0 * _shown)) * sin(_clock * 2.3)
+		var radius := 2.2 + 0.7 * _shown
+		for share: Vector2 in sprite.glowing_eyes:
+			var across := share.x - 0.5
+			if animated.flip_h:
+				across = -across
+			var at := animated.offset + Vector2(across * size.x, (share.y - 0.5) * size.y)
+			draw_circle(at, radius * 3.2, Color(0.9, 0.08, 0.05, 0.16 * _shown * flicker))
+			draw_circle(at, radius * 1.7, Color(1.0, 0.18, 0.08, 0.32 * _shown * flicker))
+			draw_circle(at, radius * 0.8, Color(1.0, 0.75, 0.4, 0.75 * minf(_shown, 1.0) * flicker))

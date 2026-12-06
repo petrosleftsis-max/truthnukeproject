@@ -56,6 +56,9 @@ class_name CombatLines
 @export var phase: Array[String] = []
 ## One of the other side breaks and runs: one of their own side, chosen at random, says one of these.
 @export var enemy_gives_up: Array[String] = []
+## A boss of the other side has begun a phase that its sheet, as it was studied, or the codex knows nothing of: one of their side,
+## chosen at random among those with a line, says one (the designer, 2026-12-05).
+@export var sheet_changed: Array[String] = []
 ## Another of their side fells somebody who is not a boss, by that one's key: {"cyrus": ["Never run out of tricks, friend."]}. One
 ## of the side says one line for each such kill, chosen at random among those with a line for whoever did it.
 @export var praise: Dictionary = {}

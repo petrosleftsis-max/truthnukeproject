@@ -69,6 +69,7 @@ offset_left = 335.0
 offset_top = 519.0
 offset_right = 479.0
 offset_bottom = 631.0
+mouse_filter = 2
 
 [node name="StatusIcon" parent="Actions" unique_id=1049873302 instance=ExtResource("4_mn0g0")]
 layout_mode = 0

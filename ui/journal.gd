@@ -69,6 +69,10 @@ var _codex_key := ""
 var _codex_page := 1
 var _tab_button: Button = null
 var _page_button: Button = null
+## What is new on an enemy's page since it was last read, in gold over its words (the designer's hint 6 of 2026-12-05), and what
+## had been read of the page open when it was opened (Campaign.codex_read_as), so the marks stay while it is open.
+var _codex_new: Label = null
+var _codex_read_before := {}
 
 
 func _ready():
@@ -118,6 +122,7 @@ func close():
 	_picked.clear()
 	_codex = false
 	_codex_key = ""
+	_codex_read_before = {}
 	MenuPause.release(self)
 	if _mode == Mode.PRESENT:
 		_mode = Mode.BROWSE
@@ -297,6 +302,12 @@ func _build():
 	_codex_built.add_theme_constant_override("separation", 8)
 	_codex_built.visible = false
 	detail.add_child(_codex_built)
+	_codex_new = Label.new()
+	_codex_new.name = "NewOnPage"
+	_codex_new.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_codex_new.add_theme_color_override("font_color", GOLD)
+	_codex_new.visible = false
+	detail.add_child(_codex_new)
 	_detail_text = Label.new()
 	_detail_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_text.add_theme_color_override("font_color", INK)
@@ -333,6 +344,9 @@ func _build():
 func _rebuild():
 	if _list == null or not is_instance_valid(_list):
 		return
+	_refresh_codex_dot()
+	if _codex_new != null and not _codex:
+		_codex_new.visible = false
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
@@ -606,6 +620,7 @@ func toggle_codex():
 	_codex = not _codex
 	_picked.clear()
 	_codex_key = ""
+	_codex_read_before = {}
 	_codex_page = 1
 	if _heading != null:
 		_heading.text = "Enemy Codex" if _codex else "Journal"
@@ -626,6 +641,7 @@ func show_codex(key: String):
 		return
 	_codex_key = key
 	_codex_page = 1
+	_codex_read_before = Campaign.codex_read_as(key)
 	_rebuild()
 
 
@@ -660,6 +676,8 @@ func _rebuild_codex():
 			button.icon = definition.portrait()
 			button.button_pressed = key == _codex_key
 			button.pressed.connect(show_codex.bind(key))
+			button.set_meta("written", button.text)
+			_mark_unread(button, key)
 		else:
 			button.text = "Not yet studied"
 			button.disabled = true
@@ -672,6 +690,8 @@ func _show_codex():
 	_show_built_around(null)
 	if _codex_key == "":
 		_detail_title.text = ""
+		if _codex_new != null:
+			_codex_new.visible = false
 		_detail_text.text = "Pick an enemy to read their page."
 		_detail_from.text = ""
 		if _page_button != null:
@@ -686,9 +706,96 @@ func _show_codex():
 	_detail_from.text = "Page %d of %d" % [_codex_page, all] if all > 1 else ""
 	if all > pages:
 		_detail_from.text += " - the next is written once they have shown more of themselves"
+	_show_what_is_new(definition)
+	# Read now, as it is written; its dot in the list goes.
+	Campaign.read_codex(_codex_key, _codex_page)
+	var listed = _list.get_node_or_null(NodePath(_codex_key)) if _list != null else null
+	if listed is Button:
+		_mark_unread(listed, _codex_key)
 	if _page_button != null:
 		_page_button.visible = pages >= 2
 		_page_button.text = "First page" if _codex_page == 2 else "Next page"
+		# The other page has something unread on it.
+		if Campaign.codex_unread(_codex_key):
+			_page_button.text += "  " + UNREAD_MARK
+
+
+## --- What is new in the codex ---
+##
+## The designer's hint 6 of 2026-12-05. While anything written is unread (Campaign.codex_unread) the Enemy Codex button has a gold
+## dot (`_refresh_codex_dot`, a child "Unread"), each such enemy in its list a mark and gold words (`_mark_unread`), and a page
+## that has changed since it was read says what is new over its words (`_show_what_is_new`, `codex_new_text`). Opening a page reads it.
+
+const UNREAD_MARK := "•"
+const CODEX_DOT := 10
+
+
+## The dot on the Enemy Codex button: there while anything in the codex is unread, and the clues are on show.
+func _refresh_codex_dot():
+	if _tab_button == null or not is_instance_valid(_tab_button):
+		return
+	var dot = _tab_button.get_node_or_null("Unread")
+	if dot == null:
+		dot = Panel.new()
+		dot.name = "Unread"
+		var look := StyleBoxFlat.new()
+		look.bg_color = GOLD
+		look.set_corner_radius_all(CODEX_DOT)
+		look.border_color = Color(0, 0, 0, 0.6)
+		look.set_border_width_all(1)
+		dot.add_theme_stylebox_override("panel", look)
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.anchor_left = 1.0
+		dot.anchor_right = 1.0
+		dot.offset_left = -CODEX_DOT - 6
+		dot.offset_right = -6
+		dot.offset_top = 6
+		dot.offset_bottom = 6 + CODEX_DOT
+		_tab_button.add_child(dot)
+	dot.visible = not _codex and Campaign.codex_any_unread()
+
+
+## Whether the dot on the Enemy Codex button is showing, for a test.
+func codex_dot_showing() -> bool:
+	var dot = _tab_button.get_node_or_null("Unread") if _tab_button != null and is_instance_valid(_tab_button) else null
+	return dot != null and dot.visible
+
+
+## `button`, `key`'s in the list, marked while anything of theirs is unread.
+func _mark_unread(button: Button, key: String):
+	var unread := Campaign.codex_unread(key)
+	button.text = (UNREAD_MARK + "  " if unread else "") + String(button.get_meta("written", button.text))
+	button.set_meta("unread", unread)
+	if unread:
+		button.add_theme_color_override("font_color", GOLD)
+	else:
+		button.remove_theme_color_override("font_color")
+
+
+## Over the page's words, what is new on it since it was last read: all of it, or the phases its second page tells of since.
+func _show_what_is_new(definition: CombatantDefinition):
+	if _codex_new == null:
+		return
+	var said := ""
+	var read: Dictionary = _codex_read_before if not _codex_read_before.is_empty() else Campaign.codex_read_as(_codex_key)
+	if int(read.get("pages", 0)) < _codex_page:
+		said = "New - written since you last read the codex."
+	elif _codex_page == 2:
+		var before := CodexPage.second_page(definition, int(read.get("phases", 0))).split("\n")
+		var now := CodexPage.second_page(definition, Campaign.codex_phases_seen(_codex_key)).split("\n")
+		var lines := []
+		for line in now:
+			if line != "" and not before.has(line):
+				lines.append(line)
+		if not lines.is_empty():
+			said = "New since you last read it:\n" + "\n".join(lines)
+	_codex_new.text = said
+	_codex_new.visible = said != ""
+
+
+## What the open page says is new on it ("" for nothing), for a test.
+func codex_new_text() -> String:
+	return _codex_new.text if _codex_new != null and _codex_new.visible else ""
 
 
 ## Fills the row under the title with the two attributes `definition` is built around, boxed as their sheet boxes them

@@ -13,4 +13,5 @@ targets_ally = true
 ignores_defense = 100
 damage_type = 5
 devoured_like_eaten = true
-price = 30
+halves_its_devouring = true
+price = 1

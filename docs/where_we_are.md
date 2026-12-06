@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-06 for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,115 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **Enfina's walk through what she bursts, foresight naming everybody, Gnawers out of the grove, Erysichthon at three quarters
+  health, and devoured health on the portraits, 2026-12-06** (`docs/erysichthon.md` "The Gnawers, out of the grove"; CLAUDE.md
+  "Through, not around", "Reading intent", "Devouring"; suites `enfina`, `enemies`, `erysichthon`). The walk grid is set again after
+  every move, so Enfina lit by Trailblaze in the middle of her turn has her drawn walk go straight through barrels at once (before,
+  only after her first step). A reading names everybody the read move would land on, the one it is aimed at first. Erysichthon's
+  health is three quarters of what it was: 225 at 1, 1575 at 64, 589 at 18 (786 before). From three quarters of his health a Gnawer
+  crawls out of every sacred tree still standing as each of his turns begins (`CombatantDefinition` "Called out of things", anybody's
+  to have), their Ravenous Bite at x0.4; the three waves are gone from his stages (see Waiting on the designer). What he has devoured
+  of somebody's most health shows at the end of their portrait's bar, the big portrait's and their turn-queue face's, as on the board.
+
+- **Minor Forcefield wards only its elements, the glossary's search box takes typing, and the board can be clicked everywhere,
+  2026-12-06** (CLAUDE.md, the reactions' line and the fight's interface; suites `spellstwo`, `glossary`, `hudlook`). The fight's
+  `Actions` box (`ui/ui.tscn`), which draws nothing, stopped the pointer over 216 by 168 pixels of the board above the action bar, in
+  deployment and on every turn, so whoever stood there could not be clicked (what the designer's playtesters had noticed); it lets the
+  pointer through now, and `hudlook` fails on anything unseen that stops it. A sweep of the pointer over a fight in a window found the
+  box; headless, the interface takes the pointer too little to show it. The designer, with moves of more than one element to come: Braced
+  (`damage_taken_only_from`) halves only the Physical and base-element parts of a blow, lets any other element of it through in
+  full, and comes off after the last part it wards in that blow; each part of a blow is worked out at its own element, the prompt
+  too. The menus' keeper of keyboard focus (`FocusOnDemand`) no longer lets go of a text box when the mouse moves, which had the
+  glossary's search box taking typing only while the click was held.
+
+- **The glossary, Breakthrough at 20, Erysichthon at 18, 2026-12-06** (CLAUDE.md "The glossary"; `docs/erysichthon.md`; suites
+  `glossary`, `pause`, `erysichthon`, `enfina`). The designer took all nine glossary ideas: Skills filtered by who, kind, gate,
+  role and element and sorted by who has it (a shelf per gate, a heading per path); a search on every list and one over everything;
+  an enemy's own moves and passives only once that enemy is studied, `unused/` gone; richer skill pages (icon, area, damage in each
+  holder's hands at the party's level, what it leaves as links, who has it); every condition and term named on a page a link; a
+  passive in ranks one entry, the paths' passives in; a Terms page (20 terms, my words, PROPOSAL); a gold dot on what is new; F1 (a
+  pad's Share in a fight with one player) opens the page of whatever the pointer is on (keys PROPOSAL). Breakthrough comes at 20
+  (was 16). Erysichthon's fight is Chapter I's last, so both his stages are at 18 (the arena's was 22) and his numbers are measured
+  there, unchanged otherwise: his health 786, Physical 30; Feast 38 / 47 / 44 / 50 on Enfina, Cyrus, Alithia, Prometheus (all but
+  Enfina down, starving the most); Claw and Chomp in one turn 42 on Prometheus, whose health is 38; the party's best blows at will
+  about 104 a round, about eight rounds for him. The designer may want to tune from those; nothing of his was changed unasked.
+- **Erysichthon's placeholder looks, 2026-12-05** (CLAUDE.md "Erysichthon, until he is drawn"; `docs/erysichthon.md` "How he
+  looks, until he is drawn"; suite `erysichthon`). Until his artist draws him (about a month), the designer took all the proposals:
+  he breathes and leans into his blows; Claw rakes, Chomp's jaws snap; health he drains comes along a red thread with the devoured end
+  of the bar flashing, a stat as a mote; whoever he swallows shrinks into him with a gulp and is heaved back out; Gate Devour's tongue
+  lashes out and the spell cracks into shards dragged into his belly; Feast darkens the board and sends a shadow crawling to each of
+  the party, which all bite at once in one slowed beat; a phase dims the screen and lights his eyes; Reeling tilts and wobbles him.
+  View only, every number PROPOSAL. Seen in a windowed run as well as checked by the suite. Asked too: how to hint that a phase put
+  new things on his sheet without breaking the flow - suggestions given; the designer chose 3, 5 and 6 (below).
+  Then: Claw is a reaction too - whoever walks out of its two tiles is clawed as they go, out of the same three reactions a round
+  as Gate Devour (Claw and Chomp already reached two tiles).
+  Then (`docs/erysichthon.md` "Swallowed whole" and "What Study does not show"; suites `erysichthon`, `feel`, `impact`, `speed`):
+  - Whoever dies inside him (digested, worn down) stays inside, out of reach, and falls out as a body when the belly tears, he is
+    heaved up reeling or he falls - in front of him, a tile each - to be Resuscitated (it used to vanish from the fight).
+  - Every slow motion lasts twice as long (`Combat.SLOW_MOTION_LENGTH`, 2; the ease back 0.25 s). PROPOSAL, a dial.
+  - Hint 3: as a phase begins with him studied (or the codex behind), Prometheus says "I need to study this further..." or Enfina
+    "Be careful, I don't recognise this new stance!" - the designer's lines.
+  - Hint 5: his sheet shows what came since the last study as "???" (moves on a Not yet read shelf, the phase on the Sheet page);
+    studied again, what is new is marked New in gold and a short reveal names it.
+  - Hint 6: a gold dot on the journal's Enemy Codex button while anything there is unread, a mark on the name, and what is new on
+    the page in gold over its words. An older save shows its codex as unread once (nothing recorded what had been read).
+  - The designer will adjust his damage: Claw x0.8, Chomp x1.2, Feast x4.8 (the skills' Ability Modifier), on his Physical (35 at
+    level 22) and weapon base 12 - the table is in `docs/erysichthon.md`.
+  Then the designer's changes after playing him, and **everything in `docs/erysichthon.md` approved for now** ("subject to change
+  with playtesting"; the ledger's rows for him are APPROVED_TRIAL): initiative 7; poison -50; a set is one Claw and a Chomp; Starving
+  +30% a round up to +100%; Feast x2.4 (half: at 22 Enfina 41, Cyrus 52, Alithia 49, Prometheus 55, only Prometheus down from full
+  health); the Rotten Meal 1 gold, and a Feast that takes it from somebody lands on them at half, damage and drains
+  (`ItemDefinition.halves_its_devouring`, `Combat.meal_share`); the trees 100 health at every level; what falls out of his belly is
+  the stage's (`EncounterDefinition.belly_prize`: a Big Bomb in Arena Mode, a Potent Cure Potion in the lab's Stage C - my picks,
+  PROPOSAL); every boss will have a stagger rule of its own (nothing to build until the next boss); the card game's Ash Warden and
+  Bellkeeper elites set aside (`docs/set_aside/card_*`). Still the designer's: Unbowed VI, now that nothing inflicts Choking Ash (one
+  turn of -15 Accuracy), and his stages' supporting enemy.
+  - Turn Aside is **Minor Forcefield** now, with the designer's description (its key is `minor_forcefield` now and its spellbook's
+    `minor_forcefield_spellbook`, since a key is its name; a save from before keeps them, `Campaign.OLD_KEYS`, suite `saves`). It
+    already answered Physical blows as well as the base elements; its question now comes only before a blow that would hurt
+    Prometheus (`Combat._would_hurt`: not one he is immune to, cannot be hit by, or that would swallow him). Suite `spellstwo`.
+  - Asked for every piece of wording Claude wrote (skill descriptions and the like) beside `docs/wording_2026-12-04.md`: gathered by
+    a session of its own. Asked, too, how to organise the glossary better, and what levels to give Enfina's Burn Through (in Chapter
+    I) and Breakthrough (in Chapter II or III): suggestions given in the reply, nothing built or moved.
+
+- **Several on one tile, devoured health, falling, 2026-12-05** (CLAUDE.md "Several on one tile", "Devouring", show_damage's slow
+  motion, "The fallen stay in `combatants`"; suites `hitpreview`, `erysichthon`, `feel`, `selfcast`). The designer's messages of that day:
+  - Health bars of several on one tile lay one over the other: each small one's bar is under its own figure now, and no bar lies on
+    another (a later one is lifted clear).
+    A blow at one let go at a tile with more than one creature or thing on it asks which, near the pointer (`ui/target_picker.gd`):
+    each with their health and what it would do; Escape or a right click goes back to aiming with nothing spent. A face clicked
+    says who. Over a network the choice goes with the move. The AI still takes the first creature, and leaves a barrel under one be.
+  - Devoured maximum health shows at the end of the board's bar and on the sheet (the bar as long as it usually is, "base N: M
+    devoured"). Vitality Devour already landed after the blow's damage and only clamps health to the new maximum; a suite says so now.
+  - Felled on their own turn by their own move (Cyrus's Medium Bomb at his feet), the turn goes on at once.
+  - Anybody felled slows time a moment (0.35 for half a second; a boss or the last of a side 0.25 for 0.8), and a blow that lands a
+    little (0.6 for 0.08 to 0.22 seconds by how much it took). Comfort's slow motion switch turns all of it off. All PROPOSAL.
+  - Asked: how many of Erysichthon's blows each of the party takes before a Chomp swallows them (under a quarter of their most). At
+    level 22, by average damage: only Prometheus is swallowed (the first Chomp, after two Claws); Cyrus and Alithia are downed by the
+    fifth blow and Enfina by the tenth before a Chomp finds them low enough.
+  - Later that day (suites `hitpreview`, `enfina`, `feel`, `impact`, `speed`, `leave`, `speech`, `fightcards`):
+    - With no move chosen, the pointer on a barrel beside somebody showed the ground's prompt over the unit card: the prompt keeps
+      clear of the card now, above or below it away from the pointer, else beside it. A big one's part names are laid apart too.
+    - A thing hit is logged as a creature is ("dealing 50 physical damage" to the Barrel), not how much is left before it cracks.
+    - An impact's beat slows time, never stops it: to 0.2 for twice as long as it used to freeze, and time eases back up after any
+      slow motion over 0.15 s (PROPOSAL). Headless and while a network fight is caught up on there is none, as with the other slow
+      motions, and Comfort's switch turns it off.
+    - A blast on five was timed: one frame of about 60-70 ms of the game's own work (headless), the same on a second cast, spread
+      through the move (about 18 ms before the gate is paid, 10 before the first hit, 2-4 ms for each hit, most of that the HUD's
+      refresh, 10 after). Nothing changed for it; refreshing the HUD once a move rather than once a hit is the next cut, if wanted.
+    - Several falling together: the party's "has fallen" cards are laid one under the other, and speech bubbles over people standing
+      close are laid apart, a newer one lifted above the older with a longer tail.
+    - The other side's blows at the party slowed time already (Claw, Chomp and Feast all deal their damage as any blow does), but the
+      old freeze swallowed it: a heavy blow on one of the party froze for up to 0.13 s, and the slowing (0.22 s at most) ran out
+      under it. Slowed beats show it now, and slowed time is never faster than the world's own pace on a sped-up enemy turn.
+    - Prometheus's three World elemental spells (Fire Blast, Rock Throw, Wind Shot) have an area of 1 (the plus about where they
+      land). The Sorcerer has the same three, so his have it too, as with the spells changed on 2026-10-25 (`csv`, `castcost`).
+      An area of damage is worth more to cancel, so a Sorcerer at 64 (cancelling cheap with nine gates open) now tears them apart
+      with Instahack; at 14 it still lets them go (`dispel`, which takes Withering Touch for the single World blow it lets go).
+    - The designer's word on Chomp and Feast: they do their damage, and only the maximum health they devour is not to take current
+      health down with it. So it was already (`drain_health` only brings health down to the new maximum when it is above it); the
+      `erysichthon` suite now checks Feast's health lost is its damage alone, as it did for a Claw.
 
 - **Breaking things, Breakthrough, the prompt and the threads, 2026-12-04** (CLAUDE.md "Through, not around", "What aiming shows",
   the AI's note on things, "Threads"; suites `enfina`, `erysichthon`, `hitpreview`, `threads`). The designer's list of that day:
@@ -702,6 +811,13 @@ holds the game for both).
 
 ## Waiting on the designer
 
+- **Erysichthon's Gnawer waves, 2026-12-06**: with the Gnawers now crawling out of the sacred trees from three quarters of his
+  health, I took the three waves of two (round 3, his belly's first break, three of his side fallen) off both his stages. If they
+  were meant to come as well, they are three spawns each to put back. One a tree a turn is four a turn while all four trees stand.
+
+- **The glossary's words and key, 2026-12-06**: the 20 Terms are my wording (data/glossary/glossary_book.tres, Terms, editable in
+  the inspector), and the lookup key is F1 and a pad's Share in a fight with one player - both PROPOSAL. Erysichthon at 18: his
+  numbers measured there (docs/erysichthon.md), for the designer to tune from if they want; Claw and Chomp together down Prometheus.
 0. **A dungeon of hand-made maps, 2026-12-04** (`docs/dungeon_demo_beat_chart.md`, a first draft). The designer means the Town
    Demo to be the first of the hand-made maps of a new dungeon demo, to show a lot in a short time (for a portfolio as much as
    for players). The draft: the town and six maps below it, 35-45 minutes, six things shown well, three ways into the town, five
@@ -712,16 +828,17 @@ holds the game for both).
 0. **Elements, conditions and weather, 2026-12-04** (`docs/proposals_2026-12-04_elements.md`): which of the proposals to build -
    water's own rules (wading, soaking, the sluice), elements meeting, upgraded elements, Frozen as Ice's, the weather's further
    effects - and its three questions. Also theirs from the same day: whether Burn Through folds into Breaker (level 1) or stays at
-   level 4, and the health of kegs and doors now that barrels and Cracked Walls have 150.
+   level 4, and the health of kegs and doors now that barrels and Cracked Walls have 150. (2026-12-05: they want Burn Through in
+   Chapter I and Breakthrough, at 16 now, in Chapter II or III; levels suggested in the reply, nothing moved.)
 
 0. **Wording, 2026-12-04** (`docs/wording_2026-12-04.md`): every line of that round a player reads, mine, with a slot for theirs (the
    designer: "send me every single text that isn't mine so that I can replace them with my own wording"). Section 9 lists older
    lines the new health has made wrong in a fight: the Wall of Stone's and the Cracked Wall's glossaries and `WALL_HOLDS`.
 
-0. **Erysichthon, 2026-11-27** (`docs/erysichthon.md`, "Still open"): whether the card game's Ash Warden and Bellkeeper elites go
-   too; what Alithia's Unbowed VI gives now that nothing inflicts Choking Ash; stagger for any other boss ("I'll think about stagger
-   and tell you"); and how my picks play (they are trials now: tree numbers, the prize, his poison weakness's -25, the Rotten Meal's
-   price, phase names, when he eats from a tree, the belly growing by a swallowed body's health).
+0. **Erysichthon, 2026-11-27** (`docs/erysichthon.md`, "Still open"): what Alithia's Unbowed VI gives now that nothing inflicts
+   Choking Ash, and his stages' supporting enemy. (Answered 2026-12-05: the card game's two elites went too; every boss is to have a
+   stagger rule of its own; the doc's values approved for now, with the designer's changes; what falls out of his belly is the
+   stage's - which prize on which stage is my pick.)
 
 0. **Enfina's Juggernaut, 2026-11-27** (`docs/proposals_2026-11-26_enfina.md`, "Her paths, chosen and built"): the Vanguard and
    Warden changes are built; the designer: "i don't want juggernaut to be about her being immovable. ill need to think about it".

@@ -92,9 +92,11 @@ func run_test():
 
 	log_line("======== leaving a fight mid-swing does not take the game with it ========")
 	# A hit-stop frozen at the moment the scene changes used to leave the whole
-	# game at time_scale 0 - including the menu it was leaving to.
+	# game at time_scale 0 - including the menu it was leaving to. It slows now, and the same goes.
+	MoveFeel.plays_headless = true
 	combat.hit_stop(5.0)
-	ok(Engine.time_scale == 0.0, "the world is frozen mid-hit", "%.1f" % Engine.time_scale)
+	MoveFeel.plays_headless = false
+	ok(Engine.time_scale < 1.0, "the world is slowed mid-hit", "%.1f" % Engine.time_scale)
 	game.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame

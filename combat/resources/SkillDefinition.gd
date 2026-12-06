@@ -99,7 +99,7 @@ enum AoEShape {
 ## that hurts never lands on an ally, whoever set it off.
 @export_enum("Enemies", "Allies", "Either") var set_off_by: int = 0
 ## A reaction that answers only a blow of a base element or Physical - not an upgraded
-## element, not Psychic, not Idol, and nothing that does no damage (Turn Aside).
+## element, not Psychic, not Idol, and nothing that does no damage (Minor Forcefield, once Turn Aside).
 @export var answers_base_elements: bool = false
 ## Whether it can ONLY go off as a reaction, when Is Reactive is on: it is not
 ## there to be picked on its user's own turn (Combat.refusal_for), nor readied,
@@ -418,18 +418,20 @@ enum TeleportWho { NOBODY, CASTER, TARGET }
 ## a line of light that holds a moment and fades; a Spray a stream filling a
 ## cone for half a second (the breaths, a roar); Back To User goes from where it
 ## was aimed to its user (a drain). What a steal or a loot takes flies back to
-## its taker anyway (MoveFeel.item_flies).
-enum ProjectileStyle { AUTOMATIC, NONE, BOLT, ARC, STREAK, FAN, BEAM, SPRAY, BACK_TO_USER }
+## its taker anyway (MoveFeel.item_flies). Shadows: the board grows dark and
+## shadows crawl from its user to everybody it lands on, biting all at once as
+## they arrive (MoveFeel.feast; Feast).
+enum ProjectileStyle { AUTOMATIC, NONE, BOLT, ARC, STREAK, FAN, BEAM, SPRAY, BACK_TO_USER, SHADOWS }
 @export var projectile_style: ProjectileStyle = ProjectileStyle.AUTOMATIC
 ## What is drawn flying, in place of the orb (stand-ins drawn in Projectile,
 ## behind the texture and scene slots below): a tracer for a shot, two
 ## twisting for a combined load, a dart, a rock that breaks as it lands, a
 ## spinning nail, a burning limb, a great flickering orb, swirling wind, wind
 ## pulled in, a glyph of code, a chain out and yanked back, a little bag,
-## golden drops, a candle flame, a speech bubble with scales, a jet of flame.
-## Automatic: the orb.
+## golden drops, a candle flame, a speech bubble with scales, a jet of flame,
+## a tongue lashing out and back (Gate Devour). Automatic: the orb.
 enum ProjectileLook { AUTOMATIC, ORB, TRACER, TWIN_TRACER, DART, ROCK, NAIL, LIMB, GREAT_ORB, SWIRL, VACUUM,
-	CODE, CHAIN, ITEM, DROPLETS, CANDLE, BUBBLE, JET }
+	CODE, CHAIN, ITEM, DROPLETS, CANDLE, BUBBLE, JET, TONGUE }
 @export var projectile_look: ProjectileLook = ProjectileLook.AUTOMATIC
 ## The flash at its user as it leaves them, saying who did it before anything
 ## has gone anywhere (MoveFeel): a muzzle flash, a spell's glyph, a throw's
@@ -440,11 +442,13 @@ enum HandLook { AUTOMATIC, NONE, MUZZLE, GLYPH, SWISH, ROAR, PUFF }
 @export var hand_look: HandLook = HandLook.AUTOMATIC
 ## What it looks like where it lands, beside the burst its element always
 ## makes (MoveFeel). Automatic: a swing's arc for a blow, a column of light for
-## a mend, a wash for a cleanse, nothing more for the rest.
+## a mend, a wash for a cleanse, nothing more for the rest. Rake: four claws
+## torn across, the other way each time the same one rakes (Claw); Jaws: teeth
+## snapping shut on them (Chomp).
 enum ImpactLook { AUTOMATIC, NONE, SWOOSH, HEAVY_SWOOSH, HALF_CIRCLE, THRUST, CLAW, LOW_SLASH, STAKE, SHIELD_STARS,
 	SHOCKWAVE, WHITE_OUT, FLASH, RIPPLES, BONK, SEAL, COLUMN, WASH, RISE, SHARDS_GATHER, DOME, GLYPH_CIRCLE, STORM,
 	FIRE_RING, CUT_RING, CODE_SCATTER, LIFT, SPEED_LINES, SHIMMER, EYE, STREAM, ICE_SPREAD, RAYS, WING, DISARM,
-	SETTLE, SPARK_BESIDE, PUFF, ROCK_BREAK, EDGE, WILDFIRE }
+	SETTLE, SPARK_BESIDE, PUFF, ROCK_BREAK, EDGE, WILDFIRE, RAKE, JAWS }
 @export var impact_look: ImpactLook = ImpactLook.AUTOMATIC
 ## A mark it leaves on the ground, fading over two turns - purely to look at.
 ## Automatic: by its element (fire scorches, ice frosts, water puddles, acid

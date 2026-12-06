@@ -147,6 +147,10 @@ func save_and_load():
 	Campaign.set_flag("saves_test_flag", "remembered")
 	Campaign.cleared_triggers["saves_test_trigger"] = true
 	Campaign.party_state["cyrus"] = {"hp": 17, "max_hp": 86, "alive": true, "frailty": 0.9}
+	# Keys from before a rename (Campaign.OLD_KEYS): Turn Aside is Minor Forcefield since 2026-12-05.
+	Campaign.learned_spells["prometheus"] = ["flare", "turn_aside"]
+	Campaign.prepared_spells["prometheus"] = ["turn_aside"]
+	Campaign.flags["saves_test_old_keys"] = {"turn_aside_spellbook": ["turn_aside"]}
 	var standing: Vector2 = scene.party_position()
 	ok(SaveGame.why_not(get_tree()) == "", "on a map, it can be saved", SaveGame.why_not(get_tree()))
 	ok(SaveGame.save("slot_2", get_tree()), "saved to slot 2")
@@ -173,6 +177,12 @@ func save_and_load():
 	ok(Campaign.flag_value("saves_test_flag") == "remembered" and Campaign.is_trigger_cleared("saves_test_trigger"),
 		"what has been done")
 	ok(Campaign.party_state.cyrus.hp == 17 and is_equal_approx(Campaign.party_state.cyrus.frailty, 0.9), "the wounds and the weakening")
+	ok(Array(Campaign.learned_spells.get("prometheus", [])) == ["flare", "minor_forcefield"]
+		and Array(Campaign.prepared_spells.get("prometheus", [])) == ["minor_forcefield"],
+		"a skill renamed since comes back under its key now", "%s %s" % [Campaign.learned_spells, Campaign.prepared_spells])
+	ok(Campaign.flags.get("saves_test_old_keys", {}) == {"minor_forcefield_spellbook": ["minor_forcefield"]},
+		"wherever it stands, a key of a dictionary too", "%s" % [Campaign.flags.get("saves_test_old_keys")])
+	Campaign.flags.erase("saves_test_old_keys")
 	if scene != null:
 		ok(scene.party_position().distance_to(standing) < 1.0, "standing where they stood", "%s, saved at %s" % [scene.party_position(), standing])
 	log_line("")

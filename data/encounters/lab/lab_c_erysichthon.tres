@@ -52,87 +52,34 @@ script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(56, -20)
-level = 22
+level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_b"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(53, -5)
-level = 22
+level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_c"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(49, -15)
-level = 22
+level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_d"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
 position = Vector2i(49, -18)
-level = 22
-
-[sub_resource type="Resource" id="Spawn_wave1_a"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(40, -14)
 level = 18
-weapon_base = 8
-arrives_on_round = 3
-
-[sub_resource type="Resource" id="Spawn_wave1_b"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(39, -14)
-level = 18
-weapon_base = 8
-arrives_on_round = 3
-
-[sub_resource type="Resource" id="Spawn_wave2_a"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(44, -25)
-level = 18
-weapon_base = 8
-arrives_on_cue = "broke:Belly"
-
-[sub_resource type="Resource" id="Spawn_wave2_b"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(46, -25)
-level = 18
-weapon_base = 8
-arrives_on_cue = "broke:Belly"
-
-[sub_resource type="Resource" id="Spawn_wave3_a"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(48, -4)
-level = 18
-weapon_base = 8
-arrives_after_deaths = 3
-
-[sub_resource type="Resource" id="Spawn_wave3_b"]
-script = ExtResource("2_spawn")
-combatant_key = "gnawer"
-side = 1
-position = Vector2i(50, -4)
-level = 18
-weapon_base = 8
-arrives_after_deaths = 3
 
 [resource]
 script = ExtResource("1_enc")
 display_name = "Lab C: Erysichthon (18)"
-description = "TEST HARNESS, not story content - the laboratory sequence's boss, its primary variant: Erysichthon at 18, with its Gnawers and four of Demeter's sacred trees, and what is left from the first two."
+description = "TEST HARNESS, not story content - the laboratory sequence's boss, its primary variant: Erysichthon at 18, four of Demeter's sacred trees and the Gnawers that crawl out of them, and what is left from the first two."
 terrain_scene = ExtResource("3_map")
-spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d"), SubResource("Spawn_wave1_a"), SubResource("Spawn_wave1_b"), SubResource("Spawn_wave2_a"), SubResource("Spawn_wave2_b"), SubResource("Spawn_wave3_a"), SubResource("Spawn_wave3_b")])
+spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d")])
 music = "Mehul ShaRma - CURSE"
+belly_prize = Array[String](["potent_cure_potion"])

@@ -125,6 +125,12 @@ class_name EncounterDefinition
 ## how they lie over each other (FloorDefinition). Empty is one floor.
 @export var floors: Array[FloorDefinition] = []
 
+@export_group("What falls out")
+## What falls out of a belly the first time it is torn open in this fight (Combat "Devouring"), for whoever tore it: one of
+## these items, by key, at random if there is more than one. Empty: the creature's own Belly Prize. Erysichthon's stages each
+## name theirs (the designer, 2026-12-05: "The item it drops depends on the stage").
+@export var belly_prize: Array[String] = []
+
 
 ## The enemies here who run when they break (When Broken: Flee), by name, if
 ## this map has no ways out for them to run to - for the encounter editor and

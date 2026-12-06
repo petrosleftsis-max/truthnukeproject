@@ -214,6 +214,7 @@ func _show_panel(panel: Control, buttons: Array):
 ## camera stays frozen.
 func _close():
 	_close_saves()
+	_looked_up = false
 	$PausePanel.visible = false
 	$OptionsPanel.visible = false
 	if _glossary_panel != null:
@@ -232,6 +233,10 @@ func _close():
 ## Escape opens it and closes it - on a pad, Menu opens it and B or Menu close
 ## it, B alone being "back" and not "pause".
 func _unhandled_input(event):
+	if event.is_action_pressed(&"glossary_lookup") and not event.is_echo():
+		if _look_it_up(event):
+			get_viewport().set_input_as_handled()
+		return
 	var pause: bool = event.is_action_pressed(&"pause")
 	if not pause and not event.is_action_pressed(&"ui_cancel"):
 		return
@@ -246,6 +251,9 @@ func _unhandled_input(event):
 	elif _comfort_panel != null and _comfort_panel.visible:
 		# Back to Options, where it was opened from.
 		_show_panel($OptionsPanel, _options_buttons)
+	elif _glossary_showing() and _looked_up:
+		# Opened by looking something up: back to the game, where it was looked up from.
+		_close()
 	elif $OptionsPanel.visible or _glossary_showing():
 		# Escape from a sub-panel goes back to Pause rather than closing
 		# everything, so one key does not drop you out of the game from three
@@ -328,7 +336,11 @@ func _build_glossary():
 	_glossary = GlossaryPanel.new()
 	# Back inside the book walks its own trail; Back on its first screen is
 	# what hands the pause menu back, exactly as it hands the main menu back.
-	_glossary.closed.connect(func(): _show_panel($PausePanel, _pause_buttons))
+	_glossary.closed.connect(func():
+		if _looked_up:
+			_close()
+		else:
+			_show_panel($PausePanel, _pause_buttons))
 	_glossary_panel.add_child(_glossary)
 	add_child(_glossary_panel)
 
@@ -336,9 +348,31 @@ func _build_glossary():
 ## Opened at its contents page rather than wherever it was last left, because
 ## pressing Glossary is starting again - the same as from the main menu.
 func _on_glossary_pressed():
+	_looked_up = false
 	_show_panel(_glossary_panel, [])
 	if _glossary != null and _glossary.has_method("show_contents"):
 		_glossary.show_contents()
+
+
+## Whether the glossary is up because something was looked up in it (glossary_lookup), not opened from this menu: then
+## Escape, or Back on its first screen, goes straight back to the game.
+var _looked_up := false
+
+
+## Looking something up (the designer, 2026-12-06): the glossary opened at the page of whatever the pointer is on - a move's
+## button, a condition's mark (GlossaryPanel.subject_under_pointer) - or at its contents with nothing there. Not over
+## another menu. A pad's Share does it only in a fight with one player: on a map it hides the interface, and in co-op it pings.
+func _look_it_up(event: InputEvent) -> bool:
+	if _glossary == null or _glossary_showing() or $PausePanel.visible or MenuPause.held_by_another(self):
+		return false
+	if event is InputEventJoypadButton and (Coop.on() or get_tree().get_nodes_in_group(&"pad_board").is_empty()):
+		return false
+	var subject := GlossaryPanel.subject_under_pointer(get_viewport())
+	_on_glossary_pressed()
+	_looked_up = true
+	if subject != "":
+		_glossary.open_subject(subject)
+	return true
 
 
 ## Jumps straight to the battle list. Exploration is the hub now, so this is

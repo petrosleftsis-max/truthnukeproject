@@ -122,6 +122,34 @@ func run_test():
 		"%d before, %d after" % [before, after])
 	ok(not keeper.status_effects.is_empty(),
 		"and leaves something on them to say so", "%d effects" % keeper.status_effects.size())
+	log_line("")
+
+	# The designer, 2026-12-05: "when an ally kills themselves in their own turn, end their turn, i used medium bomb by cyrus on
+	# cyrus and it still shows as if its his turn".
+	log_line("======== felled by their own blow, their turn ends ========")
+	var bomber = null
+	for comb in combat.combatants:
+		comb.reaction_used = true
+		if comb.alive and comb.get("combatant_key", "") == "cyrus":
+			bomber = comb
+	ok(bomber != null, "Cyrus is in the fight")
+	if bomber == null:
+		finish(game)
+		return
+	Campaign.give_item("cyrus", "medium_bomb")
+	combat.current_combatant = combat.combatants.find(bomber)
+	bomber.skill_used_this_turn = false
+	bomber.hp = 1
+	var turns := [0]
+	var counting = func(_whoever): turns[0] += 1
+	combat.turn_advanced.connect(counting)
+	await combat.use_skill("medium_bomb", bomber, bomber.position, false)
+	for i in 4:
+		await get_tree().process_frame
+	combat.turn_advanced.disconnect(counting)
+	ok(not bomber.alive, "his Medium Bomb at his own feet fells him", "%d health" % bomber.hp)
+	ok(turns[0] >= 1 and not is_same(combat.get_current_combatant(), bomber), "and the turn goes on to whoever is next",
+		"%d turns on, now %s" % [turns[0], combat.get_current_combatant().get("name", "nobody")])
 
 	finish(game)
 

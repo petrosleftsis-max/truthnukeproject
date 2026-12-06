@@ -278,7 +278,7 @@ and by element.
 | Terror Bottle | stand-in | stand-in | stand-in |
 | Tiny Bomb | yours | stand-in | stand-in |
 | Transposition Spellbook | stand-in | stand-in | stand-in |
-| Turn Aside Spellbook | stand-in | stand-in | stand-in |
+| Minor Forcefield Spellbook | stand-in | stand-in | stand-in |
 | Wall of Stone Spellbook | stand-in | stand-in | stand-in |
 | Wildfire Spellbook | stand-in | stand-in | stand-in |
 | Wind Swoon Spellbook | stand-in | stand-in | stand-in |
@@ -566,7 +566,7 @@ and by element.
 | Stolen Sun | stand-in | stand-in | yours |
 | Tartarus Flame | stand-in | stand-in | yours |
 | Transposition | stand-in | stand-in | stand-in |
-| Turn Aside | stand-in | stand-in | stand-in |
+| Minor Forcefield | stand-in | stand-in | stand-in |
 | Wall of Stone | stand-in | stand-in | stand-in |
 | Wildfire | stand-in | stand-in | yours |
 | Wind Shot | stand-in | stand-in | yours |

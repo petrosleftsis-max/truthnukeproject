@@ -264,7 +264,20 @@ its health, `_health_after`; `THINGS_LISTED`), a charge's walk (`charge_outcome`
 each in the weather's colour (Combat "The weather, said": `weather_notes`, `WEATHER_SAID`; `combat_ui.WEATHER_COLOURS`). With no move
 chosen, the pointer on a zone or a barrel says what it is in the prompt's place (`CController._say_the_ground` ->
 `combat_ui.show_ground_preview`; Combat "The ground, said": `ground_said`, `zone_lines`). A thing that breaks has a health bar as
-somebody does (`combatants_with_bars`, `_draw_tiles_health`, `HEALTH_BAR_THING`).
+somebody does (`combatants_with_bars`, `HEALTH_BAR_THING`).
+**Several on one tile** (Combat section of that name; the designer, 2026-12-05: "the damage preview of several stuff on the same tile
+show one over the other. also if theres more than one creature in one tile or objects or both, allow the player to choose what to
+attack"). Every bar is `CController.health_bars()`: a sharer's under its own figure (`_bar_rect_of`, by `drawing_offset`, as narrow as
+it is drawn), and `_unstacked` lifts any that would lie on another. A blow at one (`lands_on_one`) let go at a tile with more than one
+thing it could land on (`choices_at`: whoever `targets_if_aimed` catches, and a barrel there as `AIM_AT_THE_TILE`) asks which, near the
+pointer (`confirm_skill_target` -> `combat_ui.pick_target` -> `ui/target_picker.gd`, preloaded: a button each with their health and
+what it does, numbered 1 to 9; Escape or a right click puts it away with nothing spent; `picking_a_target` holds the board; the one lit
+is ringed on it, `light_choice`); a face clicked says who and asks nothing. The answer is `Combat.aim_choice`, sent with the "skill"
+move; `_use_skill` lands on that one alone, the barrel only when it is chosen (`spares_the_tile`), and with no choice (the AI) on the
+first creature there. The prompt says how many are there. With no move chosen, the prompt keeps clear of the unit card
+(`combat_ui._place_hit_preview`: `unit_card_rect`, `clear_of_the_card` - above or below it, away from the pointer, else beside it;
+the designer, 2026-12-05), and a big one's part names on the board are laid apart as the bars are (`CController.part_names_placed`,
+through `_unstacked`). `hitpreview` covers it.
 
 **Prone** (Combat "Prone", `data/conditions/prone.tres`; the designer, 2026-11-05).
 Free to lie down on one's own turn (`lie_down`, `lie_down_refusal`); getting up takes
@@ -350,8 +363,12 @@ shoves needs an entry through `_foresee_one`. `shoveaim` covers it.
   `evades_hits` (Four Reflections; `images_left`, in `_evades`; single blows only),
   `source_takes_share` (`_burden_share`), `climbs_anywhere`. `flees_from_caster` on the effect
   (Terror; `_run_from_terror`, `ran_this_turn`, `movement_budget_of`). `chooses_element` on
-  a RESISTANCE effect (`_choose_element`). `answers_base_elements` on a reaction (Turn Aside;
-  `_answers_this_blow`). `never_in_a_fight` on a skill (`outside_only`).
+  a RESISTANCE effect (`_choose_element`). `answers_base_elements` on a reaction (Minor Forcefield, once Turn Aside; asked only before a blow that would hurt them, `_would_hurt`;
+  `_answers_this_blow`, any part of the blow). Its Braced has `ConditionDefinition.damage_taken_only_from` (Physical and the base
+  elements; `changes_damage_from`): a blow is worked out part by part at each part's element (`skill_damage`, `damage_dealt_multiplier`,
+  `damage_taken_multiplier` and `damage_reduction_of` take it; the prompt's `predict_hit` too), only those parts are halved, and it
+  comes off after the last of them in that blow (`_hurt_ends_conditions`, `_ward_is_spent`; the designer, 2026-12-06, moves of more
+  than one element being to come). `never_in_a_fight` on a skill (`outside_only`).
 - **The Gates of Mnemosyne**: `Stats.OUTSIDE_GATES` index 2, matching the fifth gate; a spell
   marked `out_of_combat` pays there first by `iris_gate_for`. Company Unseen
   (`StealthWatch "The Company Unseen"`, `FamiliarKeeper._company_steerer`): everybody but
@@ -417,14 +434,16 @@ EffectType ARREST. Carries Them: `StealthWatch._carries_at_full_pace`, whoever l
 **Through, not around** (`docs/proposals_2026-11-26_enfina.md`, the designer's picks of 2026-11-26; PassiveDefinition group of that
 name; suite `enfina`). Things that break: a tile with the TileSet's **Health** custom data (`maps/tilesets/terrain_tileset.tres`, layer
 5; the barrels 150, the designer, 2026-12-04: "around at 150"; named by layer 6, **Name**, `breakable_name`) is `Combat.breakable_health`/`health_on`; blows and blasts hurt it after a move lands
-(`_hurt_breakables_in`, `hurt_tile`, `tile_health`), `_aim_blocked` lets it be aimed at, CController.refusal_at lets an empty one be;
+(`_hurt_breakables_in`, `hurt_tile`, `tile_health`; the log says the damage dealt to it, as to a creature, `tile_hurt_line`; the designer,
+2026-12-05), `_aim_blocked` lets it be aimed at, CController.refusal_at lets an empty one be;
 at nothing `break_tile` sets the cell to `floor_around`'s floor and reads the map again (`CController.retile`, `DepthView.build`,
 `relight`). Breaker (`structure_damage_bonus`, read by `structure_factor`; the designer, 2026-12-04: "twice the damage to structure"):
 twice on a thing that breaks (`is_structure`) in `do_damage` and `predict_hit`, and on a tile (`tile_blow`, what the prompt shows too);
 `breaks_things`, any blow breaking anything at once, is nobody's now. A Cracked Wall has 150, a Wall of Stone 400 a piece (the designer, 2026-12-04; kegs and doors keep theirs; on a map nothing has health, and what breaks breaks at one blow). Burn Through and Shoulder
 Through (`burns_through`, `shoulders_through`): `bursts_for` is ground to the walker in `get_reachable_tiles`, `update_points_weight`,
 `_fits_as`/`_add_step` (`_bursts`), and `_handle_step_arrival` calls `burst_through` (a thing broken or set off, `_splinters`; or
-`shoulder_aside`, hurt once a turn by `_shouldered`). Intercept (`intercept_reach`): Step In's `effective_max_range` while burning,
+`shoulder_aside`, hurt once a turn by `_shouldered`). `Combat.use_skill` sets the walk grid again after any move (`update_points_weight`), so
+alight mid-turn by Trailblaze her drawn walk goes through at once (the designer, 2026-12-06; only a step or a new turn did before). Intercept (`intercept_reach`): Step In's `effective_max_range` while burning,
 `_reaction_target` needs `_intercept_tile`, `use_reactive_skill` runs her there (`_intercept_to`), `walk_owed` paid in
 `set_controlled_combatant`. Breakthrough (`SkillDefinition.charges_through`, `_charge_through`, `charge_tiles`, `on_a_straight_line`,
 `_break_guard`, Blazed Path three wide), contested since 2026-12-04 (Uses Stat Contest, Physical, `_charge_wins`, at half the
@@ -447,7 +466,9 @@ False Life: EffectType OVERHEAL. Withering Touch and Blight: `ConditionDefinitio
 
 **Lines in a bubble** (`combat/SpeechBubbles.gd`, `combat/resources/CombatLines.gd`; `speech`; the designer, 2026-11-07). Only to look at. `CombatantDefinition.lines` says what a creature may say at each moment;
 `SpeechBubbles.on_event` from Combat (`CHANCES`, `QUIET_FOR_MS`, `WONT_WAIT`), `somebody_says` for a moment that is the fight's, `say_line` for one somebody means, `say_over` for any figure, and `do Campaign.say_bubble(key, line)`
-for a conversation, on a map or in a fight. A CanvasLayer under the root, made as first needed, placed from the figure's position each frame. Global randomness is fine in that file, and not in Combat.gd (`rolls`). Headless: `plays_headless`, and `always` for a test.
+for a conversation, on a map or in a fight. A CanvasLayer under the root, made as first needed, placed from the figure's position each frame;
+several at once are laid apart, the older where it is and a newer one lifted above it, its tail longer (`_keep_apart`, `BUBBLE_GAP`,
+`_Bubble.lift`, `bubbles_shown`; the designer, 2026-12-05, many falling together). Global randomness is fine in that file, and not in Combat.gd (`rolls`). Headless: `plays_headless`, and `always` for a test.
 A line of Enfina's and one of Prometheus's written on each monster (`CombatantDefinition.enfina_studies_line`, `prometheus_studies_line`; the designer,
 2026-11-12): `SpeechBubbles.says_what_it_is` from `Combat.study`, once a fight for each kind (`_studied_said`), else her own Studies lines.
 The designer's lines of 2026-11-13 (`data/lines/<key>.tres` for all four): `big_hit_taken` and `big_hit_given` (`Combat._say_of_a_big_hit` in
@@ -689,7 +710,10 @@ bar under anybody hurt or pointed at, or all while the danger key is held. None 
 past `GATES_NAMED_IN_FULL` gates, the row an `HFlowContainer` whose foot stays over the tabs (`_seat_gate_row`). `ConditionStrip`: turns left on the
 mark, `ConditionDefinition.mark_picture` in place of the placeholder and its letters. The grid hides empty slots (`_empty_action`, `_fill_action`);
 `_turn_block` behind Ready, Go Prone, Undo and End Turn, stopping the mouse so a click between the buttons never reaches the board (the
-designer, 2026-11-21: "there are times i click through and a character moves"). `_refresh_round_mark` over the queue; `light_face_of`, from `CController._note_hover`.
+designer, 2026-11-21: "there are times i click through and a character moves"). The other way round, nothing that draws nothing may
+stop it: `Actions` in `ui/ui.tscn`, a plain Control (whose default is STOP), was an unseen box over the board above the action bar that
+nobody under it could be clicked through (the designer's playtesters, 2026-12-06); it is IGNORE now, and `hudlook` fails on any plain
+Control, empty panel, empty picture or clear ColorRect on the HUD that stops the pointer. `_refresh_round_mark` over the queue; `light_face_of`, from `CController._note_hover`.
 `_by_side`: yellow and red in the log go by who a name is, in the one place the log is written. A wall has one line each way
 (`_quiet_summons`, `_wall_said_gone`). On a map `_tuck_moves_panel`: the moves panel only while the pointer is low, the key says (`moves_panel`, M) or
 a pad is in use, which has no pointer to bring it up. `apply_ui_scale`, from `GameSettings.ui_scale` and `UiScalePicker` in both Options: each part
@@ -829,7 +853,8 @@ every other card; a turn of the wheel never does. `skip()` is for the suites. No
 `arrival_warnings`, drawn a turn ahead. **Falling**: `Combat._falls` -> `MoveFeel.falls` (flash,
 `camera.punch_in`, `CombatantSprite.fall`, by `comb.last_hurt`; a "dead_<element>" animation is
 the slot); one of the party: `slow_motion`, a crack across the portrait, `FightCards.fallen`, and
-last words only if written (`EncounterDefinition.last_words`, `CombatantDefinition.last_words`).
+last words only if written (`EncounterDefinition.last_words`, `CombatantDefinition.last_words`); several fallen together are laid one
+under the other (`fallen_top`, `_fallen_up`; the designer, 2026-12-05).
 `fightcards` covers it.
 
 **How moves are felt** (`combat/MoveFeel.gd`; `docs/move_feel_proposals.md`, built
@@ -859,8 +884,15 @@ shatters - for a `judged` one, a blow at one alone; `settle` after the targets
 loop): told in `_use_skill`'s loop and `_land_reaction`; a move that flew nothing
 lands through `MoveFeel.impact(..., flown = false)` (its burst and sound) and
 `missed`. Combat's other hooks: `show_damage` (`hit_stop_for` - none under
-`HIT_STOP_FROM`, a beat from `HEAVY_SHARE`, `HIT_STOP_KILL`; `shake_for`;
-`slow_motion` for a boss or `_last_standing`, given back by `_time_after_stop`;
+`HIT_STOP_FROM`, a beat from `HEAVY_SHARE`, `HIT_STOP_KILL`; a beat slows time, never stops it, to `HIT_STOP_SLOW` for
+`HIT_STOP_STRETCH` times its length, as a `slow_motion` (the designer, 2026-12-05: "instead of freezing time, it'd be cooler if it
+just got slower"); `shake_for`;
+`slow_motion` for anybody felled - `FALL_SLOW` for `FALL_SLOW_SECONDS`, `LAST_FALL_SLOW` longer for a boss or `_last_standing` - and
+a little for a blow that lands (`how.blow`, from `do_damage`: `HIT_SLOW` for `hit_slow_for(share)`; the designer, 2026-12-05), never
+for a thing or an image; slow motions that overlap run at the slowest (`_slow_shares`), given back by `_time_after_stop` (slowed, never
+faster than the world's own pace however fast an enemy's turn runs: the designer, 2026-12-05, "the slow time should also be for enemy
+attacks at players"), every one lasting `SLOW_MOTION_LENGTH` (2) times its own seconds and eased back up over `EASE_BACK_SECONDS`
+(0.25; the designer, 2026-12-05: "have the time slow be longer than it is") (`_set_time`, the one place a fight sets `Engine.time_scale`);
 the number's `how` - share, `_grazing`, resisted, vulnerable - for
 `FloatingNumber.spawn`), `flash_target` (a single blow `recoil(line, single)`:
 further, and `squash`, for a blow from the other side only), the CONDITION branch (`condition_put` flies the mark to
@@ -877,8 +909,22 @@ TARGET teleports (`puff`s), `summon` (`bound_out`, or `shards_gather` for an ima
 `CombatantSprite.fly_in`), `_hack_in_fight` (a CODE projectile, `code_scatter`).
 Marks and declared glyphs go under everybody (`on_the_ground`: first child of the
 map). Screen-wide flashes and faces are on `MoveFeelOverlay` (layer 20). The hurt
-vignette's flare runs on real time (`HurtVignette.flare`), so a hit-stop - a kill's
+vignette's flare runs on real time (`HurtVignette.flare`), so a slowed beat - a kill's
 longest - does not hold it back.
+
+**Erysichthon, until he is drawn** (MoveFeel section of that name, CombatantSprite "A body that lives a little"; `docs/erysichthon.md`
+"How he looks"; the designer, 2026-12-05, all of the proposals; view only, every number PROPOSAL; `erysichthon`). Appended to the
+enums: ImpactLook RAKE (Claw: four lines, `_raked` mirrors every other) and JAWS (Chomp; he squashes along the bite), ProjectileLook
+TONGUE (Gate Devour; `Projectile._draw_tongue`), ProjectileStyle SHADOWS (Feast): `Projectile.fly`, which takes `reaching` (the
+targets) now, awaits `MoveFeel.feast` in place of flying - the board darkens, a shadow crawls to each over `FEAST_CRAWL_SECONDS`,
+all bite in one `slow_motion`, motes stream home - so the damage lands as they bite. `drained` (a red thread and
+`CController.flash_devoured` on the bar's devoured end for health, a mote for a stat; from `drain_health`, `drain_stat`),
+`item_flies(..., belly)` from `devour_item`, `spell_devoured` (shards in the gate's colour to `belly_of`), `gulped` from
+`_take_inside`, `heaved` from `_release`, `phase_begins` from `_begin_phase` (a dim on the overlay; the eyes set even when nothing
+is shown). `CombatantDefinition.placeholder_life` (a breath, `_keep_alive`; `lean_into` from `MoveFeel.strike`) and `glowing_eyes`
+(points as shares of the frame; `set_eyes_glow`, its `_Eyes` child; `eyes_over` lifts them over Feast's dark); `set_reeling` from
+`_show_conditions_on_figures` while REELING is on. `squash`, `stretch_along` and a wobble spring back to `_rest_scale` (a swell
+kept), not to one. Another creature can have the breath and eyes; the artist's work replaces each look on the skills.
 
 **How the game feels** (`docs/feel_built.md`, the proposals of 2026-11-16, built from that day; `feel`). View and feel only,
 every number PROPOSAL. `Comfort` (`ui/comfort.gd`, Options' Comfort group `ComfortDials`): whatever shakes the view, flashes the screen, sways the
@@ -1639,6 +1685,24 @@ what it may step between; `map_view_rect()` on the HUD is where it is kept),
 them). A windowed test or screenshot driver must set `Pad.warps = false`,
 or it moves the mouse of whoever is at the computer. `pad` plays it all.
 
+## The glossary
+
+`ui/glossary_panel.gd` (`GlossaryPanel`; the title screen's and the pause menu's; the designer's nine of 2026-12-06), its words in
+`data/glossary/glossary_book.tres` (`GlossaryBook`: the intros, the Gates page, `terms` for the Terms page). Nothing is listed by
+reading a folder (an export reshapes them): `who_has_what` asks the characters, their paths (`SubclassDefinition`), the creatures, a
+summon a party member's move calls up (theirs), the dream's blessings and gear (anybody's). `skill_entries` and `passive_entries`
+are what is shown - items, `combined:` keys, `data/skills/unused/` and what nobody has left out, an enemy's own move or passive only
+once one of them is studied (`Campaign.codex_pages`), a passive in ranks one entry (`Combat.passive_family`) - so moving a skill's
+file to another folder changes whose it is said to be (`folder_of`: `common/` is anybody's). Filters and search are
+`filtered_skills` and `_build_tools` (nodes named Search, Who, Kind, Gate, Role, Element, Order); `grouped_skills` sorts by who,
+a shelf per gate, a heading per path. A page is reached by a subject, `kind:id` (`open_subject`: skill, passive (its family),
+condition (its resource path), term, character, gates, `skills:<who>`, `passives:<who>`), and the words of every page link each
+condition and term they name (`_linked`). What is new since it was read is a gold dot (`_mark_new`), kept per machine in
+`seen_path`; the first opening counts everything there is as read. **Looking it up** (the action `glossary_lookup`, F1, a pad's
+Share in a fight with one player, in `Coop.LOOKING`): `pause_ui._look_it_up` opens it at `subject_under_pointer`, a control's
+`SUBJECT_META` (a condition's mark, `ConditionStrip`) or an action button's `skill_key`, and Escape goes straight back to the game.
+A new kind of thing on the HUD with a page sets `SUBJECT_META`. `glossary` and `pause` cover it.
+
 ## Dungeons
 
 A `DungeonDefinition` (`campaign/`, the demo in `data/dungeons/`) is fights in a
@@ -1838,6 +1902,8 @@ through `CController.aim_subject_at` and stands them back up with
 `Combat.apply_frailty` from the untouched figures kept in `comb.unweakened`
 (everything but movement), and carried in `Campaign.party_state` like health
 until a long rest lifts it. Smelling Salts does the same as an item.
+Felled on their own turn by their own move (a bomb at their own feet), the turn goes on at once
+(`_fell_on_their_own_turn`, in `_use_skill`; the designer, 2026-12-05); `selfcast` covers it.
 
 **What somebody has to hand is `Combat.items_of`**: an enemy's `comb.pocket`
 (from their spawn's `starting_items`), or a party member's belt (the Baldric). A Steal
@@ -2050,7 +2116,8 @@ which spends overheal (`temp_hp`) first. Images are combatants with
 `Campaign.snapshot` copies; the `saves` suite fails on a Campaign variable that is
 in neither it nor its own NOT_SAVED list. Saves are `var_to_str` text in
 `user://saves/`; the harness wipes its own saves folder before every suite, since
-every fight begun from a map writes an autosave.
+every fight begun from a map writes an autosave. A skill or an item given a new key (its name changed) goes into
+`Campaign.OLD_KEYS`, which `restore` carries over, so a save from before keeps it; `saves` checks it.
 
 **Passives are not skills.** A `PassiveDefinition` sits in a combatant's
 `passives` list, never in `skill_list`, so nothing that walks skills - the
@@ -2224,6 +2291,8 @@ one section each, and every rule is a per-creature switch:
     sound, the queue crack (`combat_ui._set_crack`) and the reader's line.
   - `foreseen_victims` and `foreseen_doom` are worked out live, so the red
     marks follow health.
+  - `intent_text` names everybody the read move would land on (`foreseen_caught`,
+    `names_together`), the one it is aimed at first (the designer, 2026-12-06).
   - Path hooks live on PassiveDefinition (Intuition group), applied in
     `read_intent` and `damage_dealt_multiplier`.
 - **"Nerve".** `comb.taken` ("fled", "surrendered", "knocked_out", "bought")
@@ -2530,15 +2599,26 @@ one section each, and every rule is a per-creature switch:
   `dismount` clears the inside state and shows the sprite. Inside, `refusal_for`
   allows only a single-target blow at the swallower; `get_range_tiles` is its
   tiles; `_aim_from_inside` sends the blow to the part that frees them.
+  Whoever dies inside (digested, worn down) stays inside, a body out of reach
+  (`fallen_at` passes it over, `combatant_die` leaves it mounted), until the
+  swallower lets out what it holds - belly torn, heaved up reeling, falling:
+  `_let_out_the_bodies` (from `_free_the_swallowed` and `_drop_riders`) drops
+  each on the other side's side of it, a tile each (`_tile_for_a_body`), to be
+  Resuscitated (`bodies_inside`; the designer, 2026-12-05).
 - **"Gluttony"**: `_glutton_turn_begins` (digest, `_regrow_clock`, `feed` or
   `_eat_itself`) from advance_turn after `_turn_begins_for`; `ai_glutton` feeds
   again after moving. A body eaten gets `eaten` (fallen_at, prisoners skip it).
   `part_index_at` asks the newest part first; `part_marks` drops covered tiles.
 - **"Devouring"** and **"A turn of several blows"** (Erysichthon, started over 2026-11-27; `docs/erysichthon.md`; suite
-  `erysichthon`): `comb.drained` (by stat key) comes off in `fold_stat_changes`; `comb.devoured_spells` (key -> devourer id)
+  `erysichthon`): `comb.drained` (by stat key) comes off in `fold_stat_changes`; what is gone of maximum health shows at the end of the board's bar
+  (`health_bars`' `devoured`, `HEALTH_BAR_DEVOURED`) and on the sheet (`_show_health`: the bar as long as it usually is, "base N: M
+  devoured", the designer, 2026-12-05); a drain only clamps health to the new most, after the blow's damage; `comb.devoured_spells` (key -> devourer id)
   makes `can_afford_skill` false and `wasted_on` say "Devoured by"; `comb.belly` is the GIVES_BACK part (absent while
   `most` is 0: `_part_absent` keeps it out of `part_index_at` and `part_marks`), grown by `_feed_belly`, emptied by
-  `give_back_all` (from `_break_part`, `combatant_die`, `combat_finish`). EffectType.DEVOUR (Chomp, Feast, Gate Devour after
+  `give_back_all` (from `_break_part`, `combatant_die`, `combat_finish`); its first prize is the stage's (`belly_prize_for`:
+  `EncounterDefinition.belly_prize`, else the creature's; the designer, 2026-12-05). A Rotten Meal (`ItemDefinition.halves_its_devouring`)
+  taken by a Feast spares whoever it was taken from half of that blow: `meal_share`, read in `damage_dealt_multiplier`
+  (`_devouring_halved`, the skill asked first for the planner's sake) and in `_devour` before the item goes. EffectType.DEVOUR (Chomp, Feast, Gate Devour after
   CANCEL_CASTING); Vitality Devour from `_after_landing`; trees eaten from in `do_damage` (`_eat_from`). `reactions_per_round`
   through `use_up_a_reaction`. `ai_attack_sets` plays `whole_turn` skills first, then each AttackSet (`set_reach` read by
   `effective_max_range`, `lunge_at`); `whole_field` skills skip reach, the one-target narrowing and whoever `is_inside`. The
@@ -2553,11 +2633,30 @@ one section each, and every rule is a per-creature switch:
   the Bellkeeper, the Ash Warden's aura and the bell live in `tests/fixtures/` (copied to `res://test_fixtures/` by
   `tests/run.sh`) for the `glutton`, `growth` and `bosses` suites, which register them in `CombatantDatabase` themselves. The
   glossary reaches a condition a passive guards against (`conditions_from_combatants`), so Choking Ash (Unbowed VI) stays in it.
+  **Out of the grove** (the designer, 2026-12-06): `CombatantDefinition` "Called out of things" (`calls_creature`, `calls_out_of`,
+  `calls_below_health`, `calls_each`, `calls_weapon_base`): from three quarters of his health one Gnawer out of each standing sacred
+  tree as each of his turns begins (Combat "Called out of the grove", `_called_out_of_things` after `_starving_turn_begins`;
+  `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone. What is devoured of maximum health shows on
+  the portraits' bars and the turn queue's faces too (`HealthBarMarks.show_devoured`, `status_icon.set_health` and
+  `tq_icon.set_max_hp` taking `devoured`; `show_preview`'s `cap` keeps a heal off it).
 - **"Quick time"**: `quick_time_power` / `quick_time_governs`. The QuickTime
   autoload (`quicktime/`, layer 36) answers false headless unless a test sets
   `answer` or `play_headless`.
 - **"The enemy codex"**: `_write_codex` from `study`; the pages are
-  `Campaign.codex_pages`, worked out by `ui/codex_page.gd`.
+  `Campaign.codex_pages`, worked out by `ui/codex_page.gd`. What has been read in
+  the Journal is `codex_read_as` (flags `codex_read:`, `codex_phases_read:`;
+  `read_codex` as a page is shown): while `codex_unread`, a dot on the Enemy
+  Codex button, a mark on the name, and what is new over the page's words
+  (Journal "What is new in the codex", `codex_dot_showing`, `codex_new_text`).
+- **"What a study read"**: `study` notes `kit_read` (moves, passive names,
+  phase) on its target as `read_as` and the reading before as `read_before`
+  (`readings` counts them). `unread_of` is the sheet's "???" (CharacterSheet
+  "What has changed since they were studied": `_unread_tag`,
+  `_unread_move_row`), `newly_read_of` its New, with the short reveal once a
+  reading (`_maybe_reveal_again`, `readings_shown`). A phase that leaves it
+  out of date, or the codex behind, has one of the party say so
+  (`_say_the_sheet_changed`, `CombatLines.sheet_changed`, Prometheus's and
+  Enfina's). The designer's hints 3, 5 and 6 of 2026-12-05.
 
 Study (the skill) opens the character sheet, which holds the game
 (`MenuPause`). A blow that studies does not. A test that studies with the skill

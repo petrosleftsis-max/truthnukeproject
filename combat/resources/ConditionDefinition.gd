@@ -88,6 +88,11 @@ const DOT_STRENGTH_NAMES := {
 ## Damage taken changes by this share while it is on them: -0.1 takes a tenth
 ## less (Bulwark's, Mercy II's Sheltered), 0.2 a fifth more.
 @export_range(-0.9, 2.0, 0.05) var damage_taken_change: float = 0.0
+## Left empty, Damage Taken Change is on every hit. With elements here, only on a hit of one of them,
+## and with Ends When Hit only a hit of one of them takes it off: Braced (Minor Forcefield) is
+## Physical and the base elements, so a blow of fire and plasma loses half its fire and none of its
+## plasma (the designer, 2026-12-06: "only affected the elements that trigger it").
+@export var damage_taken_only_from: Array[Damage.Type] = []
 ## Mends this share of their health as each of their turns starts (Aura II).
 @export_range(0.0, 1.0, 0.05) var mends_share: float = 0.0
 ## Their Defense changes by this share while it is on them: -0.1 is a tenth less
@@ -263,6 +268,12 @@ enum OffThem { NONE, EMBERS, DRIPS, FROST, SOFT_LIGHT, SPARKS, WIND }
 
 ## One line for the tooltip and the status icon. Uses `description` when one is
 ## written, otherwise says what the settings actually do.
+## Whether a hit of `element` (a Damage.Type; below 0 when not known) meets this condition's Damage Taken
+## Change, and with Ends When Hit takes it off (Damage Taken Only From).
+func changes_damage_from(element: int) -> bool:
+	return damage_taken_only_from.is_empty() or element < 0 or damage_taken_only_from.has(element)
+
+
 func describe() -> String:
 	if description != "":
 		return description

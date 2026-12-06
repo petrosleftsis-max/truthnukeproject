@@ -254,8 +254,9 @@ func the_sorcerers_mind():
 	prometheus.spell_slots = Stats.gates_for_level(64)
 	alithia.spell_slots = Stats.gates_for_level(64)
 
-	# What a spell is worth cancelling.
-	var blast: SkillDefinition = SkillDatabase.skills.fire_blast
+	# What a spell is worth cancelling. A single blow through the Gates of World: Withering Touch (Fire Blast was one until the
+	# designer gave it a small area, 2026-12-05 - see below).
+	var blast: SkillDefinition = SkillDatabase.skills.withering_touch
 	var hound: SkillDefinition = SkillDatabase.skills.kindled_hound
 	ok(combat._ai_cancel_worth(sorcerer, prometheus, blast) < Combat.AI_CANCEL_WORTH, "a spell through the Gates of World alone is let go",
 		"%.0f" % combat._ai_cancel_worth(sorcerer, prometheus, blast))
@@ -271,8 +272,8 @@ func the_sorcerers_mind():
 	put(sorcerer, spot)
 	for comb in combat.combatants:
 		comb["reaction_used"] = comb != sorcerer
-	var cancelled: bool = await combat._react_to_casting(prometheus, "fire_blast", blast)
-	ok(not cancelled and not sorcerer.reaction_used, "Prometheus's Fire Blast it lets go, and keeps its reaction and its casting")
+	var cancelled: bool = await combat._react_to_casting(prometheus, "withering_touch", blast)
+	ok(not cancelled and not sorcerer.reaction_used, "Prometheus's Withering Touch it lets go, and keeps its reaction and its casting")
 	var pandora: int = sorcerer.spell_slots[3]
 	cancelled = await combat._react_to_casting(prometheus, "kindled_hound", hound)
 	ok(cancelled and sorcerer.reaction_used, "his hound it cancels", "%s %s" % [cancelled, sorcerer.reaction_used])
@@ -308,7 +309,13 @@ func the_sorcerers_mind():
 	plain.deals_damage = true
 	var worth: float = combat._ai_cancel_worth(sorcerer, prometheus, plain)
 	ok(worth < at_14 and worth >= at_64, "a plain spell through Hermes' it lets go at 14 and cancels at 64", "worth %.0f, %.1f and %.1f wanted" % [worth, at_14, at_64])
-	ok(combat._ai_cancel_worth(sorcerer, prometheus, blast) < at_64, "one through the World's it lets go even at 64")
+	ok(combat._ai_cancel_worth(sorcerer, prometheus, blast) < at_64, "a single blow through the World's it lets go even at 64")
+	# Fire Blast with its small area (the designer, 2026-12-05) counts as an area of damage: let go at 14, torn apart at 64, where
+	# a cancelling costs it least.
+	var area_blast: SkillDefinition = SkillDatabase.skills.fire_blast
+	var area_worth: float = combat._ai_cancel_worth(sorcerer, prometheus, area_blast)
+	ok(combat.aoe_radius_of(prometheus, area_blast) == 1 and area_worth < at_14 and area_worth >= at_64,
+		"Fire Blast, a small area now: let go at 14, cancelled at 64", "worth %.0f, %.1f and %.1f wanted" % [area_worth, at_14, at_64])
 	ok(is_equal_approx(combat._ai_dispel_wanted(young, 3), Combat.AI_DISPEL_BLOWS) and combat._ai_dispel_wanted(sorcerer, 3) < Combat.AI_DISPEL_BLOWS,
 		"undoing magic through Pandora's: all of a casting's worth at 14, less at 64",
 		"%.2f and %.2f" % [combat._ai_dispel_wanted(young, 3), combat._ai_dispel_wanted(sorcerer, 3)])

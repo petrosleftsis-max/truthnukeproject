@@ -148,21 +148,8 @@ func _new_enemies():
 		_move("Siphon", 6, 1, 0, &"", 0, &"might", 1, 2)], {}, "sorcerer")
 	sorcerer.shows = CardEnemyDefinition.Shows.ONCE_HIT
 	_save_new(sorcerer, ENEMIES + "sorcerer.tres")
-	# An elite with a Toll on every card played (10), and Dazed in the deck (14).
-	var peal := _move("Peal", 6)
-	peal.adds_card = "dazed"
-	peal.adds_count = 2
-	_save_new(_enemy("Bellkeeper", 70, 76, CYCLE, [peal, _move("Clang", 14), _move("Hush", 0, 1, 12, &"weakened", 1)], {"toll": 1}, "sorcerer"),
-		ENEMIES + "bellkeeper.tres")
-	# An elite with Overtime (10), a Burn in the hand (14), and a rule for a player low on health (5, 22).
-	var embers := _move("Embers", 6, 1, 0, &"", 0, &"", 0, 2)
-	embers.adds_card = "burn"
-	embers.adds_to = CardEnemyMove.Pile.HAND
-	var stoke := _move("Stoke", 0, 1, 8, &"", 0, &"might", 2, 1)
-	stoke.not_twice_running = true
-	var warden := _enemy("Ash Warden", 80, 86, RANDOM, [embers, _move("Searing Slam", 17, 1, 0, &"", 0, &"", 0, 2), stoke], {"overtime": 8}, "barbarian")
-	warden.rules.append(CardEnemyRule.of(W.PLAYER_HEALTH_UNDER, "Searing Slam", 40, &"", T.ELITE))
-	_save_new(warden, ENEMIES + "ash_warden.tres")
+	# The Bellkeeper (Toll, Dazed) and the Ash Warden (Overtime, Burn) were elites here until 2026-12-05, when they went the way of
+	# their bosses (the designer: "Yes the two elites of the card game go too"); they are in docs/set_aside/card_enemies/.
 	# An elite that changes its mind whenever an attack hits it (11), and Wounds the deck (14).
 	var maul := _move("Maul", 15, 1, 0, &"", 0, &"", 0, 2)
 	maul.adds_card = "wound"
@@ -176,8 +163,7 @@ func _new_enemies():
 func _encounters():
 	for fight in [["hard_mimic", T.HARD, ["mimic"]], ["hard_summoner", T.HARD, ["summoner", "imp"]],
 			["hard_phantoms", T.HARD, ["phantom_soldier", "phantom_soldier", "phantom_soldier"]], ["hard_ranger", T.HARD, ["ranger", "hired_bow"]],
-			["hard_sorcerer", T.HARD, ["sorcerer", "gnawer"]], ["elite_bellkeeper", T.ELITE, ["bellkeeper"]],
-			["elite_ash_warden", T.ELITE, ["ash_warden"]], ["elite_bound_beast", T.ELITE, ["bound_beast"]]]:
+			["hard_sorcerer", T.HARD, ["sorcerer", "gnawer"]], ["elite_bound_beast", T.ELITE, ["bound_beast"]]]:
 		var encounter := CardEncounterDefinition.new()
 		encounter.tier = fight[1]
 		for key in fight[2]:

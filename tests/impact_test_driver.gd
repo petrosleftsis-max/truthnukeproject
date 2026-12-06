@@ -129,26 +129,37 @@ func run_test():
 	log_line("")
 
 	log_line("======== hit stop ========")
-	ok(combat.hit_stop_for(0, 10) == 0.0, "no damage, no freeze")
-	ok(combat.hit_stop_for(1, 100) < combat.hit_stop_for(50, 100), "a bigger share freezes longer",
+	ok(combat.hit_stop_for(0, 10) == 0.0, "no damage, no beat")
+	ok(combat.hit_stop_for(1, 100) < combat.hit_stop_for(50, 100), "a bigger share slows longer",
 		"%s vs %s" % [combat.hit_stop_for(1, 100), combat.hit_stop_for(50, 100)])
 	ok(combat.hit_stop_for(500, 10) <= Combat.HIT_STOP_MAXIMUM, "and it is capped",
 		"%s" % combat.hit_stop_for(500, 10))
+	# Slowed, not frozen (the designer, 2026-12-05: "instead of freezing time, it'd be cooler if it just got slower"). Headless it is
+	# made only with the effects shown.
 	Engine.time_scale = 1.0
+	MoveFeel.plays_headless = true
 	combat.hit_stop(0.05)
-	ok(Engine.time_scale == 0.0, "time stops", "%s" % Engine.time_scale)
-	for frame in range(0, 40):
-		await get_tree().process_frame
-	ok(Engine.time_scale == 1.0, "and starts again", "%s" % Engine.time_scale)
-	# Two overlapping freezes: the first release must not end both.
+	MoveFeel.plays_headless = false
+	ok(is_equal_approx(Engine.time_scale, Combat.HIT_STOP_SLOW), "time slows, and never stops", "%s" % Engine.time_scale)
+	await get_tree().create_timer(0.05 * Combat.HIT_STOP_STRETCH * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS * 0.5, true, false, true).timeout
+	ok(Engine.time_scale > Combat.HIT_STOP_SLOW and Engine.time_scale < 1.0, "and eases back up rather than jumping", "%s" % Engine.time_scale)
+	await get_tree().create_timer(Combat.EASE_BACK_SECONDS + 0.1, true, false, true).timeout
+	ok(Engine.time_scale == 1.0, "to where it was", "%s" % Engine.time_scale)
+	# Two overlapping: the first one's end must not end both.
+	MoveFeel.plays_headless = true
 	combat.hit_stop(0.02)
 	combat.hit_stop(0.40)
-	for frame in range(0, 8):
-		await get_tree().process_frame
-	ok(Engine.time_scale == 0.0, "overlapping freezes hold until the last ends", "%s" % Engine.time_scale)
-	for frame in range(0, 120):
-		await get_tree().process_frame
+	MoveFeel.plays_headless = false
+	await get_tree().create_timer(0.02 * Combat.HIT_STOP_STRETCH * Combat.SLOW_MOTION_LENGTH + 0.15, true, false, true).timeout
+	ok(is_equal_approx(Engine.time_scale, Combat.HIT_STOP_SLOW), "overlapping beats hold until the last ends", "%s" % Engine.time_scale)
+	await get_tree().create_timer(0.40 * Combat.HIT_STOP_STRETCH * Combat.SLOW_MOTION_LENGTH + Combat.EASE_BACK_SECONDS + 0.1, true, false, true).timeout
 	ok(Engine.time_scale == 1.0, "then time resumes", "%s" % Engine.time_scale)
+	Comfort.set_slow_motion(false)
+	MoveFeel.plays_headless = true
+	combat.hit_stop(0.1)
+	MoveFeel.plays_headless = false
+	ok(Engine.time_scale == 1.0, "and not at all with slow motion turned off (Comfort)", "%s" % Engine.time_scale)
+	Comfort.set_slow_motion(true)
 	log_line("")
 
 	log_line("======== the hurt vignette ========")

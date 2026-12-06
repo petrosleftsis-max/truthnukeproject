@@ -31,3 +31,10 @@ class_name GlossaryBook
 ## list, because the gates are one idea explained together rather than three
 ## things to look up separately.
 @export_multiline var gates: String = ""
+
+@export_group("Terms")
+## The Terms page: a word the game uses and what it means, one entry each, the
+## word as the key (the designer, 2026-12-06). Each gets a page of its own in the
+## glossary's Terms list, and the word is a link to it wherever another page
+## names it.
+@export var terms: Dictionary[String, String] = {}

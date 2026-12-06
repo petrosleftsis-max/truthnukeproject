@@ -207,5 +207,38 @@ func run_test():
 		ok(not get_tree().paused, "a second Escape leaves the menu and the game runs again")
 	log_line("")
 
+	log_line("== looking something up (glossary_lookup; the designer, 2026-12-06) ==")
+	# A move's button under the pointer - here, with the keyboard on it - opens its page, and Escape goes straight back to the game.
+	var probe := Button.new()
+	probe.text = "probe"
+	probe.set_meta(&"skill_key", "wildfire")
+	pause_ui.add_child(probe)
+	await get_tree().process_frame
+	probe.grab_focus()
+	ok(GlossaryPanel.subject_under_pointer(get_viewport()) == "skill:wildfire", "an action button names its move",
+		GlossaryPanel.subject_under_pointer(get_viewport()))
+	await tap_key(KEY_F1)
+	ok(pause_ui._glossary_showing() and pause_ui._looked_up, "F1 opens the glossary")
+	ok(pause_ui._glossary._title.text == SkillDatabase.skills["wildfire"].name, "at the page of the move under it", pause_ui._glossary._title.text)
+	ok(get_tree().paused, "the game held while it is read")
+	await tap_key(KEY_ESCAPE)
+	ok(not pause_ui._glossary_showing() and not pause_ui.get_node("PausePanel").visible and not get_tree().paused,
+		"Escape: straight back to the game, not to the pause menu")
+	probe.queue_free()
+	await get_tree().process_frame
+	var strip := ConditionStrip.new()
+	var mark: Control = strip._mark("Burning", false, "Bu", 2, null, "condition:res://data/conditions/burn.tres")
+	ok(str(mark.get_meta(GlossaryPanel.SUBJECT_META, "")) == "condition:res://data/conditions/burn.tres", "a condition's mark names its page")
+	mark.free()
+	strip.free()
+	# With nothing under it: the contents.
+	get_viewport().gui_release_focus()
+	await tap_key(KEY_F1)
+	ok(pause_ui._glossary_showing() and pause_ui._glossary._title.text == "Glossary", "nothing under the pointer: its contents",
+		pause_ui._glossary._title.text)
+	await tap_key(KEY_ESCAPE)
+	ok(not pause_ui._glossary_showing() and not get_tree().paused, "and Escape back to the game")
+	log_line("")
+
 	log_line("FAILURES: %d" % _fail)
 	get_tree().quit(0 if _fail == 0 else 1)

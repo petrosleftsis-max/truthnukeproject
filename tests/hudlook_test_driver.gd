@@ -28,6 +28,7 @@ func run_sections():
 	await open_fight()
 	await the_queue_and_the_log()
 	await open_fight()
+	nothing_unseen_catches_the_pointer()
 	await the_buttons()
 	await open_fight()
 	await the_marks()
@@ -215,6 +216,44 @@ func the_queue_and_the_log():
 	ok(line == "[color=red]%s[/color] hits [color=yellow]%s[/color].\n" % [foe.name, enfina.name], "and the other side is red, whoever is doing what", line.strip_edges())
 	ok(hud._by_side("[color=red]12[/color] damage.\n") == "[color=red]12[/color] damage.\n", "what isn't anybody stays as it was")
 	log_line("")
+
+
+
+## Nothing on the interface that draws nothing stops the pointer: the Actions box did, 216 by 168 pixels over the board above the
+## action bar, and whoever stood under it could not be clicked (the designer and their playtesters, 2026-12-06: "some spots on the
+## screen that even without ui, i cannot click in").
+func nothing_unseen_catches_the_pointer():
+	log_line("======== nothing unseen catches the pointer ========")
+	var catching: Array = []
+	for control in _controls_under(hud):
+		if control.is_visible_in_tree() and control.mouse_filter == Control.MOUSE_FILTER_STOP and _draws_nothing(control):
+			catching.append("%s %s" % [hud.get_path_to(control), control.get_global_rect()])
+	ok(catching.is_empty(), "no control that draws nothing stops the pointer over the board", "%s" % [catching])
+	ok(hud.get_node("Actions").mouse_filter == Control.MOUSE_FILTER_IGNORE, "the Actions box lets it through")
+	log_line("")
+
+
+func _controls_under(node: Node) -> Array:
+	var found: Array = []
+	for child in node.get_children():
+		if child is Control:
+			found.append(child)
+		found.append_array(_controls_under(child))
+	return found
+
+
+func _draws_nothing(control: Control) -> bool:
+	if control.get_class() == "Control":
+		# Unless something draws it: a script of its own, or its draw signal (the clock face's dial).
+		return control.get_script() == null and control.get_signal_connection_list(&"draw").is_empty()
+	if control is Panel or control is PanelContainer:
+		var style = control.get_theme_stylebox(&"panel")
+		return style == null or style is StyleBoxEmpty
+	if control is TextureRect:
+		return control.texture == null
+	if control is ColorRect:
+		return control.color.a <= 0.01
+	return false
 
 
 func the_buttons():

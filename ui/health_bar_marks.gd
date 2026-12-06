@@ -21,12 +21,12 @@ const FILL_HOLD := 0.3
 
 
 ## Marks the stretch of `bar` that `change` would take off (negative) or put
-## back (positive) from `hp`, out of `most`.
-static func show_preview(bar: ProgressBar, hp: int, change: int, most: int):
+## back (positive) from `hp`, out of `most`, never past `cap` (their most, when some of the bar is devoured: show_devoured).
+static func show_preview(bar: ProgressBar, hp: int, change: int, most: int, cap: int = -1):
 	clear_preview(bar)
 	if bar == null or change == 0 or most <= 0:
 		return
-	var after = clampi(hp + change, 0, most)
+	var after = clampi(hp + change, 0, most if cap < 0 else mini(cap, most))
 	var from = float(mini(hp, after)) / float(most)
 	var to = float(maxi(hp, after)) / float(most)
 	var mark := _strip(bar, "Preview", from, to, PREVIEW_LOSS if change < 0 else PREVIEW_GAIN)
@@ -83,6 +83,38 @@ static func fill(bar: ProgressBar, before: int, after: int, most: int):
 	tween.tween_interval(FILL_HOLD)
 	tween.tween_property(strip, "modulate:a", 0.0, FILL_TIME)
 	tween.tween_callback(strip.queue_free)
+
+
+## What has been devoured of their maximum health (Combat "Devouring"), at the end of `bar`: `most` the most they have now,
+## `devoured` what has gone from it. The bar is as long as their usual most, the devoured stretch at its end in the board's colour
+## for it (CController.HEALTH_BAR_DEVOURED), as the board's bars and the sheet show it (the designer, 2026-12-06: "show the reduced
+## max hp on the hp bars of the portraits as well"). Nothing devoured, the bar is their most and the stretch goes. Sets the bar's
+## max_value; whatever marks the bar after reads that as the whole of it.
+static func show_devoured(bar: ProgressBar, most: int, devoured: int):
+	if bar == null:
+		return
+	most = maxi(most, 1)
+	devoured = maxi(devoured, 0)
+	bar.max_value = most + devoured
+	var gone = bar.get_node_or_null("Devoured")
+	if devoured <= 0:
+		if gone != null:
+			bar.remove_child(gone)
+			gone.queue_free()
+		return
+	if gone == null:
+		gone = ColorRect.new()
+		gone.name = "Devoured"
+		gone.color = CController.HEALTH_BAR_DEVOURED
+		gone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gone.anchor_right = 1.0
+		gone.anchor_bottom = 1.0
+		bar.add_child(gone)
+	gone.anchor_left = float(most) / float(most + devoured)
+	gone.offset_left = 0.0
+	gone.offset_right = 0.0
+	gone.offset_top = 0.0
+	gone.offset_bottom = 0.0
 
 
 static func _strip(bar: ProgressBar, called: String, from: float, to: float, colour: Color) -> ColorRect:

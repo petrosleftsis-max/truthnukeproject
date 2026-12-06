@@ -105,4 +105,9 @@ func _let_go():
 	var host = get_parent()
 	if host != null and not host.is_ancestor_of(focused):
 		return
+	if focused is LineEdit or focused is TextEdit:
+		# Somebody typing, not a highlight left behind: the glossary's search box let go of
+		# the moment the mouse moved, so it took typing only while the click was held down
+		# (the designer, 2026-12-06).
+		return
 	focused.release_focus()

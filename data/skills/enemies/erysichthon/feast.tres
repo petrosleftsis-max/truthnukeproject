@@ -21,13 +21,14 @@ devour_item = true
 
 [resource]
 script = ExtResource("2_skill")
-impact_look = 6
+projectile_style = 9
+impact_look = 1
 name = "Feast"
-description = "Its whole turn: it falls on everybody of the party, wherever they are on the field - each hit four times as hard as a Chomp, devouring 10 of their main stat and 30 of their maximum health, and the first item they have ready. Anybody under a quarter of their health it swallows whole instead."
+description = "Its whole turn: it falls on everybody of the party, wherever they are on the field - each hit twice as hard as a Chomp, devouring 10 of their main stat and 30 of their maximum health, and the first item they have ready. Anybody under a quarter of their health it swallows whole instead."
 max_range = 0
 icon = ExtResource("1_icon")
 animation = "attack"
-ability_modifier = 4.8
+ability_modifier = 2.4
 uses_per_short_rest = 1
 whole_turn = true
 whole_field = true

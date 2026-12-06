@@ -6,8 +6,9 @@
 script = ExtResource("1_cond")
 display_name = "Braced"
 tag = "Bc"
-description = "50% Damage Mitigation against the next blow."
+description = "50% Damage Mitigation against the next blow, on its Physical and base-element damage (Fire, Water, Wind, Earth, Poison). Any other element of it lands in full."
 duration = 1
 wears_off_at_start = true
 damage_taken_change = -0.5
+damage_taken_only_from = Array[int]([0, 1, 2, 3, 4, 5])
 ends_when_hit = true

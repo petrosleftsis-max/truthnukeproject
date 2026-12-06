@@ -18,7 +18,7 @@ devour_stat_floor_share = 0.25
 
 [resource]
 script = ExtResource("2_skill")
-impact_look = 6
+impact_look = 42
 name = "Chomp"
 description = "Jaws closing on somebody within two tiles, taking a piece of what they are: 5 of their main stat, for the fight - never below 10, or a quarter of what it was. Somebody under a quarter of their health it swallows whole instead: digested in two of its turns, unless its belly is torn open first."
 min_range = 1
