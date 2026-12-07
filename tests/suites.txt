@@ -171,6 +171,7 @@ prometheus
 beckon
 wallcheck
 weather
+water
 depth
 feel
 feel2

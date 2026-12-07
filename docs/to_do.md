@@ -48,7 +48,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Poison Dart as the move that snuffs torches? More ways for Alithia in the light? Is Phantom Noise strong enough for Iris?
 
 **Proposals waiting for a pick** (each doc has its own questions)
-- [ ] Elements, conditions and weather: `docs/proposals_2026-12-04_elements.md` (water's rules, elements meeting, Frozen, the three
+- [ ] Elements, conditions and weather: `docs/proposals_2026-12-04_elements.md` - 1.1 to 1.6 answered and built where wanted
+      (2026-12-07); still to pick: 1.7 (fire goes out on water), 1.8 (the sluice), sections 2 to 7 (elements meeting, Frozen, the three
       questions).
 - [ ] The dungeon run: `docs/proposals_2026-11-20_dungeon.md` (its five questions).
 - [ ] The card game as hacking: the gates' own cards, more Blessings, which hacks are how long and give which fragment.
@@ -78,16 +79,20 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] The card game's looks (`data/card_looks.tres`; `docs/card_game.md` "Slots").
 - [ ] The weathers for the calendar (`art/ui/weather/<weather>.png`), petals, leaves, a bird's shadow, a tether's thread
       (`art/fx/`), and shine masks if you want to try cloth in the wind (`docs/shine_masks.md`).
+- [ ] Shallow water's own tile: a paler copy of the water tile (its alternative 1) stands in for it, and the TileSet's Water
+      data (1 shallow, 2 deep) says which is which for anything you paint.
 - [ ] What still shows the plain stand-in picture: the release check lists it (`tests/run.sh release`, then
       `release_report.md`).
 
 **Words** (each of mine has a "Yours:" slot beside it)
-- [ ] `docs/wording_2026-12-04.md`: sections 1 to 16, the newest the Credits page (13), Erysichthon's lunge (14), the quick time's one changed line (15) and Burn Through's Physical and no "strength" (16).
+- [ ] `docs/wording_2026-12-04.md`: sections 1 to 17, the newest the Credits page (13), Erysichthon's lunge (14), the quick time's one changed line (15), Burn Through's Physical and no "strength" (16) and water (17).
 - [ ] `docs/wording_everything_2026-12-05.md` and `docs/wording_interface_2026-12-05.md`.
 - [ ] The bubble lines (placeholders, only Enfina's), the notes, the oddities' lines, the ten gate lines and the echoes on maps.
 
 **Maps**
 - [ ] The dungeon demo's: the town and the six below it (`docs/dungeon_demo_beat_chart.md`, `docs/dungeon_maps_brief.md`).
+- [ ] Water to paint where you want it in a fight's ground: shallow is waded and soaks, deep stops walkers, and both carry
+      lightning and freeze under ice (CLAUDE.md "Water").
 
 ## Try by playing (every number is a proposal until you have felt it)
 
@@ -96,6 +101,7 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Erysichthon at 18 (`docs/erysichthon.md` has the numbers measured there), the lunge (its quick time one second now), his
       growl and his hop back when he is already beside whoever he lunges at.
 - [ ] How the game feels (`docs/feel_built.md`, both rounds), the depth numbers, the box at the party's feet, the water's rings.
+- [ ] Water in a fight: twice the movement to wade, lightning through the whole body of water at half, ice for 3 rounds.
 - [ ] The atmosphere: darkness timings, lightning indoors, the heat, fireflies, the after-fight beat, the weathers.
 - [ ] Two players on two real machines, and once through a real router (the README's "Two players" says how, one PC included).
 

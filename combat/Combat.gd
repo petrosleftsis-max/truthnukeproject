@@ -2436,6 +2436,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		if skill.shoots_out_lights and shoot_out_light_at(attacker, impact_position):
 			trapped_ground = true
 		var connected = false
+		# Who it landed on, and how hard, for the lightning to run on through the water they stand in (see "Water").
+		var landed_on := []
 		# A quick time event on the skill, once for the whole use (see "Quick time").
 		var quick := await quick_time_power(attacker, targets, skill)
 		if not still_running():
@@ -2538,8 +2540,14 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 				_after_landing(attacker, target, skill)
 			if skill.deals_damage and target.get("side", -1) != attacker.get("side", -1):
 				struck.append(target)
+			landed_on.append([target, CONDUCTED_SHARE * (0.5 if grazed else 1.0) * warded * (quick if quick_time_governs(skill, target) else 1.0)])
 		# A barrel, a crate - whatever the map has that breaks - under the blow or in the blast (see "Things that break").
 		_hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
+		# The water (see "Water"): lightning runs on through it to everybody else in it, ice freezes it where the move came down - all
+		# of an area, a blow at one only where it did not miss - and fire melts the ice.
+		_conduct_through_water(attacker, skill, landed_on)
+		if radius > 0 or connected or targets.is_empty():
+			_water_meets(attacker, skill, tiles if radius > 0 else [impact_position])
 		# Every blow told: whatever is still flying has hit (Projectile). What it
 		# leaves on the ground, and how it looks over the whole of an area - a dome
 		# settling, a storm turning (MoveFeel).
@@ -5867,6 +5875,8 @@ func _effect_index(comb: Dictionary, eff: Dictionary) -> int:
 func end_of_turn_effects(comb: Dictionary):
 	# Before the turns come off, so Exposed lasts until their next one begins.
 	_expose_at_turn_end(comb)
+	# Ending it in water, soaked for as long as starting a turn there would ("Water").
+	_soak_in_water(comb)
 	var i = comb.status_effects.size() - 1
 	while i >= 0:
 		var eff = comb.status_effects[i]
@@ -6023,6 +6033,8 @@ func set_next_combatant():
 		_metric("round", {"round": round_number})
 		# A zone whose caster is down counts its turns by the round ("Zones").
 		_zones_round_begins()
+		# Ice whose time is up melts ("Water").
+		_ice_round_begins()
 		# At the top of the round, before anybody moves, so newcomers take
 		# their place in the order rather than cutting into a round already
 		# under way.
@@ -6342,8 +6354,9 @@ func _advance_turn():
 		comb["started_in_cover"] = in_cover(comb)
 		_mend_at_turn_start(comb)
 		_kindled_at_turn_start(comb)
-		# Under the rain ("Weather").
+		# Under the rain ("Weather"), or in water ("Water").
 		_rain_on(comb)
+		_soak_in_water(comb)
 		# What the paths count per turn and per round, Contagion, and what
 		# only lasts so long ("The paths").
 		_paths_at_turn_start(comb)
@@ -7524,6 +7537,9 @@ func transpose(caster: Dictionary, skill: SkillDefinition, one: Dictionary, othe
 
 ## Fire on `tiles`: any ground there that goes up, goes up, as the fiercest fire there is to hand.
 func _fire_touches(tiles: Array, by: Dictionary):
+	# Ice under it melts (see "Water").
+	if not iced.is_empty():
+		_thaw(tiles)
 	if not _zones_laid:
 		return
 	for zone in zones.duplicate():
@@ -14325,7 +14341,8 @@ func hemmed_tiles(mover: Dictionary) -> Dictionary:
 func hem_cost(mover: Dictionary, tile: Vector2i) -> int:
 	if blazed_for(mover, tile):
 		return 1
-	return 2 if hemmed_tiles(mover).has(tile) or _zone_costs_double(mover, tile) or _thing_costs_double(mover, tile) or _snow_costs_double(mover, tile) else 1
+	return 2 if hemmed_tiles(mover).has(tile) or _zone_costs_double(mover, tile) or _thing_costs_double(mover, tile) or _snow_costs_double(mover, tile) \
+		or _wading_costs_double(mover, tile) else 1
 
 
 ## As `comb`'s turn ends: Exposed to anybody of the other side near them they
@@ -18377,6 +18394,8 @@ func sync_zones():
 				zone.centre = owner.position
 	relight()
 	_keep_up_appearances()
+	# Whoever is in water now is soaked ("Water").
+	_soak_whoever_wades()
 	if not _zones_laid and not light.varies:
 		return
 	_false_ground_holds()
@@ -18945,6 +18964,9 @@ func _begin_light():
 	if not Campaign.clock_moved.is_connected(_clock_moved):
 		Campaign.clock_moved.connect(_clock_moved)
 	_begin_weather()
+	# Once a fight: the hour turning reads the light again, and must not melt the ice.
+	if not _water_read:
+		_begin_water(terrain, tile_map)
 	sync_zones()
 
 
@@ -19185,6 +19207,397 @@ func _zone_burns(zone: Dictionary) -> bool:
 	return effect != null and effect.damage_type == Damage.Type.FIRE and effect.zone_turn_damage > 0.0
 
 
+## --- Water ---
+##
+## The designer's picks of 2026-12-07 from docs/proposals_2026-12-04_elements.md section 1: 1.1 ("Do, we'll look into swimming
+## after the first playable dungeon is done"), 1.2 ("Soak somebody the moment they come in contact, not just start or end their turn
+## there"), 1.5 ("Yes but instead it affects the entire body of water") and 1.6 ("Yes this is good too"); not 1.3 ("Don't let them
+## soak": a water move soaks nobody); 1.4 set aside. Indoors and out alike. Every number PROPOSAL.
+## - Where water is (_begin_water, from _begin_light): the TileSet's custom data Water (WATER_LAYER; Water.SHALLOW 1, DEEP 2), and any
+##   WaterPatch in the fight's terrain - shallow, or deep when it says so, which shuts its tiles to walkers (CController.
+##   shut_to_walkers) as a deep tile is painted to; iced over for the fight when the season has it frozen (WaterPatch.frozen_now).
+##   `water_at(tile)` is NONE on ice.
+## - Shallow water is waded at twice the movement a step (_wading_costs_double in hem_cost, wading_tiles for the walk's route); a
+##   flier pays none of it. Deep water is as water was: nobody walks into it, everybody sees over it. Nobody swims yet.
+## - Wading soaks: whoever is in water (in_water: standing in it, not flying, riding or inside anybody) is SOAKED the moment they are -
+##   after every step, use and turn start (sync_zones -> _soak_whoever_wades) - as their turn starts and as it ends.
+## - Lightning runs through water: a lightning blow (conducts) landing on somebody in water hits everybody else in that body of water
+##   (water_body: every water tile joined to it side by side, ice not) for CONDUCTED_SHARE of the blow, whichever side, its user too;
+##   each once a move, at the hardest share that reached them (_conduct_through_water, after the targets in _use_skill).
+## - Ice freezes water: a move of ice, or one putting on Frozen (freezes_water), landing on water - an area's every tile, a blow at one
+##   where it struck - freezes it for ICE_ROUNDS rounds (_freeze_water_in): walked on at one a step, deep water too, no water to wade
+##   or to carry lightning; whoever wades there as it freezes is Frozen (unless the move put it on them already). Fire on it thaws it at
+##   once (_fire_touches -> _thaw), and so does its time running out (_ice_round_begins). Somebody standing on deep water as it thaws
+##   falls in and scrambles out onto the nearest ground with room for them, soaked (_out_of_the_water).
+
+const WATER_LAYER := "Water"
+## A TileSet's Water: append only, the number is what is painted.
+enum Water { NONE, SHALLOW, DEEP }
+## What of a lightning blow runs through the water to everybody else in it.
+const CONDUCTED_SHARE := 0.5
+## How many rounds water stays frozen: it thaws at the top of the third round after.
+const ICE_ROUNDS := 3
+## Ice the season laid, which no round thaws.
+const ICE_FOREVER := 1 << 30
+const FROZEN_WATER := preload("res://data/conditions/frozen.tres")
+## The water on the field as painted: tile -> Water.SHALLOW or DEEP.
+var _water := {}
+## The tiles a deep WaterPatch shut to walkers (a deep tile's own Blocks do it themselves).
+var _patch_deep := {}
+## Water frozen over: tile -> the round it thaws at the top of.
+var iced := {}
+## Whether this fight has read its water yet (_begin_water): once, not again whenever the light is.
+var _water_read := false
+
+
+## The TileSet's Water on `tile` of `tile_map`: Water.NONE where it says none, or where the TileSet has no such layer.
+static func water_on(tile_map: TileMap, tile: Vector2i) -> int:
+	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name(WATER_LAYER) < 0:
+		return Water.NONE
+	var data = tile_map.get_cell_tile_data(0, tile)
+	if data == null:
+		return Water.NONE
+	return clampi(int(data.get_custom_data(WATER_LAYER)), Water.NONE, Water.DEEP)
+
+
+## Reads where the water is on this fight's ground: the TileSet's, then any WaterPatch in `terrain`.
+func _begin_water(terrain: Node, tile_map: TileMap):
+	if controller != null:
+		for tile in _patch_deep.keys() + iced.keys():
+			controller.retile(tile)
+	_water = {}
+	_patch_deep = {}
+	iced = {}
+	_water_read = true
+	if tile_map == null or controller == null:
+		return
+	for tile in tile_map.get_used_cells(0):
+		var kind := water_on(tile_map, tile)
+		if kind != Water.NONE:
+			_water[tile] = kind
+	if terrain != null:
+		for patch in terrain.find_children("*", "WaterPatch", true, false):
+			var frozen: bool = patch.frozen_now()
+			for tile in patch.covers(patch.first_tile(tile_map)):
+				if not controller.is_on_map(tile):
+					continue
+				_water[tile] = Water.DEEP if patch.deep else maxi(int(_water.get(tile, Water.NONE)), Water.SHALLOW)
+				if patch.deep and not controller.is_tile_blocking(tile, 0):
+					_patch_deep[tile] = true
+					controller.shut_to_walkers(tile, true)
+				if frozen:
+					iced[tile] = ICE_FOREVER
+	for tile in iced:
+		controller.shut_to_walkers(tile, false)
+	if not _patch_deep.is_empty() or not iced.is_empty():
+		controller.refresh_occupancy()
+
+
+## The water on `tile` now: Water.NONE on dry ground and on ice.
+func water_at(tile: Vector2i) -> int:
+	if iced.has(tile):
+		return Water.NONE
+	return int(_water.get(tile, Water.NONE))
+
+
+## The tiles of `comb`'s that are in water, for somebody on the ground: none for a flier, a rider, somebody inside another, a thing
+## or an image. Fallen or not.
+func _wet_tiles(comb: Dictionary) -> Array:
+	if _water.is_empty() or comb.has("object") or comb.get("illusion", false) or comb.has("riding") or is_inside(comb) \
+			or comb.get("movement_class", 0) == 1 or not comb.has("position"):
+		return []
+	return tiles_of(comb).filter(func(tile): return water_at(tile) != Water.NONE)
+
+
+## Whether `comb` is standing in water now.
+func in_water(comb: Dictionary) -> bool:
+	return comb.get("alive", false) and not _wet_tiles(comb).is_empty()
+
+
+## The shallow water `mover` would wade through at twice the movement: none for a flier.
+func wading_tiles(mover: Dictionary) -> Array:
+	if _water.is_empty() or mover.is_empty() or mover.get("movement_class", 0) == 1:
+		return []
+	return _water.keys().filter(func(tile): return water_at(tile) == Water.SHALLOW)
+
+
+## The tiles a walk's reach counts twice for `mover` (CController.get_reachable_tiles and the walks by height and by size): those
+## the other side hems them in on, and shallow water. As a Dictionary, tile -> true.
+func twice_as_dear(mover: Dictionary) -> Dictionary:
+	var tiles := hemmed_tiles(mover)
+	for tile in wading_tiles(mover):
+		tiles[tile] = true
+	return tiles
+
+
+## Whether a step onto `tile` costs `mover` twice, for wading.
+func _wading_costs_double(mover: Dictionary, tile: Vector2i) -> bool:
+	return not _water.is_empty() and water_at(tile) == Water.SHALLOW and mover.get("movement_class", 0) != 1
+
+
+## Everybody in water is soaked, the moment they are in it.
+func _soak_whoever_wades():
+	if _water.is_empty():
+		return
+	for comb in combatants:
+		_soak_in_water(comb)
+
+
+## `comb`, in water, is soaked through - put on afresh only when it would last longer than what is on them.
+func _soak_in_water(comb: Dictionary):
+	if not comb.has("status_effects") or not in_water(comb):
+		return
+	var full := stored_duration(comb, SOAKED)
+	for entry in comb.status_effects:
+		if entry.get("stat", "") == "condition" and entry.get("condition") == SOAKED and int(entry.get("duration", 0)) >= full:
+			return
+	var was := _carries(comb, SOAKED)
+	if put_condition(comb, SOAKED, full, "the water", true) and not was:
+		update_information.emit("[color=yellow]%s[/color] is soaked, in the water.\n" % comb.name)
+
+
+## Every water tile joined to `tile` side by side, `tile` among them: {} on dry ground or ice.
+func water_body(tile: Vector2i) -> Dictionary:
+	var body := {}
+	if water_at(tile) == Water.NONE:
+		return body
+	body[tile] = true
+	var frontier := [tile]
+	while not frontier.is_empty():
+		var next := []
+		for at in frontier:
+			for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var there: Vector2i = at + way
+				if not body.has(there) and water_at(there) != Water.NONE:
+					body[there] = true
+					next.append(there)
+		frontier = next
+	return body
+
+
+## The lightning in what `skill` of `user`'s deals, to run through water: its damage effect, or null when it deals none.
+func _lightning_of(user: Dictionary, skill: SkillDefinition) -> EffectDefinition:
+	if skill == null or not skill.deals_damage:
+		return null
+	for effect in skill.all_effects():
+		if effect != null and effect.type == EffectDefinition.EffectType.DAMAGE and not effect.applies_to_caster \
+				and effect_damage_type_of(user, effect) == Damage.Type.LIGHTNING:
+			return effect
+	return null
+
+
+## The element `effect` of `user`'s lands as.
+func effect_damage_type_of(user: Dictionary, effect: EffectDefinition) -> int:
+	return effective_damage_type(user, effect.damage_type)
+
+
+## Whether `skill` of `user`'s is lightning that runs through water.
+func conducts(user: Dictionary, skill: SkillDefinition) -> bool:
+	return _lightning_of(user, skill) != null
+
+
+## Who else the lightning of a blow on each of `landed` ([target, share]: everybody it landed on, and how hard) reaches through the
+## water they stand in: {id: [them, share, through whom]}, the hardest share for each, nobody it landed on.
+func conducted_to(landed: Array) -> Dictionary:
+	var reached := {}
+	if _water.is_empty():
+		return reached
+	var hit := {}
+	for each in landed:
+		hit[each[0].get("id", -1)] = true
+	for each in landed:
+		var seen := {}
+		for tile in _wet_tiles(each[0]):
+			if seen.has(tile):
+				continue
+			var body := water_body(tile)
+			seen.merge(body)
+			for other in combatants:
+				if hit.has(other.get("id", -1)) or not in_water(other):
+					continue
+				if not _wet_tiles(other).any(func(own): return body.has(own)):
+					continue
+				var id: int = other.get("id", -1)
+				if not reached.has(id) or float(reached[id][1]) < float(each[1]):
+					reached[id] = [other, each[1], each[0]]
+	return reached
+
+
+## The lightning of `skill`, landed on `landed` ([target, share]), runs on through the water to everybody else in it.
+func _conduct_through_water(attacker: Dictionary, skill: SkillDefinition, landed: Array):
+	var lightning := _lightning_of(attacker, skill)
+	if lightning == null or landed.is_empty():
+		return
+	var reached := conducted_to(landed)
+	if reached.is_empty():
+		return
+	update_information.emit("The lightning runs through the water.\n")
+	for id in reached:
+		var other: Dictionary = reached[id][0]
+		if not other.get("alive", false):
+			continue
+		_splashing = true
+		apply_effect(attacker, other, lightning, skill, false, float(reached[id][1]), reached[id][2].position)
+		_splashing = false
+	_metric("conducted", {"by": attacker.get("name", "?"), "skill": skill.name, "reached": reached.size()})
+
+
+## Whether `skill` of `user`'s freezes water it lands on: a move of ice, or one that puts on Frozen.
+func freezes_water(user: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null:
+		return false
+	for element in elements_of(skill):
+		if effective_damage_type(user, element) == Damage.Type.ICE:
+			return true
+	for effect in skill.all_effects():
+		if effect != null and effect.type == EffectDefinition.EffectType.CONDITION and not effect.applies_to_caster \
+				and effect.condition != null and effect.condition.resource_path == FROZEN_WATER.resource_path:
+			return true
+	return false
+
+
+## Whether `skill` of `user`'s is fire, which melts ice.
+func melts_ice(user: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null:
+		return false
+	for element in elements_of(skill):
+		if effective_damage_type(user, element) == Damage.Type.FIRE:
+			return true
+	return false
+
+
+## `skill` of `attacker`'s has landed on `tiles`: water there freezes, or ice there melts.
+func _water_meets(attacker: Dictionary, skill: SkillDefinition, tiles: Array):
+	if _water.is_empty() or tiles.is_empty():
+		return
+	if freezes_water(attacker, skill):
+		_freeze_water_in(attacker, tiles)
+	if melts_ice(attacker, skill):
+		_thaw(tiles)
+
+
+## The water on `tiles` freezes over for ICE_ROUNDS rounds, `by` freezing it; whoever wades there is Frozen.
+func _freeze_water_in(by: Dictionary, tiles: Array):
+	var newly := tiles.filter(func(tile): return _water.has(tile) and not iced.has(tile))
+	# Who wades there, asked while it is still water.
+	var caught := combatants.filter(func(comb): return comb.get("alive", false) and comb.has("status_effects") \
+		and _wet_tiles(comb).any(func(tile): return tile in newly))
+	for tile in tiles:
+		if _water.has(tile) and int(iced.get(tile, 0)) != ICE_FOREVER:
+			iced[tile] = maxi(int(iced.get(tile, 0)), round_number + ICE_ROUNDS)
+	if newly.is_empty():
+		return
+	for tile in newly:
+		controller.shut_to_walkers(tile, false)
+	update_information.emit("The water freezes over.\n")
+	for comb in caught:
+		if _carries(comb, FROZEN_WATER):
+			continue
+		if put_condition(comb, FROZEN_WATER, stored_duration(comb, FROZEN_WATER), by.get("name", "the ice"), true, by.get("id", -1)):
+			update_information.emit("[color=yellow]%s[/color] is frozen into the ice.\n" % comb.name)
+	_water_changed()
+
+
+## The ice on `tiles` melts: water again, deep water shut to walkers again, and whoever stood on deep water falls in.
+func _thaw(tiles: Array, how: String = "The ice melts."):
+	var thawed := []
+	for tile in tiles:
+		if iced.has(tile):
+			iced.erase(tile)
+			thawed.append(tile)
+	if thawed.is_empty():
+		return
+	for tile in thawed:
+		controller.retile(tile)
+		if _patch_deep.has(tile):
+			controller.shut_to_walkers(tile, true)
+	update_information.emit("%s\n" % how)
+	_out_of_the_water(thawed)
+	_water_changed()
+
+
+## At the top of a round: ice whose time is up melts.
+func _ice_round_begins():
+	if iced.is_empty():
+		return
+	var due := iced.keys().filter(func(tile): return int(iced[tile]) <= round_number)
+	if not due.is_empty():
+		_thaw(due, "The ice gives way to water again.")
+
+
+## Whoever stands on deep water among `tiles`, thawed under them, falls in and scrambles out onto the nearest ground with room for
+## them, soaked.
+func _out_of_the_water(tiles: Array):
+	for comb in combatants:
+		if not comb.get("alive", false) or comb.has("object") or comb.get("movement_class", 0) == 1 or comb.has("riding") or is_inside(comb):
+			continue
+		if not tiles_of(comb).any(func(tile): return tile in tiles and water_at(tile) == Water.DEEP):
+			continue
+		var from: Vector2i = comb.position
+		var to := _nearest_free_tile(comb, from, 6)
+		if to != from:
+			comb.position = to
+			if comb.get("sprite") != null:
+				comb.sprite.position = sprite_point(comb)
+			controller.reposition_combatant(from, to)
+			_break_holds_on(comb)
+		update_information.emit("[color=yellow]%s[/color] falls through the ice and scrambles out.\n" % comb.name)
+		var was := _carries(comb, SOAKED)
+		put_condition(comb, SOAKED, stored_duration(comb, SOAKED), "the water", true)
+		if not was:
+			update_information.emit("[color=yellow]%s[/color] is soaked, in the water.\n" % comb.name)
+
+
+## The water changed under everybody (frozen, thawed): the walking grid, who stands where, and who is wet now.
+func _water_changed():
+	controller.refresh_occupancy()
+	if get_current_combatant().get("alive", false):
+		controller.update_points_weight()
+	sync_zones()
+	controller.queue_redraw()
+	update_combatants.emit(combatants)
+
+
+## What the water on `tile` is and does, for the prompt with no move chosen (ground_said): [] on dry ground.
+func water_said(tile: Vector2i) -> Array:
+	if iced.has(tile):
+		var lines := ["Walked on as ground"]
+		if int(iced[tile]) != ICE_FOREVER:
+			var left := maxi(int(iced[tile]) - round_number, 1)
+			lines.append("Melts in %d round%s, or at once under fire" % [left, "" if left == 1 else "s"])
+		else:
+			lines.append("Fire melts it")
+		return [{"title": "Ice", "hostile": false, "thing": false, "lines": lines}]
+	match water_at(tile):
+		Water.SHALLOW:
+			return [{"title": "Shallow water", "hostile": false, "thing": false, "lines": ["Wading through costs twice the movement",
+				"Whoever wades in it is %s" % SOAKED.display_name, "Lightning on anybody in it runs through all of it",
+				"Ice freezes it over"]}]
+		Water.DEEP:
+			return [{"title": "Deep water", "hostile": false, "thing": false, "lines": ["Nobody wades in it",
+				"Lightning on anybody in it runs through all of it", "Ice freezes it over to walk on"]}]
+	return []
+
+
+## What the water makes of `skill` of `caster`'s aimed at `aim`, catching `targets`, for the aim prompt: [{"text", "weather"}].
+func water_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, targets: Array) -> Array:
+	var notes := []
+	if _water.is_empty() or skill == null or caster.is_empty():
+		return notes
+	if conducts(caster, skill):
+		var reached := conducted_to(targets.filter(func(target): return not target.has("object")).map(func(target): return [target, CONDUCTED_SHARE]))
+		if not reached.is_empty():
+			notes.append({"weather": "rain", "text": "Lightning through the water: %d more in it take %d%%" % [reached.size(),
+				roundi(CONDUCTED_SHARE * 100.0)]})
+	var tiles: Array = get_impact_tiles(skill, nearest_tile_of(caster, aim), aim, terrain_class(caster), caster.get("size", Sizes.Size.HUMAN), caster) \
+		if aoe_radius_of(caster, skill) > 0 else [aim]
+	if freezes_water(caster, skill) and tiles.any(func(tile): return water_at(tile) != Water.NONE):
+		notes.append({"weather": "cold", "text": "Freezes the water it lands on for %d rounds" % ICE_ROUNDS})
+	if melts_ice(caster, skill) and tiles.any(func(tile): return iced.has(tile)):
+		notes.append({"weather": "heat", "text": "Melts the ice it lands on"})
+	return notes
+
+
 ## --- The weather, said ---
 ##
 ## What the weather does to a move being aimed, for the aim prompt (the designer, 2026-12-04: "Whenever an environmental condition
@@ -19250,6 +19663,8 @@ func weather_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, ta
 				.any(func(tile): return raining_on(tile)):
 			notes.append({"weather": "rain", "text": "The rain: the fire on the ground burns out twice as fast"})
 			break
+	# What the water makes of it ("Water").
+	notes.append_array(water_notes(caster, skill, aim, targets))
 	return notes
 
 
@@ -19270,6 +19685,8 @@ func ground_said(tile: Vector2i) -> Array:
 		if condition != null and condition.is_darkness and _won_from_the_dark.has(tile):
 			continue
 		said.append({"title": zone.name, "lines": zone_lines(zone), "hostile": zone.side != Group.PLAYERS, "thing": false})
+	# Water, and ice on it ("Water").
+	said.append_array(water_said(tile))
 	if is_breakable_tile(tile):
 		var lines := ["Health %d / %d" % [tile_health_of(tile), breakable_health(tile)], "Any blow on it or blast over it wears it down"]
 		# Whether whoever of the party bursts through things has the Physical for this one (The Physical to burst through).

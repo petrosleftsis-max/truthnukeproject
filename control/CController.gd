@@ -988,8 +988,8 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 		Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN,
 		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)
 	]
-	# Twice as dear near anybody hemming them in (Combat "Hemmed In and Exposed").
-	var hemmed: Dictionary = combat.hemmed_tiles(mover) if combat != null else {}
+	# Twice as dear near anybody hemming them in (Combat "Hemmed In and Exposed"), and wading (Combat "Water").
+	var hemmed: Dictionary = combat.twice_as_dear(mover) if combat != null else {}
 	var refused: Dictionary = combat.false_ground_for(mover) if combat != null else {}
 	# Walked through, not stopped on (Combat "Seen through, one by one").
 	var passing: Dictionary = combat.illusions_to_pass(mover) if combat != null else {}
@@ -1436,7 +1436,7 @@ func _add_step(found: Array, next: Vector2i, mover: Dictionary, start: Vector2i,
 ## along a straight line.
 func _height_search(start: Vector2i, movement_class: int, budget: int, parents: Dictionary = {}, goal: Vector2i = Vector2i(-99999, -99999), mover: Dictionary = {}) -> Dictionary:
 	# Twice as dear near anybody hemming them in - read by _add_step.
-	_hemmed = combat.hemmed_tiles(mover) if combat != null else {}
+	_hemmed = combat.twice_as_dear(mover) if combat != null else {}
 	_refused = combat.false_ground_for(mover) if combat != null else {}
 	_passing = combat.illusions_to_pass(mover) if combat != null else {}
 	# What she walks straight through, burning (Combat "Things that break").
@@ -1644,6 +1644,29 @@ func retile(tile: Vector2i):
 	elif is_in_bounds(tile) and not _occupied_spaces.has(tile):
 		_astargrid.set_point_solid(tile, false)
 		_astargrid.set_point_weight_scale(tile, 1)
+	queue_redraw()
+
+
+## Shuts `tile` to whoever walks or rides (Blocks 0 and 2), seen over as water is, or opens it to them: the water's own rules in a
+## fight, not the tile's painting (Combat "Water": a deep WaterPatch shut, ice opened). retile reads the painting again. Shut, it is
+## in _all_blocking_spaces, so update_points_weight shuts it on the walking grid; opened and stopping nobody, it is out of them, as
+## open ground is - left in, that loop would open it on the grid even with somebody standing there.
+func shut_to_walkers(tile: Vector2i, shut: bool):
+	for movement_class in [0, 2]:
+		_blocking_spaces[movement_class].erase(tile)
+		_blocking_lookup[movement_class].erase(tile)
+		if shut:
+			_blocking_spaces[movement_class].append(tile)
+			_blocking_lookup[movement_class][tile] = true
+	if shut:
+		_see_through[tile] = true
+		if not _all_blocking_spaces.has(tile):
+			_all_blocking_spaces.append(tile)
+	elif not _blocking_lookup.any(func(lookup): return lookup.has(tile)):
+		_all_blocking_spaces.erase(tile)
+		if is_in_bounds(tile) and not _occupied_spaces.has(tile):
+			_astargrid.set_point_solid(tile, false)
+			_astargrid.set_point_weight_scale(tile, 1)
 	queue_redraw()
 
 
@@ -2035,6 +2058,11 @@ func _weigh_hemmed_tiles(current_comb: Dictionary):
 			_astargrid.set_point_weight_scale(tile, 1)
 	_hem_weighted.clear()
 	for tile in combat.hemmed_tiles(current_comb):
+		if is_in_bounds(tile) and not _astargrid.is_point_solid(tile):
+			_astargrid.set_point_weight_scale(tile, 2)
+			_hem_weighted.append(tile)
+	# Shallow water is waded at twice the movement, so a walk goes round it where that is no dearer (Combat "Water").
+	for tile in combat.wading_tiles(current_comb):
 		if is_in_bounds(tile) and not _astargrid.is_point_solid(tile):
 			_astargrid.set_point_weight_scale(tile, 2)
 			_hem_weighted.append(tile)
@@ -3362,6 +3390,9 @@ const BAD_GROUND_EDGE := Color(0.9, 0.25, 0.35, 0.8)
 ## The party's traps (Combat "Traps"), seen only by them: a dull bronze.
 const TRAP_FILL := Color(0.7, 0.55, 0.25, 0.3)
 const TRAP_EDGE := Color(0.85, 0.65, 0.3, 0.85)
+## Water frozen over (Combat "Water"): pale ice, PROPOSAL until it is drawn.
+const ICE_FILL := Color(0.82, 0.93, 1.0, 0.5)
+const ICE_EDGE := Color(0.9, 0.97, 1.0, 0.9)
 ## What breaks, and what goes off as it breaks, to somebody who sees weak points (Combat "Weak Points"). PROPOSAL.
 const WEAK_POINT_FILL := Color(0.95, 0.85, 0.55, 0.12)
 const WEAK_POINT_EDGE := Color(1.0, 0.88, 0.55, 0.75)
@@ -4106,6 +4137,8 @@ func _draw_board():
 		_draw_area(combat.hazard_warning_tiles(), HAZARD_WARNING_FILL, HAZARD_WARNING_EDGE)
 		# The party's own traps, which nobody else can see.
 		_draw_area(combat.trap_tiles(), TRAP_FILL, TRAP_EDGE)
+		# Water frozen over, walked on until it thaws (Combat "Water"; a placeholder look).
+		_draw_area(combat.iced.keys(), ICE_FILL, ICE_EDGE)
 		# What breaks, and hotter what goes off as it does, to somebody who sees weak points (Combat "Weak Points").
 		if combat.weak_points_shown():
 			_draw_area(combat.weak_point_tiles(), WEAK_POINT_FILL, WEAK_POINT_EDGE)
@@ -4463,7 +4496,7 @@ func _reachable_by_size(mover: Dictionary, start: Vector2i, budget: int) -> Dict
 		Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN,
 		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)
 	]
-	var hemmed: Dictionary = combat.hemmed_tiles(mover)
+	var hemmed: Dictionary = combat.twice_as_dear(mover)
 	var refused: Dictionary = combat.false_ground_for(mover)
 	var passing: Dictionary = combat.illusions_to_pass(mover)
 	var costs := {start: 0}

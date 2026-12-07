@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 170 suites and takes a while. Each one boots the real game
+A full run is 180 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -810,6 +810,21 @@ move; `combat_ui._flight_button`; the AI's `_ai_consider_landing`); `_snow_costs
 `put_condition`); `_zone_burns` in `_zones_at_turn_start`; `thick_weather` in `_hides_in_dim`, so whoever is within `DIM_SPOT_TILES` still sees them. On a map: `_rain_hearing` on
 `notices_walking`, the dash and noisy ground; prints (`step_taken` from `_age_prints`, which watches the leader's walk; an oddity "prints",
 never putting the map up); `_thick_now` cutting `_seen` past `dim_sight_tiles`.
+**Water** (Combat "Water"; `water`; the designer's 1.1, 1.2, 1.5 and 1.6 of `docs/proposals_2026-12-04_elements.md`, 2026-12-07;
+every number PROPOSAL). The TileSet's custom data **Water** (layer 8, `Combat.Water`: 1 shallow, 2 deep; `water_on`), read once a fight
+by `_begin_water` (from `_begin_light`, `_water_read`), with any `WaterPatch` in the terrain (shallow, or `deep`, shut by
+`CController.shut_to_walkers`, `_patch_deep`; `WaterPatch.frozen_now` iced for the fight, `ICE_FOREVER`). The old water tiles are deep;
+the water tile's alternative 1 is a shallow placeholder. Shallow is waded at twice a step (`_wading_costs_double` in `hem_cost`, `twice_as_dear` in the reaches,
+`wading_tiles` weighing the walk's route), not by a flier; deep shuts walkers out and is seen over. Whoever stands in it (`in_water`,
+`_wet_tiles`: not flying, riding or inside anybody) is Soaked at once (`_soak_whoever_wades` from `sync_zones`; `_soak_in_water` at a
+turn's start and end). A lightning blow (`conducts`, `_lightning_of`) on anybody in water reaches everybody else in that body
+(`water_body`, side by side, ice not) at `CONDUCTED_SHARE` of the blow, either side and its user, once a move at the hardest share
+(`conducted_to`, `_conduct_through_water`, from `_use_skill` with `landed_on`). Ice (`freezes_water`: an ice element or Frozen put on)
+freezes the water it lands on (`_water_meets` -> `_freeze_water_in`; `iced`, tile -> round it thaws) for `ICE_ROUNDS`: walked at one a
+step, deep too, no water to wade or carry lightning, its waders Frozen. Fire melts it (`melts_ice`, `_fire_touches` -> `_thaw`), and so
+does `_ice_round_begins`; whoever is on deep water as it thaws scrambles out soaked (`_out_of_the_water`). `water_said` in `ground_said`,
+`water_notes` in `weather_notes`, the board's `ICE_FILL`. A walk that soaks somebody cannot be undone (`board_fingerprint` counts Soaked).
+
 **The weather on the ground and on the creatures** (LightView "The weather on the ground", CombatantSprite "The weather on the creatures";
 view only). `WET_SHADER` (multiplied) and `GROUND_SHADER` over open ground under the shade, from `_ground_mask` (red open, green snow, blue
 sand); `_Prints` (`leave_print`) and `splash`, from `Footsteps.step`. On a figure: `snow_on`, `ash_on`, `dust`, `cold_on`, `heat_on` into

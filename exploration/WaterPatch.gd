@@ -7,7 +7,9 @@ class_name WaterPatch
 ## blows, foams where it meets the land, takes rings when it rains, and the sun glints on it on the side where the sun stands at
 ## that hour, the moon faintly at night. Lights are mirrored in it, and the low mist of a night lies thicker beside it.
 ##
-## Only to look at: whether anybody can walk into it is the tiles' Blocks, as ever. It is drawn by the light's view, under the
+## On a map only to look at: whether anybody can walk into it is the tiles' Blocks, as ever. In a fight on ground with one in its
+## terrain it is water to the rules as well (Combat "Water"): shallow, or deep and shut to walkers when it is `deep`, iced over
+## for the fight when the season has it frozen. It is drawn by the light's view, under the
 ## dark of the night like the ground, so nothing of it is drawn here but in the editor. A picture at art/fx/water.png is laid over
 ## the water in place of its plain colour (a slot; a placeholder look, like the rest).
 
@@ -39,9 +41,17 @@ func _process(delta: float):
 	if _check > 0.0:
 		return
 	_check = CHECK_EVERY
-	var lying := Campaign.ground_now()
-	set_frozen(freezes and (Campaign.season_now() == "winter" or float(lying.get("frost", 0.0)) >= 0.5 or float(lying.get("snow", 0.0)) >= 0.5))
+	set_frozen(frozen_now())
 	self_modulate = LightView.lit_colour_at(global_position)
+
+
+## Whether the season has it frozen now: in winter, or with frost or snow lying. Asked by a fight on the map's ground too
+## (Combat "Water": its tiles are ice for the fight).
+func frozen_now() -> bool:
+	if not freezes:
+		return false
+	var lying := Campaign.ground_now()
+	return Campaign.season_now() == "winter" or float(lying.get("frost", 0.0)) >= 0.5 or float(lying.get("snow", 0.0)) >= 0.5
 
 
 ## Freezes it or thaws it, giving its tiles over to walking meanwhile.

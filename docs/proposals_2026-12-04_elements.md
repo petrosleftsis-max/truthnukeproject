@@ -1,7 +1,7 @@
 # Elements, conditions and weather - proposals, 2026-12-04
 
 The designer asked for every rule there is on elements, conditions and the weather, and what is missing; these are the gaps written
-up to choose from, water first (the cistern, map 2 of `docs/dungeon_demo_beat_chart.md`). **Nothing here is built, and every number
+up to choose from, water first (the cistern, map 2 of `docs/dungeon_demo_beat_chart.md`). **Only 1.1, 1.2, 1.5 and 1.6 are built (2026-12-07), and every number
 is a PROPOSAL.** Pick by number ("1.1, 1.2, 2.1, not 3.2"), and change any number.
 
 ## What there is now, in short
@@ -21,6 +21,18 @@ is a PROPOSAL.** Pick by number ("1.1, 1.2, 2.1, not 3.2"), and change any numbe
 - **Water:** in a fight a tile seen over and not walked on, like a railing; on a map, wading is drawn and does nothing.
 
 ## 1. Water
+
+**The designer's answers, 2026-12-07** (built the same day, Combat "Water", suite `water`; every number still PROPOSAL):
+- 1.1 built: "Do, we'll look into swimming after the first playable dungeon is done". The TileSet's Water is layer 8; the old water tiles are deep, and
+  a paler placeholder (the water tile's alternative 1) is shallow. A WaterPatch in a fight's terrain is water too (shallow, or deep when it
+  says so), iced over for the fight when the season has it frozen.
+- 1.2 built, changed: "Soak somebody the moment they come in contact, not just start or end their turn there" - after every step,
+  move and turn start, as well as at a turn's start and end.
+- 1.3 not to be built: "Don't let them soak".
+- 1.4 set aside: "ignore 1.4 for now" (an earlier answer had Soaked doubling Frozen's movement loss and damage instead).
+- 1.5 built, changed: "Yes but instead it affects the entire body of water" - every water tile joined side by side, not 3 tiles.
+- 1.6 built: "Yes this is good too".
+- 1.7 and 1.8, and sections 2 to 7, wait on the designer.
 
 1.1 **Shallow and deep water.** A TileSet custom data, **Water** (0 none, 1 shallow, 2 deep). Shallow is walked through at two
 movement a step (as deep snow is; a flier pays one). Deep is as water is now: not walked on, seen over, swum by nobody yet.

@@ -1621,7 +1621,7 @@ Each condition's name is in the Name column; its two-letter mark (`tag`), the wo
 | E1.151 | Snared † | word that flies up | `Snared!` | data/conditions/snared.tres |
 | E1.152 | Soaked † | name | `Soaked` | data/conditions/soaked.tres |
 | E1.153 | Soaked † | tag | `Sk` | data/conditions/soaked.tres |
-| E1.154 | Soaked † | description | `Wet through from the rain: ice and lightning have +25% Output Efficiency against them, and Frozen holds a turn longer. It dries off two turns out of the rain.` | data/conditions/soaked.tres |
+| E1.154 | Soaked † | description | `Wet through from the rain or the water: ice and lightning have +25% Output Efficiency against them, and Frozen holds a turn longer. It dries off two turns out of the rain and the water.` | data/conditions/soaked.tres |
 | E1.155 | Soaked † | word that flies up | `Soaked` | data/conditions/soaked.tres |
 | E1.156 | Soothed † | name | `Soothed` | data/conditions/soothed.tres |
 | E1.157 | Soothed † | tag | `So` | data/conditions/soothed.tres |
