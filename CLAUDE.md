@@ -362,9 +362,9 @@ shoves needs an entry through `_foresee_one`. `shoveaim` covers it.
 - **Silence**: `prevents_spells`, in `can_afford_skill` (so the HUD, the AI and reactions all
   follow), `wasted_on`, `ready_refusal`, `_fire_readied`. Whoever stands in it cannot cast;
   a Gate Nade is thrown, and a spell from outside lands there.
-- **Unbowed I-VII**, Alithia's (`data/passives/unbowed*.tres`; `newspells`; the designer, 2026-11-07): one passive in ranks,
-  each a passive's Immune To Conditions: Fear at 1, Confused 8, Compelled 16, Blind and Deafened 24, Dazed 33, Choking Ash
-  46, Stunned 56.
+- **Unbowed I-VI**, Alithia's (`data/passives/unbowed*.tres`; `newspells`; the designer, 2026-11-07): one passive in ranks,
+  each a passive's Immune To Conditions: Fear at 1, Confused 8, Compelled 16, Blind and Deafened 24, Dazed 33, Stunned 56
+  (Choking Ash, at 46, went with the Ash Warden: the designer, 2026-12-07, "Remove choking ash"; it is a test fixture now).
 - `ConditionDefinition.immune_to_conditions` (Unafraid; `_lift_what_it_wards`),
   `evades_hits` (Four Reflections; `images_left`, in `_evades`; single blows only),
   `source_takes_share` (`_burden_share`), `climbs_anywhere`. `flees_from_caster` on the effect
@@ -2650,8 +2650,9 @@ one section each, and every rule is a per-creature switch:
   turn start (`is_staggered` counts both). Phases are hidden from the boss bar (no marks) and from the codex past
   `Campaign.codex_phases_seen` (`CodexPage.second_page(definition, phases_seen)`). The old Erysichthon and stage, the Ash Warden,
   the Bellkeeper, the Ash Warden's aura and the bell live in `tests/fixtures/` (copied to `res://test_fixtures/` by
-  `tests/run.sh`) for the `glutton`, `growth` and `bosses` suites, which register them in `CombatantDatabase` themselves. The
-  glossary reaches a condition a passive guards against (`conditions_from_combatants`), so Choking Ash (Unbowed VI) stays in it.
+  `tests/run.sh`) for the `glutton`, `growth` and `bosses` suites, which register them in `CombatantDatabase` themselves, and so
+  does Choking Ash, the Ash Warden's (the designer, 2026-12-07: "Remove choking ash"). The glossary still reaches a condition a
+  passive guards against (`conditions_from_combatants`), should one name a condition nothing inflicts.
   **Out of the grove** (the designer, 2026-12-06): `CombatantDefinition` "Called out of things" (`calls_creature`, `calls_out_of`,
   `calls_below_health`, `calls_each`, `calls_weapon_base`): from three quarters of his health one Gnawer out of each standing sacred
   tree as each of his turns begins (Combat "Called out of the grove", `_called_out_of_things` after `_starving_turn_begins`;

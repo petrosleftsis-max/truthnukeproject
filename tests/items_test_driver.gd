@@ -80,7 +80,7 @@ func run_test():
 				bottled[e.condition.resource_path.get_file().get_basename()] = key
 	# Caught off guard comes from an ambush on a stealth map, not from a bottle.
 	# Confused comes from a spell, Alithia's Bewilder, not a bottle.
-	# Staggered, Choking Ash and Deafened come from bosses and their arenas.
+	# Staggered and Deafened come from bosses and their arenas.
 	# Hesitating and Deceived from talking somebody round (Persuade, Deceive),
 	# Exposed from a champion turned away from, Riding from Climb, Crippled from legs
 	# broken (a body part), Grappled from Grab - a hold needs somebody holding.
@@ -92,7 +92,7 @@ func run_test():
 	# a Phantom Body, Sanctified, Mirage, Accused, Recanted and Grand Design from
 	# their spells and passives - and Dazed from Enfina's Tremor, Disarmed from
 	# her Disarm, Deeply Corroded from Corrosive Round's Deep Corrosion.
-	var not_bottled := ["surprised", "confused", "staggered", "reeling", "choking_ash", "deafened",
+	var not_bottled := ["surprised", "confused", "staggered", "reeling", "deafened",
 		"hesitating", "deceived", "exposed", "riding", "crippled", "grappled",
 		"scented", "swallowed",
 		"blessed", "soothed", "bulwarked", "fortified", "sheltered",

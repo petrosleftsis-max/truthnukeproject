@@ -6,8 +6,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 ## Start here (my suggestion of what unblocks the most)
 
-- [ ] Play Erysichthon at 18 once more and feel the new quick time: the growl, the wind-up, a wrong key costing time (below, "Try by
-      playing"). Then say whether his lunge's quick time stays as it is, and whether Alithia and Prometheus answer it.
+- [x] Play Erysichthon at 18 once more and feel the new quick time, then say whether his lunge's quick time stays as it is, and
+      whether Alithia and Prometheus answer it: half as long, and they don't, they just take no damage (2026-12-07; below).
 - [x] Say where Lappy's three tracks came from and on what terms: Lappy says on their YouTube channel that anybody may use their
       songs with credit, not commercially (2026-12-07). The Credits page says so now.
 - [ ] Find a sound for the quick time's lead-in (the slot `quick_time_comes`), and any others you have to hand
@@ -19,24 +19,23 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 ## Quick answers (a word from you is enough)
 
 **Fights and characters**
-- [ ] Erysichthon's last lunge: keep its quick time (four keys in two seconds)? Do Alithia and Prometheus do something when they slip
-      the jaws? (`docs/erysichthon.md` "Still open")
-- [ ] Quick times: the two suggestions you did not pick - half a second to read the keys before the clock starts, and a Quick Times
-      option (longer, no zoom or shake, or done for you). Fine to say no.
-- [ ] The Gnawer waves I took off Erysichthon's stages when the Gnawers began crawling out of the trees: were they meant to come as
-      well?
-- [ ] Alithia's Unbowed VI, now that nothing inflicts Choking Ash; and the supporting enemy of Erysichthon's stages.
-- [ ] Burn Through: folded into Breaker (level 1) or kept at level 4? And the health of kegs and doors, now that barrels and
-      Cracked Walls have 150.
-- [ ] The Physical Burn Through needs for the things you did not give: a keg, an urn, a brazier and a charge 10, a door and a tar cauldron
-      18 (her Physical at 8), a Cracked Wall 25 (at 14), a Wall of Stone 48 (at 33). Each is Physical To Burst on the thing's file
-      in `data/objects/`; a barrel's is the TileSet's Physical.
-- [ ] Enfina's Juggernaut path (you said you would think about it), and whether Planted comes back anywhere.
-- [ ] Night Hunter: D+ is my recommendation; its level (24) is mine too.
-- [ ] Who draws lightning in a storm (no creature has it ticked).
-- [ ] The OPEN rows of the ledger: Deep Corrosion's duration (5 or the handoff's 3), Corrosive Round at 41 equal to the Gun, Venom
-      Fan or Exposing Shot, Tripwire's burst, Resuscitate's gate, boss control resistance.
-- [ ] Secondary stats: more uses for each, which stat each contest tests, a stat point system apart from gear.
+- [x] Erysichthon's last lunge: four keys in one second now, half what it was ("Make Erysichton's quick time have half the
+      duration"); Alithia and Prometheus have no answer, they simply take no damage (2026-12-07).
+- [x] Quick times: the two suggestions you did not pick are not to be done (2026-12-07).
+- [x] The Gnawer waves taken off Erysichthon's stages: they stay off, the Gnawers out of the trees work as you meant (2026-12-07).
+- [x] Alithia's Unbowed VI: Choking Ash is removed (2026-12-07). Unbowed is six ranks now; the old VII, Stunned at 56, is Unbowed VI.
+- [ ] The supporting enemy of Erysichthon's stages (or none beside the Gnawers out of the trees?).
+- [x] Burn Through: kept at level 4, and kegs and doors keep their health (2026-12-07: "Kept as is").
+- [x] The Physical Burn Through needs: a keg, an urn, a brazier and a charge 10, a door and a tar cauldron 18, a Cracked Wall 25, a
+      Wall of Stone 48 - "Those are fine values" (2026-12-07).
+- [ ] After Chapter I: Enfina's Juggernaut path, and whether Planted comes back anywhere (2026-12-07: "I'll be looking at
+      juggernaut after chapter 1 is finished").
+- [ ] After Chapter I: Night Hunter (D+ is my recommendation; its level, 24, is mine too).
+- [x] Who draws lightning in a storm: nobody yet (2026-12-07: "None yet").
+- [ ] Later, all after Chapter I: the OPEN rows of the ledger - Deep Corrosion's duration (5 or the handoff's 3), Corrosive Round at
+      41 equal to the Gun, Venom Fan or Exposing Shot, Tripwire's burst. Resuscitate's gate stays as it is, and boss control
+      resistance is Boss Immunities' already (2026-12-07).
+- [ ] Later: secondary stats - more uses for each, which stat each contest tests, a stat point system apart from gear.
 
 **Gear and the store**
 - [ ] The name of Prometheus's armour kind ("Cloth" for now) and what would make it worth wearing.
@@ -94,7 +93,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 - [ ] The quick time's wind-up: 0.4 s, the view in by 7%, a 3-pixel shake, the world at a third of its pace, the edges darkening, the
       panel beside whoever reacts. And a wrong key costing 0.4 s. All on the Comfort dials in Options.
-- [ ] Erysichthon at 18 (`docs/erysichthon.md` has the numbers measured there), the lunge and his growl.
+- [ ] Erysichthon at 18 (`docs/erysichthon.md` has the numbers measured there), the lunge (its quick time one second now), his
+      growl and his hop back when he is already beside whoever he lunges at.
 - [ ] How the game feels (`docs/feel_built.md`, both rounds), the depth numbers, the box at the party's feet, the water's rings.
 - [ ] The atmosphere: darkness timings, lightning indoors, the heat, fireflies, the after-fight beat, the weathers.
 - [ ] Two players on two real machines, and once through a real router (the README's "Two players" says how, one PC included).

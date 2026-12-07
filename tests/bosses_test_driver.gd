@@ -111,7 +111,9 @@ func heard_since(mark: int, words: String) -> bool:
 
 
 func cond(key: String) -> ConditionDefinition:
-	return load("res://data/conditions/%s.tres" % key)
+	# Choking Ash went with the Ash Warden (the designer, 2026-12-07: "Remove choking ash"), into the fixtures.
+	var path := "res://data/conditions/%s.tres" % key
+	return load(path if ResourceLoader.exists(path) else "res://test_fixtures/%s.tres" % key)
 
 
 func has_condition(comb: Dictionary, key: String) -> bool:

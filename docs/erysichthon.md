@@ -208,8 +208,9 @@ How it is built (Combat "A last lunge"; suite `erysichthon`):
   without provoking any reactions" - only a look, his tile never changes, so nothing is provoked; a little hop where there is no
   room behind him; the hop's numbers PROPOSAL); with no room beside them, as near as Chomp reaches (two tiles); with none of that, he gathers himself
   and finds no room, and the lunge is spent.
-- **The quick time**, theirs to play (over a network, on their player's machine): "Dodge the jaws!", four keys in two seconds
-  (`data/quick_times/erysichthon_lunge.tres`; a placeholder sequence, PROPOSAL).
+- **The quick time**, theirs to play (over a network, on their player's machine): "Dodge the jaws!", four keys in one second
+  (`data/quick_times/erysichthon_lunge.tres`; the designer, 2026-12-07: "Make Erysichton's quick time have half the duration" - it
+  was two seconds; the sequence is a placeholder of mine).
 - **Failed:** two Chomps that land without a roll. Each is a whole Chomp - its damage and the five of their main stat it takes -
   and somebody under a quarter of their health is swallowed whole by it, as by any Chomp, which ends the biting.
 - **Done:** nothing lands. Enfina then swings her Greatsword Attack twice at him, and Cyrus thrusts his Rapier once, each rolled
@@ -221,7 +222,7 @@ How it is built (Combat "A last lunge"; suite `erysichthon`):
 - **Who answers how** is on each character (`CombatantDefinition` "Answering A Lunge": `answers_lunge_with`,
   `answers_lunge_times`, `answers_lunge_leap_tiles`), and the lunge on the creature ("A last lunge": `last_lunge_below` 0.1,
   `last_lunge_quick_time`, `last_lunge_skill` chomp, `last_lunge_bites` 2), so anybody can be given either. Alithia and Prometheus
-  have no answer yet: theirs only slips the jaws.
+  have no answer: theirs only slips the jaws (the designer, 2026-12-07: "Alithia and Prometheus simply don't take any damage").
 
 ## What Study does not show
 
@@ -248,8 +249,8 @@ was).
 - **Arena Mode: Erysichthon** (`data/encounters/boss_erysichthon.tres`, in place of `boss_glutton.tres`): the party and he at 18,
   the end of Chapter I (the designer, 2026-12-06; it was 22), four sacred trees (two where the carrion and the keg stood), the
   Rotten Meal first in Cyrus's belt, and the Gnawers out of the trees (below). The six that came in waves - two on round 3, two
-  when his belly first broke, two once three of his side had fallen - are gone from the stage. The supporting enemy is still the
-  designer's to choose.
+  when his belly first broke, two once three of his side had fallen - are gone from the stage (the designer, 2026-12-07:
+  "nope, gnawers work as anticipated"). The supporting enemy is still the designer's to choose.
 - **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): the same, as a copy of the arena stage, all of it at 18.
 
 ## How he looks, until he is drawn (2026-12-05)
@@ -316,13 +317,16 @@ in `docs/set_aside/`; their stages are off Arena Mode.
   enemies and fights are in `docs/set_aside/card_enemies/` and `card_encounters/`, and `tools/build_card_ai_content.gd` no longer
   makes them. The elites left are the Bound Beast, the Golem and the Ogre. Toll and Overtime, their traits, stay in the card game,
   on no enemy for now (the `cards` suite still tries both).
-- **Alithia's Unbowed VI** (from 46) grants only immunity to Choking Ash, which only the Ash Warden inflicted. Choking Ash is kept
-  so her passive still names something: one turn of -15 Accuracy ("Ash in the throat and eyes: everything they do is less likely to
-  land"), and nothing in the game puts it on anybody now. What should Unbowed VI give instead? The designer's to say.
+- **Choking Ash is gone** (the designer, 2026-12-07: "Remove choking ash"). Only the Ash Warden inflicted it, and Alithia's
+  Unbowed VI (from 46) guarded only against it. The condition is a test fixture now (`tests/fixtures/choking_ash.tres`, for the
+  `bosses` suite's Ash Warden and falling ash), and Unbowed is six ranks: the old VII, Stunned at 56, is Unbowed VI, and 46 is
+  no longer one of its levels.
 
 ## Still open
 
-1. Unbowed VI (above).
-2. The supporting enemy of his stages (The stages).
-3. His last lunge: its quick time (four keys in two seconds), and whether Alithia and Prometheus answer it too.
-4. Everything here, as playtesting goes on.
+1. The supporting enemy of his stages (The stages).
+2. Everything here, as playtesting goes on.
+
+Settled 2026-12-07: Unbowed VI (Choking Ash removed, above); the lunge's quick time, four keys in one second, half what it was
+("Make Erysichton's quick time have half the duration"); Alithia and Prometheus have no answer ("Alithia and Prometheus simply
+don't take any damage"); the Gnawer waves stay gone ("nope, gnawers work as anticipated").

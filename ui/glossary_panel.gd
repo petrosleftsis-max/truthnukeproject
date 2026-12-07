@@ -1138,8 +1138,8 @@ static func conditions_from_combatants() -> Array:
 		for passive in definition.passives:
 			if passive != null:
 				found.append_array([passive.aura_on_foes, passive.aura_on_allies, passive.heals_leave, passive.exposes_with])
-				# And what a passive guards against: Alithia's Unbowed VI names Choking Ash, which nobody inflicts since the Ash
-				# Warden left the game (2026-11-27).
+				# And what a passive guards against, should it name a condition nothing inflicts (Choking Ash was one, until it went
+				# on 2026-12-07).
 				found.append_array(passive.immune_to_conditions)
 		if definition.boss != null:
 			for phase in definition.boss.phases:

@@ -332,8 +332,8 @@ func run_test():
 	ok(passives_listed.size() == families.size(), "every passive shown has a button, a passive in ranks one",
 		"%d of %d" % [passives_listed.size(), families.size()])
 	var unbowed: Array = families.filter(func(entry): return entry.name == "Unbowed")
-	ok("Unbowed" in passives_listed and not "Unbowed II" in passives_listed and unbowed.size() == 1 and unbowed[0].ranks.size() == 7,
-		"Unbowed is one entry, its seven ranks under it", "%s" % [unbowed.map(func(entry): return entry.ranks.size())])
+	ok("Unbowed" in passives_listed and not "Unbowed II" in passives_listed and unbowed.size() == 1 and unbowed[0].ranks.size() == 6,
+		"Unbowed is one entry, its six ranks under it (Choking Ash gone, 2026-12-07)", "%s" % [unbowed.map(func(entry): return entry.ranks.size())])
 	var from_paths := []
 	for key in SubclassDefinition.all():
 		for passive in SubclassDefinition.all()[key].passives:

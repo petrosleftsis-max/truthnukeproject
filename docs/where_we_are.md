@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-07 for Erysichthon's hop back before a lunge at somebody already beside him and Lappy's terms; before that the same day for the Physical Enfina needs to burst through things, and no "strength" in the game; before that the same day for readying the player for a quick time and the designer's to-do list (`docs/to_do.md`) and the sounds that were never imported; before that the same day for Erysichthon's last lunge, and before that the same day for no minigame but the stealth and the quick times in the public build and for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-07 for the designer's quick answers (Erysichthon's quick time halved, Choking Ash removed, the rest settled or put after Chapter I); before that the same day for Erysichthon's hop back before a lunge at somebody already beside him and Lappy's terms; before that the same day for the Physical Enfina needs to burst through things, and no "strength" in the game; before that the same day for readying the player for a quick time and the designer's to-do list (`docs/to_do.md`) and the sounds that were never imported; before that the same day for Erysichthon's last lunge, and before that the same day for no minigame but the stealth and the quick times in the public build and for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,18 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **The designer's quick answers, 2026-12-07** (`docs/to_do.md` "Fights and characters"; suites `erysichthon`, `newspells`,
+  `bosses`, `items`, `glossary`). Erysichthon's lunge: "Make Erysichton's quick time have half the duration" - four keys in one
+  second now (`data/quick_times/erysichthon_lunge.tres`, `time` 1.0; it was 2.0) - and "Alithia and Prometheus simply don't take any
+  damage": no answer of theirs, as it was. "Remove choking ash": the condition is a test fixture now
+  (`tests/fixtures/choking_ash.tres`, for the `bosses` suite's Ash Warden and falling ash), and Alithia's Unbowed is six ranks - the
+  old VII, Stunned at 56, is Unbowed VI, its description without the ash; 46 is no longer one of its levels. Settled with no change:
+  the two quick-time suggestions not picked are not to be done; the Gnawer waves stay off his stages ("gnawers work as
+  anticipated"); Burn Through stays at level 4 and kegs and doors keep their health ("Kept as is"); my Physical To Burst values stand
+  ("Those are fine values"); nobody draws lightning yet ("None yet"); Resuscitate's gate stays as it is, and boss control resistance
+  is Boss Immunities' already. After Chapter I: the Juggernaut, Night Hunter and the ledger's other OPEN rows; later, secondary stats.
+  The ledger says each (and closes Alithia's growing immunity, built as Unbowed).
 
 - **Erysichthon springs back and in, and Lappy's terms, 2026-12-07** (Combat "A last lunge" `_spring_back_and_in`; `docs/erysichthon.md`
   "His last lunge"; suite `erysichthon`). The designer: "when he does his last ditch lunge and is already next to his target, have
@@ -907,13 +919,13 @@ holds the game for both).
 
 **The short version, as a checklist for the designer, is `docs/to_do.md`** - keep it in step with this section.
 
-- **Erysichthon's last lunge, 2026-12-07** (Done recently): its quick time is a placeholder of mine (four keys in two seconds), and
-  only Enfina and Cyrus answer it; whether Alithia and Prometheus do something when they slip the jaws is theirs to say. The words
-  are the wording doc's section 14.
+- **Erysichthon's last lunge, 2026-12-07** (Done recently): answered the same day - its quick time is four keys in one second, half
+  what it was, and only Enfina and Cyrus answer it ("Alithia and Prometheus simply don't take any damage"). Still theirs: its words,
+  the wording doc's section 14, and the supporting enemy of his stages.
 
 - **Getting the player ready for a quick time, 2026-12-07**: answered the same day - 1, 3, 4 (Erysichthon's growl) and 5 built (Done
-  recently). Theirs still: the lead-in's sound (slot `quick_time_comes`), the numbers by feel, and suggestions 2 (half a second to
-  read the keys) and 6 (a Quick Times option), not picked.
+  recently); 2 (half a second to read the keys) and 6 (a Quick Times option) are not to be done. Theirs still: the lead-in's sound
+  (slot `quick_time_comes`) and the numbers by feel.
 
 - **Lappy's three tracks, 2026-12-07** ("My Gospel Is Gunpowder", "Luce del Desiderio", "Elegy of the End"): answered the same
   day - Lappy says on their YouTube channel that anybody may use their songs with credit, not commercially, and the Credits page and
@@ -921,8 +933,8 @@ holds the game for both).
   (`audio/ambience`), credited only under the sound effects' line.
 
 - **Erysichthon's Gnawer waves, 2026-12-06**: with the Gnawers now crawling out of the sacred trees from three quarters of his
-  health, I took the three waves of two (round 3, his belly's first break, three of his side fallen) off both his stages. If they
-  were meant to come as well, they are three spawns each to put back. One a tree a turn is four a turn while all four trees stand.
+  health, I took the three waves of two (round 3, his belly's first break, three of his side fallen) off both his stages. Answered
+  2026-12-07: they stay off ("nope, gnawers work as anticipated").
 
 - **The glossary's words and key, 2026-12-06**: the 20 Terms are my wording (data/glossary/glossary_book.tres, Terms, editable in
   the inspector), and the lookup key is F1 and a pad's Share in a fight with one player - both PROPOSAL. Erysichthon at 18: his
@@ -936,23 +948,23 @@ holds the game for both).
 
 0. **Elements, conditions and weather, 2026-12-04** (`docs/proposals_2026-12-04_elements.md`): which of the proposals to build -
    water's own rules (wading, soaking, the sluice), elements meeting, upgraded elements, Frozen as Ice's, the weather's further
-   effects - and its three questions. Also theirs from the same day: whether Burn Through folds into Breaker (level 1) or stays at
-   level 4, and the health of kegs and doors now that barrels and Cracked Walls have 150. (2026-12-05: they want Burn Through in
-   Chapter I and Breakthrough, at 16 now, in Chapter II or III; levels suggested in the reply, nothing moved.)
+   effects - and its three questions. (2026-12-05: they want Burn Through in Chapter I and Breakthrough in Chapter II or III;
+   Breakthrough at 20 since 2026-12-06. 2026-12-07: Burn Through stays at level 4, apart from Breaker, and kegs and doors keep
+   their health - "Kept as is".)
 
 0. **Wording, 2026-12-04** (`docs/wording_2026-12-04.md`): every line of that round a player reads, mine, with a slot for theirs (the
    designer: "send me every single text that isn't mine so that I can replace them with my own wording"). Section 9 lists older
    lines the new health has made wrong in a fight: the Wall of Stone's and the Cracked Wall's glossaries and `WALL_HOLDS`.
 
-0. **Erysichthon, 2026-11-27** (`docs/erysichthon.md`, "Still open"): what Alithia's Unbowed VI gives now that nothing inflicts
-   Choking Ash, and his stages' supporting enemy. (Answered 2026-12-05: the card game's two elites went too; every boss is to have a
-   stagger rule of its own; the doc's values approved for now, with the designer's changes; what falls out of his belly is the
-   stage's - which prize on which stage is my pick.)
+0. **Erysichthon, 2026-11-27** (`docs/erysichthon.md`, "Still open"): his stages' supporting enemy. (Answered 2026-12-05: the card
+   game's two elites went too; every boss is to have a stagger rule of its own; the doc's values approved for now, with the
+   designer's changes; what falls out of his belly is the stage's - which prize on which stage is my pick. 2026-12-07: "Remove
+   choking ash" - done, and Unbowed is six ranks.)
 
 0. **Enfina's Juggernaut, 2026-11-27** (`docs/proposals_2026-11-26_enfina.md`, "Her paths, chosen and built"): the Vanguard and
    Warden changes are built; the designer: "i don't want juggernaut to be about her being immovable. ill need to think about it".
-   Also theirs: whether Planted comes back anywhere, which tiles break and their Health (the TileSet), and the levels of the new
-   pieces. (Answered 2026-11-27: the Vanguard keeps its name for now; the enemies' Grab is secondary too, built.)
+   After Chapter I (2026-12-07: "I'll be looking at juggernaut after chapter 1 is finished"), with whether Planted comes back
+   anywhere. Also theirs: which tiles break and their Health (the TileSet), and the levels of the new pieces. (Answered 2026-11-27: the Vanguard keeps its name for now; the enemies' Grab is secondary too, built.)
 
 0. **The card game as Prometheus's hacking, 2026-11-27** (`docs/proposals_2026-11-27_card_hacking.md`, sections 7 and 8): built
    (above), twists 7, 10 and 15 and all the co-op ways too ("try them all"). Theirs: the gates' own cards and playstyles ("which I'll
@@ -998,11 +1010,12 @@ holds the game for both).
    2026-11-17). 2.5D (A, B and C) is built (above). `docs/fable_brief.md` has three more jobs worth Fable's time.
 0. **From 2026-11-13:** the timings and strengths by feel (darkness, lightning indoors, the heat, the after-fight beat, fireflies).
 0. **From the second message of 2026-11-12:** painted weathers for the calendar
-   (`art/ui/weather/<weather>.png`); Night Hunter's level (24 is PROPOSAL); the
+   (`art/ui/weather/<weather>.png`); Night Hunter's level (24 is PROPOSAL; after Chapter I, 2026-12-07); the
    lightning flash's share under a roof (0.15) and the darkness timings (1.2 s darkening, 0.8 s otherwise).
-0. **From 2026-11-12:** Night Hunter (E now recommended, or D+); the two study lines on each monster; which look for the interface
+0. **From 2026-11-12:** Night Hunter (E now recommended, or D+; after Chapter I, the designer, 2026-12-07: "I'll check night hunter
+   after chapter 1 is finished"); the two study lines on each monster; which look for the interface
    (proposals 20; a page with the looks and the art list); which of 19, 21 and 22 to do; sounds for the empty slots (`docs/sound_slots.md`);
-   who draws lightning (no creature ticked); shine masks with blue for cloth to try the wind on; the weather numbers (all PROPOSAL).
+   who draws lightning (nobody yet: "None yet", 2026-12-07); shine masks with blue for cloth to try the wind on; the weather numbers (all PROPOSAL).
 
 1. **Outside moves, PROPOSAL values** (ledger):
    - durations: blind 12 s, scare 15, confuse 20, switch off 60, fly 20, cover
@@ -1022,7 +1035,8 @@ holds the game for both).
    a sensor raising the alert a whole level.
 5. **Secondary stats** (asked about earlier, answered in chat, no decision yet):
    more uses for each secondary stat, a table of which stat each contest
-   tests, and a stat point system that does not depend on gear.
+   tests, and a stat point system that does not depend on gear. Later (the
+   designer, 2026-12-07: "I'll look into secondary stats at a later point").
 6. **Multiplayer values:** local co-op is built with the plan's defaults
    (PROPOSAL) for its open questions. Also open: which pad button pings (none
    is free; Share for now in co-op), the 10-tile leash, the 12-tile cone, and
@@ -1059,20 +1073,20 @@ holds the game for both).
    spell, a column for every mend, a scorch for every fire move). Which look
    each move has is the designer's to change in its skill file. Moves coming
    down from above or up from below were left out, as asked.
-8. **OPEN rows in the ledger**, among them:
+8. **OPEN rows in the ledger**, all after Chapter I (the designer, 2026-12-07: "I'll look into the open rows of the ledger at a
+   later point, but I'm seeing it's all stuff for after chapter 1"), among them:
    - Deep Corrosion's duration (5 vs the handoff's 3);
    - Corrosive Round at 41 equal to the Gun;
    - Venom Fan vs Exposing Shot;
-   - Tripwire's burst;
-   - Resuscitate's gate;
-   - boss control resistance.
+   - Tripwire's burst.
+   Settled the same day: Resuscitate's gate stays as it is, and boss control resistance is Boss Immunities'.
 9. **Sounds:** the designer's "sword" sound goes on Sweep Strike, Chain Hook and Disarm when it comes.
    Not placed, no answer yet: `frog`, `train_passby`, `funny_boing_1` and `_2`. No ambience slot yet.
 
 10. **Waiting on the designer's choices, 2026-11-07:** `docs/proposals_2026-11-07.md`, sections 1 to 17 chosen and built but for: Night Hunter
    (D already happens; D+ recommended, section 17's "Night Hunter, again"), whether Poison Dart is the move to snuff torches, more ways for Alithia in the
    light, how the shapes and the soaking look, whether guards hear the louder steps, and section 18 (weather on the map and on the creatures). Whether Phantom Noise is strong enough for Iris. Every illusion's,
-   every AI dial's and every new move's number, to test by feel: Enfina's levels and numbers, Unbowed's levels as given (33, 46, 56, not the tiers 32, 41, 54), Shrink with no contest and no
+   every AI dial's and every new move's number, to test by feel: Enfina's levels and numbers, Unbowed's levels as given (33 and 56, not the tiers 32 and 54; 46 went with Choking Ash, 2026-12-07), Shrink with no contest and no
    boss immunity. The Great Snare's x1.2 and hold. Which creature has which way of its own. The bubble lines themselves, which are placeholders and only Enfina's.
 
 

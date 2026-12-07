@@ -57,7 +57,7 @@ func the_immunity_ladder():
 	await settle(6)
 	var combat: Combat = game.get_node("VisualCombat")
 	var definition: CombatantDefinition = CombatantDatabase.combatants.alithia
-	var ladder := {"fear": 1, "confused": 8, "compelled": 16, "blind": 24, "deafened": 24, "dazed": 33, "choking_ash": 46, "stunned": 56}
+	var ladder := {"fear": 1, "confused": 8, "compelled": 16, "blind": 24, "deafened": 24, "dazed": 33, "stunned": 56}
 	for key in ladder:
 		var condition: ConditionDefinition = load("res://data/conditions/%s.tres" % key)
 		var at: int = ladder[key]
@@ -69,7 +69,7 @@ func the_immunity_ladder():
 		var other: Dictionary = combat.create_combatant(CombatantDatabase.combatants.prometheus, "prometheus", "", null, 64)
 		ok(not combat.immune_to_condition(other, condition), "  and nobody else has it")
 	var ranks: Array = CharacterSheet.passive_families(definition.passives).filter(func(family): return Combat.passive_family(family[0]) == "Unbowed")
-	ok(ranks.size() == 1 and ranks[0].size() == 7, "one passive in seven ranks", "%d" % ranks.size())
+	ok(ranks.size() == 1 and ranks[0].size() == 6, "one passive in six ranks (Choking Ash gone, 2026-12-07)", "%d" % ranks.size())
 	ok(CharacterSheet.shown_rank(ranks[0], 40).name == "Unbowed V", "the sheet shows the highest she has")
 	game.queue_free()
 	await settle(3)

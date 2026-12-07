@@ -1346,9 +1346,7 @@ Yours:
 | D3.23 | Unbowed V † | name | `Unbowed V` | data/passives/unbowed_v.tres |
 | D3.24 | Unbowed V † | description | `She does not bend: she cannot be afraid, confused or compelled, blinded, deafened or dazed.` | data/passives/unbowed_v.tres |
 | D3.25 | Unbowed VI † | name | `Unbowed VI` | data/passives/unbowed_vi.tres |
-| D3.26 | Unbowed VI † | description | `She does not bend: she cannot be afraid, confused or compelled, blinded, deafened or dazed, and no ash chokes her.` | data/passives/unbowed_vi.tres |
-| D3.27 | Unbowed VII † | name | `Unbowed VII` | data/passives/unbowed_vii.tres |
-| D3.28 | Unbowed VII † | description | `She does not bend: she cannot be afraid, confused or compelled, blinded, deafened, dazed or stunned, and no ash chokes her.` | data/passives/unbowed_vii.tres |
+| D3.26 | Unbowed VI † | description | `She does not bend: she cannot be afraid, confused or compelled, blinded, deafened, dazed or stunned.` *(the old Unbowed VII, from 56; Choking Ash gone, 2026-12-07)* | data/passives/unbowed_vi.tres |
 
 Yours:
 - D3.1:
@@ -1507,9 +1505,6 @@ Each condition's name is in the Name column; its two-letter mark (`tag`), the wo
 | E1.32 | Calmed † | tag | `Cn` | data/conditions/calmed.tres |
 | E1.33 | Calmed † | description | `Nothing frightens or confuses them while the tether holds.` | data/conditions/calmed.tres |
 | E1.34 | Calmed † | word that flies up | `Calmed` | data/conditions/calmed.tres |
-| E1.35 | Choking Ash † | name | `Choking Ash` | data/conditions/choking_ash.tres |
-| E1.36 | Choking Ash † | description | `Ash in the throat and eyes: everything they do is less likely to land.` | data/conditions/choking_ash.tres |
-| E1.37 | Choking Ash † | word that flies up | `Choking!` | data/conditions/choking_ash.tres |
 | E1.38 | Clear-Sighted † | name | `Clear-Sighted` | data/conditions/clear_sighted.tres |
 | E1.39 | Clear-Sighted † | tag | `Ce` | data/conditions/clear_sighted.tres |
 | E1.40 | Clear-Sighted † | description | `They see in the dark, and see whoever is invisible or hidden.` | data/conditions/clear_sighted.tres |
