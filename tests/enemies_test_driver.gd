@@ -1428,13 +1428,83 @@ func quick_time():
 		ok(good, "%s: done right, it passes" % kind)
 		ok(get_tree().paused == paused_before, "and the world is as it was after")
 	ok(not await play("press", false), "press: the wrong button misses")
-	ok(not await play("sequence", false), "sequence: one wrong and it is over")
 	ok(not await play("timing", false), "timing: pressed outside the zone, it misses")
+	await a_wrong_key_costs_time()
+	await the_wind_up()
 	QuickTime.answer = 1
 	QuickTime.play_headless = false
 	ok(await QuickTime.start("dodge_the_bolt") and QuickTime.passed and Campaign.flag("qte:dodge_the_bolt"), "a conversation's leaves its flag")
 	QuickTime.answer = -1
 	log_line("")
+
+
+## The designer, 2026-12-07 (suggestion 3): in a sequence a wrong key costs time, not the try.
+func a_wrong_key_costs_time():
+	var definition := QuickTimeDefinition.new()
+	definition.kind = QuickTimeDefinition.Kind.SEQUENCE
+	definition.time = 6.0
+	definition.count = 3
+	var result := []
+	var running := func(): result.append(await QuickTime.run(definition))
+	running.call()
+	await until(func(): return QuickTime.running())
+	QuickTime.press(_other(QuickTime.wanted()))
+	await settle(1)
+	ok(QuickTime.running() and QuickTime.wrong_keys == 1, "sequence: a wrong key does not end it")
+	ok(QuickTime.time_left() <= definition.time - QuickTime.WRONG_KEY_SECONDS + 0.001, "but costs time off the clock",
+		"%.2f left of %.1f" % [QuickTime.time_left(), definition.time])
+	for i in definition.count:
+		if not QuickTime.running():
+			break
+		QuickTime.press(QuickTime.wanted())
+		await settle(1)
+	await until(func(): return not result.is_empty())
+	ok(not result.is_empty() and result[0] == true, "and the right keys after it still do it in time")
+	# Enough of them run the clock out.
+	definition.time = QuickTime.WRONG_KEY_SECONDS * 2.5
+	result.clear()
+	running.call()
+	await until(func(): return QuickTime.running())
+	for i in 3:
+		if not QuickTime.running():
+			break
+		QuickTime.press(_other(QuickTime.wanted()))
+		await settle(1)
+	await until(func(): return not result.is_empty())
+	ok(not result.is_empty() and result[0] == false, "and wrong keys enough to run the clock out are too late")
+
+
+## The designer, 2026-12-07 (suggestions 1 and 5): every quick time winds up before its panel - about who it is about, the panel
+## beside whoever reacts - with its own sound slot. Headless only counted; where the panel goes is panel_place's.
+func the_wind_up():
+	var definition := QuickTimeDefinition.new()
+	definition.kind = QuickTimeDefinition.Kind.PRESS
+	definition.time = 3.0
+	var before := QuickTime.wind_ups
+	var result := []
+	var running := func(): result.append(await QuickTime.run(definition, [Vector2(64, 64), Vector2(320, 64), "not a place"]))
+	running.call()
+	await until(func(): return QuickTime.running())
+	var beside: Vector2 = QuickTime.last_lead.get("beside", Vector2.INF)
+	ok(QuickTime.wind_ups == before + 1 and QuickTime.last_lead.get("focus", []).size() == 2 and beside.is_finite(),
+		"a quick time winds up about who it is about, the first beside the panel", "%s" % [QuickTime.last_lead])
+	QuickTime.press(QuickTime.wanted())
+	await until(func(): return not result.is_empty())
+	ok(GameSounds.bank().get_property_list().any(func(property): return property.name == String(QuickTime.SOUND))
+		and PlaceholderSounds.RECIPES.has(String(QuickTime.SOUND)), "its sound is a slot in the bank, with a stand-in till it is filled")
+	var screen := Vector2(1920, 1080)
+	var size := Vector2(460, 240)
+	var left_of := QuickTime.panel_place(Vector2(1500, 500), size, screen)
+	var right_of := QuickTime.panel_place(Vector2(300, 500), size, screen)
+	ok(right_of.x >= 300 + QuickTime.PANEL_GAP - 1 and left_of.x + size.x <= 1500 - QuickTime.PANEL_GAP + 1
+		and absf(right_of.y + size.y * 0.5 - 500) <= 1.0, "the panel comes up to whichever side has room, level with them",
+		"%s %s" % [right_of, left_of])
+	var low := QuickTime.panel_place(Vector2(300, 1070), size, screen)
+	ok(Rect2(low, size).position.y + size.y <= screen.y - QuickTime.PANEL_MARGIN + 1 and low.y >= QuickTime.PANEL_MARGIN,
+		"and stays on the screen", "%s" % [low])
+	var narrow := QuickTime.panel_place(Vector2(250, 300), size, Vector2(500, 1080))
+	ok(not Rect2(narrow, size).has_point(Vector2(250, 300)), "on a narrow screen, above or below them", "%s" % [narrow])
+	ok(QuickTime.panel_place(Vector2.INF, size, screen) == ((screen - size) * 0.5).floor(), "with nobody, in the middle")
 
 
 ## Plays a made-up quick time event of `kind`, pressing right or wrong.

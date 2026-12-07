@@ -58,6 +58,9 @@ class_name SoundBank
 @export var hack_clock: AudioStream
 ## Looped for a hack's last seconds, and through a quick time.
 @export var hack_clock_urgent: AudioStream
+## The same lead-in for every quick time, as the world slows and the view leans in before its panel comes up (QuickTime "The
+## wind-up"). Empty: a stand-in, made on the spot - a rising sting.
+@export var quick_time_comes: AudioStream
 ## A hack solved. A picture's puzzle has its own slot in pictures/feedback.tres.
 @export var solved: AudioStream
 ## Using something on the map: a lever, a Use on a thing in a fight.

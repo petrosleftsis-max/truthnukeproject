@@ -102,3 +102,4 @@ last_lunge_below = 0.1
 last_lunge_quick_time = ExtResource("qt_lunge")
 last_lunge_skill = "chomp"
 last_lunge_bites = 2
+last_lunge_sound = ExtResource("sfx_phase_sound")

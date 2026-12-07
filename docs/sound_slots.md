@@ -1,6 +1,6 @@
 # Sound slots: what is filled, what plays a stand-in, what is silent
 
-Every sound the game asks for, as of 2026-11-27 (made by `perl tools/sound_slots.pl` over the data; run it again when sounds go in). **Yours** is a
+Every sound the game asks for, as of 2026-12-07 (made by `perl tools/sound_slots.pl` over the data; run it again when sounds go in). **Yours** is a
 file you placed. A **stand-in** is a placeholder made in code on the spot (`exploration/PlaceholderSounds.gd`), heard until a file
 fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slot in the editor: the sound bank is
 `audio/sound_bank.tres`, the pictures' `pictures/feedback.tres`, a move's or a condition's own file (its Sound fields).
@@ -31,6 +31,7 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Hacks and the world | `hack_failed` | yours |
 | Hacks and the world | `hack_clock` | yours |
 | Hacks and the world | `hack_clock_urgent` | yours |
+| Hacks and the world | `quick_time_comes` | stand-in |
 | Hacks and the world | `solved` | yours |
 | Hacks and the world | `mechanism_used` | yours |
 | Hacks and the world | `mechanism_opened` | yours |
@@ -252,6 +253,7 @@ and by element.
 | Mediocre Cure Potion | stand-in | stand-in | stand-in |
 | Medium Bomb | yours | stand-in | stand-in |
 | Mesmerise Spellbook | stand-in | stand-in | stand-in |
+| Minor Forcefield Spellbook | stand-in | stand-in | stand-in |
 | Mist Step Spellbook | stand-in | stand-in | stand-in |
 | Pebble | stand-in | stand-in | stand-in |
 | Poison Bottle | stand-in | stand-in | stand-in |
@@ -259,6 +261,7 @@ and by element.
 | Priest Robes | stand-in | stand-in | stand-in |
 | Ravenous Dark Spellbook | stand-in | stand-in | stand-in |
 | Retching Dart | stand-in | stand-in | stand-in |
+| Rotten Meal | stand-in | stand-in | stand-in |
 | Seal of Office | stand-in | stand-in | stand-in |
 | Sealed Requisition | stand-in | stand-in | stand-in |
 | Shiny Button | stand-in | stand-in | stand-in |
@@ -278,7 +281,6 @@ and by element.
 | Terror Bottle | stand-in | stand-in | stand-in |
 | Tiny Bomb | yours | stand-in | stand-in |
 | Transposition Spellbook | stand-in | stand-in | stand-in |
-| Minor Forcefield Spellbook | stand-in | stand-in | stand-in |
 | Wall of Stone Spellbook | stand-in | stand-in | stand-in |
 | Wildfire Spellbook | stand-in | stand-in | stand-in |
 | Wind Swoon Spellbook | stand-in | stand-in | stand-in |
@@ -459,6 +461,15 @@ and by element.
 | Venom Breath | stand-in | stand-in | stand-in |
 | Venomous Shot | yours | stand-in | stand-in |
 
+### `data/skills/enemies/erysichthon`
+
+| Move | Launch | Travel | Impact |
+| --- | --- | --- | --- |
+| Chomp | yours | stand-in | stand-in |
+| Claw | yours | stand-in | stand-in |
+| Feast | yours | stand-in | stand-in |
+| Gate Devour | yours | stand-in | stand-in |
+
 ### `data/skills/enfina`
 
 | Move | Launch | Travel | Impact |
@@ -558,6 +569,7 @@ and by element.
 | Ire of Sophia | stand-in | stand-in | yours |
 | Kindled Hound | stand-in | stand-in | stand-in |
 | Light Void | stand-in | stand-in | stand-in |
+| Minor Forcefield | stand-in | stand-in | stand-in |
 | Mist Step | yours | stand-in | stand-in |
 | Quicken | stand-in | stand-in | stand-in |
 | Ravenous Dark | stand-in | stand-in | stand-in |
@@ -566,7 +578,6 @@ and by element.
 | Stolen Sun | stand-in | stand-in | yours |
 | Tartarus Flame | stand-in | stand-in | yours |
 | Transposition | stand-in | stand-in | stand-in |
-| Minor Forcefield | stand-in | stand-in | stand-in |
 | Wall of Stone | stand-in | stand-in | stand-in |
 | Wildfire | stand-in | stand-in | yours |
 | Wind Shot | stand-in | stand-in | yours |

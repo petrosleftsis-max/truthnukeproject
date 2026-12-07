@@ -99,6 +99,8 @@ const RECIPES := {
 	"rustle": [[3400, 1900, 0.24, "noise", 0.05]],
 	"creak": [[190, 280, 0.11, "square", 0.03], [280, 220, 0.07, "square", 0.025]],
 	"body_drag": [[700, 320, 0.28, "noise", 0.035]],
+	# A quick time coming (QuickTime "The wind-up"): a low swell rising into a bright sting.
+	"quick_time_comes": [[160, 420, 0.26, "noise", 0.05], [440, 880, 0.12, "sine", 0.12], [1175, 1175, 0.16, "sine", 0.1]],
 	# A kind of creature's sheet, opened on it studied for the first time.
 	"reveal": [[392, 784, 0.12, "sine", 0.12], [784, 1175, 0.14, "sine", 0.11], [1568, 1568, 0.25, "sine", 0.08]],
 	# Wandering (the proposals of 2026-11-19): a secret's chime, a hidden mark's shimmer, a rest's settling breath, Iris's rainbow, a

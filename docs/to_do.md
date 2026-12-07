@@ -1,0 +1,112 @@
+# Your to-do list
+
+Everything that waits on you, as of 2026-12-07, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)
+when it is done, or tell me and I will. The long version, with the reasons, is `docs/where_we_are.md` "Waiting on the designer";
+this is the short one. Nothing here is urgent: the game builds and every suite passes without any of it.
+
+## Start here (my suggestion of what unblocks the most)
+
+- [ ] Play Erysichthon at 18 once more and feel the new quick time: the growl, the wind-up, a wrong key costing time (below, "Try by
+      playing"). Then say whether his lunge's quick time stays as it is, and whether Alithia and Prometheus answer it.
+- [ ] Say where Lappy's three tracks came from and on what terms (a link or a licence), so the Credits page is right before anything
+      goes public.
+- [ ] Find a sound for the quick time's lead-in (the slot `quick_time_comes`), and any others you have to hand
+      (`docs/sound_slots.md` lists every slot).
+- [ ] Answer the dungeon demo's questions (`docs/dungeon_demo_beat_chart.md`, "Questions for the designer"): the hook, the boss, the
+      party, which of the six things stay, map 5, the card-game hack. The maps hang on these.
+- [ ] Set your name and email for git on this machine, so commits are yours without me passing them each time (see the end).
+
+## Quick answers (a word from you is enough)
+
+**Fights and characters**
+- [ ] Erysichthon's last lunge: keep its quick time (four keys in two seconds)? Do Alithia and Prometheus do something when they slip
+      the jaws? (`docs/erysichthon.md` "Still open")
+- [ ] Quick times: the two suggestions you did not pick - half a second to read the keys before the clock starts, and a Quick Times
+      option (longer, no zoom or shake, or done for you). Fine to say no.
+- [ ] The Gnawer waves I took off Erysichthon's stages when the Gnawers began crawling out of the trees: were they meant to come as
+      well?
+- [ ] Alithia's Unbowed VI, now that nothing inflicts Choking Ash; and the supporting enemy of Erysichthon's stages.
+- [ ] Burn Through: folded into Breaker (level 1) or kept at level 4? And the health of kegs and doors, now that barrels and
+      Cracked Walls have 150.
+- [ ] Enfina's Juggernaut path (you said you would think about it), and whether Planted comes back anywhere.
+- [ ] Night Hunter: D+ is my recommendation; its level (24) is mine too.
+- [ ] Who draws lightning in a storm (no creature has it ticked).
+- [ ] The OPEN rows of the ledger: Deep Corrosion's duration (5 or the handoff's 3), Corrosive Round at 41 equal to the Gun, Venom
+      Fan or Exposing Shot, Tripwire's burst, Resuscitate's gate, boss control resistance.
+- [ ] Secondary stats: more uses for each, which stat each contest tests, a stat point system apart from gear.
+
+**Gear and the store**
+- [ ] The name of Prometheus's armour kind ("Cloth" for now) and what would make it worth wearing.
+- [ ] Hardened Leather and the Scale Coat (names and numbers mine); in the Dungeon Demo the Padded Jacket gives nobody anything.
+
+**Outside fights**
+- [ ] The outside moves' numbers (blind 12 s, scare 15, confuse 20 and the rest; the 30 s cooldown; heals landing on the worst hurt).
+- [ ] Where Cleanse, Persuade, Deceive, Steal, Hack, Catalyst, Trailblaze, Grab, Slip Past, Sanctuary of Light, Recant, Illusory
+      Dragon and Grand Design go in the outside table; which spells are Out Of Combat, and each move's Noise (142 have none).
+- [ ] Poison Dart as the move that snuffs torches? More ways for Alithia in the light? Is Phantom Noise strong enough for Iris?
+
+**Proposals waiting for a pick** (each doc has its own questions)
+- [ ] Elements, conditions and weather: `docs/proposals_2026-12-04_elements.md` (water's rules, elements meeting, Frozen, the three
+      questions).
+- [ ] The dungeon run: `docs/proposals_2026-11-20_dungeon.md` (its five questions).
+- [ ] The card game as hacking: the gates' own cards, more Blessings, which hacks are how long and give which fragment.
+- [ ] The rest of `docs/proposals_2026-11-19.md` (you said later), and section 18 of `docs/proposals_2026-11-07.md`.
+- [ ] How the game feels: does the banner at the top go, now the prompt sits beside things? Should a thing that stands (a crate, a
+      pillar) stop people? Keep the speaker stepping up in conversations?
+
+**Words and keys**
+- [ ] The glossary's 20 Terms (mine, editable in `data/glossary/glossary_book.tres`) and its key (F1, a pad's Share).
+- [ ] Multiplayer's open values: the ping button, the 10-tile leash, the 12-tile cone, which enemies Protect Their Own, the camera's
+      glide to a conversation.
+
+## Things to make (yours)
+
+**Sounds** (`docs/sound_slots.md` has every one and what fills it now)
+- [ ] The quick time's lead-in, `quick_time_comes` (new today; a stand-in plays until it is filled).
+- [ ] The 16 silent slots (the day's own birds, insects, crickets, rain, wind and thunder among them).
+- [ ] The stand-ins, about a hundred: the map's doors, steps, a takedown, a clatter, voices in a fight, the card game's, each move's
+      travel and impact. The public build plays none of them, so these matter before it goes out.
+- [ ] Your "sword" sound, for Sweep Strike, Chain Hook and Disarm; and where `frog`, `train_passby` and `funny_boing` go, if anywhere.
+- [ ] The music in layers, if you want them: `<track>_wary` and `<track>_fighting` beside a track.
+
+**Pictures**
+- [ ] Erysichthon's eight picture slots in `art/fx/erysichthon/` (rake, jaws, tongue, Feast's shadow, the thread, a mote, a shard,
+      his eyes): `docs/erysichthon.md` "Picture slots".
+- [ ] The 2.5D slots in `art/terrain/depth/` (faces, tops, things standing): `docs/2_5d_plan.md`.
+- [ ] The card game's looks (`data/card_looks.tres`; `docs/card_game.md` "Slots").
+- [ ] The weathers for the calendar (`art/ui/weather/<weather>.png`), petals, leaves, a bird's shadow, a tether's thread
+      (`art/fx/`), and shine masks if you want to try cloth in the wind (`docs/shine_masks.md`).
+- [ ] What still shows the plain stand-in picture: the release check lists it (`tests/run.sh release`, then
+      `release_report.md`).
+
+**Words** (each of mine has a "Yours:" slot beside it)
+- [ ] `docs/wording_2026-12-04.md`: sections 1 to 15, the newest the Credits page (13), Erysichthon's lunge (14) and the quick time's one changed line (15).
+- [ ] `docs/wording_everything_2026-12-05.md` and `docs/wording_interface_2026-12-05.md`.
+- [ ] The bubble lines (placeholders, only Enfina's), the notes, the oddities' lines, the ten gate lines and the echoes on maps.
+
+**Maps**
+- [ ] The dungeon demo's: the town and the six below it (`docs/dungeon_demo_beat_chart.md`, `docs/dungeon_maps_brief.md`).
+
+## Try by playing (every number is a proposal until you have felt it)
+
+- [ ] The quick time's wind-up: 0.4 s, the view in by 7%, a 3-pixel shake, the world at a third of its pace, the edges darkening, the
+      panel beside whoever reacts. And a wrong key costing 0.4 s. All on the Comfort dials in Options.
+- [ ] Erysichthon at 18 (`docs/erysichthon.md` has the numbers measured there), the lunge and his growl.
+- [ ] How the game feels (`docs/feel_built.md`, both rounds), the depth numbers, the box at the party's feet, the water's rings.
+- [ ] The atmosphere: darkness timings, lightning indoors, the heat, fireflies, the after-fight beat, the weathers.
+- [ ] Two players on two real machines, and once through a real router (the README's "Two players" says how, one PC included).
+
+## Releasing and the house
+
+- [ ] When to publish publicly on itch. The playtest build goes to the restricted page whenever you ask (`tools/release.sh --publish`).
+- [ ] Whether to ship the music as Ogg Vorbis (smaller), and whether to notarize the Mac build (needs an Apple developer account).
+- [ ] Network Steps 4 and 5, when you are ready: a signalling server and a TURN relay for WebRTC; Steam once the game is there.
+- [ ] Git on this machine has no name or email, so I pass yours on each commit. To set it once, in a terminal in the project:
+
+```powershell
+git config --global user.name "petrosleftsis-max"
+```
+
+```powershell
+git config --global user.email "your-github-email"
+```

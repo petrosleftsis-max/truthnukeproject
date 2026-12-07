@@ -62,7 +62,7 @@ closedir($dh);
 
 my $out = "";
 $out .= "# Sound slots: what is filled, what plays a stand-in, what is silent\n\n";
-$out .= "Every sound the game asks for, as of 2026-11-27 (made by `perl tools/sound_slots.pl` over the data; run it again when sounds go in). **Yours** is a\n";
+$out .= "Every sound the game asks for, as of 2026-12-07 (made by `perl tools/sound_slots.pl` over the data; run it again when sounds go in). **Yours** is a\n";
 $out .= "file you placed. A **stand-in** is a placeholder made in code on the spot (`exploration/PlaceholderSounds.gd`), heard until a file\n";
 $out .= "fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slot in the editor: the sound bank is\n";
 $out .= "`audio/sound_bank.tres`, the pictures' `pictures/feedback.tres`, a move's or a condition's own file (its Sound fields).\n\n";

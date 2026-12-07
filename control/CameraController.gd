@@ -549,6 +549,65 @@ func kick(direction: Vector2, pixels: float):
 	_lean += direction.normalized() * pixels * Comfort.share(Comfort.SWAY) / maxf(zoom.x, 0.001)
 
 
+## --- Leaning in, for a quick time ---
+##
+## A quick time's wind-up (QuickTime "The wind-up"; the designer, 2026-12-07): the view pushes in by `share` about `at` (a place in
+## the world, which stays where it is on the screen; with none, the view's middle) over `seconds` of real time, and stays there until
+## lean_back. Multiplied onto the zoom and added to the position as it goes, never set outright, so whatever else is moving the view
+## (a map's room, a glide, a follow) goes on as it was. As much of it as the Camera sway dial says (Comfort). PROPOSAL.
+
+## How far in the view is leaned now, as a share of its zoom; and about where.
+var _leaned := 0.0
+var _leaned_about := Vector2.INF
+var _lean_tween: Tween = null
+
+
+func lean_in(at: Vector2, share: float, seconds: float):
+	if not moves():
+		return
+	_leaned_about = at
+	_lean_to(share * Comfort.share(Comfort.SWAY), seconds)
+
+
+## The view goes back out from a lean_in, over `seconds`.
+func lean_back(seconds: float):
+	if not moves():
+		return
+	_lean_to(0.0, seconds)
+
+
+## How far in the view is leaned now: for a test.
+func leaned() -> float:
+	return _leaned
+
+
+func _lean_to(share: float, seconds: float):
+	if _lean_tween != null and _lean_tween.is_valid():
+		_lean_tween.kill()
+	_lean_tween = null
+	if seconds <= 0.0 or not is_inside_tree():
+		_set_leaned(share)
+		return
+	_lean_tween = create_tween().set_ignore_time_scale(true)
+	_lean_tween.tween_method(_set_leaned, _leaned, share, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _set_leaned(share: float):
+	var was := zoom.x
+	zoom = zoom * (1.0 + share) / (1.0 + _leaned)
+	_leaned = share
+	# What it leans in on stays where it was on the screen.
+	if _leaned_about.is_finite() and zoom.x > 0.0:
+		position += (_leaned_about - position) * (1.0 - was / zoom.x)
+
+
+## The shake stops where it is: a quick time's panel is coming up over a paused world, which would hold the view shaken.
+func still_the_shake():
+	_shake = 0.0
+	_shake_step(0.0)
+	_put_on_whole_pixels()
+
+
 ## --- Watching somebody act ---
 ##
 ## An enemy's turn happens wherever they are standing, which is as often as not

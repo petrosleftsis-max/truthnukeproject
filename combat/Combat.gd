@@ -22438,13 +22438,31 @@ func quick_time_power(user: Dictionary, targets: Array, skill: SkillDefinition) 
 	if skill.quick_time_for == 0:
 		if not plays_for_party(user):
 			return 1.0
-		var done: bool = await Net.decided(player_of(user), func(): return await quick.run(skill.quick_time))
+		var about := quick_time_focus(user, targets)
+		var done: bool = await Net.decided(player_of(user), func(): return await quick.run(skill.quick_time, about, _slows_for_a_quick_time))
 		return 1.0 + skill.quick_time_bonus if done else 1.0
 	var defended := targets.filter(func(target): return plays_for_party(target))
 	if not ai_plays(user) or defended.is_empty():
 		return 1.0
-	var held: bool = await Net.decided(player_of(defended[0]), func(): return await quick.run(skill.quick_time))
+	var facing := quick_time_focus(defended[0], [user])
+	var held: bool = await Net.decided(player_of(defended[0]), func(): return await quick.run(skill.quick_time, facing, _slows_for_a_quick_time))
 	return maxf(1.0 - skill.quick_time_bonus, 0.0) if held else 1.0
+
+
+## Who a quick time is about, for its wind-up to lean in on and its panel to come up beside (QuickTime "The wind-up"): where `first`
+## is drawn - whoever reacts - then the rest of `others`, in the world.
+func quick_time_focus(first: Dictionary, others: Array = []) -> Array:
+	var points := []
+	for comb in [first] + others:
+		if comb is Dictionary and comb.get("position") is Vector2i and not points.has(sprite_point(comb) + drawing_offset(comb)):
+			points.append(sprite_point(comb) + drawing_offset(comb))
+	return points
+
+
+## The world slowed for a quick time's wind-up, the fight's way (slow_motion, its own lengthening undone): the one place a fight's time
+## is set stays `_set_time`.
+func _slows_for_a_quick_time(seconds: float, share: float):
+	slow_motion(seconds / SLOW_MOTION_LENGTH, share)
 
 
 ## Whether the QTE on `skill` has its say on the hit on `target`: every hit for
@@ -22932,8 +22950,9 @@ func last_lunge_of(comb: Dictionary):
 	controller.action_locked = true
 	if game_ui != null:
 		game_ui.lock_action_buttons()
-	last_lunge = {"by": comb.get("id", -1), "on": target.get("id", -1), "dodged": false, "blows": []}
+	last_lunge = {"by": comb.get("id", -1), "on": target.get("id", -1), "dodged": false, "blows": [], "sounded": false}
 	_metric("lunge", {"who": comb, "at": target})
+	await _sound_before_lunging(comb, definition)
 	if await _lunge_onto(comb, target, bite):
 		await _lunge_lands(comb, target, definition, bite)
 	if still_running():
@@ -22942,6 +22961,21 @@ func last_lunge_of(comb: Dictionary):
 			game_ui.refresh_action_buttons()
 		_end_the_frame()
 		update_combatants.emit(combatants)
+
+
+## How long a lunge waits after its creature's own sound (CombatantDefinition.last_lunge_sound) before it springs, so the sound is
+## its tell (the designer, 2026-12-07: "for erysichton for now play the growl sfx before it lunges forward"). PROPOSAL.
+const LUNGE_SOUND_LEAD_SECONDS := 0.6
+
+
+## `comb`'s sound before its last lunge, heard from where it stands, and a beat for it to be heard.
+func _sound_before_lunging(comb: Dictionary, definition: CombatantDefinition):
+	if definition.last_lunge_sound == null:
+		return
+	last_lunge["sounded"] = true
+	play_stream(definition.last_lunge_sound, 0.0, 1.0, sprite_point(comb) + drawing_offset(comb))
+	if MoveFeel.shown():
+		await get_tree().create_timer(LUNGE_SOUND_LEAD_SECONDS, true, false, true).timeout
 
 
 ## `comb` springs right beside `target` (or as near as `bite` reaches them from, or where it stands, already there). Whether it
@@ -22970,7 +23004,13 @@ func _lunge_lands(comb: Dictionary, target: Dictionary, definition: CombatantDef
 	var quick = get_node_or_null("/root/QuickTime")
 	if quick != null and definition.last_lunge_quick_time != null:
 		var asked: QuickTimeDefinition = definition.last_lunge_quick_time
-		dodged = await Net.decided(player_of(target), func(): return await quick.run(asked))
+		# The two of them in view, for the wind-up to lean in on (QuickTime "The wind-up").
+		var about := quick_time_focus(target, [comb])
+		if _view_moves() and game_ui != null and game_ui.has_method("map_view_rect") and camera.frame(about, game_ui.map_view_rect()):
+			await get_tree().create_timer(FRAME_LEAD_SECONDS).timeout
+		if not still_running():
+			return
+		dodged = await Net.decided(player_of(target), func(): return await quick.run(asked, about, _slows_for_a_quick_time))
 	if not still_running():
 		return
 	last_lunge["dodged"] = dodged

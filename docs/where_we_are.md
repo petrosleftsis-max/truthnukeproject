@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-07 for Erysichthon's last lunge, and before that the same day for no minigame but the stealth and the quick times in the public build and for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-07 for readying the player for a quick time and the designer's to-do list (`docs/to_do.md`); before that the same day for Erysichthon's last lunge, and before that the same day for no minigame but the stealth and the quick times in the public build and for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,19 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **Readying the player for a quick time, 2026-12-07** (QuickTime "The wind-up" and "A wrong key"; `CameraController.lean_in`;
+  Combat `quick_time_focus`, `_slows_for_a_quick_time`, `_sound_before_lunging`; SoundBank `quick_time_comes`; suites `enemies`,
+  `erysichthon`, `audio`). The designer, of the six suggestions (below, "Waiting on the designer"): "do the 1, 3, 4 (for erysichton
+  for now play the growl sfx before it lunges forward) and 5 (ill find a sfx)". Every quick time now winds up for 0.4 s before its
+  panel, the same way each time: the world slows to a third (a fight's through its own slow motion), the view leans in 7% about who
+  it is about with a 3-pixel shake, the edges of the screen darken, clearest about whoever reacts, a sting plays (the new slot
+  `quick_time_comes`, a stand-in until they find a sound; the public build plays none) and a pad rumbles; then the panel comes up
+  beside whoever reacts, not in the middle, and the view leans back out once it is gone. Each part asks its Comfort dial. In a
+  sequence a wrong key costs 0.4 s off the clock (the key shakes and flushes red) instead of failing the try; "Press these in order -
+  a wrong one costs time". Erysichthon growls (his own growl, `last_lunge_sound`) 0.6 s before he springs, and the view frames the
+  two of them before the quick time. Every number PROPOSAL. Suggestions 2 and 6 were not picked. Also new: `docs/to_do.md`, the
+  designer's to-do list ("make me a to do list or something of what i need to do so i can better organize myself").
 
 - **Erysichthon's last lunge, 2026-12-07** (Combat "A last lunge"; `CombatantDefinition` "A last lunge" and "Answering A Lunge";
   `data/quick_times/erysichthon_lunge.tres`; suite `erysichthon`; `docs/erysichthon.md` "His last lunge"). The designer: "When it
@@ -866,22 +879,15 @@ holds the game for both).
 
 ## Waiting on the designer
 
+**The short version, as a checklist for the designer, is `docs/to_do.md`** - keep it in step with this section.
+
 - **Erysichthon's last lunge, 2026-12-07** (Done recently): its quick time is a placeholder of mine (four keys in two seconds), and
   only Enfina and Cyrus answer it; whether Alithia and Prometheus do something when they slip the jaws is theirs to say. The words
   are the wording doc's section 14.
 
-- **Getting the player ready for a quick time, 2026-12-07** (the designer asked for suggestions: "something subtle like the
-  screen zooming slightly and shaking"). Today `QuickTime.run` puts the panel up at once, pauses the game and starts the clock the
-  same moment, and one wrong key fails a sequence. Suggested, all PROPOSAL, for every quick time at once:
-  1. a wind-up of about 0.4 s first - the view framing the two of them and zooming in 6-8%, a 2-4 pixel shake, the world slowing
-     to about a third rather than stopping, the edges darkening a little, a rising sting and a pad's rumble (all on the Comfort
-     dials) - and the panel beside whoever reacts;
-  2. half a second to read the keys before the clock starts, presses then ignored, and no key held from before counted;
-  3. a wrong key in a sequence costing time (the key shaking) instead of failing it;
-  4. a tell for a boss's: Erysichthon's eyes flaring and breath quickening as he nears a tenth, a companion's line;
-  5. the same lead-in and sound for every quick time, so it is learnt;
-  6. a Quick Times option: longer, no zoom or shake, or done for you; the first of a save given longer and a line of how.
-  I recommended 1, 2 and 3 together, in `QuickTime.run`. Which to build is theirs.
+- **Getting the player ready for a quick time, 2026-12-07**: answered the same day - 1, 3, 4 (Erysichthon's growl) and 5 built (Done
+  recently). Theirs still: the lead-in's sound (slot `quick_time_comes`), the numbers by feel, and suggestions 2 (half a second to
+  read the keys) and 6 (a Quick Times option), not picked.
 
 - **Lappy's three tracks, 2026-12-07** ("My Gospel Is Gunpowder", "Luce del Desiderio", "Elegy of the End"): credited "by Lappy"
   only, in the game and the README, since where they came from and on what terms is written nowhere here. Theirs to say (a link,

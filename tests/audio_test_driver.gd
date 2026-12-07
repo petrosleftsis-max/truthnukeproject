@@ -119,6 +119,9 @@ func run_test():
 		# a stand-in plays for each, and the card game's music and its rest fire are silence until there is a sound for them.
 		if property.name == "thing_breaks" or property.name.begins_with("card_"):
 			continue
+		# And 2026-12-07's: a quick time's lead-in (QuickTime "The wind-up"; the designer: "ill find a sfx"), a stand-in till then.
+		if property.name == "quick_time_comes":
+			continue
 		if property.usage & PROPERTY_USAGE_STORAGE and property.type == TYPE_OBJECT and bank.get(property.name) == null:
 			empty.append(property.name)
 	ok(empty.is_empty(), "every slot in the bank is filled", "%s" % [empty])

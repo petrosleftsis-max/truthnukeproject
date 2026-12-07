@@ -201,6 +201,7 @@ stop this movement and if there is a barrel on the fifth tile, he stands on it."
 How it is built (Combat "A last lunge"; suite `erysichthon`):
 - **When.** Once a fight, the moment a loss of health leaves him at a tenth of his most or under - and once whatever did it is
   done: the end of that move, or between turns (a burn at his turn's start). Not if the blow fells him.
+- **His tell** (the designer, 2026-12-07: "for erysichton for now play the growl sfx before it lunges forward"): his own growl (`last_lunge_sound`), heard from where he stands 0.6 s before he springs (PROPOSAL). Then the view frames the two of them, and the quick time winds up as every quick time does now (QuickTime "The wind-up": the world slowed, the view leaning in, the edges darkening, a sting, the panel beside whoever he lunges at).
 - **Onto whom.** The nearest of the party he can see (one hidden from him is passed over; nearest by tiles between them, then
   whoever came first). He springs right beside them, as his lunge in a turn does, provoking nothing; already beside them, he
   springs where he stands; with no room beside them, as near as Chomp reaches (two tiles); with none of that, he gathers himself

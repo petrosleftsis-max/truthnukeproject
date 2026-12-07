@@ -1757,10 +1757,11 @@ func hack_afar(player: int, hack: HackDefinition, id: String, key: String) -> Di
 
 
 ## `definition` played by `player`: here, or over a network on their machine -
-## and whether it was done in time.
-func quick_time_by(player: int, definition: QuickTimeDefinition) -> bool:
+## and whether it was done in time. `focus` is who it is about, in the world, for
+## its wind-up here (QuickTime.run); played there, it winds up about the middle.
+func quick_time_by(player: int, definition: QuickTimeDefinition, focus: Array = []) -> bool:
 	if not plays_afar(player):
-		return await QuickTime.run(definition)
+		return await QuickTime.run(definition, focus)
 	_afar_asked += 1
 	var asked := _afar_asked
 	_quick_time_here.rpc_id(Coop.player(player).peer, asked, resource_to_data(definition))

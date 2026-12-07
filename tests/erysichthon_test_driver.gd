@@ -1196,6 +1196,13 @@ func last_lunge():
 	var lunge: Dictionary = combat.last_lunge
 	ok(lunge.get("on", -1) == alithia.id and not lunge.get("dodged", true) and heard("lunges at"), "onto her, and the quick time failed",
 		"%s" % lunge)
+	# The designer, 2026-12-07: "for erysichton for now play the growl sfx before it lunges forward".
+	var growl: AudioStream = CombatantDatabase.combatants.glutton.last_lunge_sound
+	ok(lunge.get("sounded", false) and growl != null and growl.resource_path.ends_with("erysichthon_growl.wav"),
+		"  he growls before he springs", "%s" % [growl.resource_path if growl != null else "no sound"])
+	var about: Array = combat.quick_time_focus(alithia, [boss])
+	ok(about.size() == 2 and about[0] == combat.sprite_point(alithia) + combat.drawing_offset(alithia),
+		"  and the quick time is told who it is about, her first", "%s" % [about])
 	ok(combat.rect_gap(combat.rect_of(boss), combat.rect_of(alithia)) == 1, "  he springs right beside her",
 		"%s, %s" % [boss.position, alithia.position])
 	var bites: Array = lunge.get("blows", []).filter(func(blow): return blow.skill == "chomp" and blow.by == boss.id and blow.on == alithia.id)

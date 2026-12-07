@@ -2665,7 +2665,10 @@ func spring_trap(trap: MagicTrap, who: String):
 			Campaign.display_name_of(who), Campaign.display_name_of(answer.key), skill.name])
 		# Played by whoever steers the one answering - over a network, on their
 		# own machine (Net.quick_time_by).
-		hacked = await Net.quick_time_by(Coop.controller_of(answer.key), trap.quick_time_event())
+		var answering = party.sprite_for(answer.key) if party != null else null
+		var about := [answering.global_position] if answering is Node2D else []
+		about.append(trap.global_position)
+		hacked = await Net.quick_time_by(Coop.controller_of(answer.key), trap.quick_time_event(), about)
 		if not is_instance_valid(self):
 			return
 		if hacked:

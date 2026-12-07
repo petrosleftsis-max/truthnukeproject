@@ -6,7 +6,8 @@ carries a `.gdignore` to keep the editor from parsing every test driver on every
 start and shipping them in builds.
 
 **Where the work stands, and what waits on the designer: `docs/where_we_are.md`.**
-Read it at the start of a session, and keep it current at the end of one.
+Read it at the start of a session, and keep it current at the end of one. The designer's own checklist of what
+waits on them is `docs/to_do.md`: tick what they answer or make, and add what a session leaves for them.
 
 The game starts at `scenes/game.tscn` and the menu at `scenes/main_menu.tscn`.
 Images are in `art/`, content resources (characters, enemies, skills, items,
@@ -2655,10 +2656,19 @@ one section each, and every rule is a per-creature switch:
   (`_land_reaction`'s `sure`) through `_lunge_blow`, which swallows as Chomp does; done, the answers, then `leap_clear`
   (`leap_path`, `_stops_a_leap`: what stops a flier or a standing wall; `_lands_from_a_leap`, `_up_after_a_leap`). A leap leaves a
   non-climber up on a barrel: `CController.refresh_occupancy` and `_height_pathing` go on for anybody already `up`.
-  `last_lunge` records it for the suite.
+  `last_lunge` records it for the suite. Its tell first: `last_lunge_sound` (his growl), heard from where he stands
+  `LUNGE_SOUND_LEAD_SECONDS` before he springs (`_sound_before_lunging`); the two framed before the quick time.
 - **"Quick time"**: `quick_time_power` / `quick_time_governs`. The QuickTime
   autoload (`quicktime/`, layer 36) answers false headless unless a test sets
-  `answer` or `play_headless`.
+  `answer` or `play_headless`. **The wind-up** (QuickTime section of that name; the designer's 1, 4 and 5 of 2026-12-07):
+  `run(definition, focus, slows)` - `focus` world points, whoever reacts first (`Combat.quick_time_focus`; the trap's through
+  `Net.quick_time_by`'s `focus`), `slows` the fight's `_slows_for_a_quick_time` (so `_set_time` stays the one place a fight sets
+  time; with none the engine's time, only from 1). For `WIND_UP_SECONDS` before the pause and the panel: the slot
+  `quick_time_comes` (a stand-in while empty), `Rumble.thump`, `CameraController.lean_in` (multiplied onto the zoom, the focus
+  kept where it is on the screen; `lean_back` once it is over; `still_the_shake` so the pause holds no shake), a shake, the edges
+  darkening clearest about whoever reacts (`EDGES_SHADER`), then the panel beside them (`panel_place`). Presses wait meanwhile
+  (`_winding`). Headless only counted (`wind_ups`, `last_lead`); `winds_up` is its switch. **A wrong key** in a SEQUENCE costs
+  `WRONG_KEY_SECONDS` (`_wrong_key`: the key shakes, `wrong_keys`), never the try. Every number PROPOSAL; `enemies` covers it.
 - **"The enemy codex"**: `_write_codex` from `study`; the pages are
   `Campaign.codex_pages`, worked out by `ui/codex_page.gd`. What has been read in
   the Journal is `codex_read_as` (flags `codex_read:`, `codex_phases_read:`;

@@ -487,6 +487,8 @@ enum AiKnows { GROUND = 1, TELEGRAPHS = 2, KEEPS_FROM_HAZARDS = 4, SETS_OFF_HAZA
 ## The move it bites with when they fail it, by skill key, and how many times: each a sure hit, wherever it stands.
 @export var last_lunge_skill: String = ""
 @export_range(0, 10, 1) var last_lunge_bites: int = 0
+## Its tell: heard from where it stands a moment before it springs (the designer, 2026-12-07: Erysichthon's growl). Empty, none.
+@export var last_lunge_sound: AudioStream
 @export_group("Answering A Lunge")
 ## Beating a last lunge's quick time (A Last Lunge, on the one lunging), they strike back with this move, by skill key, this
 ## many times (the designer, 2026-12-07: Enfina two greatsword attacks, Cyrus one rapier attack), each its own roll.
