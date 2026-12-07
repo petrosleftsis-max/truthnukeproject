@@ -52,3 +52,6 @@ skills = Array[String](["rapier", "blink_strike", "gun", "poison_dart", "warning
 passives = Array[ExtResource("2_icggr")]([ExtResource("3_c5lo7"), ExtResource("4_bdido"), ExtResource("p_cat_eyes"), ExtResource("p_silhouette"), ExtResource("p_night_hunter"), ExtResource("10_cat"), ExtResource("p_agile"), ExtResource("p_dot_master"), ExtResource("p_dot_master_ii"), ExtResource("p_synergy"), ExtResource("p_synergy_ii")])
 subclasses = Array[String](["skirmisher", "saboteur", "trapper"])
 starting_items = Array[String](["cure_potion", "tiny_bomb", "poison_bottle", "medicine"])
+answers_lunge_with = "rapier"
+answers_lunge_times = 1
+answers_lunge_leap_tiles = 5

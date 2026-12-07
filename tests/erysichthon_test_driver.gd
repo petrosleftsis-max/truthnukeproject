@@ -3,7 +3,8 @@ extends Node
 ## (data/encounters/boss_erysichthon.tres): his numbers and immunities (Boss Immunities), Vitality Devour, Chomp, Gate Devour
 ## and its three reactions a round, the belly growing with what he devours and giving it all back when torn open (with its
 ## prize), Feast at half health and every turn at a quarter, the Rotten Meal, Demeter's sacred trees and the Gnawers out of them,
-## and a turn of his blows (Combat "Devouring", "A turn of several blows"); and how he looks until he is drawn (MoveFeel).
+## a turn of his blows (Combat "Devouring", "A turn of several blows") and his last lunge (Combat "A last lunge"); and how he
+## looks until he is drawn (MoveFeel).
 
 var LOG_PATH := HarnessLog.path_for("erysichthon")
 var _log: FileAccess
@@ -107,6 +108,7 @@ func run_test():
 	await the_grove()
 	await his_turn()
 	await not_the_wall()
+	await last_lunge()
 	await his_looks()
 	await his_picture_slots()
 
@@ -1171,6 +1173,177 @@ func his_turn():
 	game.queue_free()
 	await settle()
 	log_line("")
+
+
+## His last lunge (Combat "A last lunge"; the designer, 2026-12-07: "When it reaches 10% hp, it lunges onto the closest ally, and
+## that ally has to do a quick time event"): once, at a tenth of his health, right beside the nearest of the party; the quick time
+## failed, two Chomps that land; done, nothing lands, Enfina answers with two Greatsword Attacks, Cyrus with a Rapier and a leap of
+## five tiles away from him - stopped by a wall, over a barrel, up on a barrel at the fifth, short of somebody standing there.
+func last_lunge():
+	log_line("======== his last lunge ========")
+	var quick = get_node("/root/QuickTime")
+	# Failed: bitten twice.
+	var game = await open_fresh()
+	var boss := ready_for_a_lunge("alithia")
+	var alithia := who("alithia")
+	ok(combat.lunge_target(boss) == alithia, "Alithia nearest him", "%s" % combat.lunge_target(boss).get("name", "nobody"))
+	quick.answer = 0
+	var alithia_hp: int = alithia.hp
+	combat.lose_hp(boss, 20)
+	ok(boss.get("lunge_due", false), "a tenth of his health: his last lunge is due", "%d / %d" % [boss.hp, boss.max_hp])
+	await combat._lunge_if_due()
+	await settle()
+	var lunge: Dictionary = combat.last_lunge
+	ok(lunge.get("on", -1) == alithia.id and not lunge.get("dodged", true) and heard("lunges at"), "onto her, and the quick time failed",
+		"%s" % lunge)
+	ok(combat.rect_gap(combat.rect_of(boss), combat.rect_of(alithia)) == 1, "  he springs right beside her",
+		"%s, %s" % [boss.position, alithia.position])
+	var bites: Array = lunge.get("blows", []).filter(func(blow): return blow.skill == "chomp" and blow.by == boss.id and blow.on == alithia.id)
+	ok(bites.size() == 2 and lunge.get("blows", []).size() == 2 and alithia.hp < alithia_hp and heard("jaws close"),
+		"  two Chomps, and they land", "%d -> %d, %s" % [alithia_hp, alithia.hp, lunge.get("blows", [])])
+	boss.hp = 2000
+	combat.lose_hp(boss, 1700)
+	ok(not boss.has("lunge_due"), "  once a fight: low again, no second lunge")
+	game.queue_free()
+	await settle()
+
+	# Done, by Enfina: nothing lands, and two Greatsword Attacks back.
+	game = await open_fresh()
+	boss = ready_for_a_lunge("enfina")
+	var enfina := who("enfina")
+	quick.answer = 1
+	var enfina_hp: int = enfina.hp
+	combat.lose_hp(boss, 20)
+	await combat._lunge_if_due()
+	await settle()
+	lunge = combat.last_lunge
+	var swings: Array = lunge.get("blows", []).filter(func(blow): return blow.skill == "greatsword_attack" and blow.by == enfina.id and blow.on == boss.id)
+	ok(lunge.get("on", -1) == enfina.id and lunge.get("dodged", false) and heard("slips the jaws"), "onto Enfina, and the quick time done",
+		"%s" % lunge)
+	ok(enfina.hp == enfina_hp and swings.size() == 2 and lunge.get("blows", []).size() == 2, "  nothing lands on her, and she swings twice",
+		"%d -> %d, %s" % [enfina_hp, enfina.hp, lunge.get("blows", [])])
+	ok(not lunge.has("leapt_to"), "  and stays where she is")
+	game.queue_free()
+	await settle()
+
+	# Done, by Cyrus: a Rapier back, and a leap of five tiles away from him.
+	game = await open_fresh()
+	boss = ready_for_a_lunge("cyrus")
+	var cyrus := who("cyrus")
+	quick.answer = 1
+	var cyrus_hp: int = cyrus.hp
+	combat.lose_hp(boss, 20)
+	await combat._lunge_if_due()
+	await settle()
+	lunge = combat.last_lunge
+	var thrusts: Array = lunge.get("blows", []).filter(func(blow): return blow.skill == "rapier" and blow.by == cyrus.id and blow.on == boss.id)
+	ok(lunge.get("on", -1) == cyrus.id and lunge.get("dodged", false) and cyrus.hp == cyrus_hp and thrusts.size() == 1
+		and lunge.get("blows", []).size() == 1, "onto Cyrus, the quick time done: nothing lands, one Rapier back", "%s" % lunge)
+	var gap: int = combat.rect_gap(combat.rect_of(boss), combat.rect_of(cyrus))
+	ok(lunge.has("leapt_to") and cyrus.position == lunge.get("leapt_to") and gap > 1 and gap <= 1 + 5 * 2, "  and he leaps clear",
+		"%s, %d tiles from him" % [cyrus.position, gap])
+	# The leap's own rules, on ground painted for it.
+	var lane := leap_lane(boss, cyrus)
+	ok(not lane.is_empty(), "  room beside him for a lane of five", "%s" % [lane])
+	if not lane.is_empty():
+		var from: Vector2i = lane[0]
+		var way: Vector2i = lane[1]
+		for i in 6:
+			paint(from + way * i, StagePainter.FLOOR_ODD)
+		combat.controller.update_points_weight()
+		var landed: Vector2i = await leap_from(cyrus, boss, from)
+		ok(landed == from + way * 5 and not cyrus.get("up", false), "  open ground: all five tiles", "%s" % cyrus.position)
+		paint(from + way * 3, StagePainter.WALL)
+		combat.controller.update_points_weight()
+		landed = await leap_from(cyrus, boss, from)
+		ok(landed == from + way * 2, "  a wall at the third: he stops before it", "%s" % cyrus.position)
+		paint(from + way * 3, StagePainter.FLOOR_ODD)
+		paint(from + way * 2, StagePainter.BARREL)
+		combat.controller.update_points_weight()
+		landed = await leap_from(cyrus, boss, from)
+		ok(combat.is_high(from + way * 2) and landed == from + way * 5 and not cyrus.get("up", false),
+			"  a barrel at the second: over it, all five", "%s" % cyrus.position)
+		paint(from + way * 5, StagePainter.BARREL)
+		combat.controller.update_points_weight()
+		landed = await leap_from(cyrus, boss, from)
+		ok(landed == from + way * 5 and cyrus.get("up", false), "  a barrel at the fifth: he stands on it",
+			"%s, up %s" % [cyrus.position, cyrus.get("up", false)])
+		ok(combat.controller._height_pathing(0, cyrus), "    and walks off it as anybody up there does (the heights rules)")
+		combat.controller.refresh_occupancy()
+		ok(cyrus.get("up", false), "    kept up by the board", "climbs anywhere: %s" % combat.climbs_anywhere(cyrus))
+		paint(from + way * 5, StagePainter.FLOOR_ODD)
+		combat.controller.update_points_weight()
+		var alithia_too := who("alithia")
+		put(alithia_too, from + way * 5)
+		landed = await leap_from(cyrus, boss, from)
+		ok(landed == from + way * 4, "  somebody at the fifth: he comes down at the fourth", "%s" % cyrus.position)
+	quick.answer = -1
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## A fight ready for his last lunge: the party hale and out of his reach, `nearest_key` three tiles from him and everybody else
+## further; his health a little over a tenth of a most big enough that no answer fells him. Him.
+func ready_for_a_lunge(nearest_key: String) -> Dictionary:
+	var boss := who("glutton")
+	for comb in combat.combatants:
+		comb.reaction_used = true
+		if comb.get("side", 1) == 0 and not comb.has("object"):
+			comb.max_hp = maxi(comb.max_hp, 400)
+			comb.hp = comb.max_hp
+	var nearest := who(nearest_key)
+	put(nearest, near(boss, nearest, 3))
+	var gap := 7
+	for comb in combat.combatants.duplicate():
+		if comb.get("side", 1) != 0 or comb.has("object") or not comb.alive or comb == nearest:
+			continue
+		var tile := near(boss, comb, gap)
+		if tile.x != -99999:
+			put(comb, tile)
+		gap += 1
+	boss.max_hp = 5000
+	boss.hp = 510
+	said.clear()
+	return boss
+
+
+## A way out of `boss` with `cyrus` beside it and five tiles past him on the map, nobody on them: [beside, way], or [].
+func leap_lane(boss: Dictionary, cyrus: Dictionary) -> Array:
+	var rect: Rect2i = combat.rect_of(boss)
+	var starts := {
+		Vector2i.RIGHT: Vector2i(rect.end.x, rect.position.y),
+		Vector2i.LEFT: Vector2i(rect.position.x - 1, rect.position.y),
+		Vector2i.DOWN: Vector2i(rect.position.x, rect.end.y),
+		Vector2i.UP: Vector2i(rect.position.x, rect.position.y - 1),
+	}
+	for way in starts:
+		var from: Vector2i = starts[way]
+		var fine := true
+		for i in 6:
+			var tile: Vector2i = from + way * i
+			var there: Dictionary = combat.get_combatant_at(tile)
+			if not combat.controller.is_in_bounds(tile) or not (there.is_empty() or there == cyrus):
+				fine = false
+				break
+		if fine:
+			return [from, way]
+	return []
+
+
+## Cyrus put back on `from`, down on the ground, and leaping clear of `boss`: where he landed.
+func leap_from(cyrus: Dictionary, boss: Dictionary, from: Vector2i) -> Vector2i:
+	cyrus["up"] = false
+	put(cyrus, from)
+	await combat.leap_clear(cyrus, boss, 5)
+	return cyrus.position
+
+
+## `tile` painted with the TileSet's `atlas` (StagePainter), read as the map reads it.
+func paint(tile: Vector2i, atlas: Vector2i):
+	combat.controller.tile_map.set_cell(0, tile, 0, atlas)
+	combat.controller.retile(tile)
+	combat._breakables_read = false
 
 
 func real_wait(seconds: float):

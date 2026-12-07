@@ -477,6 +477,24 @@ enum AiKnows { GROUND = 1, TELEGRAPHS = 2, KEEPS_FROM_HAZARDS = 4, SETS_OFF_HAZA
 ## Where its eyes are on its idle picture, as shares of the frame across and down (0.5, 0.3: the middle, near the top). They
 ## glow once a boss phase of its begins, brighter with each (MoveFeel.phase_begins). Empty, no eyes.
 @export var glowing_eyes: PackedVector2Array = PackedVector2Array()
+@export_group("A last lunge")
+## Once a fight, as its health first falls to this share of its most (0.1: a tenth) and it still stands, it lunges at the
+## nearest of the party it can see, once whatever brought it there is done (Combat "A last lunge"; the designer, 2026-12-07,
+## Erysichthon's). 0, never.
+@export_range(0.0, 1.0, 0.01) var last_lunge_below: float = 0.0
+## The quick time whoever it lunges at plays: done in time, it lands nothing, and they answer it (Answering A Lunge, on them).
+@export var last_lunge_quick_time: QuickTimeDefinition
+## The move it bites with when they fail it, by skill key, and how many times: each a sure hit, wherever it stands.
+@export var last_lunge_skill: String = ""
+@export_range(0, 10, 1) var last_lunge_bites: int = 0
+@export_group("Answering A Lunge")
+## Beating a last lunge's quick time (A Last Lunge, on the one lunging), they strike back with this move, by skill key, this
+## many times (the designer, 2026-12-07: Enfina two greatsword attacks, Cyrus one rapier attack), each its own roll.
+@export var answers_lunge_with: String = ""
+@export_range(0, 10, 1) var answers_lunge_times: int = 0
+## And then leap this many tiles straight away from it (Cyrus, 5): stopped short by a wall, over a barrel or anybody in the way,
+## and up onto a barrel if one is where they land. 0, they stay.
+@export_range(0, 20, 1) var answers_lunge_leap_tiles: int = 0
 
 
 

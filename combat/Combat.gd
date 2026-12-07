@@ -2097,6 +2097,8 @@ func use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2
 	ai_believes = false
 	await _use_skill(skill_key, attacker, impact_position, end_turn_after, as_secondary, destination, landing)
 	ai_believes = believed
+	# A move that brought somebody low enough for their last lunge: it comes now ("A last lunge").
+	await _lunge_if_due()
 	_end_the_frame()
 	# The walk is planned afresh after any move: somebody alight now walks through what breaks (Burn Through, Trailblaze in
 	# the middle of her turn; the designer, 2026-12-06), a root lifted, a thing gone. Only a step or a new turn did it before.
@@ -2963,12 +2965,12 @@ func _hold_reaction_on_tether(attacker: Dictionary, skill_key: String, skill: Sk
 
 
 ## A reaction's skill landing on `target`: the roll (or the contest), and what
-## it does - the same for a reactive skill and a readied move.
-func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary):
+## it does - the same for a reactive skill and a readied move. `sure`: no roll and no contest, it lands (A last lunge's bites).
+func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false):
 	# Whether something was seen flying at them (Projectile), which lands for itself.
 	var flown := Projectile.style_for(self, attacker, skill, target.get("position", attacker.position)) != SkillDefinition.ProjectileStyle.NONE
 	var connected = true
-	if not skill.uses_stat_contest:
+	if not skill.uses_stat_contest and not sure:
 		connected = (rng.randi() % 100) < hit_chance(attacker, skill, target)
 	# An illusion takes it instead (see "The paths").
 	if connected and _evades(attacker, target, skill):
@@ -2978,7 +2980,7 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 		return
 	if connected:
 		var mention_skill = true
-		var grazed = skill.uses_stat_contest and not wins_contest(attacker, target, skill)
+		var grazed = skill.uses_stat_contest and not sure and not wins_contest(attacker, target, skill)
 		if grazed:
 			update_information.emit(_contest_lost_line(attacker, target, skill))
 		Projectile.verdict(target, Projectile.Verdict.GRAZED if grazed else Projectile.Verdict.HIT)
@@ -6295,6 +6297,10 @@ func _advance_turn():
 		_summons_turn_ends(ending)
 		if not still_running() or combat_over:
 			return
+	# A last lunge this turn brought about, before the next one begins ("A last lunge").
+	await _lunge_if_due()
+	if not still_running() or combat_over:
+		return
 	# Whoever was waiting on what this turn brought about - so many fallen, a
 	# cue - comes in now, into this round ("Arriving late").
 	_bring_in_arrivals(true)
@@ -6397,6 +6403,13 @@ func _advance_turn():
 	# Whoever came, seen coming, before anybody's turn begins.
 	await _show_arrivals()
 	if not still_running():
+		return
+	# And a last lunge that what burned at the turn's start brought about ("A last lunge").
+	await _lunge_if_due()
+	if not still_running() or combat_over:
+		return
+	if not comb.alive:
+		await advance_turn()
 		return
 	_pace_turn(comb)
 	apply_drift(comb)
@@ -9926,6 +9939,8 @@ func _drain_stagger_bars():
 ## A hit that begins a phase fills no bar: the phase is the event, and starts
 ## whatever bar it brings empty.
 func _after_hp_lost(target: Dictionary, lost: int, element: int):
+	# Low enough, its last lunge is due, once whatever brought it there is done ("A last lunge").
+	_note_a_last_lunge(target)
 	var phase_before: int = target.get("phase", 0)
 	_check_phases(target)
 	if target.get("phase", 0) != phase_before:
@@ -22830,6 +22845,271 @@ func _called_out_of_things(comb: Dictionary):
 			_keep_for_showing(came)
 
 
+## --- A last lunge ---
+##
+## Somebody whose CombatantDefinition has `last_lunge_below` lunges once a fight, once their health is at that share of their most
+## or under: Erysichthon at a tenth (the designer, 2026-12-07: "When it reaches 10% hp, it lunges onto the closest ally, and that
+## ally has to do a quick time event"). It is due as the health goes (_note_a_last_lunge, from _after_hp_lost) and comes once
+## whatever brought it there is done: at the end of the move (use_skill), or between turns (_advance_turn, after a turn's end and
+## after what burns at the next one's start). Onto the nearest of the party it can see (lunge_target; nearest by rect_gap, then by
+## id), right beside them (lunge_at's reach 1, else its move's own; already there, it springs where it stands). Their player plays
+## `last_lunge_quick_time` (Net.decided, as any quick time in a fight). Failed: `last_lunge_bites` of `last_lunge_skill` land on
+## them, sure, no roll (_land_reaction's `sure`) - a Chomp on somebody under a quarter of their health swallows them, as Chomp
+## does. Done: nothing lands, and they answer as their own definition says (answers_lunge_with, answers_lunge_times: Enfina's two
+## Greatsword Attacks, Cyrus's one Rapier), each rolled as any blow, wherever he lunged from; then leap clear (answers_lunge_leap_tiles:
+## Cyrus's five, leap_clear). Free, provoking nothing, setting off nobody's reactions. Rolls from `rng` only. PROPOSAL: the quick
+## time (four keys in two seconds), the nearest being the one it can see, the answers wherever he lunged from.
+
+## How long a leap clear is in the air, in seconds; how high it goes, in tiles at its top. Only to look at. PROPOSAL.
+const LEAP_SECONDS := 0.35
+const LEAP_HEIGHT_TILES := 0.6
+
+## The last lunge, as it went: {"by", "on" (ids), "dodged", "blows" ([{"by", "skill", "on"}]), "leapt_to" (a tile, or absent)},
+## for a suite.
+var last_lunge := {}
+
+
+## `target` has just lost health: its last lunge is due if it has one, has not lunged yet and is now low enough.
+func _note_a_last_lunge(target: Dictionary):
+	if target.get("lunged", false) or not target.get("alive", false) or target.get("illusion", false) or target.get("side", 0) == 0:
+		return
+	var definition = CombatantDatabase.combatants.get(target.get("combatant_key", ""))
+	if not (definition is CombatantDefinition) or definition.last_lunge_below <= 0.0 or definition.last_lunge_skill == "":
+		return
+	if target.get("max_hp", 0) <= 0 or target.get("hp", 0) <= 0:
+		return
+	if float(target.hp) > float(target.max_hp) * definition.last_lunge_below + 0.0001:
+		return
+	target["lunged"] = true
+	target["lunge_due"] = true
+
+
+## Every last lunge due, one after another.
+func _lunge_if_due():
+	for comb in combatants.duplicate():
+		if not comb.get("lunge_due", false):
+			continue
+		comb.erase("lunge_due")
+		if not comb.get("alive", false) or not still_running() or combat_over:
+			continue
+		await last_lunge_of(comb)
+		if not still_running() or combat_over:
+			return
+
+
+## Whom `comb` lunges at: the nearest of the party it can see, standing on the ground (nobody inside or riding, no summon, no
+## image), or {}.
+func lunge_target(comb: Dictionary) -> Dictionary:
+	var best := {}
+	var best_gap := 0
+	for other in combatants:
+		if not other.get("alive", false) or other.get("side", 1) != 0 or other.get("turncoat", false):
+			continue
+		if other.has("summoner") or other.get("illusion", false) or other.has("object") or other.has("riding") or is_inside(other):
+			continue
+		if hidden_from(comb, other):
+			continue
+		var gap := rect_gap(rect_of(comb), rect_of(other))
+		if best.is_empty() or gap < best_gap or (gap == best_gap and int(other.get("id", 0)) < int(best.get("id", 0))):
+			best = other
+			best_gap = gap
+	return best
+
+
+## `comb`'s last lunge: onto the nearest of the party, their quick time, and the bites or the answer.
+func last_lunge_of(comb: Dictionary):
+	var definition = CombatantDatabase.combatants.get(comb.get("combatant_key", ""))
+	if not (definition is CombatantDefinition):
+		return
+	var bite: SkillDefinition = SkillDatabase.skills.get(definition.last_lunge_skill)
+	if bite == null:
+		push_warning("%s's last lunge bites with '%s', which is not a skill." % [comb.name, definition.last_lunge_skill])
+		return
+	var target := lunge_target(comb)
+	if target.is_empty():
+		return
+	var locked: bool = controller.action_locked
+	controller.action_locked = true
+	if game_ui != null:
+		game_ui.lock_action_buttons()
+	last_lunge = {"by": comb.get("id", -1), "on": target.get("id", -1), "dodged": false, "blows": []}
+	_metric("lunge", {"who": comb, "at": target})
+	if await _lunge_onto(comb, target, bite):
+		await _lunge_lands(comb, target, definition, bite)
+	if still_running():
+		controller.action_locked = locked
+		if game_ui != null:
+			game_ui.refresh_action_buttons()
+		_end_the_frame()
+		update_combatants.emit(combatants)
+
+
+## `comb` springs right beside `target` (or as near as `bite` reaches them from, or where it stands, already there). Whether it
+## got to them.
+func _lunge_onto(comb: Dictionary, target: Dictionary, bite: SkillDefinition) -> bool:
+	var gap := rect_gap(rect_of(comb), rect_of(target))
+	if gap > 1:
+		if await lunge_at(comb, target, bite, 1):
+			return true
+		if not still_running():
+			return false
+		if gap > maxi(bite.max_range, 1) and await lunge_at(comb, target, bite):
+			return true
+		if gap > maxi(bite.max_range, 1):
+			update_information.emit("[color=red]%s[/color] gathers itself to lunge at [color=yellow]%s[/color], and finds no room.\n" % [comb.name, target.name])
+			return false
+	update_information.emit("[color=red]%s[/color] lunges at [color=yellow]%s[/color]!\n" % [comb.name, target.name])
+	cue("lunged:%s" % comb.name)
+	return true
+
+
+## `comb` is on `target`: their quick time, then the bites or their answer.
+func _lunge_lands(comb: Dictionary, target: Dictionary, definition: CombatantDefinition, bite: SkillDefinition):
+	MoveFeel.exclaim(self, target)
+	var dodged := false
+	var quick = get_node_or_null("/root/QuickTime")
+	if quick != null and definition.last_lunge_quick_time != null:
+		var asked: QuickTimeDefinition = definition.last_lunge_quick_time
+		dodged = await Net.decided(player_of(target), func(): return await quick.run(asked))
+	if not still_running():
+		return
+	last_lunge["dodged"] = dodged
+	if not dodged:
+		update_information.emit("[color=red]The jaws close on %s![/color]\n" % target.name)
+		var bite_key := definition.last_lunge_skill
+		for i in definition.last_lunge_bites:
+			if not comb.get("alive", false) or not target.get("alive", false) or is_inside(target) or not still_running():
+				break
+			await _lunge_blow(comb, bite_key, target, true)
+		return
+	update_information.emit("[color=yellow]%s[/color] slips the jaws!\n" % target.name)
+	var answering = CombatantDatabase.combatants.get(target.get("combatant_key", ""))
+	if not (answering is CombatantDefinition):
+		return
+	if answering.answers_lunge_with != "":
+		for i in answering.answers_lunge_times:
+			if not comb.get("alive", false) or not target.get("alive", false) or not still_running():
+				break
+			await _lunge_blow(target, answering.answers_lunge_with, comb, false)
+	if answering.answers_lunge_leap_tiles > 0 and target.get("alive", false) and still_running():
+		await leap_clear(target, comb, answering.answers_lunge_leap_tiles)
+
+
+## One blow of a last lunge, out of turn: `attacker`'s `skill_key` at `target`, seen as a reaction is (use_reactive_skill), `sure`
+## to land or rolled. A move that swallows somebody badly hurt swallows them (Chomp).
+func _lunge_blow(attacker: Dictionary, skill_key: String, target: Dictionary, sure: bool):
+	var skill: SkillDefinition = SkillDatabase.skills.get(skill_key)
+	if skill == null:
+		push_warning("A last lunge's blow is '%s', which is not a skill." % skill_key)
+		return
+	var aim: Vector2i = nearest_tile_of(target, nearest_tile_of(attacker, target.position))
+	await _frame_the_blow(attacker, skill, aim)
+	if not still_running():
+		return
+	await _play_the_move(attacker, skill, aim)
+	if not still_running():
+		return
+	play_skill_sound(skill, attacker)
+	MoveFeel.hand(self, attacker, skill, aim)
+	if not attacker.get("alive", false) or not target.get("alive", false):
+		return
+	await Projectile.fly(self, attacker, skill, aim, [], target)
+	if not still_running() or not attacker.get("alive", false) or not target.get("alive", false):
+		return
+	_metric("action", {"who": attacker, "skill": skill, "secondary": false, "landing": false, "reaction": true})
+	var blows: Array = last_lunge.get("blows", [])
+	blows.append({"by": attacker.get("id", -1), "skill": skill_key, "on": target.get("id", -1)})
+	var swallowing := _swallowing_effect(attacker, target, skill)
+	if swallowing != null:
+		Projectile.verdict(target, Projectile.Verdict.HIT)
+		swallow_whole(attacker, target, swallowing, skill)
+	else:
+		await _land_reaction(attacker, skill, target, sure)
+	Projectile.settle()
+
+
+## `comb` leaps clear of `away_from`, up to `tiles` tiles straight away from them (of the eight ways, the one nearest): over
+## barrels, raised ground, water and anybody, never past a wall (what stops a flier, or a wall standing in the fight) nor the
+## map's edge nor another floor; between two walls on a diagonal it stops too. They land on the furthest of those tiles there is
+## room for them on - up on a barrel there, climbers or not (the designer: "if there is a barrel on the fifth tile, he stands on
+## it"; CController walks anybody up by the heights rules until they step down) - and nowhere, if none. Free, provoking nothing.
+## Where they landed (their own tile, if they did not move).
+func leap_clear(comb: Dictionary, away_from: Dictionary, tiles: int) -> Vector2i:
+	var start: Vector2i = comb.position
+	var path := leap_path(comb, away_from, tiles)
+	var to := start
+	for i in range(path.size() - 1, -1, -1):
+		if _lands_from_a_leap(comb, path[i]):
+			to = path[i]
+			break
+	if to == start:
+		update_information.emit("[color=yellow]%s[/color] has nowhere to leap to.\n" % comb.name)
+		return start
+	var sprite = comb.get("sprite")
+	var from_point: Vector2 = sprite.position if sprite != null and is_instance_valid(sprite) else Vector2.ZERO
+	comb.position = to
+	# Up on a barrel, or down on the floor: said before the board is told, which keeps it from then on (CController.refresh_occupancy).
+	comb["up"] = _up_after_a_leap(comb, to)
+	controller.reposition_combatant(start, to)
+	_break_holds_on(comb)
+	last_lunge["leapt_to"] = to
+	update_information.emit("[color=yellow]%s[/color] leaps clear.\n" % comb.name)
+	if sprite != null and is_instance_valid(sprite):
+		sprite.position = sprite_point(comb)
+		if MoveFeel.shown() and sprite.has_method("fly_in"):
+			sprite.fly_in(from_point - sprite.position, LEAP_SECONDS, Grid.TILE_SIZE * LEAP_HEIGHT_TILES)
+			await get_tree().create_timer(LEAP_SECONDS).timeout
+			if not still_running():
+				return to
+	place_sprites()
+	sync_zones()
+	update_combatants.emit(combatants)
+	return to
+
+
+## The tiles a leap clear of `away_from` would pass over, in order, before anything stops it (leap_clear).
+func leap_path(comb: Dictionary, away_from: Dictionary, tiles: int) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	var at: Vector2i = comb.position
+	var way := get_octant_direction(nearest_tile_of(away_from, at), at)
+	for i in tiles:
+		var next: Vector2i = at + way
+		if _stops_a_leap(next) or (_floored and floor_of(next) != floor_of(at)):
+			break
+		if way.x != 0 and way.y != 0 and _stops_a_leap(Vector2i(next.x, at.y)) and _stops_a_leap(Vector2i(at.x, next.y)):
+			break
+		path.append(next)
+		at = next
+	return path
+
+
+## Whether a leap stops short of `tile`: off the map, what stops a flier (a wall, not a barrel), or a wall standing in the fight.
+func _stops_a_leap(tile: Vector2i) -> bool:
+	if not controller.is_in_bounds(tile) or controller.is_tile_blocking(tile, 1):
+		return true
+	return combatants_at(tile).any(func(other): return is_wall(other))
+
+
+## Whether `comb` can come down from a leap on `tile`: room for them there, up on it if it is high.
+func _lands_from_a_leap(comb: Dictionary, tile: Vector2i) -> bool:
+	if _stops_a_leap(tile):
+		return false
+	var had_up := comb.has("up")
+	var was_up: bool = comb.get("up", false)
+	comb["up"] = _up_after_a_leap(comb, tile)
+	var fits := room_for(comb, tile)
+	if had_up:
+		comb["up"] = was_up
+	else:
+		comb.erase("up")
+	return fits
+
+
+## Whether a leap onto `tile` leaves `comb` up: high ground (a barrel), and them a tile big, standing, nothing riding.
+func _up_after_a_leap(comb: Dictionary, tile: Vector2i) -> bool:
+	return footprint(comb) == Vector2i.ONE and not comb.has("riding") and not comb.has("object") and is_high(tile)
+
+
 ## Something devoured by `devourer`: their starving is over (Starving).
 func _fed(devourer: Dictionary):
 	devourer["devoured_since_turn"] = true
@@ -23302,9 +23582,10 @@ func _ai_tree_in_reach(comb: Dictionary, skill: SkillDefinition) -> Dictionary:
 
 ## `comb` springs at `target` (AttackSet.lunges): onto the free ground nearest them that `skill` reaches them from, the nearest
 ## such spot to where they are - provoking nothing, as a blink does. Nowhere to land, and they stay where they are, the set's
-## reach still theirs.
-func lunge_at(comb: Dictionary, target: Dictionary, skill: SkillDefinition) -> bool:
-	var reach := maxi(skill.max_range, 1)
+## reach still theirs. `reach`, given, is as near as they spring (A last lunge: right onto them), in place of the skill's own.
+func lunge_at(comb: Dictionary, target: Dictionary, skill: SkillDefinition, reach: int = 0) -> bool:
+	if reach <= 0:
+		reach = maxi(skill.max_range, 1)
 	var span: int = comb.get("span", 1)
 	var best := Vector2i(-99999, -99999)
 	var best_gap := INF

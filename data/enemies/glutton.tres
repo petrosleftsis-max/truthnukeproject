@@ -17,6 +17,7 @@
 [ext_resource type="Script" path="res://combat/resources/StaggerDefinition.gd" id="14_stagger"]
 [ext_resource type="AudioStream" uid="uid://5sewqeiwj8k1" path="res://audio/sfx/fights/erysichthon_growl.wav" id="sfx_phase_sound"]
 [ext_resource type="AudioStream" uid="uid://d02yh5xpdu38n" path="res://audio/sfx/fights/eerie_revelation_2.wav" id="sfx_reveal_second_sound"]
+[ext_resource type="Resource" path="res://data/quick_times/erysichthon_lunge.tres" id="qt_lunge"]
 
 [sub_resource type="Resource" id="Set_first"]
 script = ExtResource("6_set")
@@ -97,3 +98,7 @@ calls_weapon_base = 8
 ai_function = "ai_attack_sets"
 ai_smarts = 2
 ai_never_knows = 4
+last_lunge_below = 0.1
+last_lunge_quick_time = ExtResource("qt_lunge")
+last_lunge_skill = "chomp"
+last_lunge_bites = 2

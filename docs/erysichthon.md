@@ -190,6 +190,36 @@ things" (`calls_creature`, `calls_out_of`, `calls_below_health`, `calls_each`, `
 grove" (`_called_out_of_things`, from the turn's start after `_starving_turn_begins`; `calls_now`, `things_called_from`,
 `thing_key`). Anybody can have it. Numbers past the designer's: PROPOSAL.
 
+## His last lunge (2026-12-07)
+
+The designer: "When it reaches 10% hp, it lunges onto the closest ally, and that ally has to do a quick time event. If failed,
+Erysichton hits them twice with Chomp. If succeeded, Erysichton deals no damage. In addition, if Enfina was the one doing the quick
+time event and she succeeds, she does two greatsword attacks on Erysichton. If it was Cyrus, he does one rapier attack and quickly
+jumps away from Erysichton five tiles. If there is a wall before the fifth tile, his movement should stop there. Barrels shouldn't
+stop this movement and if there is a barrel on the fifth tile, he stands on it."
+
+How it is built (Combat "A last lunge"; suite `erysichthon`):
+- **When.** Once a fight, the moment a loss of health leaves him at a tenth of his most or under - and once whatever did it is
+  done: the end of that move, or between turns (a burn at his turn's start). Not if the blow fells him.
+- **Onto whom.** The nearest of the party he can see (one hidden from him is passed over; nearest by tiles between them, then
+  whoever came first). He springs right beside them, as his lunge in a turn does, provoking nothing; already beside them, he
+  springs where he stands; with no room beside them, as near as Chomp reaches (two tiles); with none of that, he gathers himself
+  and finds no room, and the lunge is spent.
+- **The quick time**, theirs to play (over a network, on their player's machine): "Dodge the jaws!", four keys in two seconds
+  (`data/quick_times/erysichthon_lunge.tres`; a placeholder sequence, PROPOSAL).
+- **Failed:** two Chomps that land without a roll. Each is a whole Chomp - its damage and the five of their main stat it takes -
+  and somebody under a quarter of their health is swallowed whole by it, as by any Chomp, which ends the biting.
+- **Done:** nothing lands. Enfina then swings her Greatsword Attack twice at him, and Cyrus thrusts his Rapier once, each rolled
+  as any blow, from wherever he lunged at them (the jaws were on them). Then Cyrus leaps five tiles straight away from him, the
+  nearest of the eight ways: over barrels, raised ground, water and anybody; a wall stops him on the tile before it (so does the
+  map's edge, a wall standing in the fight - a Wall of Stone, a door - and, on a diagonal, two walls corner to corner); he lands on
+  the furthest of those tiles there is room on, up on a barrel at the fifth. A leap leaves anybody up on a barrel whether or not
+  they climb (he has Cat Burglar only from 24), and they step down off it anywhere, as anybody up there does.
+- **Who answers how** is on each character (`CombatantDefinition` "Answering A Lunge": `answers_lunge_with`,
+  `answers_lunge_times`, `answers_lunge_leap_tiles`), and the lunge on the creature ("A last lunge": `last_lunge_below` 0.1,
+  `last_lunge_quick_time`, `last_lunge_skill` chomp, `last_lunge_bites` 2), so anybody can be given either. Alithia and Prometheus
+  have no answer yet: theirs only slips the jaws.
+
 ## What Study does not show
 
 Study's sheet reads only what he has now. The boss health bar has no marks where a phase begins (`ui/boss_bars.gd`), and a boss's
@@ -291,4 +321,5 @@ in `docs/set_aside/`; their stages are off Arena Mode.
 
 1. Unbowed VI (above).
 2. The supporting enemy of his stages (The stages).
-3. Everything here, as playtesting goes on.
+3. His last lunge: its quick time (four keys in two seconds), and whether Alithia and Prometheus answer it too.
+4. Everything here, as playtesting goes on.

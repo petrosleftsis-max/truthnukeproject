@@ -64,3 +64,5 @@ keeps_codex = true
 breaks_walls = true
 starting_items = Array[String](["tiny_bomb", "tiny_bomb", "crystal_bottle"])
 lines = ExtResource("lines_enfina")
+answers_lunge_with = "greatsword_attack"
+answers_lunge_times = 2

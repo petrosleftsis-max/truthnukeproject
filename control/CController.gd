@@ -907,8 +907,9 @@ func refresh_occupancy():
 		if comb.alive:
 			for tile in combat.tiles_of(comb):
 				now[tile] = true
-			# Up on high ground, or not (Combat "Heights").
-			if heights or combat.climbs_anywhere(comb):
+			# Up on high ground, or not (Combat "Heights"); and whoever is up already - put there by a leap (Combat "A last
+			# lunge") on a map with no heights - until they come down.
+			if heights or combat.climbs_anywhere(comb) or comb.get("up", false):
 				var up: bool = Combat.footprint(comb) == Vector2i.ONE and not comb.has("riding") and not comb.has("object") \
 					and combat.is_high(comb.position)
 				comb["up"] = up
@@ -1255,11 +1256,12 @@ func _draw_ladders():
 ## Whether a walk by `mover` (of `movement_class`) goes by these rules rather
 ## than the grid: on a map with heights - for a flier, only where there are floors
 ## to go between - and anywhere for somebody who can squeeze (Combat.can_squeeze)
-## or climbs anywhere (Combat.climbs_anywhere), barrels on any map.
+## or climbs anywhere (Combat.climbs_anywhere), barrels on any map; and anybody up on them already (a leap onto a barrel: Combat
+## "A last lunge"), who walks along them and steps down anywhere, as anybody up there does.
 func _height_pathing(movement_class: int, mover: Dictionary = {}) -> bool:
 	if combat == null:
 		return false
-	if not mover.is_empty() and (combat.can_squeeze(mover) or combat.climbs_anywhere(mover)):
+	if not mover.is_empty() and (combat.can_squeeze(mover) or combat.climbs_anywhere(mover) or mover.get("up", false)):
 		return true
 	if not combat.heights_in_play():
 		return false

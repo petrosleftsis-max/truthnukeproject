@@ -2646,6 +2646,16 @@ one section each, and every rule is a per-creature switch:
   `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone. What is devoured of maximum health shows on
   the portraits' bars and the turn queue's faces too (`HealthBarMarks.show_devoured`, `status_icon.set_health` and
   `tq_icon.set_max_hp` taking `devoured`; `show_preview`'s `cap` keeps a heal off it).
+  **A last lunge** (Combat section of that name; the designer, 2026-12-07; `docs/erysichthon.md`): `CombatantDefinition`
+  "A last lunge" (`last_lunge_below` - his 0.1 -, `last_lunge_quick_time`, `last_lunge_skill`, `last_lunge_bites`) and "Answering
+  A Lunge" on the party (`answers_lunge_with`, `answers_lunge_times`, `answers_lunge_leap_tiles`: Enfina's two Greatsword Attacks,
+  Cyrus's Rapier and five tiles). Due as the health goes (`_note_a_last_lunge` from `_after_hp_lost`, once: `lunged`), run by
+  `_lunge_if_due` at the end of `use_skill` and in `_advance_turn` (after a turn's end, and after the next one's ticks). Onto
+  `lunge_target` (`lunge_at` takes a `reach`, 1 here); the quick time through `Net.decided`; failed, sure bites
+  (`_land_reaction`'s `sure`) through `_lunge_blow`, which swallows as Chomp does; done, the answers, then `leap_clear`
+  (`leap_path`, `_stops_a_leap`: what stops a flier or a standing wall; `_lands_from_a_leap`, `_up_after_a_leap`). A leap leaves a
+  non-climber up on a barrel: `CController.refresh_occupancy` and `_height_pathing` go on for anybody already `up`.
+  `last_lunge` records it for the suite.
 - **"Quick time"**: `quick_time_power` / `quick_time_governs`. The QuickTime
   autoload (`quicktime/`, layer 36) answers false headless unless a test sets
   `answer` or `play_headless`.
