@@ -2668,7 +2668,9 @@ one section each, and every rule is a per-creature switch:
   (`leap_path`, `_stops_a_leap`: what stops a flier or a standing wall; `_lands_from_a_leap`, `_up_after_a_leap`). A leap leaves a
   non-climber up on a barrel: `CController.refresh_occupancy` and `_height_pathing` go on for anybody already `up`.
   `last_lunge` records it for the suite. Its tell first: `last_lunge_sound` (his growl), heard from where he stands
-  `LUNGE_SOUND_LEAD_SECONDS` before he springs (`_sound_before_lunging`); the two framed before the quick time.
+  `LUNGE_SOUND_LEAD_SECONDS` before he springs (`_sound_before_lunging`); the two framed before the quick time. Already beside them, he hops
+  back and springs in again where he stands (`_spring_back_and_in`, `SPRING_BACK_*`, `SPRING_*_SECONDS`; the designer, 2026-12-07): only
+  a look, his tile never changes, so nothing is provoked; `last_lunge.sprang_back` says how far.
 - **"Quick time"**: `quick_time_power` / `quick_time_governs`. The QuickTime
   autoload (`quicktime/`, layer 36) answers false headless unless a test sets
   `answer` or `play_headless`. **The wind-up** (QuickTime section of that name; the designer's 1, 4 and 5 of 2026-12-07):

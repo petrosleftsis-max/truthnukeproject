@@ -2296,7 +2296,8 @@ kept word for word in `ui/credits_notices.gd`), so they go out with every downlo
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (www.scottbuckley.com.au); "Prehistory" by Glitch,
   "CURSE" by Mehul ShaRma, "Mountain Spirit" by Vadim Krakhmal and "Gotta Go" by Tokyo Music Walker, free downloads
   from breakingcopyright.com; "My Gospel Is Gunpowder" (feat. The Epoch House Choir, instrumental version), "Luce del
-  Desiderio" and "Elegy of the End" by Lappy. Each track's line is `TRACKS` in `ui/credits_notices.gd`.
+  Desiderio" and "Elegy of the End" by Lappy, who says on their YouTube channel that anybody may use their songs with credit, not
+  commercially (so before the game is ever sold, these three need Lappy's leave or replacing). Each track's line is `TRACKS` in `ui/credits_notices.gd`.
 - **Sound effects:** from Free Sound Effects (youtube.com/@freesoundeffects9182).
 - **Godot Engine**, copyright Juan Linietsky, Ariel Manzur and the Godot Engine contributors, MIT licence;
   the game shows Godot's own notice and its third-party licences from `Engine.get_license_text()` and

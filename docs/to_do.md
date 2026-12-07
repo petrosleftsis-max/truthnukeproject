@@ -8,8 +8,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 - [ ] Play Erysichthon at 18 once more and feel the new quick time: the growl, the wind-up, a wrong key costing time (below, "Try by
       playing"). Then say whether his lunge's quick time stays as it is, and whether Alithia and Prometheus answer it.
-- [ ] Say where Lappy's three tracks came from and on what terms (a link or a licence), so the Credits page is right before anything
-      goes public.
+- [x] Say where Lappy's three tracks came from and on what terms: Lappy says on their YouTube channel that anybody may use their
+      songs with credit, not commercially (2026-12-07). The Credits page says so now.
 - [ ] Find a sound for the quick time's lead-in (the slot `quick_time_comes`), and any others you have to hand
       (`docs/sound_slots.md` lists every slot).
 - [ ] Answer the dungeon demo's questions (`docs/dungeon_demo_beat_chart.md`, "Questions for the designer"): the hook, the boss, the
@@ -102,6 +102,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 ## Releasing and the house
 
 - [ ] When to publish publicly on itch. The playtest build goes to the restricted page whenever you ask (`tools/release.sh --publish`).
+- [ ] Before the game is ever sold (a price, maybe even pay-what-you-want): Lappy's three tracks are free only when it isn't
+      commercial, so ask Lappy then, or replace them. A free download, as now, fits their terms.
 - [ ] Whether to ship the music as Ogg Vorbis (smaller), and whether to notarize the Mac build (needs an Apple developer account).
 - [ ] Network Steps 4 and 5, when you are ready: a signalling server and a TURN relay for WebRTC; Steam once the game is there.
 - [ ] Git on this machine has no name or email, so I pass yours on each commit. To set it once, in a terminal in the project:

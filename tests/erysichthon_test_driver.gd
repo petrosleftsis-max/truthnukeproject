@@ -1203,7 +1203,7 @@ func last_lunge():
 	var about: Array = combat.quick_time_focus(alithia, [boss])
 	ok(about.size() == 2 and about[0] == combat.sprite_point(alithia) + combat.drawing_offset(alithia),
 		"  and the quick time is told who it is about, her first", "%s" % [about])
-	ok(combat.rect_gap(combat.rect_of(boss), combat.rect_of(alithia)) == 1, "  he springs right beside her",
+	ok(combat.rect_gap(combat.rect_of(boss), combat.rect_of(alithia)) == 1 and not lunge.has("sprang_back"), "  he springs right beside her",
 		"%s, %s" % [boss.position, alithia.position])
 	var bites: Array = lunge.get("blows", []).filter(func(blow): return blow.skill == "chomp" and blow.by == boss.id and blow.on == alithia.id)
 	ok(bites.size() == 2 and lunge.get("blows", []).size() == 2 and alithia.hp < alithia_hp and heard("jaws close"),
@@ -1211,6 +1211,36 @@ func last_lunge():
 	boss.hp = 2000
 	combat.lose_hp(boss, 1700)
 	ok(not boss.has("lunge_due"), "  once a fight: low again, no second lunge")
+	game.queue_free()
+	await settle()
+
+	# Already beside her: he springs back and in again where he stands, provoking nothing (the designer, 2026-12-07: "when he does
+	# his last ditch lunge and is already next to his target, have him jump back and then forth again, without provoking any
+	# reactions").
+	game = await open_fresh()
+	boss = ready_for_a_lunge("alithia")
+	alithia = who("alithia")
+	put(alithia, near(boss, alithia, 1))
+	var standing: Vector2i = boss.position
+	# Seen, so the hop itself is played.
+	MoveFeel.plays_headless = true
+	for comb in combat.combatants:
+		comb.reaction_used = false
+	quick.answer = 1
+	combat.lose_hp(boss, 20)
+	await combat._lunge_if_due()
+	await settle()
+	MoveFeel.plays_headless = false
+	lunge = combat.last_lunge
+	ok(lunge.get("on", -1) == alithia.id and float(lunge.get("sprang_back", 0.0)) > 0.0 and heard("lunges at"),
+		"already beside her: he springs back and in again", "%s" % lunge)
+	ok(boss.position == standing and combat.rect_gap(combat.rect_of(boss), combat.rect_of(alithia)) == 1,
+		"  where he stood, still beside her", "%s, was %s" % [boss.position, standing])
+	ok(boss.sprite.position.is_equal_approx(combat.sprite_point(boss)), "  and drawn back where he stands", "%s, %s" % [boss.sprite.position,
+		combat.sprite_point(boss)])
+	var reacted: Array = combat.combatants.filter(func(comb): return comb.get("side", 1) == 0 and comb.get("reaction_used", false))
+	ok(reacted.is_empty() and lunge.get("blows", []).is_empty(), "  provoking nothing: nobody's reaction spent, no blow",
+		"%s" % [reacted.map(func(comb): return comb.name)])
 	game.queue_free()
 	await settle()
 

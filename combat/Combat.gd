@@ -23044,9 +23044,52 @@ func _lunge_onto(comb: Dictionary, target: Dictionary, bite: SkillDefinition) ->
 		if gap > maxi(bite.max_range, 1):
 			update_information.emit("[color=red]%s[/color] gathers itself to lunge at [color=yellow]%s[/color], and finds no room.\n" % [comb.name, target.name])
 			return false
+	await _spring_back_and_in(comb, target)
+	if not still_running():
+		return false
 	update_information.emit("[color=red]%s[/color] lunges at [color=yellow]%s[/color]!\n" % [comb.name, target.name])
 	cue("lunged:%s" % comb.name)
 	return true
+
+
+## Already beside whoever it lunges at (or reaching them from where it stands), it springs back and in again (the designer,
+## 2026-12-07: "when he does his last ditch lunge and is already next to his target, have him jump back and then forth again,
+## without provoking any reactions"). Only to look at: its tile never changes, so it provokes nothing and sets off nobody's
+## reactions. Back a tile, or a little where it has no room behind it; in again past where it stands, and settling. PROPOSAL.
+const SPRING_BACK_TILES := 1.0
+const SPRING_BACK_CRAMPED_TILES := 0.35
+const SPRING_BACK_HEIGHT_TILES := 0.3
+const SPRING_BACK_SECONDS := 0.24
+const SPRING_HOLD_SECONDS := 0.14
+const SPRING_IN_SECONDS := 0.22
+
+
+## `comb` hops back from `target` and springs in again where it stands. last_lunge's "sprang_back" is how far back, in tiles.
+func _spring_back_and_in(comb: Dictionary, target: Dictionary):
+	var way := get_octant_direction(nearest_tile_of(target, comb.position), nearest_tile_of(comb, target.position))
+	var back := SPRING_BACK_TILES if room_for(comb, comb.position + way) else SPRING_BACK_CRAMPED_TILES
+	last_lunge["sprang_back"] = back
+	var sprite = comb.get("sprite")
+	if sprite == null or not is_instance_valid(sprite) or not MoveFeel.shown():
+		return
+	var home: Vector2 = sprite_point(comb)
+	var away := Vector2(way).normalized() * Grid.TILE_SIZE * back
+	var spring := create_tween()
+	spring.tween_method(_springing_back.bind(sprite, home, away, Grid.TILE_SIZE * SPRING_BACK_HEIGHT_TILES), 0.0, 1.0, SPRING_BACK_SECONDS) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	spring.tween_interval(SPRING_HOLD_SECONDS)
+	if sprite.has_method("stretch_along"):
+		spring.tween_callback(sprite.stretch_along.bind(-away, 0.14, SPRING_IN_SECONDS))
+	spring.tween_property(sprite, "position", home, SPRING_IN_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await spring.finished
+	if is_instance_valid(sprite):
+		sprite.position = home
+
+
+## A hop back, `share` of the way: along `away` from `home`, over an arc `height` high.
+func _springing_back(share: float, sprite: Node2D, home: Vector2, away: Vector2, height: float):
+	if is_instance_valid(sprite):
+		sprite.position = home + away * share + Vector2(0.0, -sin(share * PI) * height)
 
 
 ## `comb` is on `target`: their quick time, then the bites or their answer.

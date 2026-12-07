@@ -38,9 +38,11 @@ const TRACKS := [
 	{"file": "Tokyo Music Walker - Gotta Go",
 		"credit": "\"Gotta Go\" by Tokyo Music Walker - free download: breakingcopyright.com/song/tokyo-music-walker-gotta-go"},
 	{"file": "My_Gospel_is_Gunpowder_feat_The_Epoch_House_Choir_Instrumental_Version",
-		"credit": "\"My Gospel Is Gunpowder\" (feat. The Epoch House Choir, instrumental version) by Lappy"},
-	{"file": "Luce_del_Desiderio", "credit": "\"Luce del Desiderio\" by Lappy"},
-	{"file": "Elegy_of_the_End", "credit": "\"Elegy of the End\" by Lappy"},
+		"credit": "\"My Gospel Is Gunpowder\" (feat. The Epoch House Choir, instrumental version) by Lappy - free to use with credit, not commercially, as Lappy says on their YouTube channel"},
+	{"file": "Luce_del_Desiderio",
+		"credit": "\"Luce del Desiderio\" by Lappy - free to use with credit, not commercially, as Lappy says on their YouTube channel"},
+	{"file": "Elegy_of_the_End",
+		"credit": "\"Elegy of the End\" by Lappy - free to use with credit, not commercially, as Lappy says on their YouTube channel"},
 ]
 
 ## Where the sound effects and the sounds of places come from, as the game's page says.

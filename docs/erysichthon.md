@@ -204,7 +204,9 @@ How it is built (Combat "A last lunge"; suite `erysichthon`):
 - **His tell** (the designer, 2026-12-07: "for erysichton for now play the growl sfx before it lunges forward"): his own growl (`last_lunge_sound`), heard from where he stands 0.6 s before he springs (PROPOSAL). Then the view frames the two of them, and the quick time winds up as every quick time does now (QuickTime "The wind-up": the world slowed, the view leaning in, the edges darkening, a sting, the panel beside whoever he lunges at).
 - **Onto whom.** The nearest of the party he can see (one hidden from him is passed over; nearest by tiles between them, then
   whoever came first). He springs right beside them, as his lunge in a turn does, provoking nothing; already beside them, he
-  springs where he stands; with no room beside them, as near as Chomp reaches (two tiles); with none of that, he gathers himself
+  hops a tile back and springs in again where he stands (the designer, 2026-12-07: "have him jump back and then forth again,
+  without provoking any reactions" - only a look, his tile never changes, so nothing is provoked; a little hop where there is no
+  room behind him; the hop's numbers PROPOSAL); with no room beside them, as near as Chomp reaches (two tiles); with none of that, he gathers himself
   and finds no room, and the lunge is spent.
 - **The quick time**, theirs to play (over a network, on their player's machine): "Dodge the jaws!", four keys in two seconds
   (`data/quick_times/erysichthon_lunge.tres`; a placeholder sequence, PROPOSAL).
