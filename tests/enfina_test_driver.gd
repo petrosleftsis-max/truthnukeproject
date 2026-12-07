@@ -50,6 +50,8 @@ func run_sections():
 	await open_fight()
 	await burn_through()
 	await open_fight()
+	await strong_enough()
+	await open_fight()
 	await breakthrough()
 	await open_fight()
 	await intercept()
@@ -676,6 +678,76 @@ func burn_through():
 	await settle()
 	ok(foe.hp == after, "  hurt only once a turn")
 	foe["size"] = Sizes.Size.HUMAN
+	log_line("")
+
+
+## Her Physical, as stat_of folds it, set to `value` (whatever her passives add kept on top).
+func set_physical(comb: Dictionary, value: int):
+	var key := Stats.stat_key(Stats.Type.PHYSICAL)
+	comb.stats[key] = value - (combat.stat_of(comb, Stats.Type.PHYSICAL) - int(comb.stats[key]))
+
+
+## The designer, 2026-12-07: "give a strength requirement to different objects for them to be instantly broken by Enfina stepping
+## on them. Barrels can have 10 strength, while the sacred trees should have a requirement that is reachable at level 25. Give the
+## right path depending on what Enfina can break at the time."
+func strong_enough():
+	log_line("======== Strong enough to burst through ========")
+	var enfina := who("enfina")
+	var there := open_row(enfina, 5)
+	ok(there != Combat.NO_AREA, "room for it", "%s" % there)
+	combat.teleport_to(enfina, there)
+	var barrel: Vector2i = there + Vector2i(1, 0)
+	put_barrel(barrel)
+	var tree: Dictionary = combat.create_combatant(load("res://data/objects/sacred_tree.tres"), "sacred_tree")
+	combat.add_combatant(tree, 1, there + Vector2i(3, 0))
+	controller.refresh_occupancy()
+	await settle()
+	ok(combat.strength_to_burst(barrel) == 10, "a barrel takes Physical 10 to burst through", "%d" % combat.strength_to_burst(barrel))
+	var at_25: int = Stats.main_stat_at(25)
+	ok(combat.strength_to_burst(tree.position) == at_25 and Stats.main_stat_at(24) < at_25,
+		"a Sacred Tree her Physical at level 25, beyond her at 24", "%d; %d at 24, %d at 25" % [combat.strength_to_burst(tree.position),
+		Stats.main_stat_at(24), at_25])
+	var physical := Stats.stat_key(Stats.Type.PHYSICAL)
+	var hers: int = int(enfina.stats[physical])
+	await light_her(enfina)
+	await their_turn(enfina)
+	# At level 24's Physical: through the barrel, round the tree.
+	set_physical(enfina, Stats.main_stat_at(24))
+	controller.update_points_weight()
+	ok(combat.bursts_for(enfina).has(barrel) and not combat.bursts_for(enfina).has(tree.position),
+		"burning at level 24's Physical, a barrel is nothing to her and a tree stops her")
+	ok(not controller.get_reachable_tiles(enfina.position, 0, 6, enfina).has(tree.position), "  the tree is nowhere she can walk to")
+	controller.find_path(tree.position + Vector2i(1, 0))
+	ok(_path_has(barrel) and not _path_has(tree.position), "  her walk goes through the barrel and round the tree", str(_path_tiles()))
+	var charge: SkillDefinition = SkillDatabase.skills.breakthrough
+	ok(combat.get_range_tiles(charge, enfina.position, 0, enfina).has(there + Vector2i(2, 0))
+		and not combat.get_range_tiles(charge, enfina.position, 0, enfina).has(tree.position),
+		"  a burning charge smashes the barrel and stops at the tree")
+	combat.burst_through(enfina, tree.position, Vector2i.RIGHT)
+	await settle()
+	ok(tree.alive, "  coming to it anyway breaks nothing")
+	# At level 25's: through the tree too.
+	set_physical(enfina, at_25)
+	controller.update_points_weight()
+	ok(combat.bursts_for(enfina).has(tree.position), "at level 25's Physical she bursts through a tree too")
+	ok(controller.get_reachable_tiles(enfina.position, 0, 6, enfina).has(tree.position), "  somewhere she can walk to")
+	controller.find_path(tree.position + Vector2i(1, 0))
+	ok(_path_has(tree.position), "  her walk goes straight through it", str(_path_tiles()))
+	ok(combat.get_range_tiles(charge, enfina.position, 0, enfina).has(tree.position + Vector2i(1, 0)), "  and so does a burning charge")
+	# Weaker than a barrel, it stops her.
+	set_physical(enfina, 9)
+	controller.update_points_weight()
+	ok(not combat.bursts_for(enfina).has(barrel), "at Physical 9 even a barrel stops her")
+	var said: Array = combat.ground_said(barrel)
+	ok(not said.is_empty() and said[0].lines.any(func(line): return "Physical 10" in line), "the barrel, pointed at, says what it takes",
+		"%s" % [said])
+	enfina.stats[physical] = hers
+	set_physical(enfina, at_25)
+	controller.update_points_weight()
+	combat.burst_through(enfina, tree.position, Vector2i.RIGHT)
+	await settle(3)
+	ok(not tree.alive, "strong enough, coming to it breaks it")
+	enfina.stats[physical] = hers
 	log_line("")
 
 

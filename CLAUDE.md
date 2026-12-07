@@ -448,7 +448,11 @@ twice on a thing that breaks (`is_structure`) in `do_damage` and `predict_hit`, 
 `breaks_things`, any blow breaking anything at once, is nobody's now. A Cracked Wall has 150, a Wall of Stone 400 a piece (the designer, 2026-12-04; kegs and doors keep theirs; on a map nothing has health, and what breaks breaks at one blow). Burn Through and Shoulder
 Through (`burns_through`, `shoulders_through`): `bursts_for` is ground to the walker in `get_reachable_tiles`, `update_points_weight`,
 `_fits_as`/`_add_step` (`_bursts`), and `_handle_step_arrival` calls `burst_through` (a thing broken or set off, `_splinters`; or
-`shoulder_aside`, hurt once a turn by `_shouldered`). `Combat.use_skill` sets the walk grid again after any move (`update_points_weight`), so
+`shoulder_aside`, hurt once a turn by `_shouldered`). Only what the walker is strong enough for (Combat "Strong enough to burst through"; the designer, 2026-12-07: barrels 10, a Sacred
+Tree reachable at level 25): Physical (`stat_of`) at least the thing's `BattleObjectDefinition.strength_to_burst` or a barrel's TileSet
+**Strength** (layer 7; `strength_on`, `strength_to_burst`, `strong_enough_to_burst`), so the walk and the AI go round the rest;
+a burning Breakthrough stops at it as at a wall (`_smashes`, in `charge_tiles`, `_charge_through`, `charge_outcome`), and a barrel
+pointed at says what it takes (`ground_said`). `Combat.use_skill` sets the walk grid again after any move (`update_points_weight`), so
 alight mid-turn by Trailblaze her drawn walk goes through at once (the designer, 2026-12-06; only a step or a new turn did before). Intercept (`intercept_reach`): Step In's `effective_max_range` while burning,
 `_reaction_target` needs `_intercept_tile`, `use_reactive_skill` runs her there (`_intercept_to`), `walk_owed` paid in
 `set_controlled_combatant`. Breakthrough (`SkillDefinition.charges_through`, `_charge_through`, `charge_tiles`, `on_a_straight_line`,

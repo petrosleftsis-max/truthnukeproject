@@ -16,6 +16,7 @@ region = Rect2(0, 512, 256, 256)
 script = ExtResource("1_wall")
 interactable = false
 breakable = true
+strength_to_burst = 25
 wall = true
 name = "Cracked Wall"
 glossary_text = "A wall with a crack through it. A spell or a bomb brings it down - or Enfina's strength - and nothing else does."

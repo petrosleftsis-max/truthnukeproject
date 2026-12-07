@@ -1221,7 +1221,7 @@ Sorted by who has them (a path's passives are under its character). The passives
 | D1.6 | Bulwark I | description | `Allies beside her are bulwarked: 10% Damage Mitigation.` | data/passives/bulwark.tres |
 | D1.7 | Bulwark III | description | `Allies beside her are bulwarked, and her guard reaches two tiles: allies within them are fortified - 10% Damage Mitigation, 20% beside her.` | data/passives/bulwark_iii.tres |
 | D1.8 | Burn Through † | name | `Burn Through` | data/passives/burn_through.tres |
-| D1.9 | Burn Through † | description | `While she burns, she walks straight through anything that can be broken - a barrel, a crate, a keg, a Cracked Wall - and it breaks as she comes to it. A keg goes off, catching her too. Walls, rock and raised ground still stop her.` | data/passives/burn_through.tres |
+| D1.9 | Burn Through † | description | `While she burns, she walks straight through anything that can be broken that she is strong enough for, and it breaks as she comes to it: a barrel or a keg takes Physical 10, a door 18, a Cracked Wall 25, a Sacred Tree 39. A keg goes off, catching her too. Walls, rock and raised ground still stop her.` *(changed 2026-12-07)* | data/passives/burn_through.tres |
 | D1.10 | Burning Titanfall † | name | `Burning Titanfall` | data/passives/burning_titanfall.tres |
 | D1.11 | Burning Titanfall † | description | `Titanfall, while she burns, leaves the ground round it burning until her next turn.` | data/passives/burning_titanfall.tres |
 | D1.12 | Carries Them † | name | `Carries Them` | data/passives/carries_them.tres |
@@ -2185,7 +2185,7 @@ Yours:
 | G3.22 | Powder Keg † | when set off (log) | `The powder keg goes up!` | data/objects/powder_keg.tres |
 | G3.23 | Powder Keg † | glossary | `A barrel of black powder. Light it from beside it, or hit it: it goes up, burning everyone around it - the Warden too, which staggers it.` | data/objects/powder_keg.tres |
 | G3.24 | Sacred Tree † | name | `Sacred Tree` | data/objects/sacred_tree.tres |
-| G3.25 | Sacred Tree † | glossary | `One of Demeter's trees, still standing in what was her grove. Erysichthon eats from them when he can - a Claw at a tree instead of anybody - healing by what he tears off and filling his belly with it. They burn easily. Once he has lost a quarter of his health, a Gnawer crawls out of each one still standing at every one of his turns.` *(last sentence added 2026-12-06)* | data/objects/sacred_tree.tres |
+| G3.25 | Sacred Tree † | glossary | `One of Demeter's trees, still standing in what was her grove. Erysichthon eats from them when he can - a Claw at a tree instead of anybody - healing by what he tears off and filling his belly with it. They burn easily. Enfina, burning, walks straight through one once her Physical is 39 (level 25). Once he has lost a quarter of his health, a Gnawer crawls out of each one still standing at every one of his turns.` *(last sentence added 2026-12-06)* *(the sentence on Enfina added 2026-12-07)* | data/objects/sacred_tree.tres |
 | G3.26 | Tainted Carrion † | name | `Tainted Carrion` | data/objects/tainted_carrion.tres |
 | G3.27 | Tainted Carrion † | glossary | `A heap of carrion, gone bad on purpose. Whatever eats it is poisoned, and reels - and is fed nothing by it.` | data/objects/tainted_carrion.tres |
 | G3.28 | Tar Cauldron † | name | `Tar Cauldron` | data/objects/tar_cauldron.tres |

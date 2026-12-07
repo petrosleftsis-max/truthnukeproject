@@ -419,8 +419,9 @@ var scales_every_skill_with: int = -1
 ## Their damage to whatever can be broken - a barrel or a crate of the map, a thing that breaks, a Cracked Wall - is this much
 ## more: 1.0 is twice (Breaker; the designer, 2026-12-04: "deal twice the damage to structure"). Combat.structure_factor.
 @export_range(0.0, 5.0, 0.05) var structure_damage_bonus: float = 0.0
-## Burning, they walk straight through whatever can be broken, and it breaks as they come to it - a keg goes off, on them too (Burn
-## Through).
+## Burning, they walk straight through whatever can be broken that they are strong enough for, and it breaks as they come to it - a
+## keg goes off, on them too (Burn Through). Strong enough: their Physical at least its Strength To Burst, or the TileSet's Strength for a
+## barrel of the map (Combat "Strong enough to burst through").
 @export var burns_through: bool = false
 ## What they burst through throws splinters at everybody beside it: this share of their own blow, and Exposed for a turn
 ## (Splinters). 0 for none.
@@ -691,7 +692,7 @@ func _describe_paths() -> Array:
 	if structure_damage_bonus > 0.0:
 		lines.append("Their blows do %s the damage to whatever can be broken." % ("twice" if is_equal_approx(structure_damage_bonus, 1.0) else "+%d%%" % roundi(structure_damage_bonus * 100)))
 	if burns_through:
-		lines.append("Burning, they walk straight through whatever can be broken, and it breaks as they come to it.")
+		lines.append("Burning, they walk straight through whatever can be broken that their Physical is enough for, and it breaks as they come to it.")
 	if splinters > 0.0:
 		lines.append("What they burst through hits everybody beside it for %d%% of their blow, and Exposes them for a turn." % roundi(splinters * 100))
 	if shoulders_through:
