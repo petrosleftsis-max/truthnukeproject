@@ -804,9 +804,10 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 
 
 ## `keys` without what is cast only outside a fight (SkillDefinition.outside_only -
-## Find Familiar), which is nobody's to use in one.
+## Find Familiar), which is nobody's to use in one, and without what this build
+## leaves out (Release.kept_skills: in the public build, a hack).
 static func fighting_skills(keys: Array) -> Array:
-	return keys.filter(func(key): return not (SkillDatabase.skills.has(key) and SkillDatabase.skills[key].outside_only()))
+	return Release.kept_skills(keys.filter(func(key): return not (SkillDatabase.skills.has(key) and SkillDatabase.skills[key].outside_only())))
 
 
 ## Puts `comb` on the path called `subclass` (SubclassDefinition), from the

@@ -65,6 +65,17 @@ func run_check():
 	ok(left > 0 and _left_out("res://maps/stealth_stages/wander.tscn") and _left_out("res://demos/stealth_demo.tscn"),
 		"the stages and the demos are among them")
 	ok(not _left_out("res://scenes/main_menu.tscn") and not _left_out("res://maps/church.tscn"), "and the game is not")
+	# The designer, 2026-12-07: no point-and-click pictures in the public build ("no art for them yet"). Their scenes are left
+	# out here, and Release.take_minigames_off takes what would open one off a map (the laboratory's Workbench; suite stages).
+	var picture_scenes := 0
+	var pictures_kept := []
+	for path in files:
+		if path.begins_with("res://pictures/") and path.get_extension() == "tscn":
+			picture_scenes += 1
+			if not _left_out(path):
+				pictures_kept.append(path)
+	ok(picture_scenes > 0 and pictures_kept.is_empty() and not _left_out("res://pictures/feedback.tres"),
+		"every point-and-click picture is left out (%d)" % picture_scenes, "%s" % [pictures_kept])
 
 	var pointing := []
 	var stand_ins := []

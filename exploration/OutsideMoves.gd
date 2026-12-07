@@ -120,7 +120,7 @@ static func moves_of(key: String) -> Array:
 	var found := []
 	for move in known:
 		var skill: SkillDefinition = SkillDatabase.skills.get(move)
-		if skill == null or skill is ItemDefinition or CharacterSheet.comes_in(skill) > Campaign.party_level:
+		if skill == null or skill is ItemDefinition or CharacterSheet.comes_in(skill) > Campaign.party_level or not Release.keeps_skill(skill):
 			continue
 		if Combat.is_spell(skill) and (not Campaign.knows_spell(key, move) or not Campaign.is_prepared(key, move)):
 			continue

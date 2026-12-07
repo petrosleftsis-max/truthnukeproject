@@ -212,6 +212,9 @@ func _build_map():
 	map.name = MAP_NODE
 	# What the party did before changes the map: whatever an OnlyWithFlag under it says goes is never there (the dungeon's threads).
 	OnlyWithFlag.apply_in(map)
+	# The public build has no minigame but the stealth: nothing on a map only to be looked at closely or hacked
+	# (Release.take_minigames_off).
+	Release.take_minigames_off(map)
 	add_child(map)
 	move_child(map, 0)
 	_tile_map = map.get_node_or_null("TileMap")

@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-07 for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-07 for no minigame but the stealth and the quick times in the public build, and before that the same day for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -90,6 +90,20 @@ network an open menu does not stop the world carrying on (local co-op still
 holds the game for both).
 
 ## Done recently (newest first)
+
+- **No minigame but the stealth and the quick times in the public build, 2026-12-07** (`campaign/Release.gd` `plays_minigames`,
+  `take_minigames_off`, `keeps_skill`; `ExplorationScene._build_map`; `Hacking.run`; `tools/release_presets.cfg`; suites `stages`,
+  `release`). The designer: "For the public release we are not going to include the point and click stuff since no art for them
+  yet", then "don't include any of the minigames (except stealth) into the public release yet either", then, told where the quick
+  times are (Enfina's Hurl, Ground Pound, the sellsword contract's bolt, a magic trap on a stealth map), "The quick time event one
+  should be fine actually": they stay. In the public build: every
+  picture scene is left out of the download (`pictures/*.tscn`, `feedback.tres` kept); the laboratory - Prometheus's way in from
+  Play - loses its Workbench (a strongbox with a Wildfire Gate Nade) and its nine things to hack (the Warded Archive, Vault
+  Terminal, Humming Seal and the rest; their flags open nothing else) as it is built; Prometheus has no Hack (InstaHack stays: it
+  is no minigame); `Hacking.run` walks away if anything still asks, the card game with it (it was off the title screen already).
+  The files of the hacks and cards still ride in the download (the lab, a golem and the Hack skill depend on them), reached by
+  nothing. The playtest build keeps all of it. And "No stand in sounds": already so since
+  2026-11-27 (`STAND_INS_KEPT` empty).
 
 - **The music and the sound effects on the Credits page, 2026-12-07** (`ui/credits_notices.gd` `TRACKS`, `SOUNDS`; README
   "Credits"; `docs/wording_2026-12-04.md` 13.12-13.13; suite `menu`). The designer, having put the audio back on this laptop and
@@ -903,10 +917,12 @@ holds the game for both).
    watches (the Light stage's post by the hall's north wall). Theirs now: every number by feel; the writing (the notes, the
    oddities' lines, the ten gate lines, the echoes); sounds for the new slots and pictures for the pieces drawn in code; Lethe Water
    (they are looking at it); and the rest of the proposals, which they will answer later.
-0. **Publishing to itch** (`docs/itch_release_proposals.md`, all five built 2026-11-19): icons for the eight items on the stand-in
-   picture (the four keepsakes, the archive ledger, the forged letter, the magnifying glass, the sealed requisition), or
-   `--allow-stand-ins`, before a public release; which stand-in sounds a release keeps (`Release.STAND_INS_KEPT`: the footsteps,
-   my pick); and when to publish publicly. The playtest build goes to the restricted page whenever they ask.
+0. **Publishing to itch** (`docs/itch_release_proposals.md`, all five built 2026-11-19): when to publish publicly. Answered
+   2026-12-07: no minigame but the stealth and the quick times in the public build (no pictures, hacks or cards), and no stand-in sounds
+   ("I'll have to look for more sounds to put in"; `Release.STAND_INS_KEPT` has been empty since 2026-11-27). The items on the stand-in picture (the keepsakes, the archive
+   ledger, the forged letter, the magnifying glass, the sealed requisition and the rest) are only given by the stealth stages, the
+   demos and the pictures, all left out of the public build, so they need icons only for the playtest build. The playtest build
+   goes to the restricted page whenever they ask.
 0. **How the game feels** (`docs/feel_built.md`): every number in it, by feel; whether the banner at the top should go now that the
    prompt is beside the thing in reach; whether a thing that stands (a crate, a pillar) should stop people by itself (a rule, so
    theirs; raised ground climbable on a map was answered 2026-11-19, "Do all", and built); and the speaker stepping up

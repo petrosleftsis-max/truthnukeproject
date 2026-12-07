@@ -2701,8 +2701,14 @@ hid Arena Mode and the rest from the playtest build until 2026-11-27). In the pu
 Play section and the first stages of arena") the title screen has Play, the saves, Arena Mode with `Release.arena_stages` (its
 first `PUBLIC_ARENA_STAGES`), Options and Exit; `PlaceholderSounds.make` is silent (`STAND_INS_KEPT` empty); and
 `CombatantDefinition.portrait`/`map_still` pass my stand-in picture files (`Release.GENERATED_PICTURES` - add each new one)
-through `Release.picture`, the plain stand-in there. `Release.pretend` does the same for a suite. Their Exclude
-Filter leaves the stages, demos, the lab sequence and their conversations out of the download. The release check
+through `Release.picture`, the plain stand-in there. No minigame but the stealth and the quick times is in it (the designer,
+2026-12-07: the point-and-click "since no art for them yet", then "don't include any of the minigames (except stealth)", then
+"The quick time event one should be fine actually"): `Release.plays_minigames` is false; `Release.take_minigames_off`, beside `OnlyWithFlag.apply_in` in `ExplorationScene._build_map`, takes every
+`PictureInteractable` and every `Interactable` with a `hack` off a map before it is built (the laboratory's Workbench and nine
+hacks); `Release.keeps_skill` / `kept_skills` leave a hack (EffectType.HACK, Prometheus's Hack) out of every kit
+(`Combat.fighting_skills`, `OutsideMoves.moves_of`, the character sheet, the glossary - a new place that reads a kit asks it
+too); `Hacking.run` walks away at once, and the card game with it. A hack that opens the way on would need a way round there. `Release.pretend` does the same for a suite. Their Exclude Filter leaves the stages, demos, the lab sequence, every picture
+scene (`pictures/*.tscn`) and their conversations out of the download. The release check
 (`tests/probes/release_test_driver.gd`, `tests/run.sh release`) reads that filter from the preset and fails on anything kept that
 depends on or names a file left out (`NAMES_ALLOWED`: the title screen), and lists what still shows the stand-in picture
 (`art/placeholders/stand_in.png`): since 2026-11-27 that no longer stops a release ("except for the simple placeholder"). Its

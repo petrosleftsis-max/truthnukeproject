@@ -713,6 +713,9 @@ static func skill_entries() -> Array:
 		# their own.
 		if skill == null or skill is ItemDefinition or String(key).begins_with("combined:"):
 			continue
+		# Nor what this build leaves out (Release.keeps_skill: in the public build, a hack).
+		if not Release.keeps_skill(skill):
+			continue
 		var folder := folder_of(skill)
 		if folder[0] == "unused":
 			continue

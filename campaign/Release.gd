@@ -9,8 +9,9 @@ class_name Release
 ##
 ## In the public build (the designer, 2026-11-27: "only the Play section and the first stages of arena and anything else i tell
 ## you", "No art or sound you have generated"): the title screen has Play, the saves, Arena Mode with its first stages only
-## (PUBLIC_ARENA_STAGES), Options and Exit (MainMenu, LevelSelect); every stand-in sound is silent (PlaceholderSounds). The
-## playtest build, the editor and the tests have everything.
+## (PUBLIC_ARENA_STAGES), Options and Exit (MainMenu, LevelSelect); every stand-in sound is silent (PlaceholderSounds); and
+## no minigame but the stealth and the quick times is there - no point-and-click picture, hack or card game (plays_minigames;
+## 2026-12-07). The playtest build, the editor and the tests have everything.
 
 ## How many of Arena Mode's stages the public build offers, from the top of its list.
 const PUBLIC_ARENA_STAGES := 3
@@ -57,3 +58,55 @@ static func picture(texture: Texture2D) -> Texture2D:
 static func arena_stages(encounters: Array) -> Array:
 	var offered := encounters.filter(func(encounter): return encounter != null)
 	return offered.slice(0, PUBLIC_ARENA_STAGES) if on() else offered
+
+
+## Whether this build has the minigames: not the public build, which keeps only the stealth and the quick times (the designer,
+## 2026-12-07: "For the public release we are not going to include the point and click stuff since no art for them yet", then
+## "don't include any of the minigames (except stealth) into the public release yet either", then "The quick time event one
+## should be fine actually"). There:
+## - the point-and-click pictures' scenes are left out by the presets' Exclude Filter (pictures/*.tscn);
+## - whatever on a map is there only to be looked at closely or hacked is taken off it (take_minigames_off): a
+##   PictureInteractable, and any Interactable with a hack;
+## - a hack is nobody's move (keeps_skill: Prometheus's Hack), and Hacking.run walks away at once if anything still asks - the
+##   card game, the main hacking minigame, with it (it was off the title screen already).
+static func plays_minigames() -> bool:
+	return not on()
+
+
+## Whether `skill` is in anybody's kit in this build: every one, but in the public build not a hack (EffectType.HACK), which
+## is a minigame. Asked wherever a kit is read: Combat.fighting_skills, OutsideMoves.moves_of, the character sheet, the glossary.
+static func keeps_skill(skill: SkillDefinition) -> bool:
+	if skill == null or plays_minigames():
+		return true
+	return not skill.effects.any(func(effect): return effect != null and effect.type == EffectDefinition.EffectType.HACK)
+
+
+## Of skill `keys`, those this build keeps (keeps_skill); a key that names no skill is kept, for whoever reads it to judge.
+static func kept_skills(keys: Array) -> Array:
+	return keys.filter(func(key): return keeps_skill(SkillDatabase.skills.get(key)))
+
+
+## In the public build, everything on `map` that is only a minigame taken off it before it enters the tree, so nothing
+## gathers or offers it (ExplorationScene._build_map, beside OnlyWithFlag.apply_in): a PictureInteractable (the laboratory's
+## Workbench) and any Interactable with a hack (the laboratory's Warded Archive, Vault Terminal and the rest). The names of
+## those that went.
+static func take_minigames_off(map: Node) -> Array:
+	var going: Array[Node] = []
+	if not plays_minigames():
+		_gather_minigames(map, going)
+	var names := []
+	for node in going:
+		names.append(String(node.name))
+		var parent := node.get_parent()
+		if parent != null:
+			parent.remove_child(node)
+		node.free()
+	return names
+
+
+static func _gather_minigames(node: Node, going: Array[Node]):
+	for child in node.get_children():
+		if child is PictureInteractable or (child is Interactable and child.hack != null):
+			going.append(child)
+		else:
+			_gather_minigames(child, going)

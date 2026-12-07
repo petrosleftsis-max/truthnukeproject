@@ -6,7 +6,7 @@ class_name Picture
 ## mural. Build one as its own scene - this node, a background image under it
 ## (a TextureRect), and a Hotspot over each thing that can be clicked - then
 ## open it from a PictureInteractable on a map, or from a conversation with
-## `do Pictures.open("res://pictures/desk.tscn")`.
+## `do Pictures.open("res://pictures/<your_picture>.tscn")`.
 ##
 ## Size this node to the background image in the editor. The viewer scales the
 ## whole picture to fit the screen, keeping its shape, so hotspots stay over

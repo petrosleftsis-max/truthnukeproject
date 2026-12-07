@@ -2072,7 +2072,7 @@ func _moves_of(entry: Dictionary) -> Array:
 		for key in path.skills:
 			if not keys.has(key):
 				keys.append(key)
-	return keys
+	return Release.kept_skills(keys)
 
 
 ## The level gate `gate` first opens at (Stats.GATE_STEPS).
@@ -2581,7 +2581,7 @@ static func level_entries_of(key: String, subclass: String = "") -> Dictionary:
 			own.append(skill_key)
 	for skill_key in own:
 		var skill: SkillDefinition = SkillDatabase.skills.get(skill_key)
-		if skill != null:
+		if skill != null and Release.keeps_skill(skill):
 			add.call(comes_in(skill), {"kind": "skill", "skill": skill, "learnable": learns and Combat.is_spell(skill) and not definition.starting_spells.has(skill_key),
 				"text": _gain_line(skill, skill_key, definition, learns, "")})
 			for rank in skill.ranks:

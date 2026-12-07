@@ -122,6 +122,11 @@ func running() -> bool:
 func run(hack: HackDefinition, id: String = "", combat = null, hacker: Dictionary = {}, key: String = "") -> Dictionary:
 	if _running or hack == null:
 		return {"result": "busy"}
+	# No minigame but the stealth in the public build (Release.plays_minigames): nothing there should ask for a hack - what is
+	# hacked on a map is taken off it, and Hack is nobody's move - and anything that still does is walked away from.
+	if not Release.plays_minigames():
+		push_warning("A hack was asked for in the public build, which has none: %s." % hack.resource_path)
+		return {"result": "walked_away"}
 	if id != "" and locked(id):
 		Campaign.announce("It is locked out for good.\n")
 		return {"result": "locked"}

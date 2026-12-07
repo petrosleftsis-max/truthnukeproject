@@ -101,11 +101,53 @@ func in_a_release():
 		"Arena Mode offers its first %d stages" % Release.PUBLIC_ARENA_STAGES, "%s" % [arena.map(func(each): return each.resource_path.get_file())])
 	ok(PlaceholderSounds.make("look").data.size() < 100 and PlaceholderSounds.make("step_stone").data.size() < 100,
 		"every stand-in sound is quiet, footsteps too")
+	# The designer, 2026-12-07: "For the public release we are not going to include the point and click stuff since no art for
+	# them yet", then "don't include any of the minigames (except stealth) into the public release yet either". The laboratory,
+	# Prometheus's way in from Play, loses its Workbench and its nine things to hack as it is built, and keeps everything else.
+	const LAB_MINIGAMES := ["WardedArchive", "VaultTerminal", "HummingSeal", "Workbench", "BindingCircle", "FurnaceSeal",
+		"ChoirLock", "SluiceEngine", "MirrorWard", "ClockworkDoor"]
+	var lab: Node = load("res://maps/laboratory_explore.tscn").instantiate()
+	var went := Release.take_minigames_off(lab)
+	ok(not Release.plays_minigames() and went == LAB_MINIGAMES and Release.take_minigames_off(lab).is_empty()
+		and lab.get_node_or_null("SellswordContract") != null and lab.get_node_or_null("EncounterInteractable") != null,
+		"no minigame: the laboratory's picture and hacks are taken off its map, and the rest stays", "%s" % [went])
+	lab.free()
+	var prometheus: CombatantDefinition = CombatantDatabase.combatants.prometheus
+	ok(Array(prometheus.skills).has("hack") and not Combat.fighting_skills(prometheus.skills).has("hack")
+		and Combat.fighting_skills(prometheus.skills).has("instahack"),
+		"Hack is nobody's move in a fight (InstaHack, no minigame, stays)")
+	ok(not GlossaryPanel.skill_entries().any(func(entry): return entry.key == "hack"), "nor in the glossary")
+	# The designer, the same night: "The quick time event one should be fine actually" - the quick times stay.
+	ok(Release.keeps_skill(SkillDatabase.skills.hurl) and Release.keeps_skill(SkillDatabase.skills.ground_pound),
+		"a move with a quick time stays")
+	QuickTime.play_headless = true
+	var outcome := [null]
+	var playing := func(): outcome[0] = await QuickTime.run(SkillDatabase.skills.hurl.quick_time)
+	playing.call()
+	await get_tree().process_frame
+	var put_up := QuickTime.running()
+	var frames := 0
+	while QuickTime.running() and frames < 600:
+		QuickTime.press(&"qte_none")
+		await get_tree().process_frame
+		frames += 1
+	QuickTime.play_headless = false
+	ok(put_up and outcome[0] == false and not QuickTime.running() and not get_tree().paused,
+		"and its quick time is put up as anywhere (missed here, and gone again)", "%s after %d frames" % [outcome[0], frames])
+	var hacked: Dictionary = await Hacking.run(load("res://data/hacks/vault_terminal.tres"), "", null, {}, "prometheus")
+	ok(hacked.get("result", "") == "walked_away" and not Hacking.running(), "and a hack asked for anyway is walked away from",
+		"%s" % [hacked])
 	menu.queue_free()
 	Release.pretend = false
 	await settle()
 	ok(PlaceholderSounds.make("look").data.size() > 100 and PlaceholderSounds.make("step_stone").data.size() > 100,
 		"and outside the public build, the stand-ins are back")
+	var lab_here: Node = load("res://maps/laboratory_explore.tscn").instantiate()
+	ok(Release.plays_minigames() and Release.take_minigames_off(lab_here).is_empty() and lab_here.get_node_or_null("Workbench") != null
+		and lab_here.get_node_or_null("VaultTerminal") != null, "and the minigames: the laboratory keeps its picture and its hacks")
+	lab_here.free()
+	ok(Combat.fighting_skills(prometheus.skills).has("hack") and GlossaryPanel.skill_entries().any(func(entry): return entry.key == "hack"),
+		"and Prometheus his Hack")
 	ok(Release.arena_stages(load("res://scenes/level_select.tscn").instantiate().encounters).size() > Release.PUBLIC_ARENA_STAGES,
 		"with every stage of Arena Mode")
 

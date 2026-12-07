@@ -4,7 +4,7 @@ extends Node
 ##
 ## Opened from a PictureInteractable on a map, or from a conversation:
 ##
-##     do Pictures.open("res://pictures/desk.tscn")
+##     do Pictures.open("res://pictures/<your_picture>.tscn")
 ##
 ## which holds the conversation until the pictures are closed again, the same
 ## way `do Actors.walk(...)` holds it until the walk is done.
