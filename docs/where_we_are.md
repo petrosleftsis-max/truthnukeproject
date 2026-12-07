@@ -91,6 +91,13 @@ holds the game for both).
 
 ## Done recently (newest first)
 
+- **The sounds were silent in the designer's copy, 2026-12-07** (the designer: "the game isn't using the audio files"). Not the
+  code: 45 of the 49 sounds (the music, every move's, menu's, fight's and world's) were on disk with their `.import` beside them but
+  had never been imported into `.godot/imported`, so a game run from the Project Manager (which imports nothing) failed to load each
+  one and played silence - the game's log said so for every one. Imported (`godot --headless --path . --import`); all 49 load, and
+  the bank's 25 filled slots. `tools/place_sfx.ps1` now imports what it places (by the editor if it is open on the project, else a
+  headless Godot found where `tools/find_godot.sh` looks), and CLAUDE.md's rule on the editor's scan names sounds too.
+
 - **Readying the player for a quick time, 2026-12-07** (QuickTime "The wind-up" and "A wrong key"; `CameraController.lean_in`;
   Combat `quick_time_focus`, `_slows_for_a_quick_time`, `_sound_before_lunging`; SoundBank `quick_time_comes`; suites `enemies`,
   `erysichthon`, `audio`). The designer, of the six suggestions (below, "Waiting on the designer"): "do the 1, 3, 4 (for erysichton

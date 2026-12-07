@@ -117,7 +117,12 @@ with a real file-writing tool, or keep the line unwrapped.
 picture has nothing imported, so a game started from the Project Manager's Run (which
 scans nothing) stops on parse errors at a black screen, while the tests, which import
 their own copy, pass. After adding either, run `godot --headless --path . --import` in
-the project (with no editor open on it) and commit the `.uid` files it writes.
+the project (with no editor open on it) and commit the `.uid` files it writes. Sounds
+the same: a `.wav` with its `.import` beside it but nothing in `.godot/imported` fails to
+load and is silent in a game run that way (the designer, 2026-12-07: "the game isn't using
+the audio files" - 45 of the 49 sounds had never been imported in their copy; the game's
+log, `user://logs/godot.log`, said "Cannot open file 'res://.godot/imported/...sample'").
+`tools/place_sfx.ps1` imports what it places now.
 
 **Never name an unimported file from `ui/blue_theme.tres`.** Godot loads the
 project theme before it imports anything, so on a fresh clone a theme naming

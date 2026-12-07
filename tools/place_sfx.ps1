@@ -59,3 +59,44 @@ foreach ($line in Get-Content $List) {
 	$total += $bytes.Length
 }
 Write-Output ("{0} placed, {1:0.0} MB" -f $placed, ($total / 1048576.0))
+
+# A sound placed is not yet a sound the game can play: Godot plays what it has imported into .godot/imported, and a game run from
+# the Project Manager imports nothing, so every new sound fails to load there and is silent (the designer, 2026-12-07: "the game
+# isn't using the audio files"). So they are imported here: by the editor itself if it is open on the project (it imports what is
+# new as it comes back into focus), else by a headless Godot, found where tools/find_godot.sh looks.
+if ($placed -eq 0) { exit 0 }
+$project = $here.Replace("\", "/")
+$editing = Get-CimInstance Win32_Process -Filter "Name like 'Godot%'" | Where-Object {
+	$_.CommandLine -and $_.CommandLine.Replace("\", "/").Contains($project) -and ($_.CommandLine -match "(\s|^)(-e|--editor)(\s|$)")
+}
+if ($editing) {
+	Write-Output "The editor is open on the project: click into it and it imports them. Then run the game."
+	exit 0
+}
+$godot = $env:GODOT
+if (-not $godot) {
+	$onPath = Get-Command godot -ErrorAction SilentlyContinue
+	if ($onPath) { $godot = $onPath.Source }
+}
+if (-not $godot) {
+	foreach ($line in Get-Content "tools/find_godot.sh") {
+		if ($line -match '^\s*"/([a-zA-Z])/([^"]+\.exe)"') {
+			$candidate = $Matches[1].ToUpper() + ":/" + $Matches[2]
+			if (Test-Path -PathType Leaf $candidate) { $godot = $candidate; break }
+		}
+	}
+}
+if (-not $godot) {
+	Write-Output "Godot was not found (tools/find_godot.sh): open the project in the editor once, or run godot --headless --path . --import, before running the game."
+	exit 0
+}
+Write-Output "Importing them, so the game can play them..."
+# Through Start-Process: Godot writes warnings to stderr, which PowerShell 5.1 would turn into errors and stop on.
+$said = Join-Path $env:TEMP "mot_place_sfx_import.txt"
+$importing = Start-Process -FilePath $godot -ArgumentList @("--headless", "--path", ".", "--import") -NoNewWindow -Wait -PassThru `
+	-RedirectStandardOutput $said -RedirectStandardError ($said + ".err")
+if ($importing.ExitCode -ne 0) {
+	Write-Output ("The import stopped with exit code {0}: see {1}.err. Open the project in the editor once instead." -f $importing.ExitCode, $said)
+	exit 1
+}
+Write-Output "Imported. Run the game again to hear them."
