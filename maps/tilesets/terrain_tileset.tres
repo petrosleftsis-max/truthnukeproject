@@ -277,6 +277,6 @@ custom_data_layer_5/name = "Health"
 custom_data_layer_5/type = 2
 custom_data_layer_6/name = "Name"
 custom_data_layer_6/type = 4
-custom_data_layer_7/name = "Strength"
+custom_data_layer_7/name = "Physical"
 custom_data_layer_7/type = 2
 sources/0 = SubResource("TileSetAtlasSource_g18d7")

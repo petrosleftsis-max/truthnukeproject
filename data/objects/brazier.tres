@@ -8,7 +8,7 @@
 script = ExtResource("6_object")
 interactable = false
 breakable = true
-strength_to_burst = 10
+physical_to_burst = 10
 set_off_line = "The brazier goes over, and its light with it."
 light_tiles = 6.0
 name = "Brazier"

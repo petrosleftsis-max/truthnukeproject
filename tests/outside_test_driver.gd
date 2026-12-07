@@ -655,10 +655,10 @@ func walls_and_moving():
 	wall.global_position = at(m, spot)
 	scene._collect_walls(m.map)
 	ok(not scene.is_walkable(at(m, spot)), "a breakable wall: nobody walks through it")
-	ok(OutsideMoves.aim_refusal(scene, "alithia", skill("sass_club"), spot) == "Only a spell, an item or Enfina's strength knocks a wall down",
+	ok(OutsideMoves.aim_refusal(scene, "alithia", skill("sass_club"), spot) == "Only a spell, an item or Enfina's blows knock a wall down",
 		"  not her club, a skill of hers", OutsideMoves.aim_refusal(scene, "alithia", skill("sass_club"), spot))
 	ok(OutsideMoves.aim_refusal(scene, "alithia", skill("holy_lance"), spot) == "", "  but Holy Lance, a spell", OutsideMoves.aim_refusal(scene, "alithia", skill("holy_lance"), spot))
-	ok(OutsideMoves.aim_refusal(scene, "cyrus", skill("rapier"), spot) == "Only a spell, an item or Enfina's strength knocks a wall down",
+	ok(OutsideMoves.aim_refusal(scene, "cyrus", skill("rapier"), spot) == "Only a spell, an item or Enfina's blows knock a wall down",
 		"  not Cyrus's rapier", OutsideMoves.aim_refusal(scene, "cyrus", skill("rapier"), spot))
 	ok(OutsideMoves.aim_refusal(scene, "enfina", skill("greatsword_attack"), spot) == "", "  but Enfina's greatsword", OutsideMoves.aim_refusal(scene, "enfina", skill("greatsword_attack"), spot))
 	Campaign.give_item("alithia", "tiny_bomb")

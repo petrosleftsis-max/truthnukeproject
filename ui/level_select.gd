@@ -128,7 +128,7 @@ func _build_party_panel(wiped: bool):
 	if members.is_empty():
 		# Before the first battle there is no roster yet - it gets seeded when a
 		# map or an encounter first loads - so there is nothing to itemise.
-		_party_box.add_child(_note("At full strength."))
+		_party_box.add_child(_note("Everybody whole."))
 		return
 	for member in members:
 		_party_box.add_child(_build_party_row(member))

@@ -7877,7 +7877,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 		return
 	# A wall only to a spell, an item, or the strong (breaks_wall).
 	if target.has("object") and target.object.wall and not breaks_wall(attacker, skill):
-		update_information.emit("The [color=orange]%s[/color] holds: only a spell, a bomb or great strength brings it down.\n" % target.name)
+		update_information.emit("The [color=orange]%s[/color] holds: only a spell, a bomb or Enfina's blows bring it down.\n" % target.name)
 		return
 	# The raised element while an upgrade is being spent on this cast, and the
 	# written one otherwise - read once, so what is resisted, what is shown and
@@ -10588,47 +10588,48 @@ static func health_on(tile_map: TileMap, tile: Vector2i) -> int:
 	return maxi(int(data.get_custom_data(TILE_HEALTH)), 0)
 
 
-## --- Strong enough to burst through ---
+## --- The Physical to burst through ---
 ##
 ## The designer, 2026-12-07: "give a strength requirement to different objects for them to be instantly broken by Enfina stepping
 ## on them. Barrels can have 10 strength, while the sacred trees should have a requirement that is reachable at level 25. Give the
-## right path depending on what Enfina can break at the time." Each thing that breaks says the Physical it takes to walk straight
-## through it: a barrel of the map its TileSet Strength (10), a thing its BattleObjectDefinition.strength_to_burst (a Sacred Tree
-## 39, her Physical at 25). bursts_for leaves out what the walker is not strong enough for, so the reach, the walk drawn and the
+## right path depending on what Enfina can break at the time." By strength they meant Physical, and the word is not to be
+## used in the game (the designer, the same day: "I meant physical instead of strength, dont use strength as a term in game"). Each
+## thing that breaks says the Physical it takes to walk straight through it: a barrel of the map its TileSet Physical (10), a
+## thing its BattleObjectDefinition.physical_to_burst (a Sacred Tree 39, her Physical at 25). bursts_for leaves out what the walker has not the Physical for, so the reach, the walk drawn and the
 ## AI's plans go round it; a burning Breakthrough stops at it as at a wall (_smashes). Blows still break anything, as before.
 
-## What the TileSet calls the Physical it takes to burst through a tile by walking into it (its custom data Strength).
-const TILE_STRENGTH := "Strength"
+## What the TileSet calls the Physical it takes to burst through a tile by walking into it (its custom data Physical).
+const TILE_PHYSICAL := "Physical"
 
 
-## The TileSet's Strength of what stands on `tile` of `tile_map`: 0, anybody, where it says none.
-static func strength_on(tile_map: TileMap, tile: Vector2i) -> int:
-	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name(TILE_STRENGTH) < 0:
+## The TileSet's Physical of what stands on `tile` of `tile_map`: 0, anybody, where it says none.
+static func physical_on(tile_map: TileMap, tile: Vector2i) -> int:
+	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name(TILE_PHYSICAL) < 0:
 		return 0
 	var data = tile_map.get_cell_tile_data(0, tile)
 	if data == null:
 		return 0
-	return maxi(int(data.get_custom_data(TILE_STRENGTH)), 0)
+	return maxi(int(data.get_custom_data(TILE_PHYSICAL)), 0)
 
 
 ## The Physical it takes to burst through what breaks on `tile` by walking into it: a thing's own, else the map's. 0 for nothing.
-func strength_to_burst(tile: Vector2i) -> int:
+func physical_to_burst(tile: Vector2i) -> int:
 	var thing := breakable_thing_at(tile)
 	if not thing.is_empty():
-		return int(thing.object.strength_to_burst)
-	return strength_on(controller.tile_map if controller != null else null, tile)
+		return int(thing.object.physical_to_burst)
+	return physical_on(controller.tile_map if controller != null else null, tile)
 
 
-## Whether `mover` is strong enough to burst through what breaks on `tile`: their Physical as it is now (stat_of), so a blessing
+## Whether `mover` has the Physical to burst through what breaks on `tile`: their Physical as it is now (stat_of), so a blessing
 ## or a weakening changes it.
-func strong_enough_to_burst(mover: Dictionary, tile: Vector2i) -> bool:
-	return stat_of(mover, Stats.Type.PHYSICAL) >= strength_to_burst(tile)
+func has_the_physical_to_burst(mover: Dictionary, tile: Vector2i) -> bool:
+	return stat_of(mover, Stats.Type.PHYSICAL) >= physical_to_burst(tile)
 
 
-## Whether a charge of `charger`'s smashes through what breaks on `tile` rather than stopping at it: burning and strong enough for
+## Whether a charge of `charger`'s smashes through what breaks on `tile` rather than stopping at it: burning with the Physical for
 ## it, or breaking things whatever they are.
 func _smashes(charger: Dictionary, tile: Vector2i) -> bool:
-	return breaks_things(charger) or (burns_through(charger) and strong_enough_to_burst(charger, tile))
+	return breaks_things(charger) or (burns_through(charger) and has_the_physical_to_burst(charger, tile))
 
 
 ## Whether something on `tile` breaks: read off the map once a fight (breakable_tiles), so asking is cheap - aiming asks it of every
@@ -10704,21 +10705,21 @@ func shouldered_at(mover: Dictionary, tile: Vector2i) -> Dictionary:
 
 
 ## The tiles `mover` walks onto as if they were floor, breaking or shoving what is there as they come (Burn Through, Shoulder
-## Through): {} for anybody else, or anybody bigger than a tile. Only what they are strong enough to burst through (Strong enough
+## Through): {} for anybody else, or anybody bigger than a tile. Only what they have the Physical to burst through (The Physical
 ## to burst through, below), so their reach, the walk drawn and the AI's plans go round the rest.
 func bursts_for(mover: Dictionary) -> Dictionary:
 	var found := {}
 	if mover.is_empty() or footprint(mover) != Vector2i.ONE:
 		return found
 	if burns_through(mover):
-		var strength := stat_of(mover, Stats.Type.PHYSICAL)
+		var physical := stat_of(mover, Stats.Type.PHYSICAL)
 		var tile_map: TileMap = controller.tile_map if controller != null else null
 		for tile in breakable_tiles():
-			if strength >= strength_on(tile_map, tile):
+			if physical >= physical_on(tile_map, tile):
 				found[tile] = true
 		for comb in combatants:
 			if comb.alive and comb.has("object") and comb.object.breakable and not comb.get("illusion", false) and footprint(comb) == Vector2i.ONE \
-					and strength >= int(comb.object.strength_to_burst):
+					and physical >= int(comb.object.physical_to_burst):
 				found[comb.position] = true
 	if shoulders_through(mover):
 		for comb in combatants:
@@ -10882,7 +10883,7 @@ func burst_through(mover: Dictionary, tile: Vector2i, heading: Vector2i = Vector
 	if not shoved.is_empty():
 		shoulder_aside(mover, shoved, heading)
 		return
-	if not burns_through(mover) or not strong_enough_to_burst(mover, tile):
+	if not burns_through(mover) or not has_the_physical_to_burst(mover, tile):
 		return
 	var thing := breakable_thing_at(tile)
 	if not thing.is_empty():
@@ -13940,7 +13941,7 @@ static func is_wall(comb: Dictionary) -> bool:
 
 
 ## Why a move does nothing to a breakable wall (refusal_for, the map's own).
-const WALL_HOLDS := "Only a spell, an item or Enfina's strength knocks a wall down"
+const WALL_HOLDS := "Only a spell, an item or Enfina's blows knock a wall down"
 
 
 ## The co-op player (Coop) who plays `comb`'s turn: whoever steers them, or
@@ -19271,11 +19272,11 @@ func ground_said(tile: Vector2i) -> Array:
 		said.append({"title": zone.name, "lines": zone_lines(zone), "hostile": zone.side != Group.PLAYERS, "thing": false})
 	if is_breakable_tile(tile):
 		var lines := ["Health %d / %d" % [tile_health_of(tile), breakable_health(tile)], "Any blow on it or blast over it wears it down"]
-		# Whether whoever of the party bursts through things is strong enough for this one (Strong enough to burst through).
+		# Whether whoever of the party bursts through things has the Physical for this one (The Physical to burst through).
 		for index in groups[Group.PLAYERS]:
 			var comb: Dictionary = combatants[index]
 			if comb.get("alive", false) and _has_passive_switch(comb, &"burns_through"):
-				lines.append("Burning, %s bursts through it with Physical %d or more (has %d)" % [comb.name, strength_to_burst(tile),
+				lines.append("Burning, %s bursts through it with Physical %d or more (has %d)" % [comb.name, physical_to_burst(tile),
 					stat_of(comb, Stats.Type.PHYSICAL)])
 		said.append({"title": breakable_name(tile), "hostile": false, "thing": true, "lines": lines})
 	return said

@@ -1211,7 +1211,7 @@ Yours:
 | M3.46 | `Return` | ui/level_select.gd:60 |
 | M3.47 | `PARTY LOST` | ui/level_select.gd:123 |
 | M3.48 | `Everyone has fallen. Reset to fight again.` | ui/level_select.gd:126 |
-| M3.49 | `At full strength.` | ui/level_select.gd:131 |
+| M3.49 | `Everybody whole.` | ui/level_select.gd:131 |
 | M3.50 | `Save Game` | ui/save_load_panel.gd:41 |
 | M3.51 | `Load Game` | ui/save_load_panel.gd:41 |
 | M3.52 | `Yes` | ui/save_load_panel.gd:60 |

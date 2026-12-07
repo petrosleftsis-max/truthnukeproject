@@ -28,9 +28,9 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Alithia's Unbowed VI, now that nothing inflicts Choking Ash; and the supporting enemy of Erysichthon's stages.
 - [ ] Burn Through: folded into Breaker (level 1) or kept at level 4? And the health of kegs and doors, now that barrels and
       Cracked Walls have 150.
-- [ ] Burn Through's strengths for the things you did not give: a keg, an urn, a brazier and a charge 10, a door and a tar cauldron
-      18 (her Physical at 8), a Cracked Wall 25 (at 14), a Wall of Stone 48 (at 33). Each is Strength To Burst on the thing's file
-      in `data/objects/`; a barrel's is the TileSet's Strength.
+- [ ] The Physical Burn Through needs for the things you did not give: a keg, an urn, a brazier and a charge 10, a door and a tar cauldron
+      18 (her Physical at 8), a Cracked Wall 25 (at 14), a Wall of Stone 48 (at 33). Each is Physical To Burst on the thing's file
+      in `data/objects/`; a barrel's is the TileSet's Physical.
 - [ ] Enfina's Juggernaut path (you said you would think about it), and whether Planted comes back anywhere.
 - [ ] Night Hunter: D+ is my recommendation; its level (24) is mine too.
 - [ ] Who draws lightning in a storm (no creature has it ticked).
@@ -83,7 +83,7 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
       `release_report.md`).
 
 **Words** (each of mine has a "Yours:" slot beside it)
-- [ ] `docs/wording_2026-12-04.md`: sections 1 to 16, the newest the Credits page (13), Erysichthon's lunge (14), the quick time's one changed line (15) and Burn Through's strengths (16).
+- [ ] `docs/wording_2026-12-04.md`: sections 1 to 16, the newest the Credits page (13), Erysichthon's lunge (14), the quick time's one changed line (15) and Burn Through's Physical and no "strength" (16).
 - [ ] `docs/wording_everything_2026-12-05.md` and `docs/wording_interface_2026-12-05.md`.
 - [ ] The bubble lines (placeholders, only Enfina's), the notes, the oddities' lines, the ten gate lines and the echoes on maps.
 

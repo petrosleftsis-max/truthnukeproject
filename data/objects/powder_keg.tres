@@ -11,7 +11,7 @@
 script = ExtResource("6_16wsc")
 can_be_thrown = true
 breakable = true
-strength_to_burst = 10
+physical_to_burst = 10
 set_off_line = "The powder keg goes up!"
 stagger = 25.0
 blast_radius = 1

@@ -24,9 +24,9 @@ class_name BattleObjectDefinition
 ## Hits hurt it, and it is set off when it breaks. Otherwise they do nothing.
 @export var breakable: bool = false
 ## The Physical somebody needs to burst straight through it by walking into it, as Enfina burning does (Burn Through, and a
-## burning Breakthrough; Combat.strength_to_burst): a Sacred Tree's is her Physical at level 25 (the designer, 2026-12-07). 0
-## for anybody. A barrel of the map has its own, the TileSet's Strength.
-@export_range(0, 85, 1) var strength_to_burst: int = 0
+## burning Breakthrough; Combat.physical_to_burst): a Sacred Tree's is her Physical at level 25 (the designer, 2026-12-07). 0
+## for anybody. A barrel of the map has its own, the TileSet's Physical.
+@export_range(0, 85, 1) var physical_to_burst: int = 0
 ## A breakable wall (BreakableWall, data/objects/breakable_wall.tres): only a
 ## spell, an item, or a move of somebody who Breaks Walls (Enfina) hurts it
 ## (Combat.breaks_wall). Broken in a fight on a map, it stays down there.

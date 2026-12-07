@@ -796,9 +796,9 @@ static func aim_refusal(scene: Node, key: String, skill: SkillDefinition, aim: V
 	if skill.shoots_out_lights and _light_to_shoot(scene, aim) != null:
 		return ""
 	if not struck.walls.is_empty():
-		return "" if breaks_walls(key, skill) else "Only a spell, an item or Enfina's strength knocks a wall down"
+		return "" if breaks_walls(key, skill) else "Only a spell, an item or Enfina's blows knock a wall down"
 	if not struck.things.is_empty():
-		return "" if smashes_things(key) else "Only Enfina's strength smashes that out here"
+		return "" if smashes_things(key) else "Only Enfina smashes that out here"
 	return "" if skill.aoe_radius > 0 else "Nobody there to hit"
 
 

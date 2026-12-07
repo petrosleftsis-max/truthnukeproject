@@ -701,7 +701,7 @@ Yours:
 | A12.8 | Dread Breath † | name | `Dread Breath` | data/skills/enemies/dread_breath.tres |
 | A12.9 | Dread Breath † | description | `A wave of dread breaks from it, over everybody in a cone - half to whoever's mind sees through it. Made of its caster's mind: as strong as their Intellect.` | data/skills/enemies/dread_breath.tres |
 | A12.10 | Empower the Bound † | name | `Empower the Bound` | data/skills/enemies/empower_the_bound.tres |
-| A12.11 | Empower the Bound † | description | `Floods an ally with strength: +30% Physical and +30% Defense, for two turns.` | data/skills/enemies/empower_the_bound.tres |
+| A12.11 | Empower the Bound † | description | `Floods an ally with might: +30% Physical and +30% Defense, for two turns.` | data/skills/enemies/empower_the_bound.tres |
 | A12.12 | Fire Breath † | name | `Fire Breath` | data/skills/enemies/fire_breath.tres |
 | A12.13 | Fire Breath † | description | `Fire pours from its jaws, over everybody in a cone - half to whoever's mind sees through it. Made of its caster's mind: as strong as their Intellect.` | data/skills/enemies/fire_breath.tres |
 | A12.14 | Frost Breath † | name | `Frost Breath` | data/skills/enemies/frost_breath.tres |
@@ -772,7 +772,7 @@ Yours:
 | A13.2 | Chomp † | description | `Jaws closing on somebody within two tiles, taking a piece of what they are: 5 of their main stat, for the fight - never below 10, or a quarter of what it was. Somebody under a quarter of their health it swallows whole instead: digested in two of its turns, unless its belly is torn open first.` | data/skills/enemies/erysichthon/chomp.tres |
 | A13.3 | Claw | description | `Forepaws raking at somebody within two tiles - and at whoever walks out of them, as they go. A Claw can go at one of Demeter's sacred trees instead: what it tears off the tree, it eats.` *(written today, not committed yet)* | data/skills/enemies/erysichthon/claw.tres |
 | A13.4 | Feast | description | `Its whole turn: it falls on everybody of the party, wherever they are on the field - each hit twice as hard as a Chomp, devouring 10 of their main stat and 30 of their maximum health, and the first item they have ready. Anybody under a quarter of their health it swallows whole instead.` *(written today, not committed yet)* | data/skills/enemies/erysichthon/feast.tres |
-| A13.5 | Gate Devour | description | `A spell cast within 20 tiles, in its sight, by somebody whose casting stat is below its own strength, it tears apart as it is cast and swallows: into its belly, where its caster cannot cast it again until the belly is torn open. It holds two; a third pushes the first back out. Not a spell out of a Gate Nade or any other item. Only ever a reaction - and it has three a round.` | data/skills/enemies/erysichthon/gate_devour.tres |
+| A13.5 | Gate Devour | description | `A spell cast within 20 tiles, in its sight, by somebody whose casting stat is below its own Physical, it tears apart as it is cast and swallows: into its belly, where its caster cannot cast it again until the belly is torn open. It holds two; a third pushes the first back out. Not a spell out of a Gate Nade or any other item. Only ever a reaction - and it has three a round.` | data/skills/enemies/erysichthon/gate_devour.tres |
 
 Yours:
 - A13.1:
@@ -1221,7 +1221,7 @@ Sorted by who has them (a path's passives are under its character). The passives
 | D1.6 | Bulwark I | description | `Allies beside her are bulwarked: 10% Damage Mitigation.` | data/passives/bulwark.tres |
 | D1.7 | Bulwark III | description | `Allies beside her are bulwarked, and her guard reaches two tiles: allies within them are fortified - 10% Damage Mitigation, 20% beside her.` | data/passives/bulwark_iii.tres |
 | D1.8 | Burn Through † | name | `Burn Through` | data/passives/burn_through.tres |
-| D1.9 | Burn Through † | description | `While she burns, she walks straight through anything that can be broken that she is strong enough for, and it breaks as she comes to it: a barrel or a keg takes Physical 10, a door 18, a Cracked Wall 25, a Sacred Tree 39. A keg goes off, catching her too. Walls, rock and raised ground still stop her.` *(changed 2026-12-07)* | data/passives/burn_through.tres |
+| D1.9 | Burn Through † | description | `While she burns, she walks straight through anything that can be broken that her Physical is enough for, and it breaks as she comes to it: a barrel or a keg takes Physical 10, a door 18, a Cracked Wall 25, a Sacred Tree 39. A keg goes off, catching her too. Walls, rock and raised ground still stop her.` *(changed 2026-12-07)* | data/passives/burn_through.tres |
 | D1.10 | Burning Titanfall † | name | `Burning Titanfall` | data/passives/burning_titanfall.tres |
 | D1.11 | Burning Titanfall † | description | `Titanfall, while she burns, leaves the ground round it burning until her next turn.` | data/passives/burning_titanfall.tres |
 | D1.12 | Carries Them † | name | `Carries Them` | data/passives/carries_them.tres |
@@ -2093,9 +2093,9 @@ An enemy's glossary text, boss title, phases, stagger hint, codex page and body 
 | G2.13 | Insatiable † | as it begins | `Nothing is left of it but the hunger.` | data/enemies/glutton.tres (inside: BossPhase "Insatiable") |
 | G2.14 | Erysichthon | stagger hint | `Hit it hard, and try on it what it shrugs off. Staggered, it heaves up whoever it has swallowed, and is hit harder until whoever staggered it acts again.` | data/enemies/glutton.tres (inside: StaggerDefinition) |
 | G2.15 | Erysichthon | boss title | `The Hunger That Ate Itself` | data/enemies/glutton.tres (inside: BossDefinition "The Hunger That Ate Itself") |
-| G2.16 | Erysichthon | codex, second page | `A king once, who cut down Demeter's grove; she gave him a hunger nothing fills. Whatever it bites, it drains, and whatever it devours - strength, spells, what you carry - stays in its belly. Tear the belly open and all of it comes back.` | data/enemies/glutton.tres (inside: BossDefinition "The Hunger That Ate Itself") |
+| G2.16 | Erysichthon | codex, second page | `A king once, who cut down Demeter's grove; she gave him a hunger nothing fills. Whatever it bites, it drains, and whatever it devours - your main attribute, spells, what you carry - stays in its belly. Tear the belly open and all of it comes back.` | data/enemies/glutton.tres (inside: BossDefinition "The Hunger That Ate Itself") |
 | G2.17 | Erysichthon | part name | `Belly` | data/enemies/glutton.tres (inside: BodyPartDefinition "Belly") |
-| G2.18 | Erysichthon | glossary | `An undead wolf grown to an abomination, that never stops eating and is never full. Whatever it bites, it drains; whatever it devours - strength, spells, the things you carry - goes into its belly, where it can be torn back out.` | data/enemies/glutton.tres |
+| G2.18 | Erysichthon | glossary | `An undead wolf grown to an abomination, that never stops eating and is never full. Whatever it bites, it drains; whatever it devours - your main attribute, spells, the things you carry - goes into its belly, where it can be torn back out.` | data/enemies/glutton.tres |
 | G2.19 | Gnawer † | name | `Gnawer` | data/enemies/gnawer.tres |
 | G2.20 | Gnawer † | glossary | `A sewer rat that died and kept eating. Once the glutton has lost a quarter of its health, one crawls out of each of Demeter's trees still standing at every one of its turns - and it eats them too, when they fall.` *(changed 2026-12-06: they no longer come in waves)* | data/enemies/gnawer.tres |
 | G2.21 | Stone Golem † | name | `Stone Golem` | data/enemies/golem.tres |
@@ -2168,7 +2168,7 @@ Yours:
 | G3.5 | Brazier † | when set off (log) | `The brazier goes over, and its light with it.` | data/objects/brazier.tres |
 | G3.6 | Brazier † | glossary | `A brazier on a stand: it lights six tiles round it, brightly for three. Knock it over and that light is gone.` | data/objects/brazier.tres |
 | G3.7 | Cracked Wall † | name | `Cracked Wall` | data/objects/breakable_wall.tres |
-| G3.8 | Cracked Wall † | glossary | `A wall with a crack through it. A spell or a bomb brings it down - or Enfina's strength - and nothing else does.` *(also wording doc 9.2: answer there)* | data/objects/breakable_wall.tres |
+| G3.8 | Cracked Wall † | glossary | `A wall with a crack through it. A spell or a bomb brings it down - or a blow of Enfina's - and nothing else does.` *(also wording doc 9.2: answer there)* | data/objects/breakable_wall.tres |
 | G3.9 | Carrion Heap † | name | `Carrion Heap` | data/objects/carrion_heap.tres |
 | G3.10 | Carrion Heap † | glossary | `Something that died down here a while ago. Whatever eats it is fed - healed, and grows back what it lost. Use it from beside it to taint it first.` | data/objects/carrion_heap.tres |
 | G3.11 | Demolition Charge † | name | `Demolition Charge` | data/objects/demolition_charge.tres |
@@ -2261,7 +2261,7 @@ Several encounters are test fights (the lab sequence, the arena's size tests); t
 |---|---|---|---|---|
 | H1.1 | The Alchemist † | name | `The Alchemist` | data/encounters/alchemist_den.tres |
 | H1.2 | The Alchemist † | description | `An Alchemist hung with a dozen bottles, bombs and Gate Nades keeps a Sellsword and an archer on their feet and throws the rest at you, two things a turn. Every item and piece of gear on the enemy can be looted off them once they are down - Loot, a secondary action beside a body, or Search the fallen after the fight.` | data/encounters/alchemist_den.tres |
-| H1.3 | Erysichthon | description | `A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - strength, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns.` *(last sentence changed 2026-12-06)* | data/encounters/boss_erysichthon.tres |
+| H1.3 | Erysichthon | description | `A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - your main attribute, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns.` *(last sentence changed 2026-12-06)* | data/encounters/boss_erysichthon.tres |
 | H1.4 | Dungeon: The Sewer † | name | `Dungeon: The Sewer` | data/encounters/dungeon_demo/dungeon_1_sewer.tres |
 | H1.5 | Dungeon: The Sewer † | description | `The whole party, at level 14, ambushed in the sewer - with more of them than before.` | data/encounters/dungeon_demo/dungeon_1_sewer.tres |
 | H1.6 | Dungeon: The Lab † | name | `Dungeon: The Lab` | data/encounters/dungeon_demo/dungeon_2_lab.tres |

@@ -50,7 +50,7 @@ func run_sections():
 	await open_fight()
 	await burn_through()
 	await open_fight()
-	await strong_enough()
+	await the_physical_to_burst()
 	await open_fight()
 	await breakthrough()
 	await open_fight()
@@ -689,9 +689,9 @@ func set_physical(comb: Dictionary, value: int):
 
 ## The designer, 2026-12-07: "give a strength requirement to different objects for them to be instantly broken by Enfina stepping
 ## on them. Barrels can have 10 strength, while the sacred trees should have a requirement that is reachable at level 25. Give the
-## right path depending on what Enfina can break at the time."
-func strong_enough():
-	log_line("======== Strong enough to burst through ========")
+## right path depending on what Enfina can break at the time." Strength is Physical (the same day: "dont use strength as a term in game").
+func the_physical_to_burst():
+	log_line("======== The Physical to burst through ========")
 	var enfina := who("enfina")
 	var there := open_row(enfina, 5)
 	ok(there != Combat.NO_AREA, "room for it", "%s" % there)
@@ -702,10 +702,10 @@ func strong_enough():
 	combat.add_combatant(tree, 1, there + Vector2i(3, 0))
 	controller.refresh_occupancy()
 	await settle()
-	ok(combat.strength_to_burst(barrel) == 10, "a barrel takes Physical 10 to burst through", "%d" % combat.strength_to_burst(barrel))
+	ok(combat.physical_to_burst(barrel) == 10, "a barrel takes Physical 10 to burst through", "%d" % combat.physical_to_burst(barrel))
 	var at_25: int = Stats.main_stat_at(25)
-	ok(combat.strength_to_burst(tree.position) == at_25 and Stats.main_stat_at(24) < at_25,
-		"a Sacred Tree her Physical at level 25, beyond her at 24", "%d; %d at 24, %d at 25" % [combat.strength_to_burst(tree.position),
+	ok(combat.physical_to_burst(tree.position) == at_25 and Stats.main_stat_at(24) < at_25,
+		"a Sacred Tree her Physical at level 25, beyond her at 24", "%d; %d at 24, %d at 25" % [combat.physical_to_burst(tree.position),
 		Stats.main_stat_at(24), at_25])
 	var physical := Stats.stat_key(Stats.Type.PHYSICAL)
 	var hers: int = int(enfina.stats[physical])
@@ -746,7 +746,7 @@ func strong_enough():
 	controller.update_points_weight()
 	combat.burst_through(enfina, tree.position, Vector2i.RIGHT)
 	await settle(3)
-	ok(not tree.alive, "strong enough, coming to it breaks it")
+	ok(not tree.alive, "with the Physical for it, coming to it breaks it")
 	enfina.stats[physical] = hers
 	log_line("")
 

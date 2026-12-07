@@ -8,7 +8,7 @@
 script = ExtResource("3_object")
 interactable = false
 breakable = true
-strength_to_burst = 18
+physical_to_burst = 18
 name = "Door"
 glossary_text = "A door shut on the map, standing in the fight as it stood there: in the way, and cover for whoever is beside it. Anybody can break it down, and it stays broken."
 max_hp = 40
