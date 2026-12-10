@@ -260,6 +260,7 @@ func build():
 	_lifts = Depth.lifts_of(_tile_map)
 	for at in _nothing_at:
 		_lifts.erase(at)
+	_gather_the_waterlines()
 	_objects = {}
 	for at in Depth.standers_of(_tile_map):
 		if _nothing_at.has(at):
@@ -303,6 +304,10 @@ func build():
 			# Its north edge, in the tile map's own coordinates: where it sorts from.
 			row.position = Vector2(0.0, first.y - tile * 0.5)
 			row.tiles = wanted
+			if what == _Row.FACES:
+				for entry in wanted:
+					if entry.has("stain") and not _stained_rows.has(row):
+						_stained_rows[row] = entry.stain
 			if _layer != null:
 				# With the figures, sorted by where each stands.
 				row.z_index = 1
@@ -337,6 +342,10 @@ func _entry(at: Vector2i) -> Dictionary:
 		entry.region = Rect2(source.get_tile_texture_region(drawn_as))
 		var look := _look_of(source, drawn_as)
 		entry.face_colour = look.lightened(WALL_FACE_LIGHTER) if entry.wall else look.darkened(FACE_DARKER)
+	if _waterlines.has(at + Vector2i.DOWN) and entry.face > 0.0:
+		entry.stain = _waterlines[at + Vector2i.DOWN].sluice
+		entry.stain_high = minf(_waterlines[at + Vector2i.DOWN].high, entry.face * 0.8)
+		entry.at = at
 	entry.face_picture = Depth.slot("face_%d_%d" % [atlas.x, atlas.y])
 	if entry.face_picture == null:
 		entry.face_picture = Depth.slot("wall_face" if entry.wall else "face")
@@ -509,6 +518,45 @@ static func _look_of(source: TileSetAtlasSource, atlas: Vector2i) -> Color:
 
 ## One row of lifted tiles: their tops (each one's picture drawn `lift` higher), or their faces, or the things standing in the row.
 ## A node for each, since the light falls on each differently (RAISED_SHADER's `kind`).
+## --- Where the water stood ---
+##
+## The walls about a pool a sluice has let out keep a dark band as high as the water stood, a pale line along its top and weed hanging
+## from it (the designer, 2026-12-10: "i like all"): uncovered from the top down as the water goes, covered again as it comes back
+## (Sluice.line_shown). On the faces towards us here; SluiceBed draws the rim's other sides on the floor. A picture in Depth's slot
+## "waterline" (a tile wide, the band's height) is laid over the face in its place. PROPOSAL.
+const STOOD_DEEP := 92.0
+const STOOD_SHALLOW := 34.0
+
+## The tiles of water a sluice lets out: tile -> {"sluice", "high"}; and the rows of faces beside them, each with its sluice, to draw
+## again as its line shows more or less.
+var _waterlines := {}
+var _stained_rows := {}
+var _lines_shown := {}
+
+
+func _gather_the_waterlines():
+	_waterlines.clear()
+	_stained_rows.clear()
+	_lines_shown.clear()
+	var root := _tile_map.get_parent()
+	if root == null:
+		return
+	for sluice in root.find_children("*", "Sluice", true, false):
+		var pool: Dictionary = sluice.pool(_tile_map, root)
+		for tile in pool:
+			_waterlines[tile] = {"sluice": sluice, "high": STOOD_DEEP if pool[tile] == Combat.Water.DEEP else STOOD_SHALLOW}
+
+
+func _keep_the_waterlines():
+	for row in _stained_rows:
+		var sluice = _stained_rows[row]
+		if not is_instance_valid(row) or not is_instance_valid(sluice):
+			continue
+		if not is_equal_approx(float(_lines_shown.get(row, 0.0)), sluice.line_shown):
+			_lines_shown[row] = sluice.line_shown
+			row.queue_redraw()
+
+
 class _Row extends Node2D:
 	enum { TOPS, FACES, THINGS }
 	var what := TOPS
@@ -546,6 +594,7 @@ class _Row extends Node2D:
 		var face := Rect2(entry.x, tile - entry.lift, tile, entry.face)
 		if entry.face_picture != null:
 			draw_texture_rect(entry.face_picture, face, false)
+			_draw_the_waterline(entry, face)
 			return
 		var colour: Color = entry.face_colour
 		draw_rect(face, colour)
@@ -555,6 +604,35 @@ class _Row extends Node2D:
 		for course in range(1, courses + 1):
 			var y: float = face.position.y + entry.face * float(course) / float(courses + 1)
 			draw_rect(Rect2(entry.x, y, tile, 3.0), Color(1, 1, 1, 0.07) if entry.wall else Color(0, 0, 0, 0.18))
+		_draw_the_waterline(entry, face)
+
+	## Where the water stood against this face (Where the water stood), as much of it as is out of the water.
+	func _draw_the_waterline(entry: Dictionary, face: Rect2):
+		if not entry.has("stain") or not is_instance_valid(entry.stain) or entry.stain.line_shown <= 0.01:
+			return
+		var high: float = entry.stain_high
+		var out: float = high * clampf(entry.stain.line_shown, 0.0, 1.0)
+		var top: float = face.end.y - high
+		var picture := Depth.slot("waterline")
+		if picture != null:
+			var size := picture.get_size()
+			draw_texture_rect_region(picture, Rect2(face.position.x, top, face.size.x, out), Rect2(0.0, 0.0, size.x, size.y * out / high))
+			return
+		# Darker the lower, where it was wet the longest.
+		var steps := 6
+		for i in steps:
+			var from := high * float(i) / steps
+			if from >= out:
+				break
+			draw_rect(Rect2(face.position.x, top + from, face.size.x, minf(high / steps, out - from)), Color(0.05, 0.11, 0.08, lerpf(0.26, 0.5, float(i) / (steps - 1))))
+		draw_rect(Rect2(face.position.x, top - 2.0, face.size.x, 4.0), Color(0.72, 0.78, 0.68, 0.34))
+		for i in 11:
+			var pick := hash([entry.at, i])
+			var x: float = face.position.x + face.size.x * (float(i) + float(pick % 89) / 89.0) / 11.0
+			var hangs := minf(high * (0.22 + 0.5 * float(pick % 53) / 53.0), out)
+			var lean := float(pick % 11) - 5.0
+			var green := Color(0.15, 0.28, 0.15, 0.85).lerp(Color(0.26, 0.4, 0.18, 0.85), float(pick % 31) / 31.0)
+			draw_polyline(PackedVector2Array([Vector2(x, top), Vector2(x + lean * 0.3, top + hangs * 0.5), Vector2(x + lean, top + hangs)]), green, 3.0 + float(pick % 4))
 
 	## A thing standing on the floor: its own picture, bigger, from where it stands. Each corner's colour says where it is across
 	## the thing and down it, for the shader to round it by.
@@ -716,6 +794,7 @@ func _process(_delta: float):
 	_tell_the_shade()
 	_tell_the_lamps()
 	_keep_the_uprights()
+	_keep_the_waterlines()
 	_sort_the_figures()
 	_keep_the_shadows()
 

@@ -365,6 +365,39 @@ func post() -> Vector2:
 	return _post
 
 
+## Their beat and their post as the map has them, while water keeps them off some of it (keep_off).
+var _own_points = null
+var _own_post := Vector2.ZERO
+
+
+## Their beat and post kept off flooded ground: `wet` says whether a place is under water, `dry` the nearest place to it that is not.
+## Asked again once it has gone down, they have their own back (SluiceKeeper).
+func keep_off(wet: Callable, dry: Callable):
+	if _own_points == null:
+		if not wet.call(_post) and not _points.any(wet):
+			return
+		_own_points = _points.duplicate()
+		_own_post = _post
+	var points: Array = _own_points.filter(func(at): return not wet.call(at))
+	var stands: Vector2 = _own_post
+	# Only one stop left of a beat, or none: they stand there, or by it.
+	if points.size() < 2 and _own_points.size() >= 2:
+		stands = points[0] if not points.is_empty() else _own_points[0]
+		points = []
+	if wet.call(stands):
+		stands = dry.call(stands)
+	if points == _points and stands == _post:
+		return
+	_points = points
+	_post = stands
+	_next = clampi(_next, 0, maxi(_points.size() - 1, 0))
+	if points == _own_points and stands == _own_post:
+		_own_points = null
+	# Asleep in it, he wakes.
+	if mood == Mood.PATROLLING or mood == Mood.RETURNING or (mood == Mood.ASLEEP and wet.call(global_position)):
+		back_to_beat()
+
+
 ## Whether they are about their ordinary business and could be sent on an
 ## errand: awake, walking their beat or back to it, with nothing else on.
 func is_free() -> bool:

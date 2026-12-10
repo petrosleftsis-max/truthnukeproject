@@ -1170,6 +1170,9 @@ var cleared_triggers := {}
 var after_fight := {}
 ## The terrain the map the party is on is laid on, set by the map as it opens: what a fight fought on the same ground shares.
 var map_ground := ""
+## The levers on that map that turn a sluice, for a fight on its ground (SluiceKeeper, Combat "Levers and sluices"): [{"tile", "flag",
+## "needs": a flag it waits on or "", "hacked": the flag of its hack or ""}].
+var map_levers: Array = []
 
 
 ## Remembers where the party is standing and starts `encounter`. Call this
@@ -1385,6 +1388,8 @@ func net_state() -> Dictionary:
 		"return_position": return_position, "return_to_position": return_to_position,
 		"target_entry": target_entry, "stealth_checkpoint": stealth_checkpoint.duplicate(true),
 		"dungeon": dungeon.resource_path if dungeon != null else "",
+		# So that one who joins in the middle of a fight has its fires, ice and levers too.
+		"map_ground": map_ground, "map_levers": map_levers.duplicate(true),
 		"encounter": Net.resource_to_data(current_encounter)}
 	for key in SAVED:
 		var value = get(key)
@@ -1414,6 +1419,9 @@ func apply(state: Dictionary, keeping: Array = []):
 		return_position = state.return_position
 	return_to_position = bool(state.get("return_to_position", return_to_position))
 	target_entry = str(state.get("target_entry", target_entry))
+	map_ground = str(state.get("map_ground", map_ground))
+	if state.get("map_levers") is Array:
+		map_levers = state.map_levers.duplicate(true)
 	if state.get("stealth_checkpoint") is Dictionary:
 		stealth_checkpoint = state.stealth_checkpoint.duplicate(true)
 	var dungeon_path := str(state.get("dungeon", ""))

@@ -168,6 +168,8 @@ func _draw():
 ## happened" needs. Type a number for a count and it is stored as a number, so
 ## a condition can compare it; anything else is stored as the text you wrote.
 @export var flag_value: String = ""
+## Used again, it takes the flag off: a lever pulled back (a Sluice's water comes back).
+@export var toggles_flag: bool = false
 ## Refuses to work until this flag is set on Campaign. The door asks for the
 ## flag the button sets, and that is the whole puzzle.
 @export var requires_flag: String = ""
@@ -206,6 +208,9 @@ func is_available() -> bool:
 	# offered to the interact key: the party could stand on a scene that had
 	# already played and press E to watch it again.
 	if kept_hidden or (only_once and contact_spent):
+		return false
+	# Under a sluice's water (Sluice, Hides What Is Under).
+	if has_meta(Sluice.UNDER):
 		return false
 	# Standing where the party has never seen, it offers nothing (HiddenPlaces; the designer, 2026-11-28).
 	return Engine.is_editor_hint() or not HiddenPlaces.hides(self)
@@ -251,7 +256,10 @@ func use(scene: Node):
 		Campaign.set_flag(found_flag())
 		MapFeel.sound(&"secret_found", 0.0, 1.0, global_position)
 	if sets_flag != "":
-		Campaign.set_flag(sets_flag, _flag_value_to_store())
+		if toggles_flag and Campaign.flag(sets_flag):
+			Campaign.clear_flag(sets_flag)
+		else:
+			Campaign.set_flag(sets_flag, _flag_value_to_store())
 	if settles_alert:
 		Campaign.settle_alert()
 

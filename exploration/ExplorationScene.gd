@@ -135,6 +135,12 @@ func _ready():
 	elements.name = "MapElements"
 	elements.scene = self
 	add_child(elements)
+	# The water levers let out (SluiceKeeper).
+	sluices = SluiceKeeper.new()
+	sluices.name = "SluiceKeeper"
+	sluices.scene = self
+	add_child(sluices)
+	sluices.begin()
 	# Walked onto a stealth map rather than back onto it from a fight: how
 	# things stand now is where Restart Stage goes back to. So too arriving by
 	# a load, which comes back with no checkpoint at all.
@@ -318,6 +324,7 @@ func _begin_light():
 	if LightView.shown():
 		light_view = LightView.new()
 		light_view.frozen_at = _iced
+		light_view.wet_floor_at = func(tile: Vector2i) -> bool: return elements != null and is_instance_valid(elements) and elements.wet_floor_at(tile)
 		light_view.ice_now = func() -> Dictionary: return elements.ice_shown() if elements != null and is_instance_valid(elements) else {}
 		_tile_map.add_child(light_view)
 		light_view.start(light, _tile_map, _tile_map.get_used_rect())
@@ -921,7 +928,12 @@ var _camera_aim := []
 
 
 func _camera_gliding() -> bool:
-	return conversation_shot >= 0 or _gliding_back > 0.0
+	return conversation_shot >= 0 or _gliding_back > 0.0 or watching_water()
+
+
+## Whether the view has gone to see a sluice's water go or come, and everybody is held for it (SluiceKeeper "The view goes there").
+func watching_water() -> bool:
+	return sluices != null and is_instance_valid(sluices) and sluices.looking()
 
 
 ## Whose conversation the camera is drawn to: over a network, the other machine's
@@ -1128,6 +1140,11 @@ func _unhandled_input(event):
 		return
 	if _blocking_interaction:
 		return
+	# A press while the view is at the water brings it back.
+	if watching_water():
+		get_viewport().set_input_as_handled()
+		sluices.look_back()
+		return
 	# Over a network a menu or a picture open here stops nothing - but what its
 	# player presses meanwhile is for it, not for the map (Net).
 	var pressing = party
@@ -1284,7 +1301,7 @@ func begin_stealth():
 ## Whether something else has the party held right now - a conversation, a
 ## menu. The guards stand still for it too: nobody is caught mid-sentence.
 func is_holding() -> bool:
-	if _blocking_interaction or Campaign.time_passing:
+	if _blocking_interaction or Campaign.time_passing or watching_water():
 		return true
 	for group in all_groups():
 		if group.frozen:
@@ -1512,15 +1529,24 @@ func _process(delta):
 	# Over a network: the camera drawn to another's conversation, and the other
 	# player marked while they look at a picture - a conversation or not. On one
 	# screen in co-op: drawn to whoever began one.
+	var at_the_water: bool = sluices != null and sluices.steers_the_view(delta)
 	if Net.with_another():
-		_glide_camera(delta)
+		if not at_the_water:
+			_glide_camera(delta)
 		_mark_the_looking()
+	elif at_the_water:
+		pass
 	elif groups.size() > 1:
 		_glide_camera(delta)
-	elif _camera_gliding():
+	elif conversation_shot >= 0:
 		conversation_shot = -1
 		_gliding_back = 0.0
 		_camera_aim = []
+	elif _camera_gliding():
+		# Back from the water.
+		_glide_camera(delta)
+	for group in all_groups():
+		group.held_to_look = watching_water()
 	if picker != null or store_screen != null or is_holding() or get_tree().paused or SceneTransition.is_changing():
 		return
 	_light_goes_on(delta)
@@ -2931,80 +2957,13 @@ func break_thing(tile: Vector2i):
 ## over a few seconds (SluiceWater): going, what was too deep is given over tile by tile as the water leaves it; coming, it is water
 ## once it is full, and meanwhile nobody walks in. What it was before is left to finish first.
 func turn_sluice(sluice: Sluice):
-	if _tile_map == null:
-		return
-	var before = _sluice_waters.get(sluice)
-	if before != null and is_instance_valid(before) and not before._done:
-		return
-	var map: Node = get_node_or_null(MAP_NODE)
-	var fills := not sluice.dry_now()
-	if fills:
-		var rect := sluice.covers(_tile_map)
-		for group in all_groups():
-			for member in group._members():
-				if rect.has_point(_tile_map.local_to_map(_tile_map.to_local(member.global_position))):
-					return
-	var at := sluice.global_position + Vector2(sluice.size_tiles - Vector2i.ONE) * Grid.TILE_SIZE / 2.0
-	MapFeel.sound(&"sluice", -4.0, 1.0, at)
-	log_message("%s\n" % ("The water comes back." if fills else "The water drains away."))
-	if not LightView.shown():
-		_lay_sluice(sluice)
-		return
-	var still_wet := 0.0
-	if before != null and is_instance_valid(before):
-		still_wet = before._damp
-		before.queue_free()
-	var water: Node2D = SluiceWater.new()
-	_sluice_waters[sluice] = water
-	if fills:
-		water.start(_tile_map, sluice._was, sluice.patches(_tile_map, map), true, still_wet)
-		var kept_out: Array = water.tiles()
-		for tile in kept_out:
-			set_tile_shut(tile, true)
-		water.over.connect(func():
-			for tile in kept_out:
-				set_tile_shut(tile, false)
-			_lay_sluice(sluice))
-	else:
-		var patches := sluice.patches(_tile_map, map)
-		var deep := []
-		for y in range(sluice.covers(_tile_map).position.y, sluice.covers(_tile_map).end.y):
-			for x in range(sluice.covers(_tile_map).position.x, sluice.covers(_tile_map).end.x):
-				if not is_walkable(_tile_map.to_global(_tile_map.map_to_local(Vector2i(x, y)))):
-					deep.append(Vector2i(x, y))
-		_lay_sluice(sluice)
-		water.start(_tile_map, sluice._was, patches)
-		for tile in water.tiles():
-			if deep.has(tile):
-				set_tile_shut(tile, true)
-		water.left.connect(func(tiles: Array):
-			for tile in tiles:
-				if deep.has(tile):
-					set_tile_shut(tile, false))
-	_tile_map.add_child(water)
-	# Straight over the floor: under the light's own ground and shade, and under whoever walks there.
-	_tile_map.move_child(water, 0)
+	if sluices != null:
+		sluices.turn(sluice)
 
 
-## The water of each sluice that is going or coming, or the wet it left: Sluice -> SluiceWater.
-var _sluice_waters := {}
-
-
-## The ground of `sluice` as its flag has it, at once, and all that reads the ground told.
-func _lay_sluice(sluice: Sluice):
-	var changed := sluice.lay(_tile_map, get_node_or_null(MAP_NODE))
-	_build_blocking()
-	_gather_climbing()
-	for tile in changed:
-		map_sight().retile(tile)
-		Actors.refresh_tile(tile)
-	if depth_view != null and is_instance_valid(depth_view):
-		depth_view.build()
-	if light_view != null and is_instance_valid(light_view):
-		light_view._gather_the_water()
-	if elements != null:
-		elements.look_again()
-	relight_map()
+## The map's sluices: their water going and coming, and all that comes of it (SluiceKeeper).
+const SluiceKeeper := preload("res://exploration/SluiceKeeper.gd")
+var sluices: Node = null
 
 
 ## What was smashed on this map before, smashed again as it loads: before its walls are read.

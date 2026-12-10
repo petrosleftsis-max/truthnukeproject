@@ -29,7 +29,7 @@ static var _wet := {}
 ## Told as they walk, every frame they move (ExplorationParty): `who` is at `at`, and if that is in water their next steps out of
 ## it are wet. A step is heard only every stride, and by then they may be out of the water they crossed.
 static func walked_through(at: Vector2, who: Object = null):
-	if LightView.in_water(at):
+	if LightView.wets_feet(at):
 		_wet[_id_of(who)] = {"left": Grid.tiles(WET_TILES), "from": at}
 
 
@@ -40,7 +40,7 @@ static func _id_of(who: Object) -> int:
 ## A step of `who`'s at `at`: a wet print, pointing the way they came, if their feet are wet still.
 static func _tread_wet(at: Vector2, who: Object):
 	walked_through(at, who)
-	if LightView.in_water(at) or not _wet.has(_id_of(who)):
+	if LightView.wets_feet(at) or not _wet.has(_id_of(who)):
 		return
 	var feet: Dictionary = _wet[_id_of(who)]
 	var way: Vector2 = at - feet.from
@@ -90,7 +90,7 @@ static func step(at: Vector2, softly: bool = false, who: Object = null):
 	LightView.leave_print(at, way)
 	LightView.splash(at)
 	_tread_wet(at, who)
-	var wet := LightView.rainy_at(at) or LightView.in_water(at)
+	var wet := LightView.rainy_at(at) or LightView.wets_feet(at)
 	var db: float = (WET_DB if wet else DRY_DB) + (SOFTLY_DB if softly else 0.0)
 	# What is underfoot, where a SoundArea says (the proposals of 2026-11-19, "Sound by place"): stone, wood or grass.
 	var surface := "" if wet else SoundArea.surface_at(at)

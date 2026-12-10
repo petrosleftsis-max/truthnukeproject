@@ -2872,6 +2872,8 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 			return "Takes everything a fallen enemy beside you carried, and whatever they wore into the stash"
 		EffectDefinition.EffectType.DRAW:
 			return "Takes one thing out of your pouch and puts it on your baldric, ready to use"
+		EffectDefinition.EffectType.PULL_LEVER:
+			return "Pulls the lever beside you: its water goes, or comes back, over two rounds"
 		EffectDefinition.EffectType.TRAP:
 			var trap := "A hidden trap" if effect.trap_field_radius == 0 else "Hidden traps on every free tile within %d" % effect.trap_field_radius
 			var held := (": whoever of the other side steps in is %s" % effect.trap_holds_with.display_name.to_lower()) if effect.trap_holds_with != null else ""

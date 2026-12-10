@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/FloorDefinition.gd" id="1_ujmrq"]
+[ext_resource type="Script" path="res://combat/resources/HazardDefinition.gd" id="2_reldf"]
+[ext_resource type="Script" path="res://combat/resources/EncounterDefinition.gd" id="3_xjctb"]
+[ext_resource type="Script" path="res://combat/resources/SpawnDefinition.gd" id="4_w2cmj"]
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/elements_terrain.tscn" id="5_hb2l8"]
+
+[sub_resource type="Resource" id="Resource_h6q1m"]
+script = ExtResource("4_w2cmj")
+combatant_key = "enfina"
+position = Vector2i(25, 16)
+level = 24
+
+[sub_resource type="Resource" id="Resource_y383a"]
+script = ExtResource("4_w2cmj")
+combatant_key = "cyrus"
+position = Vector2i(24, 17)
+level = 24
+
+[sub_resource type="Resource" id="Resource_46mol"]
+script = ExtResource("4_w2cmj")
+combatant_key = "alithia"
+position = Vector2i(23, 20)
+level = 24
+
+[sub_resource type="Resource" id="Resource_1j0oq"]
+script = ExtResource("4_w2cmj")
+combatant_key = "prometheus"
+position = Vector2i(23, 15)
+level = 24
+
+[sub_resource type="Resource" id="Resource_cbt3c"]
+script = ExtResource("4_w2cmj")
+combatant_key = "barbarian"
+side = 1
+position = Vector2i(34, 17)
+level = 18
+
+[sub_resource type="Resource" id="Resource_nnd67"]
+script = ExtResource("4_w2cmj")
+combatant_key = "rat"
+side = 1
+position = Vector2i(34, 20)
+level = 18
+
+[sub_resource type="Resource" id="Resource_141du"]
+script = ExtResource("4_w2cmj")
+combatant_key = "rat"
+side = 1
+position = Vector2i(26, 22)
+level = 18
+
+[sub_resource type="Resource" id="Resource_ly7ju"]
+script = ExtResource("4_w2cmj")
+combatant_key = "ranger"
+side = 1
+position = Vector2i(37, 18)
+level = 18
+
+[resource]
+script = ExtResource("3_xjctb")
+display_name = "A Fight Across the Cistern"
+terrain_scene = ExtResource("5_hb2l8")
+spawns = Array[ExtResource("4_w2cmj")]([SubResource("Resource_h6q1m"), SubResource("Resource_y383a"), SubResource("Resource_46mol"), SubResource("Resource_1j0oq"), SubResource("Resource_cbt3c"), SubResource("Resource_nnd67"), SubResource("Resource_141du"), SubResource("Resource_ly7ju")])
+fighters = Array[String](["enfina", "cyrus", "alithia", "prometheus"])
+skip_deployment = true

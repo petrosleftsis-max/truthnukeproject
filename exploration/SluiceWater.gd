@@ -4,13 +4,15 @@ extends Node2D
 ## was there, drawn from its own tiles (or a WaterPatch's colour), leaves the rim first and goes in towards the deepest place - furthest
 ## from every edge - paler as it thins, with a line of foam where it ends and a slow turn about the drain. It leaves the stone wet, with
 ## puddles where the floor lies low, which dry over DRY_SECONDS. Filling is the same the other way round, from the deepest place out.
+## In a fight it goes part of the way and waits there for the next round (run_to; Combat "Levers and sluices").
 ##
 ## Only a look but for one thing: a tile that was too deep to walk into is given over as the water leaves it (`left`), not before. With
 ## no view to show it in, none of this is made and the water goes at once. Every number PROPOSAL.
 
 const DRAIN_SECONDS := 4.5
 const FILL_SECONDS := 4.5
-const DRY_SECONDS := 18.0
+## As long as the floor is wet for prints, fire and ice too (MapElements.WET_BEATS).
+const DRY_SECONDS := 60.0
 ## How many pixels a tile the picture of how deep it is has, and how uneven the floor is, as a share of the whole depth.
 const SUB := 4
 const ROUGH := 0.22
@@ -30,6 +32,7 @@ uniform vec2 drain = vec2(0.0);
 uniform float level = 0.0;
 uniform float rough = 0.22;
 uniform float damp = 0.0;
+uniform float whirl = 0.0;
 uniform float tile = 256.0;
 varying vec2 here;
 void vertex() {
@@ -52,6 +55,11 @@ void fragment() {
 	vec4 water = COLOR;
 	water.rgb = mix(water.rgb, water.rgb * 0.72 + vec3(0.2), smoothstep(0.52, 0.74, streak) * 0.5 * going);
 	water.a *= there * mix(0.42, 1.0, mix(1.0, well_in, smoothstep(0.0, 0.12, level)));
+	// The last of it going down in a whirl: arms winding in to a dark eye.
+	float eye = whirl * smoothstep(0.35, 0.8, level) * smoothstep(1.0, 0.96, level) * smoothstep(1.5, 0.1, far);
+	float arms = smoothstep(0.45, 0.95, sin(turn * 6.2831853 * 3.0 + 5.0 / (far + 0.35) + TIME * 7.0) * 0.5 + 0.5);
+	water.rgb = mix(water.rgb, vec3(0.86, 0.94, 0.97), arms * eye * 0.55);
+	water.rgb = mix(water.rgb, vec3(0.02, 0.05, 0.08), smoothstep(0.28, 0.06, far) * eye);
 	// Foam along the edge that moves.
 	float line = smoothstep(0.0, 0.012, now) * smoothstep(0.06, 0.02, now + (fine - 0.5) * 0.05) * going;
 	water = mix(water, vec4(0.92, 0.97, 1.0, 0.85), line * 0.8);
@@ -77,6 +85,16 @@ var _leaving: Array = []
 var _elapsed := 0.0
 var _done := false
 var _damp := 0.0
+## Where this run of it began, where it goes, and how long it takes (run_to).
+var _begun_at := 0.0
+var _goal := 1.0
+var _takes := DRAIN_SECONDS
+## How wet the floor is kept, 0 to 1, for a fight that counts it by the round; below 0 it dries by itself.
+var damp_wanted := -1.0
+## The Sluice whose water it is, its line on the walls kept in step.
+var sluice: Sluice = null
+## Where the water goes, in the tile map's coordinates.
+var drain_at := Vector2.ZERO
 
 
 ## The water of `tiles` (tile -> [source, atlas, alternative], as Sluice keeps them) and of `patches` (WaterPatch), over `tile_map`.
@@ -85,6 +103,7 @@ func start(tile_map: TileMap, tiles: Dictionary, patches: Array, fills: bool = f
 	_tile_map = tile_map
 	filling = fills
 	level = 1.0 if filling else 0.0
+	run_to(0.0 if filling else 1.0, FILL_SECONDS if filling else DRAIN_SECONDS)
 	_damp = still_wet if filling else 1.0
 	name = "SluiceWater"
 	texture_filter = tile_map.texture_filter
@@ -107,7 +126,41 @@ func start(tile_map: TileMap, tiles: Dictionary, patches: Array, fills: bool = f
 	made.set_shader_parameter("rough", ROUGH)
 	made.set_shader_parameter("tile", float(Grid.TILE_SIZE))
 	made.set_shader_parameter("uneven", _noise())
+	made.set_shader_parameter("whirl", 1.0 if sluice != null and (sluice.things_afloat > 0 or sluice.grate) else 0.0)
 	_tell()
+
+
+## Goes on from where it is to `to` (0 full, 1 all gone), over `seconds`, and waits there if that is neither end.
+func run_to(to: float, seconds: float):
+	_begun_at = level
+	_goal = to
+	_takes = maxf(seconds, 0.01)
+	_elapsed = 0.0
+	_done = false
+
+
+## Whether it is at rest part of the way.
+func waits() -> bool:
+	return not _done and _elapsed >= _takes and _goal > 0.0 and _goal < 1.0
+
+
+## Only the wet it left, `share` (0 to 1) of it: for a floor still wet as a map or a fight comes up on it.
+func only_wet(share: float):
+	filling = false
+	level = 1.0
+	_done = true
+	_damp = share
+	_leaving.clear()
+	_tell()
+
+
+## How far down it is once it has left `gone` (a Dictionary by tile).
+func level_after(gone: Dictionary) -> float:
+	var most := 0.0
+	for each in _leaving:
+		if gone.has(each.tile):
+			most = maxf(most, each.at)
+	return clampf(most, 0.02, 0.98)
 
 
 ## Every tile it covers.
@@ -153,6 +206,10 @@ func _sound_the_depth(made: ShaderMaterial):
 			if away[y * wide + x] >= most - 0.01 and Vector2(x, y).distance_to(middle) < nearest:
 				nearest = Vector2(x, y).distance_to(middle)
 				drain = Vector2(x, y)
+	if sluice != null:
+		var goes: Vector2i = sluice.drain_tile(_tile_map, _tile_map.get_parent())
+		if rect.has_point(goes):
+			drain = Vector2((goes - rect.position) * SUB) + Vector2.ONE * (SUB / 2.0 - 0.5)
 	for y in high:
 		for x in wide:
 			if away[y * wide + x] > 0.0:
@@ -168,7 +225,8 @@ func _sound_the_depth(made: ShaderMaterial):
 	made.set_shader_parameter("deep", ImageTexture.create_from_image(picture))
 	made.set_shader_parameter("from", corner)
 	made.set_shader_parameter("size", Vector2(rect.size) * Grid.TILE_SIZE)
-	made.set_shader_parameter("drain", corner + (drain + Vector2.ONE * 0.5) * Grid.TILE_SIZE / SUB)
+	drain_at = corner + (drain + Vector2.ONE * 0.5) * Grid.TILE_SIZE / SUB
+	made.set_shader_parameter("drain", drain_at)
 	for tile in _cells:
 		var at: Vector2i = (tile - rect.position) * SUB + Vector2i.ONE * int(SUB / 2.0)
 		_leaving.append({"tile": tile, "at": inverse_lerp(-ROUGH * 0.5, 1.0 + ROUGH * 0.5, picture.get_pixelv(at).r + ROUGH * 0.2)})
@@ -190,20 +248,20 @@ func _noise() -> NoiseTexture2D:
 func _process(delta: float):
 	_elapsed += delta
 	if not _done:
-		var share := clampf(_elapsed / (FILL_SECONDS if filling else DRAIN_SECONDS), 0.0, 1.0)
+		var share := clampf(_elapsed / _takes, 0.0, 1.0)
 		# Eased in and out, but never quite still at either end.
 		share = lerpf(share, share * share * (3.0 - 2.0 * share), 0.6)
-		level = 1.0 - share if filling else share
+		level = lerpf(_begun_at, _goal, share)
 		if not filling:
 			_leave()
-		if share >= 1.0:
+		if share >= 1.0 and (_goal <= 0.0 or _goal >= 1.0):
 			_done = true
 			over.emit()
 	elif filling:
 		queue_free()
 		return
 	else:
-		_damp = maxf(_damp - delta / DRY_SECONDS, 0.0)
+		_damp = maxf(_damp - delta / DRY_SECONDS, 0.0) if damp_wanted < 0.0 else move_toward(_damp, damp_wanted, delta * 0.3)
 		if _damp <= 0.0:
 			queue_free()
 			return
@@ -220,6 +278,8 @@ func _leave():
 
 
 func _tell():
+	if is_instance_valid(sluice) and sluice.stained:
+		sluice.line_shown = level
 	if material == null:
 		return
 	material.set_shader_parameter("level", level)

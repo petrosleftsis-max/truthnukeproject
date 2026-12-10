@@ -20,6 +20,9 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Moves | `travel` | yours |
 | Moves | `thing_breaks` | stand-in |
 | Moves | `sluice` | stand-in |
+| Moves | `lever` | stand-in |
+| Moves | `gurgle` | stand-in |
+| Moves | `drip` | stand-in |
 | Moves | `fire_catches` | stand-in |
 | Moves | `fire_out` | stand-in |
 | Moves | `water_freezes` | stand-in |

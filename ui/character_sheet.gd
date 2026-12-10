@@ -1908,6 +1908,7 @@ static func roles_of(skill: SkillDefinition) -> Array:
 				add.call("Movement")
 			EffectDefinition.EffectType.SUMMON, EffectDefinition.EffectType.SUMMON_DECOY, EffectDefinition.EffectType.ZONE, \
 					EffectDefinition.EffectType.UPGRADE_ELEMENT, EffectDefinition.EffectType.COMMAND, EffectDefinition.EffectType.DRAW, \
+					EffectDefinition.EffectType.PULL_LEVER, \
 					EffectDefinition.EffectType.FAMILIAR:
 				add.call("Support")
 	return roles

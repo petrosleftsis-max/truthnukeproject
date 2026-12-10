@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 183 suites and takes a while. Each one boots the real game
+A full run is 184 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -871,8 +871,19 @@ works under a roof too. **Sluice** (`exploration/Sluice.gd`, in the terrain, ove
 `ExplorationScene.turn_sluice` (a map) makes that water floor. Looked at, it goes down and comes back over `DRAIN_SECONDS`
 (`exploration/SluiceWater.gd`, preloaded, no class_name; the designer, 2026-12-10: "more smooth"): the old water's own tiles drawn over the
 floor already laid (child 0 of the TileMap), thinning from the rim in to the drain, the floor wet after it (`DRY_SECONDS`); a tile that was too
-deep is shut until its water has left it (`left`). Filling, the water is laid (`_lay_sluice`) only once it is back (`over`). Headless
-(`LightView.shown()` false) all of it is at once, as it is for a fight, which reads the flag as it begins. `tests/FieldHarness.gd` is the bare field `upgraded`, `fire` and `mapelements` share.
+deep is shut until its water has left it (`left`). Filling, the water is laid (`SluiceKeeper.lay`) only once it is back (`over`). Headless
+(`LightView.shown()` false) all of it is at once, as it is for a fight, which reads the flag as it begins. `tests/FieldHarness.gd` is the bare field `upgraded`, `fire`, `mapelements` and `sluice` share.
+**The drain, further** (the designer, 2026-12-10: "i like all, but make 1, 2, 8 and 9 a choice"; suite `sluice`; numbers PROPOSAL). On a map
+`SluiceKeeper` (`ExplorationScene.sluices`, preloaded, no class_name) turns them (`turn`): the lever's and the water's sounds, `make_noise` and the
+oddity "pool", `_look_there` (the view goes and everybody is held: `watching_water`, in `is_holding`, `ExplorationParty.held_to_look`; any press ends
+it), `MapElements.let_go` (wet floor: `record().wet`, tile -> beats, `wet_floor_at`, `LightView.wets_feet`), and by the Sluice's choice what is under
+it (`_cover`/`_uncover`, meta `Sluice.UNDER`, which `Interactable.is_available` asks), the sluice it Flows Into (`_fed_by`, `is_fed`, set by
+`_join` in `lay_all`; `_keep_guards_dry` -> `Guard.keep_off`) and `SluiceBed` (the floor's line, leaves, fish, grate; `DepthView._draw_the_waterline`
+draws the faces' by `Sluice.line_shown`). The map's levers go into `Campaign.map_levers` (Interactables whose Sets Flag is a sluice's; Toggles Flag pulls
+one back). In a fight on the map's ground `combat/FightSluices.gd` (`Combat.sluices`, begun by `_begin_water`) has them: `pull_lever`
+(EffectType.PULL_LEVER) from `secondary_grants`, `round_begins` from `set_next_combatant`, half of `going_order` a round. The ground is laid as floor at
+the first step going, and as water at the last coming, so meanwhile ask `Combat.water_at`, never the tile. `iced` may lie on wet floor with no water
+under it: ask `_water` before anything about falling in.
 
 **The elements on a map** (`exploration/MapElements.gd`, `ExplorationScene.elements`; `mapelements`; the designer, 2026-12-10; numbers PROPOSAL). `does` says
 what a move let go at tiles would do (lights, douses, puts_out, burns, freezes, melts, stills), `said` in words (MapAim draws it), `lands` does it; OutsideMoves asks it

@@ -2134,6 +2134,8 @@ var _water_tiles := {}
 var _painted_water := {}
 ## Set by whoever has the view: whether the water at a tile is ice now. Unset, none is.
 var frozen_at := Callable()
+## Set by whoever has the view: whether the floor at a tile is wet from water let out (MapElements "Wet floor").
+var wet_floor_at := Callable()
 ## Set by whoever has the view: what is frozen now, tile -> whether it is thin and will not hold much longer, for IceSheet to draw.
 var ice_now := Callable()
 const IceSheet := preload("res://combat/IceSheet.gd")
@@ -2954,6 +2956,15 @@ static func in_water(at: Vector2) -> bool:
 		return false
 	var tile: Vector2i = showing._tile_map.local_to_map(showing._tile_map.to_local(at))
 	return (showing._water_tiles.has(tile) or showing._painted_water.has(tile)) and not showing._is_ice(tile)
+
+
+## Whether the ground at `at` wets whoever walks there: water, or a floor a sluice has just left wet.
+static func wets_feet(at: Vector2) -> bool:
+	if in_water(at):
+		return true
+	if showing == null or not is_instance_valid(showing) or showing._tile_map == null or not showing.wet_floor_at.is_valid():
+		return false
+	return bool(showing.wet_floor_at.call(showing._tile_map.local_to_map(showing._tile_map.to_local(at))))
 
 
 func _is_ice(tile: Vector2i) -> bool:

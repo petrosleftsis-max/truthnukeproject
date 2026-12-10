@@ -3446,6 +3446,10 @@ const TRAP_EDGE := Color(0.85, 0.65, 0.3, 0.85)
 ## Water frozen over (Combat "Water"): pale ice, PROPOSAL until it is drawn.
 const ICE_FILL := Color(0.82, 0.93, 1.0, 0.5)
 const ICE_EDGE := Color(0.9, 0.97, 1.0, 0.9)
+## Where water a lever has let out, or in, goes from or comes up as the next round begins (Combat "Levers and sluices"). PROPOSAL.
+const DRIES_EDGE := Color(0.6, 0.8, 0.9, 0.75)
+const FLOODS_FILL := Color(0.25, 0.5, 0.8, 0.2)
+const FLOODS_EDGE := Color(0.4, 0.7, 1.0, 0.9)
 ## Ground that has burned and will not again (Combat "Fire on the ground"): char, PROPOSAL until it is drawn.
 const BURNT_FILL := Color(0.06, 0.05, 0.05, 0.5)
 const BURNT_EDGE := Color(0.02, 0.02, 0.02, 0.35)
@@ -4160,6 +4164,11 @@ func _draw_board():
 		# Water frozen over, walked on until it thaws (Combat "Water"; a placeholder look).
 		# The ice itself is the view's to draw (IceSheet); with none, the whole area.
 		_draw_area(combat.iced.keys(), Color(ICE_FILL, 0.0) if LightView.shown() else ICE_FILL, Color(ICE_EDGE, 0.35) if LightView.shown() else ICE_EDGE)
+		# What the water leaves, or comes up on, as the next round begins.
+		if combat.sluices != null and not combat.sluices.going.is_empty():
+			var changes: Dictionary = combat.sluices.next_to_change()
+			_draw_area(changes.dries, Color(DRIES_EDGE, 0.06), DRIES_EDGE)
+			_draw_area(changes.floods, FLOODS_FILL, FLOODS_EDGE)
 		# What has burned out (Combat "Fire on the ground"; a placeholder look).
 		_draw_area(combat.burnt_out.keys(), BURNT_FILL, BURNT_EDGE)
 		# What breaks, and hotter what goes off as it does, to somebody who sees weak points (Combat "Weak Points").

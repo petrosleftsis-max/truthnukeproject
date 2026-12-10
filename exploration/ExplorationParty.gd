@@ -79,6 +79,8 @@ const PUPPET_THERE := 1.0
 ## group would leave the others too far behind (ExplorationScene._within_leash).
 var leash: Callable = Callable()
 var frozen := false
+## Held while the view is away looking at a sluice's water (SluiceKeeper).
+var held_to_look := false
 ## Held where they stand by something they are doing - changing into a
 ## disguise - while the world goes on around them. `frozen` holds everything:
 ## a conversation, a menu, a catch.
@@ -208,7 +210,7 @@ var _dash_speed := 0.0
 ## Dashes `distance` along `direction` - or the way the line faces, given none -
 ## over `seconds`. False, and nothing started, when the line cannot move now.
 func dash(direction: Vector2, distance: float, seconds: float) -> bool:
-	if leader == null or frozen or rooted or in_a_menu or _scripted or dashing or vaulting or distance <= 0.0:
+	if leader == null or frozen or held_to_look or rooted or in_a_menu or _scripted or dashing or vaulting or distance <= 0.0:
 		return false
 	if direction == Vector2.ZERO:
 		direction = Vector2.LEFT if _facing_left else Vector2.RIGHT
@@ -244,7 +246,7 @@ var _vault_elapsed := 0.0
 ## Hops the leader to `to` (in the party's own space) over `seconds`. False, and
 ## nothing started, when the line cannot move now.
 func vault(to: Vector2, seconds: float) -> bool:
-	if leader == null or frozen or rooted or in_a_menu or _scripted or dashing or vaulting:
+	if leader == null or frozen or held_to_look or rooted or in_a_menu or _scripted or dashing or vaulting:
 		return false
 	_vault_from = leader.position
 	_vault_to = to
@@ -321,7 +323,7 @@ func _process(delta):
 	if puppet:
 		_ease_to_where_said(delta)
 		return
-	if leader == null or frozen or rooted or in_a_menu or _held_by_another():
+	if leader == null or frozen or held_to_look or rooted or in_a_menu or _held_by_another():
 		dashing = false
 		_gait = 0.0
 		if vaulting:

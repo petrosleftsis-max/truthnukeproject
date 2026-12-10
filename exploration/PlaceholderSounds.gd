@@ -93,9 +93,13 @@ const RECIPES := {
 	# Ice that will not hold much longer: two creaks. Giving way: a crack and what is under it.
 	"ice_cracks": [[900, 500, 0.07, "triangle", 0.1], [0, 0, 0.16, "rest", 0.0], [1500, 600, 0.05, "noise", 0.08], [620, 320, 0.11, "triangle", 0.09]],
 	"ice_breaks": [[2200, 900, 0.05, "noise", 0.2], [700, 260, 0.08, "triangle", 0.14], [1600, 500, 0.16, "noise", 0.12], [150, 70, 0.14, "sine", 0.16]],
-	# A sluice let go: iron, then a long rush of water going down, as long as it is seen to go (SluiceWater), and the last of it gurgling.
-	"sluice": [[140, 70, 0.12, "square", 0.08], [1500, 2200, 0.5, "noise", 0.1], [2200, 1300, 1.6, "noise", 0.15], [1300, 500, 1.5, "noise", 0.11],
-		[170, 330, 0.13, "sine", 0.1], [0, 0, 0.07, "rest", 0.0], [150, 290, 0.12, "sine", 0.08], [0, 0, 0.1, "rest", 0.0], [130, 260, 0.14, "sine", 0.06]],
+	# A sluice let go: a long rush of water going down, as long as it is seen to go (SluiceWater). Its lever before it, iron going over,
+	# and a grate's own two: the last of it gurgling, and a drip.
+	"sluice": [[1500, 2200, 0.5, "noise", 0.1], [2200, 1300, 1.6, "noise", 0.15], [1300, 500, 1.5, "noise", 0.11], [500, 260, 0.6, "noise", 0.05]],
+	"lever": [[520, 300, 0.05, "square", 0.07], [0, 0, 0.12, "rest", 0.0], [140, 70, 0.16, "square", 0.1], [900, 300, 0.06, "noise", 0.1]],
+	"gurgle": [[170, 330, 0.13, "sine", 0.12], [0, 0, 0.07, "rest", 0.0], [150, 290, 0.12, "sine", 0.1], [0, 0, 0.1, "rest", 0.0],
+		[130, 260, 0.14, "sine", 0.09], [0, 0, 0.14, "rest", 0.0], [110, 230, 0.2, "sine", 0.08]],
+	"drip": [[900, 1500, 0.03, "sine", 0.12], [0, 0, 0.05, "rest", 0.0], [1300, 1700, 0.025, "sine", 0.04]],
 	"water_splash": [[2600, 700, 0.16, "noise", 0.14], [180, 90, 0.06, "sine", 0.12]],
 	"voice_tick": [[520, 500, 0.022, "sine", 0.1]],
 	"refused": [[196, 150, 0.07, "square", 0.07]],

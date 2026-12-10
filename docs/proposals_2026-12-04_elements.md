@@ -53,29 +53,26 @@ so the Defense is what sets it apart from Poisoned and the party wants to hit ha
 - **Lodestone**, Prometheus's, through Pandora: everybody within three tiles of a point is pulled two tiles to it, whoever wears metal further.
 - **Quicksilver**, Prometheus's: a patch dear to cross; whoever ends a turn in it is Sealed.
 
-### Still to pick: the drain, further
+### The drain, further: picked and built
 
-The designer, 2026-12-10: "Have the water that is being drained, disappear more smooth as well, suggest ways we can improve it". Smooth it
-is (`exploration/SluiceWater.gd`). These are my suggestions, all PROPOSAL; none is in the game. I would begin with D1, D2 and D4: they make
-draining something to decide on and not only to look at.
+The designer, 2026-12-10: "ways to take the drain further: i like all, but make 1, 2, 8 and 9 a choice, rather than something every water being
+drained does". All nine are built (suite `sluice`; every number PROPOSAL). The four choices are on the Sluice node, under **The Drain, Further**:
 
-D1 **What the water hid.** Things can be placed under the water - a chest, a body with a letter on it, a mark, a way down - and each shows
-as the water leaves its tile. The reason to pull the lever at all.
-D2 **The water goes somewhere.** Empty the cistern and the ditch next door fills: fires there go out, a guard has to leave his post, plasma
-runs through it. Two Sluices on one flag, the second with Refills, do this already; it wants a place that uses it.
-D3 **The lever in a fight.** On the fight's own ground, a secondary action: the water goes over two rounds, the rim first, and whoever
-stands in it is drawn a tile towards the drain as each round begins.
-D4 **Guards hear it.** The rush is heard eight tiles off, and a pool gone dry is out of place, so a guard goes to look: a lever is a way to
-draw one off his post.
-D5 **The view goes there.** When the water is out of sight of its lever, the view glides to it while it goes down, and back; over a network
-on both screens.
-D6 **The floor it leaves matters.** For a minute it is wet ground: whoever crosses it leaves prints, fire lasts half as long on it, and an ice
-move freezes it.
-D7 **A line on the walls.** A dark band, with weed, on the walls about an empty pool, as high as the water stood.
-D8 **Things carried along.** Leaves and planks drift to the drain and turn there, the last of it goes down in a whirl, and a fish or two is left
-flapping.
-D9 **A grate where it goes**, at the deepest place, as a slot for the artist, and its own sounds: the lever, the rush, the gurgle at the end and
-the dripping after. All four are one stand-in now (the sound bank's Sluice).
+| | What | Where to set it |
+| --- | --- | --- |
+| D1, a choice | **What the water hid.** Whatever can be used and stands under the water is out of sight and reach until the water leaves its tile | Hides What Is Under |
+| D2, a choice | **The water goes somewhere.** Another Sluice floods as this one empties, and the other way round. Fires there go out; a guard posted there stands on the nearest dry ground | Flows Into, leading to the other Sluice, which needs no flag |
+| D3 | **The lever in a fight**, on the map's own ground: Pull Lever, a secondary action for whoever of the party is beside it. Half the water goes at the top of each of the next two rounds, and whoever is wading is drawn a tile towards the drain. Let in again, it carries whoever stands where it is deep to dry ground, soaked | Nothing: every lever on the map |
+| D4 | **Guards hear it**, eight tiles off, and a pool gone dry is out of place: one comes to look | Nothing |
+| D5 | **The view goes there** when the water is out of sight, for four seconds, then to where it comes up again; any press comes back | Nothing |
+| D6 | **The floor is wet** for a minute (three rounds in a fight): wet prints, fire half as long, and ice freezes it, with nothing under it to fall into | Nothing |
+| D7 | **A line on the walls**, with weed, as high as the water stood | Nothing |
+| D8, a choice | **Things carried along**: leaves and planks to the drain, the last of it in a whirl, fish left flapping | Things Afloat, Fish Left |
+| D9, a choice | **A grate** at the deepest place, with a gurgle and a drip | Grate |
+
+A lever that can be pulled back has **Toggles Flag** ticked, on the lever. Pictures go in `art/fx/sluice/` (`grate.png`, `leaf.png`, `plank.png`,
+`fish.png`, and `lever.png` for a fight's lever: two drawings side by side, up and down) and `art/terrain/depth/waterline.png`. Sounds are the
+sound bank's Sluice, Lever, Gurgle and Drip. To try it: the Elements stage's cistern has all four ticked, and a second fight, by the lever.
 
 ## What there is now, in short
 

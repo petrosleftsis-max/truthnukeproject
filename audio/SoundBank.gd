@@ -32,6 +32,10 @@ class_name SoundBank
 @export var thing_breaks: AudioStream
 ## A lever letting water out, or in again (exploration/Sluice.gd). Empty: a stand-in.
 @export var sluice: AudioStream
+## The lever itself going over; and, at a sluice with a grate, the last of the water going down it and the drip after.
+@export var lever: AudioStream
+@export var gurgle: AudioStream
+@export var drip: AudioStream
 ## Ground catching fire on a map, a fire put out, and water freezing over (exploration/MapElements.gd). Empty: stand-ins.
 @export var fire_catches: AudioStream
 @export var fire_out: AudioStream

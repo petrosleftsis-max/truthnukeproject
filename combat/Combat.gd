@@ -1217,6 +1217,9 @@ func secondary_grants(comb: Dictionary) -> Array:
 	# Into the pouch, for whoever handles items with the secondary (see "Drawing").
 	if not granted.has(DRAW_SKILL) and items_as_secondary(comb) and draw_refusal(comb) == "":
 		granted.append(DRAW_SKILL)
+	# A lever on this ground, for whoever walks up to it (see "Levers and sluices").
+	if sluices != null and sluices.offers(comb) and not granted.has(FightSluices.PULL_SKILL):
+		granted.append(FightSluices.PULL_SKILL)
 	# A disguise that fits, while hidden (see "Disguises"): a main action, or a secondary one.
 	if not granted.has(DISGUISE_SKILL) and disguise_refusal(comb) == "":
 		granted.append(DISGUISE_SKILL)
@@ -2210,6 +2213,16 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		else:
 			attacker.skill_used_this_turn = true
 		draw_into_belt(attacker, drawn)
+		if game_ui != null and game_ui.has_method("refresh_action_buttons"):
+			game_ui.refresh_action_buttons()
+		return
+	# The lever beside them - see "Levers and sluices".
+	if valid and FightSluices.pulls(skill):
+		if as_secondary or skill.is_secondary:
+			attacker.secondary_used_this_turn = true
+		else:
+			attacker.skill_used_this_turn = true
+		sluices.pull(attacker)
 		if game_ui != null and game_ui.has_method("refresh_action_buttons"):
 			game_ui.refresh_action_buttons()
 		return
@@ -3458,7 +3471,8 @@ func apply_effect(attacker: Dictionary, target: Dictionary, effect: EffectDefini
 	if effect.type == EffectDefinition.EffectType.SUMMON or effect.type == EffectDefinition.EffectType.COMMAND \
 			or effect.type == EffectDefinition.EffectType.LOOT or effect.type == EffectDefinition.EffectType.DRAW \
 			or effect.type == EffectDefinition.EffectType.TRAP or effect.type == EffectDefinition.EffectType.ZONE \
-			or effect.type == EffectDefinition.EffectType.MOVE_ZONE or effect.type == EffectDefinition.EffectType.MOVE_IMAGE:
+			or effect.type == EffectDefinition.EffectType.MOVE_ZONE or effect.type == EffectDefinition.EffectType.MOVE_IMAGE \
+			or effect.type == EffectDefinition.EffectType.PULL_LEVER:
 		return
 	# Everything of theirs lingering goes off at once (see "Catalyst").
 	if effect.type == EffectDefinition.EffectType.CATALYST:
@@ -6134,6 +6148,9 @@ func set_next_combatant():
 		_metric("round", {"round": round_number})
 		# A zone whose caster is down counts its turns by the round ("Zones").
 		_zones_round_begins()
+		# Water a lever has let out, or in, goes ("Levers and sluices").
+		if sluices != null:
+			sluices.round_begins()
 		# Ice whose time is up melts ("Water").
 		_ice_round_begins()
 		# Fire on the ground goes down the wind and onto what burns ("Fire on the ground").
@@ -6428,7 +6445,15 @@ func _advance_turn():
 	# Whoever was waiting on what this turn brought about - so many fallen, a
 	# cue - comes in now, into this round ("Arriving late").
 	_bring_in_arrivals(true)
+	_carried_off_waits = true
 	set_next_combatant()
+	_carried_off_waits = false
+	# Water on its way, and whoever it took along ("Levers and sluices").
+	if sluices != null:
+		await sluices.let_it_be_seen()
+	await _show_the_carried_off()
+	if not still_running() or combat_over:
+		return
 	var comb = combatants[current_combatant]
 	# A grip nobody is keeping any more is gone before anybody acts on it.
 	check_holds()
@@ -6444,6 +6469,8 @@ func _advance_turn():
 		# does a summon, which acts on its summoner's (see "Summons").
 		if not comb.alive or comb.get("illusion", false) or comb.has("summoner"):
 			set_next_combatant()
+			if sluices != null:
+				await sluices.let_it_be_seen()
 			comb = combatants[current_combatant]
 			continue
 		comb.skill_used_this_turn = false
@@ -11268,7 +11295,7 @@ static func floor_around(tile_map: TileMap, tile: Vector2i) -> Dictionary:
 				if near == tile or maxi(absi(dx), absi(dy)) != reach:
 					continue
 				var data = tile_map.get_cell_tile_data(0, near)
-				if data == null or data.get_custom_data("Blocks").size() > 0 or health_on(tile_map, near) > 0:
+				if data == null or data.get_custom_data("Blocks").size() > 0 or health_on(tile_map, near) > 0 or water_on(tile_map, near) != Water.NONE:
 					continue
 				var key := [tile_map.get_cell_source_id(0, near), tile_map.get_cell_atlas_coords(0, near), tile_map.get_cell_alternative_tile(0, near)]
 				counts[key] = int(counts.get(key, 0)) + 1
@@ -12127,6 +12154,8 @@ func wasted_on(comb: Dictionary, skill: SkillDefinition) -> String:
 		return "Nobody on %s's side has fallen, so %s would do nothing." % [comb.get("name", "their"), skill.name]
 	if steals(skill) and not anyone_carrying_against(comb):
 		return "Nobody against %s is carrying anything, so %s would do nothing." % [comb.get("name", "them"), skill.name]
+	if sluices != null and FightSluices.pulls(skill):
+		return sluices.refusal(comb)
 	if skill == null or not only_gets_you_moving(skill):
 		return ""
 	for condition in conditions_of(comb):
@@ -16393,6 +16422,11 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 		var why := draw_refusal(attacker)
 		if why != "":
 			return why
+	# Pulling a lever needs one beside them (see "Levers and sluices").
+	if FightSluices.pulls(skill):
+		var kept_from: String = sluices.refusal(attacker) if sluices != null else "There is no lever here"
+		if kept_from != "":
+			return kept_from
 	# Commanding is for one's own summons, once a turn each (see "Summons").
 	if commands(skill):
 		var summoned := get_combatant_at(impact)
@@ -19598,6 +19632,7 @@ func _begin_light():
 		light_view = LightView.new()
 		light_view.frozen_at = func(tile: Vector2i) -> bool: return iced.has(tile)
 		light_view.ice_now = ice_shown
+		light_view.wet_floor_at = wet_floor_at
 		tile_map.add_child(light_view)
 		light_view.start(light, tile_map, tile_map.get_used_rect())
 	if depth_view == null and tile_map != null and LightView.shown():
@@ -19959,6 +19994,28 @@ func _begin_water(terrain: Node, tile_map: TileMap):
 		controller.refresh_occupancy()
 
 
+	# The levers that let some of it out, and how far it has gone ("Levers and sluices").
+	if sluices == null:
+		sluices = FightSluices.new()
+		sluices.name = "FightSluices"
+		sluices.combat = self
+		add_child(sluices)
+	sluices.begin(terrain, tile_map)
+
+
+## --- Levers and sluices ---
+##
+## All of it in combat/FightSluices.gd: a map's lever pulled in a fight on its ground (Pull Lever, a secondary action), the water going
+## over two rounds and drawing whoever stands in it along, and the wet floor it leaves.
+const FightSluices := preload("res://combat/FightSluices.gd")
+var sluices: Node = null
+
+
+## Whether the floor at `tile` is wet from water let out.
+func wet_floor_at(tile: Vector2i) -> bool:
+	return sluices != null and is_instance_valid(sluices) and sluices.wet_at(tile)
+
+
 ## The water on `tile` now: Water.NONE on dry ground and on ice.
 func water_at(tile: Vector2i) -> int:
 	if iced.has(tile):
@@ -20158,7 +20215,7 @@ func melts_ice(user: Dictionary, skill: SkillDefinition) -> bool:
 
 ## `skill` of `attacker`'s has landed on `tiles`: water there freezes, or ice there melts.
 func _water_meets(attacker: Dictionary, skill: SkillDefinition, tiles: Array):
-	if _water.is_empty() or tiles.is_empty():
+	if tiles.is_empty() or (_water.is_empty() and not tiles.any(func(tile): return iced.has(tile) or wet_floor_at(tile))):
 		return
 	if freezes_water(attacker, skill):
 		_freeze_water_in(attacker, tiles)
@@ -20168,18 +20225,18 @@ func _water_meets(attacker: Dictionary, skill: SkillDefinition, tiles: Array):
 
 ## The water on `tiles` freezes over for ICE_ROUNDS rounds, `by` freezing it; whoever wades there is Frozen.
 func _freeze_water_in(by: Dictionary, tiles: Array):
-	var newly := tiles.filter(func(tile): return _water.has(tile) and not iced.has(tile))
+	var newly := tiles.filter(func(tile): return (_water.has(tile) and not iced.has(tile)) or wet_floor_at(tile))
 	# Who wades there, asked while it is still water.
 	var caught := combatants.filter(func(comb): return comb.get("alive", false) and comb.has("status_effects") \
 		and _wet_tiles(comb).any(func(tile): return tile in newly))
 	for tile in tiles:
-		if _water.has(tile) and int(iced.get(tile, 0)) != ICE_FOREVER:
+		if (_water.has(tile) or iced.has(tile) or tile in newly) and int(iced.get(tile, 0)) != ICE_FOREVER:
 			iced[tile] = maxi(int(iced.get(tile, 0)), round_number + ICE_ROUNDS)
 	if newly.is_empty():
 		return
 	for tile in newly:
 		controller.shut_to_walkers(tile, false)
-	update_information.emit("The water freezes over.\n")
+	update_information.emit("The water freezes over.\n" if newly.any(func(tile): return _water.has(tile)) else "The wet floor freezes over.\n")
 	for comb in caught:
 		if _carries(comb, FROZEN_WATER):
 			continue
@@ -20251,6 +20308,10 @@ func would_drown(tiles: Array) -> Array:
 ## `tiles` have thawed, `by` somebody's doing: whoever stood on them falls in. Where they went in, a tile each.
 func _fall_through(tiles: Array, by: Dictionary = {}) -> Array:
 	var went := []
+	# Ice on a floor only wet has nothing under it to fall into.
+	tiles = tiles.filter(func(tile): return _water.has(tile))
+	if tiles.is_empty():
+		return went
 	var lost := would_drown(tiles)
 	for comb in _standing_over(tiles):
 		# Gone with somebody already lost: an image, a summon.
@@ -20314,7 +20375,7 @@ func water_said(tile: Vector2i) -> Array:
 		else:
 			lines.append("Fire melts it")
 		lines.append("Deep water under it: whoever is on it as it goes is lost" if int(_water.get(tile, Water.NONE)) == Water.DEEP \
-			else "Shallow water under it")
+			else ("Shallow water under it" if _water.has(tile) else "Wet floor under it"))
 		return [{"title": "Ice", "hostile": false, "thing": false, "lines": lines}]
 	match water_at(tile):
 		Water.SHALLOW:
@@ -20330,7 +20391,7 @@ func water_said(tile: Vector2i) -> Array:
 ## What the water makes of `skill` of `caster`'s aimed at `aim`, catching `targets`, for the aim prompt: [{"text", "weather"}].
 func water_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, targets: Array) -> Array:
 	var notes := []
-	if _water.is_empty() or skill == null or caster.is_empty():
+	if skill == null or caster.is_empty() or (_water.is_empty() and (sluices == null or sluices.wet.is_empty())):
 		return notes
 	if conducts(caster, skill):
 		var reached := conducted_to(targets.filter(func(target): return not target.has("object")).map(func(target): return [target, CONDUCTED_SHARE]))
@@ -20341,6 +20402,8 @@ func water_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, targ
 		if aoe_radius_of(caster, skill) > 0 else [aim]
 	if freezes_water(caster, skill) and tiles.any(func(tile): return water_at(tile) != Water.NONE):
 		notes.append({"weather": "cold", "text": "Freezes the water it lands on for %d rounds" % ICE_ROUNDS})
+	elif freezes_water(caster, skill) and tiles.any(wet_floor_at):
+		notes.append({"weather": "cold", "text": "Freezes the wet floor for %d rounds" % ICE_ROUNDS})
 	if melts_ice(caster, skill) and tiles.any(func(tile): return iced.has(tile)):
 		notes.append({"weather": "heat", "text": "Melts the ice it lands on"})
 		var lost := would_drown(tiles.filter(func(tile): return iced.has(tile))).filter(func(comb): return not unseen_by_party(comb))
@@ -20418,7 +20481,7 @@ func _takes_fire(tile: Vector2i) -> bool:
 
 ## Whether open ground at `tile` is wet from rain that has stopped.
 func wet_underfoot(tile: Vector2i) -> bool:
-	return float(lying.get("wet", 0.0)) >= WET_FROM and light.under_the_sky(tile) and not raining_on(tile)
+	return wet_floor_at(tile) or (float(lying.get("wet", 0.0)) >= WET_FROM and light.under_the_sky(tile) and not raining_on(tile))
 
 
 ## How many turns a fire of `turns` lasts laid on `tiles`: half, rounded up, where most of it is on wet ground; one less, but never
@@ -20578,7 +20641,7 @@ func _begin_fires(terrain: Node, tile_map: TileMap):
 		for tile in kept.burnt:
 			burnt_out[tile] = true
 		for tile in kept.ice:
-			if _water.has(tile):
+			if _water.has(tile) or wet_floor_at(tile):
 				iced[tile] = maxi(int(iced.get(tile, 0)), round_number + maxi(int(kept.ice[tile]), 1))
 				controller.shut_to_walkers(tile, false)
 				_patch_deep.erase(tile)
@@ -20851,6 +20914,9 @@ func ground_said(tile: Vector2i) -> Array:
 		said.append({"title": zone.name, "lines": zone_lines(zone), "hostile": zone.side != Group.PLAYERS, "thing": false})
 	# Water, and ice on it ("Water").
 	said.append_array(water_said(tile))
+	# A lever, water on its way, a floor wet from it ("Levers and sluices").
+	if sluices != null:
+		said.append_array(sluices.said(tile))
 	# Ground that burns, or has burned ("Fire on the ground").
 	said.append_array(burning_said(tile))
 	# The parts of somebody big under the pointer.

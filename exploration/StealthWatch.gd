@@ -2360,7 +2360,8 @@ func _thick_now() -> bool:
 func step_taken(at: Vector2, way: Vector2):
 	if puppet:
 		return
-	var wading: bool = scene.get("elements") != null and scene.elements.wading_at(tile_of(at))
+	# A floor a sluice has just left wet wets them as the water did.
+	var wading: bool = scene.get("elements") != null and (scene.elements.wading_at(tile_of(at)) or scene.elements.wet_floor_at(tile_of(at)))
 	if wading:
 		_wet_feet = Grid.tiles(PRINT_WET_TILES)
 		# None in the water itself, and the first as soon as they are out of it.
@@ -2490,6 +2491,11 @@ func _see_to_oddities():
 				_remove_oddity(node)
 			"prints":
 				_remove_oddity(node)
+			"pool":
+				# The water gone (SluiceKeeper): nothing he can do about it but know.
+				_remove_oddity(node)
+				if scene.has_method("log_message"):
+					scene.log_message("[color=yellow]%s[/color] stares at the empty pool.\n" % _name_of(guard))
 			"fire":
 				_remove_oddity(node)
 				scene.elements.see_to(node)

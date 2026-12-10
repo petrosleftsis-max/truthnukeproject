@@ -563,20 +563,22 @@ func water_goes_down():
 	for y in range(13, 24):
 		for x in range(27, 35):
 			pool.append(Vector2i(x, y))
-	var sluice: Sluice = tiles.get_parent().find_children("*", "Sluice", true, false)[0]
-	ok(pool.all(func(tile): return not open.call(tile)), "the cistern full, nobody walks into it")
+	var sluice: Sluice = tiles.get_parent().get_node("Sluice")
+	# Its two sides are shallow, and waded.
+	var deep := pool.filter(func(tile): return tile.x > 27 and tile.x < 34)
+	ok(deep.all(func(tile): return not open.call(tile)), "the cistern full, nobody walks into it")
 	Campaign.set_flag("elements_cistern_drained")
 	scene.turn_sluice(sluice)
-	var water = scene._sluice_waters.get(sluice)
+	var water = scene.sluices.waters.get(sluice)
 	ok(water != null and water.get_parent() == tiles and water.tiles().size() == pool.size() and not water.filling, "the lever pulled, its water is there to see go", "%d tiles" % (water.tiles().size() if water != null else 0))
 	ok(Combat.water_on(tiles, middle) == Combat.Water.NONE, "over the floor it leaves")
-	ok(pool.all(func(tile): return not open.call(tile)), "which nobody walks on while the water is on it")
+	ok(deep.all(func(tile): return not open.call(tile)), "which nobody walks on while the water is on it")
 	var rim_first := false
 	var seconds := 0.0
 	while not water._done and seconds < 12.0:
 		water._process(0.1)
 		seconds += 0.1
-		rim_first = rim_first or (open.call(Vector2i(27, 13)) and not open.call(middle))
+		rim_first = rim_first or (open.call(Vector2i(28, 13)) and not open.call(middle))
 	ok(rim_first, "it leaves the rim first, and the tiles there are given over first")
 	ok(absf(seconds - water.DRAIN_SECONDS) < 0.6, "gone in the time it takes", "%.1f s" % seconds)
 	ok(pool.all(open), "and then all of it is walked on")
@@ -584,24 +586,24 @@ func water_goes_down():
 	# Let in again while the floor is wet still.
 	Campaign.set_flag("elements_cistern_drained", false)
 	scene.turn_sluice(sluice)
-	var back = scene._sluice_waters.get(sluice)
+	var back = scene.sluices.waters.get(sluice)
 	ok(back != water and back.filling and Combat.water_on(tiles, middle) == Combat.Water.NONE, "the flag off again, it comes back over the floor")
 	ok(back._damp > 0.9, "still wet from the last time")
 	ok(pool.all(func(tile): return not open.call(tile)), "with nobody let in meanwhile")
 	Campaign.set_flag("elements_cistern_drained")
 	scene.turn_sluice(sluice)
-	ok(scene._sluice_waters.get(sluice) == back, "a change of mind waits for what is under way")
+	ok(scene.sluices.waters.get(sluice) == back, "a change of mind waits for what is under way")
 	Campaign.set_flag("elements_cistern_drained", false)
 	seconds = 0.0
 	while not back._done and seconds < 12.0:
 		back._process(0.1)
 		seconds += 0.1
-	ok(pool.all(func(tile): return Combat.water_on(tiles, tile) == Combat.Water.DEEP and not open.call(tile)), "full, it is water again")
+	ok(deep.all(func(tile): return Combat.water_on(tiles, tile) == Combat.Water.DEEP and not open.call(tile)), "full, it is water again")
 	ok(scene.elements.water_at(middle), "to freeze, as before")
 	Campaign.set_flag("elements_cistern_drained")
 	scene.turn_sluice(sluice)
-	var last = scene._sluice_waters.get(sluice)
-	for i in 400:
+	var last = scene.sluices.waters.get(sluice)
+	for i in 700:
 		if is_instance_valid(last) and not last.is_queued_for_deletion():
 			last._process(0.1)
 	await settle(2)

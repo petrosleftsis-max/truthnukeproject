@@ -31,8 +31,12 @@ party is fallen, to be brought back as after a fight; with all of them lost the 
 From the designer's try of the Elements stage. **Wet prints** are drawn now: water painted on the map was no water to the view, so whoever
 waded it left none to see, though guards followed them. They are soles and heels, for the 8 tiles and 20 seconds a guard can follow.
 **Ice** is no longer offered as something to vault. **A drained pool goes down** over 4.5 seconds, from the rim in to its deepest place, and leaves
-the floor wet a while; it fills the same way round (`exploration/SluiceWater.gd`; suite `mapelements`; every number PROPOSAL). Nine ways to
-take the drain further wait on the designer: `docs/proposals_2026-12-04_elements.md`, "Still to pick: the drain, further".
+the floor wet a while; it fills the same way round (`exploration/SluiceWater.gd`; suite `mapelements`; every number PROPOSAL).
+
+**The drain, further**: the designer took all nine, four of them as choices on the Sluice node (`docs/proposals_2026-12-04_elements.md`, "The drain,
+further"; suite `sluice`). Every drain is heard by guards, draws the view when it is out of sight, leaves its floor wet for a minute and a line on
+the walls, and its lever can be pulled in a fight on that ground (Pull Lever, two rounds). By choice: things hidden under the water, another place
+that floods with it, things afloat and fish, a grate. The Elements stage has all of it, with a second fight, by the lever.
 
 ## The day and time are put away, and the grid's switch is in Options (2026-12-10)
 
@@ -86,7 +90,7 @@ A wall is still hurt only by a spell, an item or Enfina's blows, so 16.7's line 
   designer as they/them.
 - Commit and push at the end of every piece of work. Kill processes by pid.
   Never shut down or restart the computer.
-- Tests: `tests/run.sh` (all 183 suites) or `tests/run.sh outside familiar`.
+- Tests: `tests/run.sh` (all 184 suites) or `tests/run.sh outside familiar`.
   In the cloud, five suites fail on untouched code too, for environment
   reasons: audio, encmusic (the music `.wav` files are not in git), gear,
   editor, sweep. Locally, with the music present, audio and encmusic may pass.

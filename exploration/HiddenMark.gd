@@ -60,6 +60,9 @@ func is_found() -> bool:
 
 ## Whether it shows now, by the light where it is and who is near.
 func shows_now() -> bool:
+	# Under a sluice's water, nobody sees it.
+	if has_meta(Sluice.UNDER):
+		return false
 	if lens_at.is_finite() and Time.get_ticks_msec() < lens_until and lens_at.distance_to(global_position) <= Grid.tiles(Memento.LENS_TILES):
 		return true
 	var scene := _scene()

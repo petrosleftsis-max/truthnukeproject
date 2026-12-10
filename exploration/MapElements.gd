@@ -46,6 +46,8 @@ const BRIGHT_TILES := 1.5
 const DIM_TILES := 3.5
 ## How far off a guard makes out a fire.
 const SEEN_TILES := 10.0
+## How many beats the floor a sluice leaves is wet - a minute (Wet floor).
+const WET_BEATS := 6
 ## With how many beats left ice is thin: cracked to look at, and creaking.
 const THIN_BEATS := 1
 ## How far off somebody falling through it is heard.
@@ -87,7 +89,7 @@ func _tile_map() -> TileMap:
 func record() -> Dictionary:
 	var path: String = scene.map_path()
 	if not Campaign.map_elements.has(path):
-		Campaign.map_elements[path] = {"fire": {}, "burnt": {}, "ice": {}, "placed": false}
+		Campaign.map_elements[path] = {"fire": {}, "burnt": {}, "ice": {}, "wet": {}, "placed": false}
 	return Campaign.map_elements[path]
 
 
@@ -113,11 +115,54 @@ func look_again():
 		if not patch.drained:
 			for tile in patch.covers(patch.first_tile(tile_map)):
 				_water[tile] = patch
-	# Ice whose water has been let go is gone with it.
-	var ice: Dictionary = record().ice
-	for tile in ice.keys():
-		if not _water.has(tile):
-			ice.erase(tile)
+	# Fire the water has come up under is out.
+	var fires: Dictionary = record().fire
+	var drowned := fires.keys().filter(func(tile): return _water.has(tile))
+	for tile in drowned:
+		fires.erase(tile)
+	if not drowned.is_empty():
+		sound(&"fire_out", drowned[0])
+		if is_inside_tree():
+			_show()
+
+
+## --- Wet floor ---
+##
+## The floor a sluice's water leaves is wet for WET_BEATS (the designer, 2026-12-10: "i like all"): whoever walks on it leaves wet prints
+## for a while after, fire on it burns half as long, and ice freezes it as it does water. Walked on all the same, frozen or not: there is
+## nothing under that ice to fall into. A fight on the map's ground has it wet too (Combat "Levers and sluices").
+
+## Tile -> beats left. Not in a map's record from before there was any.
+func _wet() -> Dictionary:
+	var kept := record()
+	if not kept.has("wet"):
+		kept["wet"] = {}
+	return kept.wet
+
+
+## The water has been let go from `tiles`: the ice on it gone, the floor wet.
+func let_go(tiles: Array):
+	var kept := record()
+	for tile in tiles:
+		kept.ice.erase(tile)
+	look_again()
+	for tile in tiles:
+		if not water_at(tile):
+			_wet()[tile] = WET_BEATS
+	_show()
+
+
+## Whether `tile` is floor wet from water let out, and not frozen over.
+func wet_floor_at(tile: Vector2i) -> bool:
+	return not water_at(tile) and _wet().has(tile) and not record().ice.has(tile)
+
+
+## How wet the wettest of `tiles` is still, 0 to 1.
+func wet_share(tiles: Array) -> float:
+	var most := 0
+	for tile in tiles:
+		most = maxi(most, int(_wet().get(tile, 0)))
+	return clampf(float(most) / WET_BEATS, 0.0, 1.0)
 
 
 ## The WaterPatch at `tile`, or null.
@@ -182,7 +227,7 @@ func does(skill: SkillDefinition, tiles: Array, aim: Vector2i) -> Dictionary:
 					_add(found, "burns", struck.filter(func(tile): return not kept.fire.has(tile) and _takes_fire(tile)))
 			Damage.Type.ICE:
 				# Thin ice is made good again.
-				_add(found, "freezes", _joined(struck, FREEZE_TILES, func(tile): return water_at(tile) and int(kept.ice.get(tile, 0)) <= THIN_BEATS))
+				_add(found, "freezes", _joined(struck, FREEZE_TILES, func(tile): return (water_at(tile) or _wet().has(tile)) and int(kept.ice.get(tile, 0)) <= THIN_BEATS))
 			Damage.Type.PLASMA:
 				_add(found, "stills", _sensors_at(struck))
 	return found
@@ -385,6 +430,9 @@ func _takes_fire(tile: Vector2i) -> bool:
 
 
 func _catch(tile: Vector2i, blown: int, left: int = BURNS_BEATS):
+	# Half as long on a wet floor.
+	if left != FOREVER and wet_floor_at(tile):
+		left = maxi(ceili(left / 2.0), 1)
 	record().fire[tile] = {"left": left, "blown": blown}
 
 
@@ -445,6 +493,10 @@ func beat():
 		_catch(tile, catching[tile])
 	if not catching.is_empty():
 		sound(&"fire_catches", catching.keys()[0])
+	for tile in _wet().keys():
+		_wet()[tile] = int(_wet()[tile]) - 1
+		if int(_wet()[tile]) <= 0:
+			_wet().erase(tile)
 	var gone := []
 	var thin := []
 	for tile in kept.ice.keys():
@@ -470,7 +522,7 @@ func _process(delta: float):
 		if _stamp() != _shown:
 			_show()
 		return
-	if kept.fire.is_empty() and kept.ice.is_empty():
+	if kept.fire.is_empty() and kept.ice.is_empty() and _wet().is_empty():
 		_beat = SPREAD_SECONDS
 		return
 	# Nothing goes on while everybody is held: a conversation, a menu, a catch.
@@ -609,7 +661,7 @@ func _anything_burns() -> bool:
 
 
 func _any_water() -> bool:
-	return not _water.is_empty()
+	return not _water.is_empty() or not _wet().is_empty()
 
 
 ## Every tile `is_one` says yes to that is joined side by side to one of `from` and within `reach` tiles of it, those among `from`

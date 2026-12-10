@@ -296,7 +296,12 @@ func stage_elements():
 	c.room(22, 1, 40, 11)           # the hall
 	c.put(24, 12, ".")
 	c.room(22, 13, 40, 23)          # the cellar
-	c.room(27, 13, 34, 23, "W")     # its cistern, from wall to wall
+	c.room(27, 13, 34, 23, "W")     # its cistern, from wall to wall, shallow along its two sides
+	c.room(27, 13, 27, 23, "w")
+	c.room(34, 13, 34, 23, "w")
+	c.room(15, 14, 15, 16)          # steps down from the yard
+	c.room(8, 17, 18, 22)           # the low room, where the cistern's water goes
+	c.room(10, 18, 17, 22, "w")
 	var terrain = make_terrain("elements", c)
 	_lay_the_elements(terrain)
 	var root = begin_stage(terrain, "StageElements")
@@ -374,14 +379,59 @@ func stage_elements():
 	light_sign(root, "SignCellar", Vector2i(24, 14), "A COLD PLACE (an AmbientArea's Climate, or a whole map's MapSetup): Frozen and Glaciated last a turn longer here. Hot and Damp places have their own.")
 	var lever := Node2D.new()
 	lever.set_script(load("res://exploration/ExamineInteractable.gd"))
-	lever.set("text", "The lever goes over with a groan, and the water runs out of the cistern.")
+	lever.set("text", "The lever goes over with a groan.")
 	lever.set("prompt", "Pull the lever")
 	lever.set("sets_flag", ELEMENTS_FLAG)
-	lever.set("only_once", true)
+	lever.set("toggles_flag", true)
+	lever.set("only_once", false)
 	lever.set("interaction_radius", Grid.tiles(1.25))
 	lever.set("sprite_frames", load(SPARKLE))
 	place(root, lever, "Lever", Vector2i(24, 18))
-	light_sign(root, "SignSluice", Vector2i(24, 21), "A SLUICE (a Sluice node, over the water it empties). The cistern is deep from wall to wall. The lever sets its flag and the water is gone, here and in a fight on this ground. Or freeze a way across.")
+	light_sign(root, "SignSluice", Vector2i(24, 21), "A SLUICE (a Sluice node, over the water it empties). Pull the lever and the cistern drains; pull it again and it fills. Every drain is heard eight tiles off, leaves the floor wet for a minute (wet prints, short fires, floor to freeze) and a dark line on the walls. This one has all four of the choices on its node ticked: something was hidden under the water, the water comes up again in the low room under the yard, leaves and planks float on it with fish left behind, and there is a grate.")
+	# What the water hides (Hides What Is Under).
+	var box := Node2D.new()
+	box.set_script(load("res://exploration/ExamineInteractable.gd"))
+	box.set("text", "An iron box, wedged in here since before the water. Whatever was written on the paper in it, the water has read.")
+	box.set("prompt", "Look in the box")
+	box.set("only_once", false)
+	box.set("interaction_radius", Grid.tiles(1.25))
+	box.set("sprite_frames", load(SPARKLE))
+	place(root, box, "SunkenBox", Vector2i(32, 20))
+	# The low room, which the cistern's water comes up in.
+	light_sign(root, "SignLowRoom", Vector2i(9, 17), "WHERE THE WATER GOES (the cistern's Flows Into). Drain the cistern and this room floods: the fire goes out, and the watchman finds somewhere dry to stand. Fill the cistern and it is dry again.")
+	var watchman = guard(root, "Watchman", "ranger", Vector2i(16, 21), 0.0)
+	watchman.display_name = "The Watchman"
+	# A fight with the cistern between the two sides, and the lever to pull in it.
+	var cellar_fight := EncounterDefinition.new()
+	cellar_fight.display_name = "A Fight Across the Cistern"
+	cellar_fight.terrain_scene = fight.terrain_scene
+	cellar_fight.skip_deployment = true
+	var across: Array[SpawnDefinition] = []
+	for i in who.size():
+		var one := SpawnDefinition.new()
+		one.combatant_key = who[i]
+		one.position = [Vector2i(25, 16), Vector2i(24, 17), Vector2i(23, 20), Vector2i(23, 15)][i]
+		one.level = 24
+		across.append(one)
+	for foe in [["barbarian", Vector2i(34, 17)], ["rat", Vector2i(34, 20)], ["rat", Vector2i(26, 22)], ["ranger", Vector2i(37, 18)]]:
+		var one := SpawnDefinition.new()
+		one.combatant_key = foe[0]
+		one.side = 1
+		one.position = foe[1]
+		one.level = 18
+		across.append(one)
+	cellar_fight.spawns = across
+	cellar_fight.fighters.assign(who)
+	var cellar_path := OUT + "elements_cellar_fight.tres"
+	ResourceSaver.save(cellar_fight, cellar_path)
+	var cellar_marker := EncounterInteractable.new()
+	cellar_marker.encounter = load(cellar_path)
+	cellar_marker.trigger_id = ""
+	cellar_marker.set("prompt", "Start a fight by the lever")
+	cellar_marker.set("interaction_radius", Grid.tiles(1.5))
+	cellar_marker.set("sprite_frames", load(SPARKLE))
+	place(root, cellar_marker, "CellarFight", Vector2i(23, 23))
+	light_sign(root, "SignCellarFight", Vector2i(25, 23), "A FIGHT WITH A LEVER IN IT. The cistern lies between the two sides. Whoever stands beside the lever has Pull Lever, a secondary action: the water goes over two rounds, the edges first, and draws whoever is wading a tile towards the drain each time. What changes next round is marked on the board. Pulled again, it comes back, and carries off whoever is standing in the middle.")
 	goal(root, Vector2i(39, 18), 10, "s10_goal")
 	finish_stage(root, OUT + "elements.tscn")
 
@@ -394,7 +444,19 @@ func _lay_the_elements(terrain_path: String):
 	var sluice := Sluice.new()
 	sluice.size_tiles = Vector2i(8, 11)
 	sluice.flag = ELEMENTS_FLAG
+	sluice.hides_what_is_under = true
+	sluice.flows_into = NodePath("../LowRoom")
+	sluice.things_afloat = 8
+	sluice.fish_left = 2
+	sluice.grate = true
 	place(root, sluice, "Sluice", Vector2i(27, 13))
+	# Where its water comes up: painted as water, and dry until then.
+	var low := Sluice.new()
+	low.size_tiles = Vector2i(8, 5)
+	place(root, low, "LowRoom", Vector2i(10, 18))
+	place(root, BurningGround.new(), "LowFire", Vector2i(12, 20))
+	ambient_area(root, Vector2i(7, 14), "LowRoof", Vector2i(13, 10), Light.Ambient.INTERIOR)
+	light_source(root, Vector2i(18, 17), "LowLamp", 3.0, 7.0, Color(1.0, 0.86, 0.6), true)
 	ambient_area(root, Vector2i(21, 0), "HallRoof", Vector2i(21, 13), Light.Ambient.INTERIOR)
 	var cellar := ambient_area(root, Vector2i(21, 13), "Cellar", Vector2i(21, 12), Light.Ambient.INTERIOR)
 	cellar.climate = Light.Climate.COLD

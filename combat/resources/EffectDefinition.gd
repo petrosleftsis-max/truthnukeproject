@@ -50,6 +50,7 @@ enum EffectType {
 	ARREST,            ## They give up, and can be questioned afterwards (Arrest; Combat "Enfina").
 	OVERHEAL,          ## Health on top of their own, taken first, gone by the end of the fight (False Life).
 	DEVOUR,            ## Devours from the one it lands on, into its user's belly: main stat, most health, the first item they have ready, the spell they are casting (Combat "Devouring") - Chomp, Feast, Gate Devour.
+	PULL_LEVER,        ## Pulls the lever its user stands beside: a Sluice's water goes, or comes back (Combat "Levers and sluices") - Pull Lever.
 }
 
 enum DispelScope {
@@ -477,6 +478,8 @@ const FIELDS_BY_TYPE := {
 	EffectType.MOVE_IMAGE: [],
 	# Nothing to configure: which disguise is what they carry (Combat "Disguises").
 	EffectType.DISGUISE: [],
+	# Nothing to configure: what it turns is the lever's.
+	EffectType.PULL_LEVER: [],
 	EffectType.DEVOUR: ["devour_stat", "devour_stat_floor", "devour_stat_floor_share", "devour_health", "devour_health_floor_share",
 		"devour_item", "devour_spell", "devour_spell_contested", "devour_swallows_under", "condition", "duration"],
 }
