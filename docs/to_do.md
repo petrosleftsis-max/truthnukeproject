@@ -49,7 +49,7 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 **Proposals waiting for a pick** (each doc has its own questions)
 - [x] Elements, conditions and weather: all answered, and built where wanted (2026-12-10). To try it: Stealth Stages, "The Elements".
-- [ ] The elements' leftovers: Corroded's numbers and the metal moves (my suggestions are in the chat of 2026-12-10); where Prometheus
+- [ ] The elements' leftovers: Corroded's numbers and the metal moves (my suggestions: `docs/proposals_2026-12-04_elements.md`, "Still to pick"); where Prometheus
       finds the Element Up book; the numbers that are mine (the ledger's rows of 2026-12-10).
 - [ ] Paint them on real maps: ground that burns (the TileSet's Burns), a cliff or lava that kills whoever is shoved on to it (Deadly), shallow
       water (Water). The TileSet's tiles for the first and the last are placeholders of mine, and there is none for the second.

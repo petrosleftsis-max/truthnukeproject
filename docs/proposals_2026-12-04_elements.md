@@ -29,6 +29,30 @@ their previous versions." Built (Combat "The upgraded conditions", suite `upgrad
 - 5.3 (half duration), 5.4 ("Double the tiles") and 5.6 built. Section 6, all of it, and section 7 built (suites `fire`, `mapelements`; the try-it
   stage "The Elements" on the title screen).
 
+### Still to pick: Corroded's numbers (2.6) and the metal moves (3.3)
+
+Suggestions of mine, all PROPOSAL; nothing of this is in the game.
+
+**Corroded.** Damage is taken times 40 / (40 + Defense), so less Defense does less than it sounds:
+
+| Defense taken off | At Defense 15 | At 26 | At 36 |
+|---|---|---|---|
+| 10% (Corroded now) | +3% damage | +4% | +5% |
+| 20% (Deeply Corroded now) | +6% | +8% | +11% |
+| 25% (my suggestion for Corroded) | +7% | +11% | +13% |
+| 40% (my suggestion for Deeply Corroded) | +12% | +19% | +23% |
+
+It ticks for as much as Poisoned (0.2 to 0.25 of the user's power), three turns from an ordinary move and five from Corrosive Round,
+so the Defense is what sets it apart from Poisoned and the party wants to hit hard while it lasts.
+
+**Metal moves** (Sealed: they cannot move, and their range is 1):
+
+- **Shackle**, Enfina's: a thrown chain, a Physical contest, Sealed for a turn.
+- **Scrap Shot**, Cyrus's: a cone three tiles long, close to; metal damage, Sealed on a failed contest.
+- **Caltrops**, Cyrus's, a secondary action: a patch that hurts for each step taken in it.
+- **Lodestone**, Prometheus's, through Pandora: everybody within three tiles of a point is pulled two tiles to it, whoever wears metal further.
+- **Quicksilver**, Prometheus's: a patch dear to cross; whoever ends a turn in it is Sealed.
+
 ## What there is now, in short
 
 - **Thirteen kinds of damage:** five base elements (Fire, Water, Wind, Earth, Poison), each with an upgraded form that is an element
