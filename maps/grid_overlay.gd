@@ -19,7 +19,9 @@ class_name GridOverlay
 ## which is the one place a grid actually helps.
 ##
 ## In a fight `fades` is on (CController "The board without its squares"): the lines show as much as `whole` everywhere and `near`
-## within `near_reach` of `pointer`, by a shader, and otherwise not at all.
+## within `near_reach` of `pointer`, by a shader, and otherwise not at all. The shader draws the lines too, two pixels of the screen wide
+## at the least: drawn as lines a hair wide, they fell between two pixels with the view on whole ones and the window small or the view
+## zoomed out, and nothing showed (2026-12-10).
 
 ## How thick the lines are, in world units. Scaled off the tile so it stays a
 ## hairline at any tile size rather than a fence at 192 and invisible at 32.
@@ -33,13 +35,21 @@ uniform vec2 pointer = vec2(0.0);
 uniform float near_reach = 1000.0;
 uniform float whole = 0.0;
 uniform float near = 0.0;
+uniform float tile = 256.0;
+uniform float wide = 1.5;
 varying vec2 world;
+varying vec2 here;
 void vertex() {
+	here = VERTEX;
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
 void fragment() {
+	vec2 pixel = max(fwidth(here), vec2(0.0001));
+	vec2 from_line = abs(fract(here / tile + 0.5) - 0.5) * tile;
+	vec2 reach = max(vec2(wide * 0.5), pixel);
+	vec2 line = 1.0 - smoothstep(reach - pixel * 0.5, reach + pixel * 0.5, from_line);
 	float close = 1.0 - smoothstep(near_reach * 0.45, near_reach, distance(world, pointer));
-	COLOR.a *= max(whole, near * close);
+	COLOR.a *= max(line.x, line.y) * max(whole, near * close);
 }
 """
 
@@ -51,6 +61,8 @@ var fades := false:
 			shader.code = FADE_SHADER
 			var made := ShaderMaterial.new()
 			made.shader = shader
+			made.set_shader_parameter("tile", float(Grid.TILE_SIZE))
+			made.set_shader_parameter("wide", maxf(Grid.TILE_SIZE * FADING_WIDTH_RATIO, 1.0))
 			material = made
 		apply()
 		queue_redraw()
@@ -81,10 +93,14 @@ func _draw():
 	var tile_map = _tile_map()
 	if tile_map == null:
 		return
-	var width = maxf(Grid.TILE_SIZE * (FADING_WIDTH_RATIO if fades else LINE_WIDTH_RATIO), 1.0)
+	var width = maxf(Grid.TILE_SIZE * LINE_WIDTH_RATIO, 1.0)
 	var size = Vector2(Grid.TILE_VECTOR)
 	for cell in tile_map.get_used_cells(0):
-		draw_rect(Rect2(Vector2(cell) * Grid.TILE_SIZE, size), Color.WHITE, false, width)
+		# Fading, the whole tile for the shader to draw its edges on.
+		if fades:
+			draw_rect(Rect2(Vector2(cell) * Grid.TILE_SIZE, size), Color.WHITE)
+		else:
+			draw_rect(Rect2(Vector2(cell) * Grid.TILE_SIZE, size), Color.WHITE, false, width)
 
 
 ## The map this grid belongs to: the TileMap beside it, by the name the rest of

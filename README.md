@@ -20,8 +20,9 @@ main menu.
 * **Continue** and **Load Game** — once there is a save (see Saving).
 * **Options** — fullscreen, fake fullscreen (a borderless window over the
   whole screen) or windowed, remembered between runs; window size, which goes
-  back to a window; separate volume for music and sound effects; and how fast
-  enemy turns play (also in the pause menu).
+  back to a window; separate volume for music and sound effects; how fast
+  enemy turns play; and whether a fight's grid lines are always shown (also in
+  the pause menu).
 
 To work on one battle, open `scenes/game.tscn` and press F6; it plays whichever
 encounter its **Fallback Encounter** names.

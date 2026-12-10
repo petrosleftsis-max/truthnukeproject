@@ -237,6 +237,14 @@ func run_test():
 	await get_tree().process_frame
 	ok(visible_panel() == "options", "Options opens its own panel", visible_panel())
 	ok(button("Resolution") != null and button("Volume") != null, "offering Resolution and Volume")
+	var grid = menu._panels["options"].find_child("GridToggle", true, false)
+	ok(grid != null and grid.is_visible_in_tree() and not grid.button_pressed, "and whether a fight's grid lines stay up, off to begin with")
+	if grid != null:
+		grid.button_pressed = true
+		GameSettings._grid_always = -1
+		ok(GameSettings.grid_always(), "which the next run reads back")
+		grid.button_pressed = false
+		ok(not GameSettings.grid_always(), "and off again")
 
 	button("Resolution").pressed.emit()
 	await get_tree().process_frame

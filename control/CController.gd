@@ -3947,7 +3947,7 @@ func _card_for(comb):
 ## The designer's "A" of 2026-11-07 (docs/proposals_2026-11-07.md section 13). The rules stay on tiles. What changes is what shows:
 ## areas are soft patches (SoftAreas), and how far somebody can walk is one outline, the path a curve of dots that ends on a tile
 ## and walking follows a curve through the tiles (_walk_curve). The grid lines fade away but near the pointer while moving or aiming
-## (_fade_the_grid), and GameSettings.grid_always keeps them up for anybody who likes to count, while its button is shown. All numbers PROPOSAL. None of it is
+## (_fade_the_grid), and GameSettings.grid_always keeps them up for anybody who likes to count (Options). All numbers PROPOSAL. None of it is
 ## made headless.
 
 var _soft_fills: SoftAreas = null
@@ -4018,7 +4018,7 @@ func _fade_the_grid(delta: float):
 	if _grid == null or not is_instance_valid(_grid):
 		return
 	var wanted: Array = GRID_RESTING
-	if GameSettings.grid_always() and combat != null and combat.game_ui != null and combat.game_ui.keeps_the_grid_up():
+	if GameSettings.grid_always():
 		wanted = GRID_ALWAYS
 	elif player_turn == true and _skill_selected:
 		wanted = GRID_AIMING

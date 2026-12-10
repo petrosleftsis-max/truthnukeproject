@@ -24,6 +24,9 @@ extends CanvasLayer
 
 @export var controller: CController
 
+## The switch for a fight's grid lines (GameSettings.grid_always).
+const GridToggle := preload("res://ui/grid_toggle.gd")
+
 @onready var _pause_buttons: Array = [
 	$PausePanel/VBox/GlossaryButton,
 	$PausePanel/VBox/OptionsButton,
@@ -155,10 +158,14 @@ func _ready():
 	var ui_size := UiScalePicker.new()
 	$OptionsPanel/VBox.add_child(ui_size)
 	_options_buttons.append_array(ui_size.buttons)
-	var shapes := FigureShapesToggle.new()
-	shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	$OptionsPanel/VBox.add_child(shapes)
-	_options_buttons.append(shapes)
+	# Side by side: Options is as tall as it can be already.
+	var switches := HBoxContainer.new()
+	switches.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	switches.add_theme_constant_override("separation", 24)
+	for switch in [FigureShapesToggle.new(), GridToggle.new()]:
+		switches.add_child(switch)
+		_options_buttons.append(switch)
+	$OptionsPanel/VBox.add_child(switches)
 	# Shake, flashes, camera sway, rumble and slow motion, in a panel of their own: Options is as tall as it can be already. Above the
 	# volume, so the sliders stay last in the keyboard's loop.
 	var comfort := Button.new()

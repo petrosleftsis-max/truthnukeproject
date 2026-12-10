@@ -120,6 +120,12 @@ func run_test():
 		for i in picker.buttons.size():
 			first_in_loop = first_in_loop and pause_ui._options_buttons[i] == picker.buttons[i]
 	ok(first_in_loop, "and first in its keyboard loop")
+	var grid = options_box.find_child("GridToggle", true, false)
+	ok(grid != null and pause_ui._options_buttons.has(grid), "and the grid lines' switch is there, in the loop too")
+	if grid != null:
+		grid.button_pressed = true
+		ok(GameSettings.grid_always(), "pressed, the lines stay up")
+		grid.button_pressed = false
 	log_line("")
 
 	log_line("== opening with Escape ==")

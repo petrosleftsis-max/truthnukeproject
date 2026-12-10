@@ -45,6 +45,9 @@ const CARD := Color("1c2531")       ## A card at rest.
 const CARD_LIT := Color("24344a")   ## Under the cursor or focus.
 const CARD_EDGE := Color("2b3947")
 
+## The switch for a fight's grid lines (GameSettings.grid_always), in Options.
+const GridToggle := preload("res://ui/grid_toggle.gd")
+
 const BATTLE_SELECT := "res://scenes/level_select.tscn"
 ## The point-and-click demo: clues, the journal, locks, a torn letter.
 const CLUES_DEMO := "res://demos/try_pictures_demo.tscn"
@@ -565,9 +568,12 @@ func _build_options() -> Control:
 		button.custom_minimum_size = Vector2(84, 0)
 		_dress(button)
 	holder.add_child(ui_size)
-	var shapes := FigureShapesToggle.new()
-	shapes.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.add_child(shapes)
+	var switches := HBoxContainer.new()
+	switches.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	switches.add_theme_constant_override("separation", 24)
+	switches.add_child(FigureShapesToggle.new())
+	switches.add_child(GridToggle.new())
+	holder.add_child(switches)
 	holder.add_child(_back_button())
 	return holder
 

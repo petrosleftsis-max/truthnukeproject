@@ -16,11 +16,15 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
-## The day and time and the Grid button are put away (2026-12-10)
+## The day and time are put away, and the grid's switch is in Options (2026-12-10)
 
-"We might choose to reveal it at another point but not for now": neither is on the screen, in a fight or on a map. Both are tick boxes on the UI
-node of `ui/ui.tscn`, under "Put Away For Now". The clock itself goes on (light, weather, rests), and a conversation that shows time passing
-or opens the calendar still does.
+"We might choose to reveal it at another point but not for now": the day and time are not on the screen, in a fight or on a map. A tick box on the
+UI node of `ui/ui.tscn`, **Shows The Clock** under "Put Away For Now", brings them back. The clock itself goes on (light, weather, rests), and a
+conversation that shows time passing or opens the calendar still does.
+
+The Grid button is gone from the fight: "Actually just put the grid button in the settings instead". **Grid lines always shown** is in Options, on
+the title screen and in the pause menu, and kept between runs. The lines themselves are seen at any window size and any zoom now; in a small
+window, or zoomed out, they had fallen between two pixels since the view went on whole ones (2026-11-20) and did not show at all.
 
 The Elements stage's Keeper no longer has the party 1.4 seconds in: there is a wall to come in behind, cover by the pond and the lamps, and he
 has his back to the yard but for a look round every ten seconds or so (PROPOSAL).
