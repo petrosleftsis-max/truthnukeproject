@@ -90,8 +90,9 @@ const RECIPES := {
 	"fire_catches": [[300, 900, 0.22, "noise", 0.12], [2600, 1400, 0.1, "noise", 0.06], [1800, 2400, 0.08, "noise", 0.05]],
 	"fire_out": [[5200, 1600, 0.5, "noise", 0.14]],
 	"water_freezes": [[420, 880, 0.12, "triangle", 0.08], [1400, 2600, 0.18, "sine", 0.07], [3000, 2400, 0.16, "noise", 0.04]],
-	# A sluice let go: iron, then a long rush of water going down.
-	"sluice": [[140, 70, 0.12, "square", 0.08], [2200, 300, 0.7, "noise", 0.16], [120, 60, 0.3, "sine", 0.12]],
+	# A sluice let go: iron, then a long rush of water going down, as long as it is seen to go (SluiceWater), and the last of it gurgling.
+	"sluice": [[140, 70, 0.12, "square", 0.08], [1500, 2200, 0.5, "noise", 0.1], [2200, 1300, 1.6, "noise", 0.15], [1300, 500, 1.5, "noise", 0.11],
+		[170, 330, 0.13, "sine", 0.1], [0, 0, 0.07, "rest", 0.0], [150, 290, 0.12, "sine", 0.08], [0, 0, 0.1, "rest", 0.0], [130, 260, 0.14, "sine", 0.06]],
 	"water_splash": [[2600, 700, 0.16, "noise", 0.14], [180, 90, 0.06, "sine", 0.12]],
 	"voice_tick": [[520, 500, 0.022, "sine", 0.1]],
 	"refused": [[196, 150, 0.07, "square", 0.07]],

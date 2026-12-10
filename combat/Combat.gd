@@ -19586,6 +19586,7 @@ func _begin_light():
 	_ambient_areas = gathered.areas
 	if light_view == null and tile_map != null and LightView.shown():
 		light_view = LightView.new()
+		light_view.frozen_at = func(tile: Vector2i) -> bool: return iced.has(tile)
 		tile_map.add_child(light_view)
 		light_view.start(light, tile_map, tile_map.get_used_rect())
 	if depth_view == null and tile_map != null and LightView.shown():

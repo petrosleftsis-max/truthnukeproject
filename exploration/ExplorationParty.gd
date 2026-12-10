@@ -524,12 +524,12 @@ func _step(direction: Vector2, delta: float, speed: float = -1.0) -> bool:
 	_record_trail(before, moved_to)
 	_place_followers()
 	moved.emit(moved_to)
-	Footsteps.walked_through(leader.global_position)
+	Footsteps.walked_through(leader.global_position, leader)
 	# Heard as they go: a step every stride, softer at a creep's pace (Footsteps).
 	_strode += before.distance_to(moved_to)
 	if _strode >= Grid.tiles(Footsteps.STRIDE_TILES):
 		_strode = 0.0
-		Footsteps.step(leader.global_position, pace * hurry < 0.9)
+		Footsteps.step(leader.global_position, pace * hurry < 0.9, leader)
 	return true
 
 

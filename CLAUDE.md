@@ -862,7 +862,11 @@ carries it a tile a round, and what the TileSet's **Burns** (layer 9; the stone 
 (`_fire_round_begins`): such a fire burns by itself, `until` (tile -> round), then is in `burnt_out`. Wet ground halves it (`WET_FROM`), a Damp place
 takes a round off (`fire_turns`). **Climate** (`Light.Climate`: NONE, HOT, COLD, DAMP; MapSetup's and AmbientArea's, `Campaign.map_climate`, `Combat.climate_at`)
 works under a roof too. **Sluice** (`exploration/Sluice.gd`, in the terrain, over the water it empties): its Flag set, `Sluice.lay_all` (a fight) or
-`ExplorationScene.turn_sluice` (a map) makes that water floor. `tests/FieldHarness.gd` is the bare field `upgraded`, `fire` and `mapelements` share.
+`ExplorationScene.turn_sluice` (a map) makes that water floor. Looked at, it goes down and comes back over `DRAIN_SECONDS`
+(`exploration/SluiceWater.gd`, preloaded, no class_name; the designer, 2026-12-10: "more smooth"): the old water's own tiles drawn over the
+floor already laid (child 0 of the TileMap), thinning from the rim in to the drain, the floor wet after it (`DRY_SECONDS`); a tile that was too
+deep is shut until its water has left it (`left`). Filling, the water is laid (`_lay_sluice`) only once it is back (`over`). Headless
+(`LightView.shown()` false) all of it is at once, as it is for a fight, which reads the flag as it begins. `tests/FieldHarness.gd` is the bare field `upgraded`, `fire` and `mapelements` share.
 
 **The elements on a map** (`exploration/MapElements.gd`, `ExplorationScene.elements`; `mapelements`; the designer, 2026-12-10; numbers PROPOSAL). `does` says
 what a move let go at tiles would do (lights, douses, puts_out, burns, freezes, melts, stills), `said` in words (MapAim draws it), `lands` does it; OutsideMoves asks it
@@ -870,7 +874,10 @@ in `refusal`, `aim_refusal` and `fire_at`, so a move with nobody to hit is let g
 fire and wears ice away. Kept in `Campaign.map_elements[map]` (saved; the host's over a network), it goes into a fight on the map's own ground (`Combat._begin_fires`,
 `lay_fire_of_the_place`: a zone with no skill, `of_the_place`, so ask before reading a zone's skill). `BurningGround` is a fire placed on a map or terrain.
 A guard sees one that does not feed itself (the oddity "fire") and beats it out. `pace_at` is deep snow's 70% (`ExplorationParty.underfoot`); wet prints are
-StealthWatch's (`PRINT_WET_TILES`). Anything that changes a map's water or floor while it is played calls `look_again`. The stage "The Elements" on the title screen
+StealthWatch's (`PRINT_WET_TILES`), and the trail seen is as long and lasts as long (`Footsteps.WET_TILES`, by whose feet they are: `step` and
+`walked_through` take `who`; `LightView.PRINT_WET_SECONDS`, `_draw_wet`). `LightView.in_water` counts painted water (`_painted_water`) as well as a
+WaterPatch, and no ice (`frozen_at`, set by whoever has the view). Ice and whatever else is given over to walking is asked of
+`ExplorationScene.tile_opened`, never of the tile's Blocks alone: the vault was offered over every tile of a frozen pond. Anything that changes a map's water or floor while it is played calls `look_again`. The stage "The Elements" on the title screen
 (`tools/build_stealth_stages.gd` `stage_elements`, `MOT_STAGES="elements"`) has one of each, with signs.
 
 **The weather on the ground and on the creatures** (LightView "The weather on the ground", CombatantSprite "The weather on the creatures";

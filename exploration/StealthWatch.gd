@@ -1846,10 +1846,11 @@ func dash_cooldown() -> float:
 const VAULT_SECONDS := 0.35
 
 
-## Whether `tile` is something to vault: in the way on foot, clear in the air.
+## Whether `tile` is something to vault: in the way on foot, clear in the air. Deep water frozen over is neither, whatever is painted
+## there: it is walked on (the designer, 2026-12-10, offered a vault at every tile of the ice).
 func is_cover(tile: Vector2i) -> bool:
 	var data = _tile_map.get_cell_tile_data(0, tile) if _tile_map != null else null
-	if data == null:
+	if data == null or (scene != null and scene.has_method("tile_opened") and scene.tile_opened(tile)):
 		return false
 	var blocks = data.get_custom_data("Blocks")
 	return 0 in blocks and not 1 in blocks
@@ -2318,8 +2319,8 @@ const PRINT_SNOW_SECONDS := 90.0
 const PRINT_SEEN_TILES := 4.0
 ## Just out of water they waded through, they leave wet prints on any ground, under a roof or not, for this many tiles, and each is
 ## dry after this long (the designer, 2026-12-10, 6.2).
-const PRINT_WET_TILES := 8.0
-const PRINT_WET_SECONDS := 20.0
+const PRINT_WET_TILES := Footsteps.WET_TILES
+const PRINT_WET_SECONDS := LightView.PRINT_WET_SECONDS
 const PRINTS_KEPT := 40
 ## How far the leader has walked since the last print, and where they were last frame.
 var _since_print := 0.0

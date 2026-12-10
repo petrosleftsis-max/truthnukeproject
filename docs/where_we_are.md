@@ -16,6 +16,14 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Wet prints, ice and the drain (2026-12-10)
+
+From the designer's try of the Elements stage. **Wet prints** are drawn now: water painted on the map was no water to the view, so whoever
+waded it left none to see, though guards followed them. They are soles and heels, for the 8 tiles and 20 seconds a guard can follow.
+**Ice** is no longer offered as something to vault. **A drained pool goes down** over 4.5 seconds, from the rim in to its deepest place, and leaves
+the floor wet a while; it fills the same way round (`exploration/SluiceWater.gd`; suite `mapelements`; every number PROPOSAL). Nine ways to
+take the drain further wait on the designer: `docs/proposals_2026-12-04_elements.md`, "Still to pick: the drain, further".
+
 ## The day and time are put away, and the grid's switch is in Options (2026-12-10)
 
 "We might choose to reveal it at another point but not for now": the day and time are not on the screen, in a fight or on a map. A tick box on the

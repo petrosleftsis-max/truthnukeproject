@@ -619,7 +619,7 @@ func _set_night_eyes(value: bool):
 func refresh(slowly: bool = false):
 	if light == null or _tile_map == null or _region.size.x <= 0 or _region.size.y <= 0:
 		return
-	visible = light.varies or not light.glow.is_empty() or _sky_to_show() or not _water_tiles.is_empty()
+	visible = light.varies or not light.glow.is_empty() or _sky_to_show() or not _water_tiles.is_empty() or not _painted_water.is_empty()
 	_sync_lights()
 	if not visible:
 		return
@@ -1260,15 +1260,25 @@ class _Prints extends Node2D:
 				draw_circle(Vector2.ZERO, float(Grid.TILE_SIZE) * 0.07, Color(0.14, 0.11, 0.08, 0.3 * fade))
 				continue
 			var colour := Color(0.62, 0.68, 0.8, 0.45 * fade) if mark.snow else Color(0.16, 0.12, 0.09, 0.45 * fade)
-			if mark.has("wet"):
-				# Out of water: the ground darkened where a foot came down.
-				colour = Color(0.03, 0.05, 0.08, 0.62 * fade * float(mark.wet))
-				foot = float(Grid.TILE_SIZE) * 0.075
 			var way: Vector2 = mark.way if mark.way.length_squared() > 0.001 else Vector2.RIGHT
+			if mark.has("wet"):
+				_draw_wet(mark, way, minf(fade * 2.0, 1.0) * float(mark.wet))
+				continue
 			var side := way.orthogonal().normalized() * foot * (0.9 if mark.left else -0.9)
 			draw_set_transform(to_local(mark.at) + side, way.angle(), Vector2(1.0, 0.55))
 			draw_circle(Vector2.ZERO, foot, colour)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	## Out of water: a sole and a heel, the ground darkened by the wet, with a pale edge where it catches the light, so that it
+	## shows on a dark and cracked floor too. It dries only in the last half of its time.
+	func _draw_wet(mark: Dictionary, way: Vector2, strong: float):
+		var tile := float(Grid.TILE_SIZE)
+		var at: Vector2 = to_local(mark.at) + way.orthogonal().normalized() * tile * (0.085 if mark.left else -0.085)
+		for part in [[0.045, 0.085, 0.62], [-0.085, 0.05, 0.8]]:
+			var middle: Vector2 = at + way.normalized() * tile * part[0]
+			draw_set_transform(middle, way.angle(), Vector2(1.0, part[2]))
+			draw_circle(Vector2.ZERO, tile * part[1] * 1.22, Color(0.72, 0.86, 1.0, 0.34 * strong))
+			draw_circle(Vector2.ZERO, tile * part[1], Color(0.03, 0.08, 0.15, 0.78 * strong))
 
 
 func _make_the_ground(region: Rect2i):
@@ -1363,9 +1373,11 @@ func _leave_print(at: Vector2, way: Vector2):
 		_prints.marks.pop_front()
 
 
-## A dark print left by somebody just out of water, `share` strong (1 the first step, less each one after): on any ground, under
-## a roof or not, and gone sooner than one in mud (PRINT_WET_SECONDS). `at` is the point they stand on; the print is at their feet.
-const PRINT_WET_SECONDS := 7.0
+## A dark print left by somebody just out of water, `share` of the water still on their feet (1 the first step, less each one after):
+## on any ground, under a roof or not, and gone sooner than one in mud (PRINT_WET_SECONDS, as long as a guard can follow it). `at` is
+## the point they stand on; the print is at their feet. The last is fainter than the first, and still there to see (WET_FAINTEST).
+const PRINT_WET_SECONDS := 20.0
+const WET_FAINTEST := 0.45
 static var wet_prints_left := 0
 
 
@@ -1375,7 +1387,7 @@ static func leave_wet_print(at: Vector2, way: Vector2, share: float):
 		return
 	var marks: Array = showing._prints.marks
 	var left: bool = marks.is_empty() or not marks.back().left
-	marks.append({"at": at + Vector2(0.0, float(Grid.TILE_SIZE) * 0.4), "way": way, "born": Time.get_ticks_msec() / 1000.0, "snow": false, "left": left, "wet": clampf(share, 0.0, 1.0)})
+	marks.append({"at": at + Vector2(0.0, float(Grid.TILE_SIZE) * 0.4), "way": way, "born": Time.get_ticks_msec() / 1000.0, "snow": false, "left": left, "wet": lerpf(WET_FAINTEST, 1.0, clampf(share, 0.0, 1.0))})
 	while marks.size() > PRINTS_MOST:
 		marks.pop_front()
 
@@ -2114,6 +2126,11 @@ var _next_pixels := 15.0
 var _water: Sprite2D = null
 ## The tiles water lies on, {tile: WaterPatch}.
 var _water_tiles := {}
+## Water that is painted on the map itself (the TileSet's Water, Combat.water_on): its tile is its picture, so nothing is drawn over
+## it here, but somebody in it is in water all the same (in_water).
+var _painted_water := {}
+## Set by whoever has the view: whether the water at a tile is ice now. Unset, none is.
+var frozen_at := Callable()
 static var _leaf_pictures := {}
 
 ## The map's water: a pixel a tile in `water` (its colour, and in alpha whether there is any, 1 with foam at its edges and 0.6
@@ -2922,11 +2939,16 @@ void fragment() {
 """
 
 
-## Whether `at`, a place in the world, is in water (a WaterPatch's tile).
+## Whether `at`, a place in the world, is in water: a WaterPatch's tile, or one painted as water. Not on ice.
 static func in_water(at: Vector2) -> bool:
-	if showing == null or not is_instance_valid(showing) or showing._tile_map == null or showing._water_tiles.is_empty():
+	if showing == null or not is_instance_valid(showing) or showing._tile_map == null:
 		return false
-	return showing._water_tiles.has(showing._tile_map.local_to_map(showing._tile_map.to_local(at)))
+	var tile: Vector2i = showing._tile_map.local_to_map(showing._tile_map.to_local(at))
+	return (showing._water_tiles.has(tile) or showing._painted_water.has(tile)) and not showing._is_ice(tile)
+
+
+func _is_ice(tile: Vector2i) -> bool:
+	return frozen_at.is_valid() and bool(frozen_at.call(tile))
 
 
 ## Where `figure`'s feet are, in the world.
@@ -3123,7 +3145,7 @@ func _keep_the_waders(delta: float):
 		var tile := _tile_map.local_to_map(_tile_map.to_local(feet))
 		for dy in 3:
 			any_near = any_near or _water_tiles.has(tile + Vector2i(0, dy))
-		if not _water_tiles.has(tile):
+		if not _water_tiles.has(tile) or _is_ice(tile):
 			continue
 		var id: int = figure.get_instance_id()
 		seen[id] = true
@@ -3254,8 +3276,12 @@ class _Mirrored extends Node2D:
 ## The map's water (WaterPatch), gathered once: the tiles it covers, and a picture of it a pixel a tile for WATER_SHADER.
 func _gather_the_water():
 	_water_tiles.clear()
+	_painted_water.clear()
 	if _tile_map == null or _water == null or not is_inside_tree():
 		return
+	for tile in _tile_map.get_used_cells(0):
+		if Combat.water_on(_tile_map, tile) != Combat.Water.NONE:
+			_painted_water[tile] = true
 	var top: Node = _tile_map
 	while top.get_parent() != null and top.get_parent() != get_tree().root:
 		top = top.get_parent()

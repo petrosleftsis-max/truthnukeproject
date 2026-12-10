@@ -9,7 +9,7 @@ class_name Sluice
 ##
 ## It belongs in the terrain scene, with the tiles it empties: the map reads it and so does a fight on the same ground (Combat "Water":
 ## _begin_water), so a cistern drained before the fight is fought in dry. The lever itself belongs on the map. Nothing fills again while
-## one of the party stands in it.
+## one of the party stands in it. On a map looked at, the water is seen going down and coming back (SluiceWater).
 
 @export var size_tiles: Vector2i = Vector2i(4, 4):
 	set(value):
@@ -67,6 +67,12 @@ func covers(tile_map: TileMap) -> Rect2i:
 	return Rect2i(first_tile(tile_map), size_tiles)
 
 
+## The Water placed in it, under `root`.
+func patches(tile_map: TileMap, root: Node) -> Array:
+	var rect := covers(tile_map)
+	return root.find_children("*", "WaterPatch", true, false).filter(func(patch): return rect.has_point(patch.first_tile(tile_map)))
+
+
 ## Every sluice under `root`, laid as the flags stand: the tiles that changed. For a map or a fight about to read its tiles.
 static func lay_all(root: Node, tile_map: TileMap) -> Array:
 	var changed := []
@@ -82,9 +88,8 @@ static func lay_all(root: Node, tile_map: TileMap) -> Array:
 func lay(tile_map: TileMap, root: Node) -> Array:
 	dry = dry_now()
 	var rect := covers(tile_map)
-	for patch in root.find_children("*", "WaterPatch", true, false):
-		if rect.has_point(patch.first_tile(tile_map)):
-			patch.drain(dry)
+	for patch in patches(tile_map, root):
+		patch.drain(dry)
 	var changed := []
 	if not dry:
 		for tile in _was:

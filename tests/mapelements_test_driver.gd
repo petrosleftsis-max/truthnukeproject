@@ -26,6 +26,8 @@ func run_sections():
 	await snow()
 	await saved()
 	await the_stage()
+	await wet_feet_seen()
+	await water_goes_down()
 	await in_the_fight()
 
 
@@ -356,6 +358,127 @@ func the_stage():
 	ok(scene.is_walkable(centre.call(Vector2i(30, 18))), "the lever pulled, the cistern is dry")
 	scene.queue_free()
 	MenuPause.clear(get_tree())
+	await settle()
+	log_line("")
+
+
+## The designer, 2026-12-10, on the stage: "when I step on shallow water and walk out, i don't really see any wet prints being left. When I
+## freeze it and step on it, it keeps allowing me to vault over every single tile".
+func wet_feet_seen():
+	log_line("======== wet feet seen, and ice that is no cover ========")
+	LightView.plays_headless = true
+	Campaign.reset()
+	Campaign.current_map = "res://maps/stealth_stages/elements.tscn"
+	var scene: ExplorationScene = load("res://scenes/exploration.tscn").instantiate()
+	get_tree().root.add_child(scene)
+	await settle(6)
+	scene.end_blocking_interaction()
+	var tiles: TileMap = scene._tile_map
+	var centre := func(tile: Vector2i): return tiles.to_global(tiles.map_to_local(tile))
+	var view: LightView = scene.light_view
+	var marks := func(): return view._prints.marks.filter(func(mark): return mark.has("wet"))
+	ok(view != null and LightView.in_water(centre.call(Vector2i(4, 8))) and not LightView.in_water(centre.call(Vector2i(4, 7))), "the stage's shallows are water to the view too")
+	# Out of the shallows and along the yard, as keys held would take them.
+	scene.party.teleport(centre.call(Vector2i(3, 8)))
+	await settle(2)
+	marks.call().clear()
+	view._prints.marks.clear()
+	for way in [Vector2.UP, Vector2.LEFT, Vector2.UP, Vector2.RIGHT]:
+		var gone := 0.0
+		while gone < Grid.tiles(2.0):
+			var before: Vector2 = scene.party.leader.position
+			if not scene.party._step(way, 1.0 / 60.0) or before == scene.party.leader.position:
+				break
+			gone += before.distance_to(scene.party.leader.position)
+			await get_tree().process_frame
+	scene.party._set_walking(false)
+	var left: Array = marks.call()
+	ok(left.size() >= 6, "a trail of wet prints to see", "%d prints" % left.size())
+	ok(left.size() > 1 and float(left.back().wet) < float(left.front().wet) and float(left.back().wet) >= LightView.WET_FAINTEST, "each fainter, the last still there to see")
+	ok(is_equal_approx(LightView._Prints._lasts(left.front()) if not left.is_empty() else 0.0, StealthWatch.PRINT_WET_SECONDS), "for as long as a guard can follow them")
+	# The pond frozen, walked out onto.
+	scene.elements.lands("alithia", OutsideMoves.definition_of("frost_bottle"), [Vector2i(5, 9), Vector2i(5, 10)], Vector2i(5, 9))
+	await settle(2)
+	ok(scene.tile_opened(Vector2i(5, 10)) and scene.is_walkable(centre.call(Vector2i(5, 10))), "the pond is walked on")
+	ok(not LightView.in_water(centre.call(Vector2i(5, 10))) and not LightView.in_water(centre.call(Vector2i(5, 8))), "dry shod: ice is no water to the view")
+	var offered := []
+	for tile in [Vector2i(5, 7), Vector2i(5, 8), Vector2i(5, 9), Vector2i(5, 10)]:
+		scene.party.teleport(centre.call(tile))
+		await settle(2)
+		if not scene.stealth.vault_over().is_empty():
+			offered.append([tile, scene.stealth.vault_over()])
+	ok(offered.is_empty(), "and no vault is offered over the ice", str(offered))
+	ok(not scene.stealth.is_cover(Vector2i(5, 10)), "none of it being in the way")
+	scene.queue_free()
+	MenuPause.clear(get_tree())
+	LightView.plays_headless = false
+	await settle()
+	log_line("")
+
+
+## The designer, 2026-12-10: "Have the water that is being drained, disappear more smooth as well".
+func water_goes_down():
+	log_line("======== the water goes down, and comes back ========")
+	LightView.plays_headless = true
+	Campaign.reset()
+	Campaign.current_map = "res://maps/stealth_stages/elements.tscn"
+	var scene: ExplorationScene = load("res://scenes/exploration.tscn").instantiate()
+	get_tree().root.add_child(scene)
+	await settle(6)
+	scene.end_blocking_interaction()
+	var tiles: TileMap = scene._tile_map
+	var open := func(tile: Vector2i) -> bool: return scene.is_walkable(tiles.to_global(tiles.map_to_local(tile)))
+	var middle := Vector2i(30, 18)
+	var pool := []
+	for y in range(13, 24):
+		for x in range(27, 35):
+			pool.append(Vector2i(x, y))
+	var sluice: Sluice = tiles.get_parent().find_children("*", "Sluice", true, false)[0]
+	ok(pool.all(func(tile): return not open.call(tile)), "the cistern full, nobody walks into it")
+	Campaign.set_flag("elements_cistern_drained")
+	scene.turn_sluice(sluice)
+	var water = scene._sluice_waters.get(sluice)
+	ok(water != null and water.get_parent() == tiles and water.tiles().size() == pool.size() and not water.filling, "the lever pulled, its water is there to see go", "%d tiles" % (water.tiles().size() if water != null else 0))
+	ok(Combat.water_on(tiles, middle) == Combat.Water.NONE, "over the floor it leaves")
+	ok(pool.all(func(tile): return not open.call(tile)), "which nobody walks on while the water is on it")
+	var rim_first := false
+	var seconds := 0.0
+	while not water._done and seconds < 12.0:
+		water._process(0.1)
+		seconds += 0.1
+		rim_first = rim_first or (open.call(Vector2i(27, 13)) and not open.call(middle))
+	ok(rim_first, "it leaves the rim first, and the tiles there are given over first")
+	ok(absf(seconds - water.DRAIN_SECONDS) < 0.6, "gone in the time it takes", "%.1f s" % seconds)
+	ok(pool.all(open), "and then all of it is walked on")
+	ok(water._damp > 0.9, "the floor wet where it was")
+	# Let in again while the floor is wet still.
+	Campaign.set_flag("elements_cistern_drained", false)
+	scene.turn_sluice(sluice)
+	var back = scene._sluice_waters.get(sluice)
+	ok(back != water and back.filling and Combat.water_on(tiles, middle) == Combat.Water.NONE, "the flag off again, it comes back over the floor")
+	ok(back._damp > 0.9, "still wet from the last time")
+	ok(pool.all(func(tile): return not open.call(tile)), "with nobody let in meanwhile")
+	Campaign.set_flag("elements_cistern_drained")
+	scene.turn_sluice(sluice)
+	ok(scene._sluice_waters.get(sluice) == back, "a change of mind waits for what is under way")
+	Campaign.set_flag("elements_cistern_drained", false)
+	seconds = 0.0
+	while not back._done and seconds < 12.0:
+		back._process(0.1)
+		seconds += 0.1
+	ok(pool.all(func(tile): return Combat.water_on(tiles, tile) == Combat.Water.DEEP and not open.call(tile)), "full, it is water again")
+	ok(scene.elements.water_at(middle), "to freeze, as before")
+	Campaign.set_flag("elements_cistern_drained")
+	scene.turn_sluice(sluice)
+	var last = scene._sluice_waters.get(sluice)
+	for i in 400:
+		if is_instance_valid(last) and not last.is_queued_for_deletion():
+			last._process(0.1)
+	await settle(2)
+	ok(not is_instance_valid(last) and pool.all(open), "drained for good, the floor dries and nothing is left of it")
+	scene.queue_free()
+	MenuPause.clear(get_tree())
+	LightView.plays_headless = false
 	await settle()
 	log_line("")
 

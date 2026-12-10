@@ -25,6 +25,7 @@ class_name ExplorationScene
 @export var game_ui: Control
 @export var camera: Camera2D
 
+const SluiceWater := preload("res://exploration/SluiceWater.gd")
 const MAP_NODE = "Map"
 const PARTY_NODE = "Party"
 
@@ -311,6 +312,7 @@ func _begin_light():
 	_light_sight = null
 	if LightView.shown():
 		light_view = LightView.new()
+		light_view.frozen_at = _iced
 		_tile_map.add_child(light_view)
 		light_view.start(light, _tile_map, _tile_map.get_used_rect())
 		light_view.show_hour(Campaign.map_ambient, Campaign.minute_of_day(), true)
@@ -549,7 +551,7 @@ func is_walkable(world_position: Vector2) -> bool:
 	# Flying (Fly - OutsideMoves), over whatever stops only walkers.
 	var walls: Dictionary = _blocking_fliers if flying() else _blocking
 	# Ground given over for a while: a frozen pond walked on (WaterPatch), a path the flood has left.
-	if _opened.has(tile) and not _shut.has(tile):
+	if tile_opened(tile):
 		return true
 	# Raised ground is stood on, on a map; getting up onto it is may_cross's to say: a ladder, or Cyrus alone (the designer, 2026-11-19).
 	if walls.has(tile) and _climbable.has(tile):
@@ -583,6 +585,16 @@ func set_tile_opened(tile: Vector2i, opened: bool):
 		_opened[tile] = true
 	else:
 		_opened.erase(tile)
+
+
+## Whether `tile` is given over to walking now, whatever is painted there (set_tile_opened).
+func tile_opened(tile: Vector2i) -> bool:
+	return _opened.has(tile) and not _shut.has(tile)
+
+
+## Whether the water at `tile` is ice now, for the view (LightView.frozen_at).
+func _iced(tile: Vector2i) -> bool:
+	return elements != null and is_instance_valid(elements) and elements.water_at(tile) and not elements.wading_at(tile)
 
 
 ## Whether the leader of `group` (the party, when null) may go from `from` to `to` (world points). Up from the floor onto raised
@@ -2829,16 +2841,71 @@ func break_thing(tile: Vector2i):
 
 
 ## A sluice whose flag has changed: its water goes, or comes back - but not onto somebody of the party standing in it, who has to get out
-## first (Sluice._process asks again). Guards and Actors walk the new ground too.
+## first (Sluice._process asks again). Guards and Actors walk the new ground too. With somebody to see it, it goes down and comes back
+## over a few seconds (SluiceWater): going, what was too deep is given over tile by tile as the water leaves it; coming, it is water
+## once it is full, and meanwhile nobody walks in. What it was before is left to finish first.
 func turn_sluice(sluice: Sluice):
 	if _tile_map == null:
 		return
-	if not sluice.dry_now():
+	var before = _sluice_waters.get(sluice)
+	if before != null and is_instance_valid(before) and not before._done:
+		return
+	var map: Node = get_node_or_null(MAP_NODE)
+	var fills := not sluice.dry_now()
+	if fills:
 		var rect := sluice.covers(_tile_map)
 		for group in all_groups():
 			for member in group._members():
 				if rect.has_point(_tile_map.local_to_map(_tile_map.to_local(member.global_position))):
 					return
+	var at := sluice.global_position + Vector2(sluice.size_tiles - Vector2i.ONE) * Grid.TILE_SIZE / 2.0
+	MapFeel.sound(&"sluice", -4.0, 1.0, at)
+	log_message("%s\n" % ("The water comes back." if fills else "The water drains away."))
+	if not LightView.shown():
+		_lay_sluice(sluice)
+		return
+	var still_wet := 0.0
+	if before != null and is_instance_valid(before):
+		still_wet = before._damp
+		before.queue_free()
+	var water: Node2D = SluiceWater.new()
+	_sluice_waters[sluice] = water
+	if fills:
+		water.start(_tile_map, sluice._was, sluice.patches(_tile_map, map), true, still_wet)
+		var kept_out: Array = water.tiles()
+		for tile in kept_out:
+			set_tile_shut(tile, true)
+		water.over.connect(func():
+			for tile in kept_out:
+				set_tile_shut(tile, false)
+			_lay_sluice(sluice))
+	else:
+		var patches := sluice.patches(_tile_map, map)
+		var deep := []
+		for y in range(sluice.covers(_tile_map).position.y, sluice.covers(_tile_map).end.y):
+			for x in range(sluice.covers(_tile_map).position.x, sluice.covers(_tile_map).end.x):
+				if not is_walkable(_tile_map.to_global(_tile_map.map_to_local(Vector2i(x, y)))):
+					deep.append(Vector2i(x, y))
+		_lay_sluice(sluice)
+		water.start(_tile_map, sluice._was, patches)
+		for tile in water.tiles():
+			if deep.has(tile):
+				set_tile_shut(tile, true)
+		water.left.connect(func(tiles: Array):
+			for tile in tiles:
+				if deep.has(tile):
+					set_tile_shut(tile, false))
+	_tile_map.add_child(water)
+	# Straight over the floor: under the light's own ground and shade, and under whoever walks there.
+	_tile_map.move_child(water, 0)
+
+
+## The water of each sluice that is going or coming, or the wet it left: Sluice -> SluiceWater.
+var _sluice_waters := {}
+
+
+## The ground of `sluice` as its flag has it, at once, and all that reads the ground told.
+func _lay_sluice(sluice: Sluice):
 	var changed := sluice.lay(_tile_map, get_node_or_null(MAP_NODE))
 	_build_blocking()
 	_gather_climbing()
@@ -2852,9 +2919,6 @@ func turn_sluice(sluice: Sluice):
 	if elements != null:
 		elements.look_again()
 	relight_map()
-	var at := sluice.global_position + Vector2(sluice.size_tiles - Vector2i.ONE) * Grid.TILE_SIZE / 2.0
-	MapFeel.sound(&"sluice", -4.0, 1.0, at)
-	log_message("%s\n" % ("The water drains away." if sluice.dry else "The water comes back."))
 
 
 ## What was smashed on this map before, smashed again as it loads: before its walls are read.

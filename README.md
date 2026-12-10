@@ -905,6 +905,8 @@ Elements page. To put it on a map:
 - **A fire already burning:** a **BurningGround** node on its top-left tile. **Feeds Itself** off, it burns out.
 - **A cistern with a lever:** a **Sluice** node over the water it empties, in the terrain scene, with a **Flag**. Anything that sets the
   flag (an Interactable's **Sets Flag**, a conversation, a hack) drains it, on the map and in its fights. **Refills** turns it round.
+  On a map the water is seen going down over a few seconds, and coming back the same way. Two Sluices on the same flag, the second with
+  **Refills**, and the water leaves one place for the other.
 - **A hot, cold or damp place:** **Climate** on the MapSetup, or on an AmbientArea for a part of the map.
 
 Put the first three in the terrain scene rather than the map, so a fight on that ground has them too. Stealth Stages' last, "The

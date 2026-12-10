@@ -19,16 +19,37 @@ static var last := {}
 ## Where the last step was, for which way the next print points.
 static var _stepped_from := Vector2.INF
 static var _last_at := -GAP_MS
-## Coming out of water, the next few steps leave dark prints, each fainter (the proposals of 2026-11-16, section 1). PROPOSAL.
-const WET_PRINTS := 7
-static var _wet_left := 0
+## Coming out of water, their steps leave dark prints for this many tiles, each fainter (the proposals of 2026-11-16, section 1). As
+## far as a guard can follow them (StealthWatch.PRINT_WET_TILES), so the trail seen is the trail there is. PROPOSAL.
+const WET_TILES := 8.0
+## Who has wet feet: the figure's id -> {"left", pixels of it to go, "from", where they last trod}.
+static var _wet := {}
 
 
-## Told as they walk, every frame they move (ExplorationParty): whoever is at `at` is in water now, so their next steps out of
+## Told as they walk, every frame they move (ExplorationParty): `who` is at `at`, and if that is in water their next steps out of
 ## it are wet. A step is heard only every stride, and by then they may be out of the water they crossed.
-static func walked_through(at: Vector2):
+static func walked_through(at: Vector2, who: Object = null):
 	if LightView.in_water(at):
-		_wet_left = WET_PRINTS
+		_wet[_id_of(who)] = {"left": Grid.tiles(WET_TILES), "from": at}
+
+
+static func _id_of(who: Object) -> int:
+	return who.get_instance_id() if who != null else 0
+
+
+## A step of `who`'s at `at`: a wet print, pointing the way they came, if their feet are wet still.
+static func _tread_wet(at: Vector2, who: Object):
+	walked_through(at, who)
+	if LightView.in_water(at) or not _wet.has(_id_of(who)):
+		return
+	var feet: Dictionary = _wet[_id_of(who)]
+	var way: Vector2 = at - feet.from
+	feet.left -= way.length()
+	feet.from = at
+	if feet.left <= 0.0:
+		_wet.erase(_id_of(who))
+		return
+	LightView.leave_wet_print(at, way, feet.left / Grid.tiles(WET_TILES))
 
 
 ## --- A guard heard before seen ---
@@ -57,8 +78,8 @@ static func guard_step(at: Vector2):
 	GameSounds._start_at(sound, at, GUARD_STEP_DB)
 
 
-## A step at `at`, a place in the world.
-static func step(at: Vector2, softly: bool = false):
+## A step of `who`'s at `at`, a place in the world.
+static func step(at: Vector2, softly: bool = false, who: Object = null):
 	var now := Time.get_ticks_msec()
 	if now - _last_at < GAP_MS:
 		return
@@ -68,11 +89,7 @@ static func step(at: Vector2, softly: bool = false):
 	_stepped_from = at
 	LightView.leave_print(at, way)
 	LightView.splash(at)
-	if LightView.in_water(at):
-		_wet_left = WET_PRINTS
-	elif _wet_left > 0:
-		LightView.leave_wet_print(at, way, float(_wet_left) / float(WET_PRINTS))
-		_wet_left -= 1
+	_tread_wet(at, who)
 	var wet := LightView.rainy_at(at) or LightView.in_water(at)
 	var db: float = (WET_DB if wet else DRY_DB) + (SOFTLY_DB if softly else 0.0)
 	# What is underfoot, where a SoundArea says (the proposals of 2026-11-19, "Sound by place"): stone, wood or grass.

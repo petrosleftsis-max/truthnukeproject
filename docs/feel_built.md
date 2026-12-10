@@ -30,8 +30,9 @@ happened to the party, so it is information, not decoration.
 - **Followers with a mind.** Once the leader has stood 0.5 s, those behind step out of the line, alternately to either side
   (0.3 of a tile) and a little closer (0.12), onto ground they fit on, and fall back in as the leader sets off.
   `FAN_AFTER_SECONDS`, `FAN_TILES`, `FAN_CLOSER_TILES`, `FAN_RATE`, `FAN_BACK_RATE`; `ExplorationParty.fans` turns it off for a map.
-- **Wet prints.** Coming out of a map's water, the next 7 steps leave dark prints, each fainter, gone in 7 s.
-  `Footsteps.WET_PRINTS`, `LightView.leave_wet_print`, `PRINT_WET_SECONDS`.
+- **Wet prints.** Coming out of a map's water, placed or painted, they leave wet prints for 8 tiles, each fainter, dry after 20 s: as far
+  and as long as a guard can follow them (2026-12-10; 7 steps and 7 s before, and none out of painted water).
+  `Footsteps.WET_TILES`, `LightView.leave_wet_print`, `PRINT_WET_SECONDS`.
 - **A dash you can feel.** The leader is drawn a fifth longer along the dash, a streak is left behind and a skid of dust is thrown
   where it ends. `ExplorationParty.DASH_STRETCH`, `MapFeel` "streak" and "skid", `CombatantSprite.stretch_along`.
 - **Not built, as the designer said:** steps by what is underfoot (needs sounds), idle life (needs an idle variation each).
