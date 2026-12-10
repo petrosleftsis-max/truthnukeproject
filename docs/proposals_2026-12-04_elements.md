@@ -38,7 +38,7 @@ Suggestions of mine, all PROPOSAL; nothing of this is in the game.
 | Defense taken off | At Defense 15 | At 26 | At 36 |
 |---|---|---|---|
 | 10% (Corroded now) | +3% damage | +4% | +5% |
-| 20% (Deeply Corroded now) | +6% | +8% | +11% |
+| 20% (Deeply Corroded now) | +6% | +9% | +10% |
 | 25% (my suggestion for Corroded) | +7% | +11% | +13% |
 | 40% (my suggestion for Deeply Corroded) | +12% | +19% | +23% |
 
