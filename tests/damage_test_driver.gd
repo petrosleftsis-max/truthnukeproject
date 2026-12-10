@@ -32,7 +32,7 @@ func _ready():
 func run_test():
 	log_line("======== the eight types exist and are named ========")
 	var expected = ["Physical", "Fire", "Water", "Wind", "Earth", "Poison", "Psychic",
-		"Plasma", "Ice", "Lightning", "Metal", "Acid", "Idol"]
+		"Plasma", "Ice", "Pressure", "Metal", "Acid", "Idol"]
 	# Not a count: types get added, and that is allowed. What must hold is that
 	# every one of them is named and coloured, and that the original eight still
 	# carry the numbers every existing .tres stores them by - which the elements

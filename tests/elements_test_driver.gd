@@ -50,7 +50,7 @@ func run_test():
 	var wanted_upgrades := {
 		Damage.Type.FIRE: Damage.Type.PLASMA,
 		Damage.Type.WATER: Damage.Type.ICE,
-		Damage.Type.WIND: Damage.Type.LIGHTNING,
+		Damage.Type.WIND: Damage.Type.PRESSURE,
 		Damage.Type.EARTH: Damage.Type.METAL,
 		Damage.Type.POISON: Damage.Type.ACID,
 	}
@@ -89,8 +89,8 @@ func run_test():
 	ok(homeless.is_empty(), "and every type in the game belongs to a category",
 		"%s" % [homeless])
 	var bolt: SkillDefinition = SkillDatabase.skills["lightning_bolt"]
-	ok(bolt.damage_type == Damage.Type.LIGHTNING,
-		"Lightning Bolt deals Lightning, now that there is such a thing",
+	ok(bolt.damage_type == Damage.Type.PLASMA,
+		"Lightning Bolt deals Plasma: lightning is plasma",
 		Damage.type_name(bolt.damage_type))
 	log_line("")
 
@@ -104,9 +104,9 @@ func run_test():
 		elif not (Damage.resistance_key(type)) in definition:
 			missing.append("%s has no field" % Damage.type_name(type))
 	ok(missing.is_empty(), "every type has a resistance on the definition", "%s" % [missing])
-	ok(Damage.resistance_key(Damage.Type.LIGHTNING) == "resist_lightning",
+	ok(Damage.resistance_key(Damage.Type.PRESSURE) == "resist_pressure",
 		"and the name of the field follows the name of the type",
-		Damage.resistance_key(Damage.Type.LIGHTNING))
+		Damage.resistance_key(Damage.Type.PRESSURE))
 	log_line("")
 
 	# The rest needs a battle.

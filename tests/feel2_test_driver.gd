@@ -637,7 +637,7 @@ func world_shaken():
 	ok(int(MoveFeel.felt.get(&"glowed", 0)) == 1, "a plain blow gives no light")
 	var flashes := Comfort.share(Comfort.FLASHES)
 	Comfort.set_share(Comfort.FLASHES, 0.0)
-	MoveFeel.blast_light(combat, at, Damage.Type.LIGHTNING, blade, true)
+	MoveFeel.blast_light(combat, at, Damage.Type.PLASMA, blade, true)
 	ok(int(MoveFeel.felt.get(&"glowed", 0)) == 1, "and with Flashes off, none at all")
 	Comfort.set_share(Comfort.FLASHES, flashes)
 	var lights: LightView = LightView.showing

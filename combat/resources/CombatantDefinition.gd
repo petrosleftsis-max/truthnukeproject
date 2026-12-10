@@ -169,7 +169,7 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## Plasma unless this says so too.
 @export_range(-100, 100, 1, "or_greater", "or_less") var resist_plasma: int = 0
 @export_range(-100, 100, 1, "or_greater", "or_less") var resist_ice: int = 0
-@export_range(-100, 100, 1, "or_greater", "or_less") var resist_lightning: int = 0
+@export_range(-100, 100, 1, "or_greater", "or_less") var resist_pressure: int = 0
 @export_range(-100, 100, 1, "or_greater", "or_less") var resist_metal: int = 0
 @export_range(-100, 100, 1, "or_greater", "or_less") var resist_acid: int = 0
 @export_range(-100, 100, 1, "or_greater", "or_less") var resist_idol: int = 0
@@ -576,7 +576,7 @@ func resistance_table() -> Dictionary:
 		Damage.Type.PSYCHIC: resist_psychic,
 		Damage.Type.PLASMA: resist_plasma,
 		Damage.Type.ICE: resist_ice,
-		Damage.Type.LIGHTNING: resist_lightning,
+		Damage.Type.PRESSURE: resist_pressure,
 		Damage.Type.METAL: resist_metal,
 		Damage.Type.ACID: resist_acid,
 		Damage.Type.IDOL: resist_idol,

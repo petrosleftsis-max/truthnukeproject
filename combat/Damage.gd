@@ -23,7 +23,10 @@ enum Type {
 	PSYCHIC,
 	PLASMA,
 	ICE,
-	LIGHTNING,
+	## Wind's upgraded element. Until 2026-12-10 this place was Lightning's, which is Plasma now (the designer: "Since lightning is
+	## plasma, then move the properties of lightning onto plasma. Wind's upgrade element shall be Pressure"): every file that had it was
+	## moved to Plasma's number as this took its place.
+	PRESSURE,
 	METAL,
 	ACID,
 	IDOL,
@@ -56,7 +59,7 @@ const CATEGORIES := {
 
 	Type.PLASMA: Category.UPGRADED,
 	Type.ICE: Category.UPGRADED,
-	Type.LIGHTNING: Category.UPGRADED,
+	Type.PRESSURE: Category.UPGRADED,
 	Type.METAL: Category.UPGRADED,
 	Type.ACID: Category.UPGRADED,
 
@@ -70,7 +73,7 @@ const CATEGORIES := {
 const UPGRADES := {
 	Type.FIRE: Type.PLASMA,
 	Type.WATER: Type.ICE,
-	Type.WIND: Type.LIGHTNING,
+	Type.WIND: Type.PRESSURE,
 	Type.EARTH: Type.METAL,
 	Type.POISON: Type.ACID,
 }
@@ -116,7 +119,7 @@ static func types_in(category: Category) -> Array:
 ## Order matters: these line up with Type, and are what @export_enum hints and
 ## the combat log use.
 const TYPE_NAMES := ["Physical", "Fire", "Water", "Wind", "Earth", "Poison", "Psychic",
-	"Plasma", "Ice", "Lightning", "Metal", "Acid", "Idol"]
+	"Plasma", "Ice", "Pressure", "Metal", "Acid", "Idol"]
 
 
 ## What a combatant's resistance to `type` is called on their definition, and
@@ -140,9 +143,9 @@ const TYPE_COLOURS := [
 	Color("c08a4a"), # Earth
 	Color("5fbf2e"), # Poison - a true green, leaving the yellow-green to Acid
 	Color("ffb8f2"), # Psychic
-	Color("cc72e0"), # Plasma - fire raised past burning, so it takes the vivid one
+	Color("cc72e0"), # Plasma - fire raised past burning, and lightning, so it takes the vivid one
 	Color("a8e6ff"), # Ice
-	Color("7a5cff"), # Lightning - saturated rather than pale, to clear Psychic
+	Color("7a5cff"), # Pressure - the deep violet-blue before a storm, saturated to clear Psychic
 	Color("7d8d9c"), # Metal - steel rather than a grubby white, to clear Physical
 	Color("d4ff4a"), # Acid
 	Color("ffd166"), # Idol - gold rather than clay, to clear Earth

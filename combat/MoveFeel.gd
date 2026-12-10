@@ -500,7 +500,7 @@ static func falls(combat: Combat, comb: Dictionary):
 			spawn(combat, &"dust", at, {"colour": Color(0.5, 0.72, 0.95), "strength": 1.4})
 		Damage.Type.POISON, Damage.Type.ACID:
 			spawn(combat, &"motes", at, {"colour": Color(0.55, 0.85, 0.3), "on": comb, "on_offset": combat.drawing_offset(comb)})
-		Damage.Type.LIGHTNING, Damage.Type.WIND:
+		Damage.Type.PRESSURE, Damage.Type.WIND:
 			spawn(combat, &"shockwave", at, {"colour": Color(0.75, 0.88, 1.0), "reach": Grid.TILE_SIZE * 0.9, "strength": 0.7})
 		_:
 			spawn(combat, &"dust", at, {"colour": Color(0.78, 0.7, 0.58), "strength": 1.3})
@@ -587,7 +587,7 @@ static func placed(combat: Combat, comb: Dictionary, from_tile: Vector2i, to_til
 ## - **Trees and things that stand, shaken**: MapLife.blast_at shakes them (DepthPiece.shake) and swings the lights about it
 ##   (LightView.swing_lights).
 ## Falling away from the blow was already there (falls, since 2026-11-05).
-const GLOW_ELEMENTS := [Damage.Type.FIRE, Damage.Type.PLASMA, Damage.Type.LIGHTNING, Damage.Type.IDOL]
+const GLOW_ELEMENTS := [Damage.Type.FIRE, Damage.Type.PLASMA, Damage.Type.IDOL]
 const GLOW_TILES := 1.6
 const GLOW_AREA_TILES := 2.6
 const GRIT_FROM_SHARE := 1.0 / 3.0
@@ -1475,8 +1475,11 @@ func _build_burst():
 			_scatter(many, tile * 0.05, 260.0, 480.0, 0.0, Vector2(0.05, 0.1), true)
 			for bit in _bits:
 				bit.a = bit.v.angle()
-		Damage.Type.LIGHTNING:
-			_forks(5, tile * 0.55)
+		Damage.Type.PRESSURE:
+			_scatter(many / 2 + 2, tile * 0.42, 120.0, 220.0, 0.0, Vector2(0.03, 0.05))
+			# Drawn in, not thrown out: what is crushed goes to the middle.
+			for bit in _bits:
+				bit.v = -bit.v
 		Damage.Type.METAL:
 			_scatter(many, tile * 0.05, 380.0, 680.0, 1400.0, Vector2(0.01, 0.02))
 			for bit in _bits:
@@ -1487,7 +1490,8 @@ func _build_burst():
 		Damage.Type.IDOL, -2:
 			_rise(many, tile * 0.5)
 		Damage.Type.PLASMA:
-			_scatter(many, tile * 0.05, 300.0, 520.0, 0.0, Vector2(0.012, 0.025))
+			# Lightning is plasma: its forks, round a bright heart.
+			_forks(5, tile * 0.55)
 		_:
 			pass
 
@@ -1983,16 +1987,20 @@ func _draw_burst(t: float):
 			draw_circle(Vector2.ZERO, tile * 0.3 * (1.0 - t) * strength, Color(colour, 0.5 * fade))
 			draw_circle(Vector2.ZERO, tile * 0.18 * (1.0 - t) * strength, Color(1, 1, 1, 0.95 * fade))
 			for bit in _bits:
-				var at := _at(bit, _clock)
-				draw_line(at, at - bit.v.normalized() * 10.0, Color(colour.lerp(Color.WHITE, 0.5), fade), 3.0)
+				if fmod(_clock * 14.0 + bit.flicker * 4.0, 2.0) < 1.1:
+					draw_polyline(bit.line, Color(colour.lerp(Color.WHITE, 0.55), fade), 4.0 * fade + 1.0)
 		Damage.Type.ICE:
 			for bit in _bits:
 				var own: float = clampf(t / bit.life, 0.0, 1.0)
 				draw_colored_polygon(_shard(_at(bit, _clock), bit.r, bit.a + bit.spin * _clock * 0.3), Color(colour.lerp(Color.WHITE, 0.4), 1.0 - own))
-		Damage.Type.LIGHTNING:
+		Damage.Type.PRESSURE:
+			# Rings closing on it, and what they press in with them.
+			for i in 3:
+				var own := clampf((t - 0.12 * i) / 0.7, 0.0, 1.0)
+				if own > 0.0 and own < 1.0:
+					draw_arc(Vector2.ZERO, tile * 0.5 * (1.0 - own) * strength, 0.0, TAU, 28, Color(colour.lerp(Color.WHITE, 0.35), 0.9 * own), 2.0 + 4.0 * own)
 			for bit in _bits:
-				if fmod(_clock * 14.0 + bit.flicker * 4.0, 2.0) < 1.1:
-					draw_polyline(bit.line, Color(colour.lerp(Color.WHITE, 0.55), fade), 4.0 * fade + 1.0)
+				draw_circle(_at(bit, _clock), bit.r * fade, Color(colour.lerp(Color.WHITE, 0.5), fade))
 		Damage.Type.METAL:
 			for bit in _bits:
 				var own: float = clampf(t / bit.life, 0.0, 1.0)

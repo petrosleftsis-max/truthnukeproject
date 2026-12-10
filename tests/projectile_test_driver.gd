@@ -597,7 +597,7 @@ func fills_and_sounds():
 	var silent := []
 	for called in ["launch_shot", "launch_spell", "launch_throw", "launch_roar", "launch_puff", "travel", "travel_beam",
 			"travel_spray", "impact_physical", "impact_fire", "impact_water", "impact_wind", "impact_earth", "impact_poison",
-			"impact_psychic", "impact_plasma", "impact_ice", "impact_lightning", "impact_metal", "impact_acid", "impact_idol",
+			"impact_psychic", "impact_plasma", "impact_ice", "impact_pressure", "impact_metal", "impact_acid", "impact_idol",
 			"impact_mend", "impact_miss", "impact_graze", "impact_shatter", "impact_thud"]:
 		var stream := PlaceholderSounds.make(called)
 		if stream == null or stream.data.size() < 200 or not PlaceholderSounds.RECIPES.has(called):

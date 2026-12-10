@@ -9,7 +9,7 @@
 [sub_resource type="Resource" id="Effect_0"]
 script = ExtResource("1_effect")
 type = 34
-damage_type = 9
+damage_type = 7
 zone_for = 1
 zone_turns = 20
 zone_turn_damage = 0.7
@@ -25,7 +25,7 @@ max_range = 12
 icon = ExtResource("2_icon")
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_0")])
 ability_modifier = 1.5
-damage_type = 9
+damage_type = 7
 impact_sound = ExtResource("sfx_impact_sound")
 spell_slot_level = 3
 tethered = true

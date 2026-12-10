@@ -2436,7 +2436,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		if skill.shoots_out_lights and shoot_out_light_at(attacker, impact_position):
 			trapped_ground = true
 		var connected = false
-		# Who it landed on, and how hard, for the lightning to run on through the water they stand in (see "Water").
+		# Who it landed on, and how hard, for the plasma to run on through the water they stand in (see "Water").
 		var landed_on := []
 		# A quick time event on the skill, once for the whole use (see "Quick time").
 		var quick := await quick_time_power(attacker, targets, skill)
@@ -2543,7 +2543,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			landed_on.append([target, CONDUCTED_SHARE * (0.5 if grazed else 1.0) * warded * (quick if quick_time_governs(skill, target) else 1.0)])
 		# A barrel, a crate - whatever the map has that breaks - under the blow or in the blast (see "Things that break").
 		_hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
-		# The water (see "Water"): lightning runs on through it to everybody else in it, ice freezes it where the move came down - all
+		# The water (see "Water"): plasma runs on through it to everybody else in it, ice freezes it where the move came down - all
 		# of an area, a blow at one only where it did not miss - and fire melts the ice.
 		_conduct_through_water(attacker, skill, landed_on)
 		if radius > 0 or connected or targets.is_empty():
@@ -6788,7 +6788,7 @@ func _after_the_fight():
 ## into a wall are all treated the same way.
 func resisted_damage(target: Dictionary, type: int, amount: int) -> int:
 	var after := Damage.after_resistance(amount, resistance_of(target, type))
-	# What is on them that makes this kind hurt more or less (Soaked: ice and lightning; "Weather").
+	# What is on them that makes this kind hurt more or less (Soaked: ice and plasma; "Weather").
 	for condition in conditions_of(target):
 		if condition.damage_taken_of_change != 0.0 and condition.damage_taken_of.has(type):
 			after = maxi(roundi(float(after) * (1.0 + condition.damage_taken_of_change)), 0)
@@ -19001,7 +19001,7 @@ func _hour_changed():
 ##   (_snow_costs_double, in hem_cost).
 ## - A thunderstorm: LIGHTNING_HAZARD, marked a round ahead (HazardDefinition.Aim.HIGH_AND_METAL: high ground and whoever
 ##   `draws_lightning` first), as hard as a blow at the level of whoever it catches.
-## - Rain: whoever starts a turn under it is SOAKED (ice and lightning hurt more, Frozen holds longer: ConditionDefinition's Weather
+## - Rain: whoever starts a turn under it is SOAKED (ice and plasma hurt more, Frozen holds longer: ConditionDefinition's Weather
 ##   group, in resisted_damage and _weather_lengthens), and fire on the ground under it burns out twice as fast (_zones_at_turn_start).
 ## - Heat and cold: Burn lasts a turn longer in the heat, Frozen in the cold (longer_in_heat, longer_in_cold; _weather_lengthens,
 ##   in condition_turns and put_condition).
@@ -19227,19 +19227,19 @@ func _zone_burns(zone: Dictionary) -> bool:
 ##   flier pays none of it. Deep water is as water was: nobody walks into it, everybody sees over it. Nobody swims yet.
 ## - Wading soaks: whoever is in water (in_water: standing in it, not flying, riding or inside anybody) is SOAKED the moment they are -
 ##   after every step, use and turn start (sync_zones -> _soak_whoever_wades) - as their turn starts and as it ends.
-## - Lightning runs through water: a lightning blow (conducts) landing on somebody in water hits everybody else in that body of water
+## - Plasma runs through water: a plasma blow (conducts) landing on somebody in water hits everybody else in that body of water
 ##   (water_body: every water tile joined to it side by side, ice not) for CONDUCTED_SHARE of the blow, whichever side, its user too;
 ##   each once a move, at the hardest share that reached them (_conduct_through_water, after the targets in _use_skill).
 ## - Ice freezes water: a move of ice, or one putting on Frozen (freezes_water), landing on water - an area's every tile, a blow at one
 ##   where it struck - freezes it for ICE_ROUNDS rounds (_freeze_water_in): walked on at one a step, deep water too, no water to wade
-##   or to carry lightning; whoever wades there as it freezes is Frozen (unless the move put it on them already). Fire on it thaws it at
+##   or to carry plasma; whoever wades there as it freezes is Frozen (unless the move put it on them already). Fire on it thaws it at
 ##   once (_fire_touches -> _thaw), and so does its time running out (_ice_round_begins). Somebody standing on deep water as it thaws
 ##   falls in and scrambles out onto the nearest ground with room for them, soaked (_out_of_the_water).
 
 const WATER_LAYER := "Water"
 ## A TileSet's Water: append only, the number is what is painted.
 enum Water { NONE, SHALLOW, DEEP }
-## What of a lightning blow runs through the water to everybody else in it.
+## What of a plasma blow runs through the water to everybody else in it.
 const CONDUCTED_SHARE := 0.5
 ## How many rounds water stays frozen: it thaws at the top of the third round after.
 const ICE_ROUNDS := 3
@@ -19405,13 +19405,13 @@ func water_body(tile: Vector2i) -> Dictionary:
 	return body
 
 
-## The lightning in what `skill` of `user`'s deals, to run through water: its damage effect, or null when it deals none.
-func _lightning_of(user: Dictionary, skill: SkillDefinition) -> EffectDefinition:
+## The plasma in what `skill` of `user`'s deals, to run through water: its damage effect, or null when it deals none.
+func _plasma_of(user: Dictionary, skill: SkillDefinition) -> EffectDefinition:
 	if skill == null or not skill.deals_damage:
 		return null
 	for effect in skill.all_effects():
 		if effect != null and effect.type == EffectDefinition.EffectType.DAMAGE and not effect.applies_to_caster \
-				and effect_damage_type_of(user, effect) == Damage.Type.LIGHTNING:
+				and effect_damage_type_of(user, effect) == Damage.Type.PLASMA:
 			return effect
 	return null
 
@@ -19421,12 +19421,12 @@ func effect_damage_type_of(user: Dictionary, effect: EffectDefinition) -> int:
 	return effective_damage_type(user, effect.damage_type)
 
 
-## Whether `skill` of `user`'s is lightning that runs through water.
+## Whether `skill` of `user`'s is plasma - lightning is plasma, the designer, 2026-12-10 - that runs through water.
 func conducts(user: Dictionary, skill: SkillDefinition) -> bool:
-	return _lightning_of(user, skill) != null
+	return _plasma_of(user, skill) != null
 
 
-## Who else the lightning of a blow on each of `landed` ([target, share]: everybody it landed on, and how hard) reaches through the
+## Who else the plasma of a blow on each of `landed` ([target, share]: everybody it landed on, and how hard) reaches through the
 ## water they stand in: {id: [them, share, through whom]}, the hardest share for each, nobody it landed on.
 func conducted_to(landed: Array) -> Dictionary:
 	var reached := {}
@@ -19453,21 +19453,21 @@ func conducted_to(landed: Array) -> Dictionary:
 	return reached
 
 
-## The lightning of `skill`, landed on `landed` ([target, share]), runs on through the water to everybody else in it.
+## The plasma of `skill`, landed on `landed` ([target, share]), runs on through the water to everybody else in it.
 func _conduct_through_water(attacker: Dictionary, skill: SkillDefinition, landed: Array):
-	var lightning := _lightning_of(attacker, skill)
-	if lightning == null or landed.is_empty():
+	var plasma := _plasma_of(attacker, skill)
+	if plasma == null or landed.is_empty():
 		return
 	var reached := conducted_to(landed)
 	if reached.is_empty():
 		return
-	update_information.emit("The lightning runs through the water.\n")
+	update_information.emit("The plasma runs through the water.\n")
 	for id in reached:
 		var other: Dictionary = reached[id][0]
 		if not other.get("alive", false):
 			continue
 		_splashing = true
-		apply_effect(attacker, other, lightning, skill, false, float(reached[id][1]), reached[id][2].position)
+		apply_effect(attacker, other, plasma, skill, false, float(reached[id][1]), reached[id][2].position)
 		_splashing = false
 	_metric("conducted", {"by": attacker.get("name", "?"), "skill": skill.name, "reached": reached.size()})
 
@@ -19601,11 +19601,11 @@ func water_said(tile: Vector2i) -> Array:
 	match water_at(tile):
 		Water.SHALLOW:
 			return [{"title": "Shallow water", "hostile": false, "thing": false, "lines": ["Wading through costs twice the movement",
-				"Whoever wades in it is %s" % SOAKED.display_name, "Lightning on anybody in it runs through all of it",
+				"Whoever wades in it is %s" % SOAKED.display_name, "Plasma on anybody in it runs through all of it",
 				"Ice freezes it over"]}]
 		Water.DEEP:
 			return [{"title": "Deep water", "hostile": false, "thing": false, "lines": ["Nobody wades in it",
-				"Lightning on anybody in it runs through all of it", "Ice freezes it over to walk on"]}]
+				"Plasma on anybody in it runs through all of it", "Ice freezes it over to walk on"]}]
 	return []
 
 
@@ -19617,7 +19617,7 @@ func water_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, targ
 	if conducts(caster, skill):
 		var reached := conducted_to(targets.filter(func(target): return not target.has("object")).map(func(target): return [target, CONDUCTED_SHARE]))
 		if not reached.is_empty():
-			notes.append({"weather": "rain", "text": "Lightning through the water: %d more in it take %d%%" % [reached.size(),
+			notes.append({"weather": "rain", "text": "Plasma through the water: %d more in it take %d%%" % [reached.size(),
 				roundi(CONDUCTED_SHARE * 100.0)]})
 	var tiles: Array = get_impact_tiles(skill, nearest_tile_of(caster, aim), aim, terrain_class(caster), caster.get("size", Sizes.Size.HUMAN), caster) \
 		if aoe_radius_of(caster, skill) > 0 else [aim]

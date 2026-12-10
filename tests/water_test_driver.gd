@@ -1,6 +1,6 @@
 extends "res://StealthHarness.gd"
 ## Water in a fight (Combat "Water"; the designer's picks of 2026-12-07 from docs/proposals_2026-12-04_elements.md section 1):
-## the TileSet's Water (shallow waded at twice the movement, deep shut to walkers and seen over), soaking on contact, lightning
+## the TileSet's Water (shallow waded at twice the movement, deep shut to walkers and seen over), soaking on contact, plasma
 ## running through a whole body of water, ice freezing it to walk on for three rounds, fire and the rounds melting it, and a
 ## WaterPatch in a fight's terrain counting as water too.
 
@@ -37,7 +37,7 @@ func run_sections():
 	the_ground()
 	wading()
 	soaking()
-	await lightning()
+	await plasma()
 	await ice()
 	fire_and_time()
 	thawed_under_them()
@@ -271,7 +271,7 @@ func soaking():
 	log_line("")
 
 
-## A lightning blow of `user`'s for the suite: sure to land, from anywhere.
+## A plasma blow of `user`'s for the suite: sure to land, from anywhere.
 func zap(element: int, radius: int = 0) -> SkillDefinition:
 	var skill: SkillDefinition = SkillDatabase.skills["greatsword_attack"].duplicate(true)
 	skill.damage_type = element
@@ -303,8 +303,8 @@ func use(user: Dictionary, skill: SkillDefinition, aim: Vector2i):
 	SkillDatabase.skills.erase("_water_test")
 
 
-func lightning():
-	log_line("======== lightning through the water ========")
+func plasma():
+	log_line("======== plasma through the water ========")
 	clear_the_patch()
 	dry_everybody()
 	var enfina := who("enfina")
@@ -325,10 +325,10 @@ func lightning():
 	if not apart.is_empty():
 		put(apart, spot(7, 5))
 	combat.sync_zones()
-	var bolt := zap(Damage.Type.LIGHTNING)
-	ok(combat.conducts(prometheus, bolt) and not combat.conducts(prometheus, zap(Damage.Type.FIRE)), "a lightning blow runs through water; a fire one does not")
+	var bolt := zap(Damage.Type.PLASMA)
+	ok(combat.conducts(prometheus, bolt) and not combat.conducts(prometheus, zap(Damage.Type.FIRE)), "a plasma blow runs through water; a fire one does not")
 	var notes: Array = combat.weather_notes(prometheus, bolt, near.position, [near])
-	ok(notes.any(func(note): return note.text.begins_with("Lightning through the water")), "the aim prompt says so", "%s" % [notes])
+	ok(notes.any(func(note): return note.text.begins_with("Plasma through the water")), "the aim prompt says so", "%s" % [notes])
 	var before := {}
 	for comb in [enfina, cyrus, near, prometheus, alithia, beside, apart]:
 		if not comb.is_empty():
@@ -375,7 +375,7 @@ func ice():
 	var frozen_over: Array = area.filter(func(tile): return combat._water.has(tile))
 	ok(not frozen_over.is_empty() and frozen_over.all(func(tile): return combat.iced.has(tile)), "the water it lands on freezes over", "%s" % [frozen_over])
 	ok(combat.iced.keys().all(func(tile): return tile in frozen_over), "and none it did not")
-	ok(combat.water_at(spot(2, 2)) == Combat.Water.NONE and combat.water_body(spot(1, 1)).size() < 15, "ice is no water: not waded, and no way through for lightning")
+	ok(combat.water_at(spot(2, 2)) == Combat.Water.NONE and combat.water_body(spot(1, 1)).size() < 15, "ice is no water: not waded, and no way through for plasma")
 	ok(combat.hem_cost(cyrus, spot(2, 2)) == 1, "walked on at a movement a step")
 	ok(combat._carries(cyrus, FROZEN) and combat._carries(near, FROZEN), "whoever wades there as it freezes is Frozen into it")
 	ok(combat.ground_said(spot(2, 2)).any(func(entry): return entry.title == "Ice"), "the pointer on it says it is ice")

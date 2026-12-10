@@ -26,7 +26,7 @@ every_rounds = 2
 count = 2
 hits = 1
 damage = 12
-damage_type = 9
+damage_type = 7
 
 [sub_resource type="Resource" id="Resource_omeb0"]
 script = ExtResource("5_4eeyp")

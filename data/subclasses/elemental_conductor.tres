@@ -17,11 +17,11 @@ free_amplifies_at = Array[int]([24])
 [sub_resource type="Resource" id="Passive_1"]
 script = ExtResource("1_passive")
 name = "Chain"
-description = "His fire and lightning spells leap from whoever they hit to one more of the other side within two tiles, for 50% of the damage."
+description = "His fire and plasma spells leap from whoever they hit to one more of the other side within two tiles, for 50% of the damage."
 required_level = 32
 chain_share = 0.5
 chain_reach = 2
-chain_elements = Array[int]([1, 9])
+chain_elements = Array[int]([1, 7])
 
 [sub_resource type="Resource" id="Passive_2"]
 script = ExtResource("1_passive")

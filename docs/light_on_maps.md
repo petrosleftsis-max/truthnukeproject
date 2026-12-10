@@ -71,7 +71,7 @@ Other things that give light, all in their own inspectors:
 | Somebody burning | **ConditionDefinition**: Light Tiles (Burn has it) |
 | Ground that burns | A zone **EffectDefinition**: Zone Light Tiles (Burner has it) |
 | A lantern | **ItemDefinition**: Light Tiles. It works from a Baldric. |
-| A projectile | **SkillDefinition**: Projectile Light Tiles. 0 is Automatic: fire, plasma, lightning and ice give it, and a little for any spell. Below 0 takes light away. |
+| A projectile | **SkillDefinition**: Projectile Light Tiles. 0 is Automatic: fire, plasma and ice give it, and a little for any spell. Below 0 takes light away. |
 
 ## 4. Let walls do the rest
 

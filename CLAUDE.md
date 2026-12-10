@@ -817,11 +817,11 @@ by `_begin_water` (from `_begin_light`, `_water_read`), with any `WaterPatch` in
 the water tile's alternative 1 is a shallow placeholder. Shallow is waded at twice a step (`_wading_costs_double` in `hem_cost`, `twice_as_dear` for every reach and the walking grid: with hemmed tiles, deep snow, costly zones and things, less a blazed path - it and `hem_cost` have to agree;
 `wading_tiles` weighing the walk's route), not by a flier; deep shuts walkers out and is seen over. Whoever stands in it (`in_water`,
 `_wet_tiles`: not flying, riding or inside anybody) is Soaked at once (`_soak_whoever_wades` from `sync_zones`; `_soak_in_water` at a
-turn's start and end). A lightning blow (`conducts`, `_lightning_of`) on anybody in water reaches everybody else in that body
+turn's start and end). A plasma blow (`conducts`, `_plasma_of`; lightning is plasma) on anybody in water reaches everybody else in that body
 (`water_body`, side by side, ice not) at `CONDUCTED_SHARE` of the blow, either side and its user, once a move at the hardest share
 (`conducted_to`, `_conduct_through_water`, from `_use_skill` with `landed_on`). Ice (`freezes_water`: an ice element or Frozen put on)
 freezes the water it lands on (`_water_meets` -> `_freeze_water_in`; `iced`, tile -> round it thaws) for `ICE_ROUNDS`: walked at one a
-step, deep too, no water to wade or carry lightning, its waders Frozen. Fire melts it (`melts_ice`, `_fire_touches` -> `_thaw`), and so
+step, deep too, no water to wade or carry plasma, its waders Frozen. Fire melts it (`melts_ice`, `_fire_touches` -> `_thaw`), and so
 does `_ice_round_begins`; whoever is on deep water as it thaws scrambles out soaked (`_out_of_the_water`). `water_said` in `ground_said`,
 `water_notes` in `weather_notes`, the board's `ICE_FILL`. A walk that soaks somebody cannot be undone (`board_fingerprint` counts Soaked).
 

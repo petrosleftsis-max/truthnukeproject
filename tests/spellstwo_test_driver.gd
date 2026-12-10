@@ -438,7 +438,7 @@ func storm_cloud():
 	var hp: int = foe.hp
 	await combat.use_skill("storm_cloud", prometheus, foe.position, false)
 	await settle()
-	ok(foe.hp < hp, "lightning as it forms", "%d" % (hp - foe.hp))
+	ok(foe.hp < hp, "it strikes as it forms", "%d" % (hp - foe.hp))
 	ok(combat.zones.size() == 1 and combat.zones[0].moves, "a cloud in the air")
 	ok(Combat.holds_tether(prometheus) and prometheus.tether.max == 200.0, "on a tether of 200")
 	ok(combat.secondary_grants(prometheus).has("move_cloud"), "Move Cloud is his secondary action now")

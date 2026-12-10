@@ -16,6 +16,6 @@ max_range = 15
 icon = ExtResource("2_icon")
 respects_blocking = true
 ability_modifier = 4.2
-damage_type = 9
+damage_type = 7
 spell_slot_level = 7
 aoe_radius = 1

@@ -351,7 +351,7 @@ const LIGHT_ENERGY_BY_DAY := 0.3
 const FLARE := 1.6
 const FLARE_SECONDS := 0.3
 ## What gives light unless a move says otherwise, by element.
-const GIVES_LIGHT := {Damage.Type.FIRE: 3.0, Damage.Type.PLASMA: 3.5, Damage.Type.LIGHTNING: 3.5, Damage.Type.ICE: 2.0, Damage.Type.PSYCHIC: 1.5}
+const GIVES_LIGHT := {Damage.Type.FIRE: 3.0, Damage.Type.PLASMA: 3.5, Damage.Type.ICE: 2.0, Damage.Type.PSYCHIC: 1.5}
 
 var _light: PointLight2D = null
 
