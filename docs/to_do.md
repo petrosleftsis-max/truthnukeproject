@@ -87,8 +87,13 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
       `release_report.md`).
 
 **Words** (each of mine has a "Yours:" slot beside it)
-- [ ] `docs/wording_2026-12-04.md`: sections 1 to 17, the newest the Credits page (13), Erysichthon's lunge (14), the quick time's one changed line (15), Burn Through's Physical and no "strength" (16) and water (17).
-- [ ] `docs/wording_everything_2026-12-05.md` and `docs/wording_interface_2026-12-05.md`.
+- [x] `docs/wording_2026-12-04.md`: answered, and in the game (2026-12-10), but for the effects' names and card relics (12.48 to 12.58).
+- [ ] `docs/wording_interface_2026-12-05.md`: M1.1 to M1.19 answered and in the game (2026-12-10); from M1.20 on it is yours. M3.47 and
+      M3.48 (the Arena's party box) are gone from the game.
+- [ ] `docs/wording_everything_2026-12-05.md`.
+- [ ] Does "her" read right on the Sacred Tree's page (your 16.3), where the line before it speaks of Demeter?
+- [ ] Walls: still only a spell, an item or Enfina's blows hurt one, and everything else is told "Only a blow powerful enough can
+      damage this." Should any blow hurt a wall instead?
 - [ ] The bubble lines (placeholders, only Enfina's), the notes, the oddities' lines, the ten gate lines and the echoes on maps.
 
 **Maps**

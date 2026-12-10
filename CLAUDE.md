@@ -451,14 +451,15 @@ Through (`burns_through`, `shoulders_through`): `bursts_for` is ground to the wa
 `shoulder_aside`, hurt once a turn by `_shouldered`). Only what the walker has the Physical for (Combat "The Physical to burst through"; the designer, 2026-12-07: barrels 10, a Sacred
 Tree reachable at level 25): Physical (`stat_of`) at least the thing's `BattleObjectDefinition.physical_to_burst` or a barrel's TileSet
 **Physical** (layer 7; `physical_on`, `physical_to_burst`, `has_the_physical_to_burst`), so the walk and the AI go round the rest;
-a burning Breakthrough stops at it as at a wall (`_smashes`, in `charge_tiles`, `_charge_through`, `charge_outcome`), and a barrel
+a Breakthrough, burning or not (the designer, 2026-12-10), smashes what she has the Physical for and stops at the rest as at a wall (`_smashes`, in `charge_tiles`, `_charge_through`, `charge_outcome`), and a barrel
 pointed at says what it takes (`ground_said`). `Combat.use_skill` sets the walk grid again after any move (`update_points_weight`), so
 alight mid-turn by Trailblaze her drawn walk goes through at once (the designer, 2026-12-06; only a step or a new turn did before). Intercept (`intercept_reach`): Step In's `effective_max_range` while burning,
 `_reaction_target` needs `_intercept_tile`, `use_reactive_skill` runs her there (`_intercept_to`), `walk_owed` paid in
 `set_controlled_combatant`. Breakthrough (`SkillDefinition.charges_through`, `_charge_through`, `charge_tiles`, `on_a_straight_line`,
 `_break_guard`, Blazed Path three wide), contested since 2026-12-04 (Uses Stat Contest, Physical, `_charge_wins`, at half the
 multiplier): whoever she beats is driven aside for the whole blow and she goes on; whoever holds stops her on the tile before them and
-is grazed (`held`, `_charge_blow`'s `grazed`), nobody past them touched. `charge_outcome` is the same walk for the prompt. Weak Points (`sees_weak_points`): `weak_points_shown`, `weak_point_tiles`, `goes_off_tiles`,
+is grazed (`held`, `_charge_blow`'s `grazed`), nobody past them touched - and so does somebody bigger, whatever their Physical (the
+designer, 2026-12-10). Somebody beaten with nowhere to be pushed stops her and takes it all (`stopper`). `charge_outcome` is the same walk for the prompt. Weak Points (`sees_weak_points`): `weak_points_shown`, `weak_point_tiles`, `goes_off_tiles`,
 drawn in `_draw_board`; on a map `ExplorationScene._WeakMarks`. Grab: a secondary action; `_grabs_a_friend` wins the contest, is a
 valid target (CController.is_valid_skill_target), costs no `drag_cost` unless stunned, and is let go in `_turn_begins_for`. On a map
 she smashes what breaks (`OutsideMoves.smashes_things`, `struck_at`'s `things`, `ExplorationScene.break_thing`, flag
@@ -2116,6 +2117,9 @@ nothing else, path spells included. A book is an `ItemDefinition` with `teaches`
 Learn button calls `learn_spell`, which uses up the first teacher in the bags.
 A fight walked into from a map strips what is not learned
 (`Campaign.forget_unlearned` in `_deploy_party`); Arena Mode knows everything.
+**Arena Mode carries nothing from one stage to the next** (the designer, 2026-12-10): `Campaign.begin_arena_stage` clears the party's
+state, its castings spent outside and the roster as a stage is picked. Opened from a run's pause menu, `enter_arena_from` keeps
+the run's own (`party_order`, `ARENA_LEAVES_ALONE`: state, castings, bags) and `leave_arena` puts it back.
 A test that fields Prometheus from a map with a spell in mind has him `learn` it.
 
 **Paths are passives, mostly.** `SubclassDefinition` (data/subclasses) gives
@@ -2671,7 +2675,7 @@ one section each, and every rule is a per-creature switch:
   again after moving. A body eaten gets `eaten` (fallen_at, prisoners skip it).
   `part_index_at` asks the newest part first; `part_marks` drops covered tiles.
 - **"Devouring"** and **"A turn of several blows"** (Erysichthon, started over 2026-11-27; `docs/erysichthon.md`; suite
-  `erysichthon`): `comb.drained` (by stat key) comes off in `fold_stat_changes`; what is gone of maximum health shows at the end of the board's bar
+  `erysichthon`; his main stat is Self since 2026-12-10, and Claw, Chomp and Feast answer to it): `comb.drained` (by stat key) comes off in `fold_stat_changes`; what is gone of maximum health shows at the end of the board's bar
   (`health_bars`' `devoured`, `HEALTH_BAR_DEVOURED`) and on the sheet (`_show_health`: the bar as long as it usually is, "base N: M
   devoured", the designer, 2026-12-05); a drain only clamps health to the new most, after the blow's damage; `comb.devoured_spells` (key -> devourer id)
   makes `can_afford_skill` false and `wasted_on` say "Devoured by"; `comb.belly` is the GIVES_BACK part (absent while
