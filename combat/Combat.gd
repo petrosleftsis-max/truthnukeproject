@@ -14167,8 +14167,10 @@ func _show_the_carried_off():
 		var far := camera.position.distance_to(sprite.position + drawing_offset(comb)) > Grid.tiles(CARRIED_NEAR_TILES)
 		watch_combatant(comb)
 		await get_tree().create_timer(CARRIED_LOOK_SECONDS if far else CARRIED_LOOK_NEAR_SECONDS).timeout
-		if not still_running() or not is_instance_valid(sprite):
+		if not still_running():
 			return
+		if not is_instance_valid(sprite):
+			continue
 		var from: Vector2 = sprite.position
 		var way: Vector2 = entry.to - from
 		var tiles := maxi(roundi(maxf(absf(way.x), absf(way.y)) / Grid.TILE_SIZE), 1)
@@ -14176,8 +14178,10 @@ func _show_the_carried_off():
 		var going := create_tween()
 		going.tween_method(_carry.bind(comb, from, entry.to, entry.stopped, {"tiles": tiles, "passed": 0}), 0.0, 1.0, seconds)
 		await going.finished
-		if not still_running() or not is_instance_valid(sprite):
+		if not still_running():
 			return
+		if not is_instance_valid(sprite):
+			continue
 		carried_shown += 1
 		# Stopped by nothing, they brake on their tile.
 		if not entry.stopped:

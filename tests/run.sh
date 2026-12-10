@@ -200,6 +200,8 @@ Cyrus: Seen enough.
 	if [ "$d" = "sweep" ]; then budget=1560; fi
 	# Every skill and item used once - more of them with every one added.
 	if [ "$d" = "everycast" ]; then budget=600; fi
+	# Its slow check of the planner against itself takes over four minutes with anything else running.
+	if [ "$d" = "castcost" ]; then budget=600; fi
 	# Two Godots, playing a map, a stealth stage and a whole fight between them.
 	if [ "$d" = "net" ]; then budget=1140; fi
 	timeout $budget "$GODOT" --headless --path "$DST" >/dev/null 2>"$LOGS/_err.txt"
