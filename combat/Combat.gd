@@ -5532,23 +5532,19 @@ func apply_knockback(attacker: Dictionary, target: Dictionary, effect: EffectDef
 ## `target` shoved or dragged the way `walk` (shove_walk) says by `attacker`: moved, let go of by whoever held them, and hurt by what
 ## stopped them. `impact`, when 0 or more, is how hard that is, in place of the effect's own ("Buffeted").
 func _shoved_along(attacker: Dictionary, target: Dictionary, effect: EffectDefinition, skill: SkillDefinition, pulling: bool, walk: Dictionary, with_impact: int = -1):
+	_shove_moves(attacker, target, pulling, walk)
+	_shove_lands(attacker, target, effect, skill, pulling, walk, with_impact)
+
+
+## The first half of a shove: `target` goes where `walk` says, and nobody has hold of them any more.
+func _shove_moves(attacker: Dictionary, target: Dictionary, pulling: bool, walk: Dictionary):
 	var old_position = target.position
-	# Glaciated: they slid until something stopped them, so even a pull ends in a blow.
-	var slid: bool = walk.slid
 	var final_position: Vector2i = walk.to
-	var hit_obstacle: bool = walk.wall
-	## Whoever the shove ran into, if it ran into somebody rather than something.
-	var bumped: Dictionary = walk.into
 	if final_position != old_position:
-		# Dust kicked up at every tile they are slid over (MoveFeel).
-		var slid_from: Vector2 = MoveFeel.middle_of(self, target)
 		target.position = final_position
-		target.sprite.position = sprite_point(target)
 		controller.reposition_combatant(old_position, final_position)
-		var slid_to: Vector2 = MoveFeel.middle_of(self, target)
-		var tiles_slid := maxi(get_position_distance(old_position, final_position), 1)
 		# Slid there and skidding to a stop, dust at each tile and a puff in front (MoveFeel "A rush that stops").
-		MoveFeel.shoved_skid(self, target, slid_from, slid_to, tiles_slid)
+		_carried_off(target, old_position, walk.wall or not walk.into.is_empty())
 		var distance_moved = get_position_distance(old_position, final_position)
 		update_information.emit("[color=yellow]{0}[/color] {1} [color=red]{2}[/color] {3} tile(s)\n".format([
 			attacker.name,
@@ -5559,6 +5555,15 @@ func _shoved_along(attacker: Dictionary, target: Dictionary, effect: EffectDefin
 	# A shove loosens any grip, whether or not it moved them (Holding on).
 	if not pulling or final_position != old_position:
 		_break_holds_on(target)
+
+
+## The second: what stopped them, if anything did, and what it does to them and to whoever it was.
+func _shove_lands(attacker: Dictionary, target: Dictionary, effect: EffectDefinition, skill: SkillDefinition, pulling: bool, walk: Dictionary, with_impact: int = -1):
+	# Glaciated: they slid until something stopped them, so even a pull ends in a blow.
+	var slid: bool = walk.slid
+	var hit_obstacle: bool = walk.wall
+	## Whoever the shove ran into, if it ran into somebody rather than something.
+	var bumped: Dictionary = walk.into
 	# Shoved into something solid by somebody whose shoves daze (Tremor) - a thud,
 	# a ring of dust and the view shaken, whoever it was (MoveFeel).
 	if walk.over_the_edge:
@@ -6383,6 +6388,10 @@ func _advance_turn():
 	if not _commanding.is_empty() and combatants[current_combatant] == _commanding.summon:
 		_end_command()
 		return
+	# The last of this turn seen out before anything else begins ("Carried off, seen").
+	await _let_it_be_seen()
+	if not still_running() or combat_over:
+		return
 	var ending: Dictionary = combatants[current_combatant]
 	ending.turn_taken = true
 	# An AI turn ending with its main action unused: something to ready, perhaps
@@ -6400,7 +6409,12 @@ func _advance_turn():
 		_believer = {}
 	if ending.alive:
 		end_of_turn_effects(ending)
+		_carried_off_waits = true
 		_zones_at_turn_end(ending)
+		_carried_off_waits = false
+		await _show_the_carried_off()
+		if not still_running():
+			return
 		_release_idle_tethers()
 		_turncoat_turn_ends(ending)
 		# Their summons not commanded stand on guard (see "Summons").
@@ -6472,7 +6486,12 @@ func _advance_turn():
 			return
 		# A turn of theirs begun (for what the other side has declared), an aura
 		# they are standing in, the ground they are standing on.
+		_carried_off_waits = true
 		_turn_begins_for(comb)
+		_carried_off_waits = false
+		await _show_the_carried_off()
+		if not still_running() or combat_over:
+			return
 		# Their summons' turn begins with theirs, and their tether wears on.
 		await _summons_turn_begins(comb)
 		_tether_turn(comb)
@@ -6523,9 +6542,12 @@ func _advance_turn():
 		await advance_turn()
 		return
 	_pace_turn(comb)
+	_carried_off_waits = true
 	apply_drift(comb)
 	# Moved the way chosen for them ("Buffeted") - which may be the end of them, or bring on a last lunge.
-	_drive_the_buffeted(comb)
+	await _drive_the_buffeted(comb)
+	_carried_off_waits = false
+	await _show_the_carried_off()
 	await _lunge_if_due()
 	if not still_running() or combat_over:
 		return
@@ -6533,7 +6555,12 @@ func _advance_turn():
 		await advance_turn()
 		return
 	# Flying in a strong wind ("Weather").
+	_carried_off_waits = true
 	_blown_by_the_wind(comb)
+	_carried_off_waits = false
+	await _show_the_carried_off()
+	if not still_running() or combat_over:
+		return
 	_release_idle_tethers()
 	_redress_the_hidden()
 	_metric("turn", {"who": comb, "why": "",
@@ -6683,8 +6710,8 @@ func apply_drift(comb: Dictionary):
 	if landed == from:
 		return
 	comb.position = landed
-	comb.sprite.position = sprite_point(comb)
 	controller.reposition_combatant(from, landed)
+	_carried_off(comb, from)
 	update_information.emit("[color=red]%s[/color] is blown %d tile(s) off course.\n" % [
 		comb.name, get_position_distance(from, landed)
 	])
@@ -6907,7 +6934,8 @@ func buffeted_walk(comb: Dictionary) -> Dictionary:
 	return _driven_to(comb, entry.way, entry.condition.pushed_tiles)
 
 
-## `comb`, Buffeted, moved the way chosen for them as their turn starts.
+## `comb`, Buffeted, moved the way chosen for them as their turn starts: seen going (_show_the_carried_off), and only then hurt by
+## what stopped them.
 func _drive_the_buffeted(comb: Dictionary):
 	var entry := buffeting(comb)
 	if entry.is_empty() or not comb.get("alive", false) or comb.has("riding"):
@@ -6920,8 +6948,12 @@ func _drive_the_buffeted(comb: Dictionary):
 	push.type = EffectDefinition.EffectType.PUSH
 	push.damage_type = entry.condition.dot_type
 	update_information.emit("The pressure drives [color=red]%s[/color] %s.\n" % [comb.name, WAY_LABELS[maxi(WAYS.find(entry.way), 0)].to_lower()])
-	_shoved_along(by if not by.is_empty() else {"name": entry.get("source_name", "The pressure"), "side": -1}, comb, push, null, false,
-		_driven_to(comb, entry.way, entry.condition.pushed_tiles), int(entry.get("shoves_for", 0)))
+	var shover: Dictionary = by if not by.is_empty() else {"name": entry.get("source_name", "The pressure"), "side": -1}
+	var walk := _driven_to(comb, entry.way, entry.condition.pushed_tiles)
+	_shove_moves(shover, comb, false, walk)
+	await _show_the_carried_off()
+	if still_running() and comb.get("alive", false):
+		_shove_lands(shover, comb, push, null, false, walk, int(entry.get("shoves_for", 0)))
 
 
 ## Plays an enemy's turn at the speed the player asked for in Options, and a
@@ -14032,6 +14064,190 @@ func _glide_to_turn(comb: Dictionary):
 	camera.glide_to(sprite_point(comb) + drawing_offset(comb))
 
 
+## --- Carried off, seen ---
+##
+## The designer, 2026-12-10: "Whenever an enemy is pushed by something like windswept, or the wind zone, show it smoothly. Put the
+## camera on them, show their movement and then go back to the next turn. Similar to when an enemy attacks, show the entire
+## animation and then move the camera to the next character".
+##
+## What moves somebody between turns - Windswept, Buffeted, a zone that blows them out, a strong wind - moves them at once by the
+## rules, as before, and puts them down here (_carried_off): their figure stays where it was, and _show_the_carried_off puts the view
+## on them and takes them there over a moment, the view with them, before anything else happens. What stopped a Buffeted one hurts
+## them once they have got there. In the middle of a blow there is nothing to wait for: they slide there as any shove does, for longer
+## the further it is, and the view keeps where they end up in it.
+##
+## And a turn passes on only once its last blow has been seen out (_let_it_be_seen): the beat a blow stays in view, and anybody
+## still sliding. Before, the next turn took the view the moment the blow had landed.
+##
+## Only to look at: nothing is rolled or decided here, nobody is shown who is hidden from the player, and with no view to move
+## (headless, a fight being caught up with) nothing is waited for. Every number PROPOSAL.
+
+## How long the view has to come onto them before they go - less when it is as good as there.
+const CARRIED_LOOK_SECONDS := 0.45
+const CARRIED_LOOK_NEAR_SECONDS := 0.12
+const CARRIED_NEAR_TILES := 1.5
+## How long they take: for each tile, and no less nor more than this.
+const CARRIED_SECONDS_A_TILE := 0.17
+const CARRIED_SECONDS_LEAST := 0.45
+const CARRIED_SECONDS_MOST := 1.6
+## And how long the view stays on them once they are there.
+const CARRIED_STAY_SECONDS := 0.4
+## The longest a turn waits for its last blow to be seen out.
+const SEEN_OUT_MOST_SECONDS := 1.5
+
+## Set while a turn is handed over, when whoever is carried off waits to be shown.
+var _carried_off_waits := false
+## Whoever is waiting, in order: {"comb", "to": where their figure is going, "stopped": by something they ran into}.
+var _to_show_carried := []
+## Who is drawn short of where they are meanwhile, by id.
+var _short_of_it := {}
+## How many have been shown, and the last, for a test.
+var carried_shown := 0
+
+
+func _shows_carried_off() -> bool:
+	return _view_moves() and MoveFeel.shown() and game_ui != null
+
+
+## `comb` has just been moved from `from` to where they are now, by no doing of theirs: their figure goes after them. `stopped`: by
+## something they ran into.
+func _carried_off(comb: Dictionary, from: Vector2i, stopped: bool = false):
+	var sprite = comb.get("sprite")
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	var to := sprite_point(comb)
+	var started := sprite_point(comb, from)
+	var waiting: bool = _short_of_it.has(comb.get("id", -1))
+	if _carried_off_waits and _shows_carried_off() and not unseen_by_party(comb):
+		if not waiting:
+			sprite.position = started
+			_short_of_it[comb.get("id", -1)] = true
+		_to_show_carried.append({"comb": comb, "to": to, "stopped": stopped})
+		return
+	sprite.position = to
+	# Not a puff of dust to say where somebody hidden has gone.
+	if unseen_by_party(comb):
+		return
+	var off := drawing_offset(comb)
+	# Carried along by a blow still in view: where they end up in it too.
+	if _view_moves() and game_ui != null and game_ui.has_method("map_view_rect") and camera.holds_a_blow():
+		camera.frame([started + off, to + off], game_ui.map_view_rect())
+	MoveFeel.shoved_skid(self, comb, started + off, to + off, maxi(get_position_distance(from, comb.position), 1))
+
+
+## How far `comb`'s figure is drawn from where they are, while they wait to be shown going: for what is drawn with them.
+func still_to_go(comb: Dictionary) -> Vector2:
+	if not _short_of_it.has(comb.get("id", -1)):
+		return Vector2.ZERO
+	var sprite = comb.get("sprite")
+	return sprite.position - sprite_point(comb) if sprite != null and is_instance_valid(sprite) else Vector2.ZERO
+
+
+## The tiles `comb` is drawn over: theirs, or those their figure is passing on its way there. For the board's mark under them.
+func drawn_tiles_of(comb: Dictionary) -> Array:
+	var behind := still_to_go(comb)
+	if behind == Vector2.ZERO:
+		return tiles_of(comb)
+	return tiles_of(comb, comb.position + Vector2i((behind / float(Grid.TILE_SIZE)).round()))
+
+
+## The view onto each of them in turn, and their figure taken where they are. The board is nobody's meanwhile.
+func _show_the_carried_off():
+	if _to_show_carried.is_empty():
+		return
+	var showing := _to_show_carried
+	_to_show_carried = []
+	_nobodys_board()
+	for entry in showing:
+		var comb: Dictionary = entry.comb
+		var sprite = comb.get("sprite")
+		if sprite == null or not is_instance_valid(sprite):
+			continue
+		var watched := camera.is_following()
+		var far := camera.position.distance_to(sprite.position + drawing_offset(comb)) > Grid.tiles(CARRIED_NEAR_TILES)
+		watch_combatant(comb)
+		await get_tree().create_timer(CARRIED_LOOK_SECONDS if far else CARRIED_LOOK_NEAR_SECONDS).timeout
+		if not still_running() or not is_instance_valid(sprite):
+			return
+		var from: Vector2 = sprite.position
+		var way: Vector2 = entry.to - from
+		var tiles := maxi(roundi(maxf(absf(way.x), absf(way.y)) / Grid.TILE_SIZE), 1)
+		var seconds := clampf(CARRIED_SECONDS_A_TILE * tiles, CARRIED_SECONDS_LEAST, CARRIED_SECONDS_MOST)
+		var going := create_tween()
+		going.tween_method(_carry.bind(comb, from, entry.to, entry.stopped, {"tiles": tiles, "passed": 0}), 0.0, 1.0, seconds)
+		await going.finished
+		if not still_running() or not is_instance_valid(sprite):
+			return
+		carried_shown += 1
+		# Stopped by nothing, they brake on their tile.
+		if not entry.stopped:
+			sprite.skid(way)
+		await get_tree().create_timer(CARRIED_STAY_SECONDS).timeout
+		if not still_running():
+			return
+		if not watched:
+			stop_watching()
+	for entry in showing:
+		_short_of_it.erase(entry.comb.get("id", -1))
+	if controller != null:
+		controller.action_locked = false
+		controller.queue_redraw()
+	place_sprites()
+
+
+## `comb`'s figure `t` of the way along, dust at every tile they are dragged over: gently off and gently there, or, `stopped`,
+## faster and faster into what stops them.
+func _carry(t: float, comb: Dictionary, from: Vector2, to: Vector2, stopped: bool, along: Dictionary):
+	var sprite = comb.get("sprite")
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	var share := t * t if stopped else t * t * (3.0 - 2.0 * t)
+	sprite.position = from.lerp(to, share)
+	_carry_riders()
+	if controller != null:
+		controller.queue_redraw()
+	var passed := floori(share * along.tiles)
+	if passed > along.passed:
+		along.passed = passed
+		if comb.get("movement_class", 0) != 1:
+			MoveFeel.dust(self, sprite.position + drawing_offset(comb) + Vector2(0.0, Grid.TILE_SIZE * 0.3), 0.8)
+
+
+## Nobody's to act while something is shown between turns - not the one whose turn just ended, nor the one whose turn has not begun.
+func _nobodys_board():
+	if controller != null:
+		controller.player_turn = false
+		controller.action_locked = true
+	if game_ui != null:
+		game_ui.lock_action_buttons()
+
+
+## The last of a turn, before the next one: the blow still in view for its beat, and whoever is still on their way somewhere.
+func _let_it_be_seen():
+	if not _view_moves():
+		return
+	if camera.holds_a_blow():
+		camera.end_frame()
+	var waited := 0.0
+	var locked := false
+	while waited < SEEN_OUT_MOST_SECONDS and (camera.is_framing() or _somebody_travelling()):
+		if not locked:
+			locked = true
+			_nobodys_board()
+		await get_tree().process_frame
+		if not still_running() or combat_over:
+			return
+		waited += get_process_delta_time()
+	if locked and controller != null:
+		controller.action_locked = false
+
+
+func _somebody_travelling() -> bool:
+	return combatants.any(func(comb):
+		var sprite = comb.get("sprite")
+		return sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite and sprite.is_travelling())
+
+
 ## Locks the view onto whoever is acting for the length of an AI turn.
 ##
 ## Only for the AI. On the player's own turn they are steering the view
@@ -16836,7 +17052,7 @@ func _carry_riders():
 		rider.position = mount.position + rider.get("ride_offset", Vector2i.ZERO)
 		var sprite = rider.get("sprite")
 		if sprite != null and is_instance_valid(sprite):
-			sprite.position = sprite_point(rider)
+			sprite.position = sprite_point(rider) + still_to_go(mount)
 			var under = mount.get("sprite")
 			sprite.z_index = (under.z_index if under != null and is_instance_valid(under) else 0) + 1
 
@@ -19080,9 +19296,8 @@ func _blow_out_of_zone(comb: Dictionary, zone: Dictionary):
 	if landed == from:
 		return
 	comb.position = landed
-	comb.sprite.position = sprite_point(comb)
 	controller.reposition_combatant(from, landed)
-	MoveFeel.dust(self, MoveFeel.middle_of(self, comb), 0.8)
+	_carried_off(comb, from)
 	update_information.emit("The %s throws [color=red]%s[/color] out.\n" % [zone.name, comb.name])
 	_break_holds_on(comb)
 	sync_zones()
@@ -19514,8 +19729,8 @@ func _blown_by_the_wind(comb: Dictionary):
 	if not controller.is_in_bounds(to) or not can_land_on(comb, to):
 		return
 	comb.position = to
-	comb.sprite.position = sprite_point(comb)
 	controller.reposition_combatant(from, to)
+	_carried_off(comb, from)
 	update_information.emit("[color=red]%s[/color] is blown a tile down the wind.\n" % comb.name)
 	_break_holds_on(comb)
 	sync_zones()

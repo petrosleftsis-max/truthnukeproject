@@ -898,16 +898,17 @@ static func shoved_skid(combat: Combat, target: Dictionary, from: Vector2, to: V
 		return
 	felt[&"skidded"] = int(felt.get(&"skidded", 0)) + 1
 	var way := to - from
-	sprite.skid(way, from - to)
+	var seconds := CombatantSprite.skid_seconds(tiles)
+	sprite.skid(way, from - to, seconds)
 	# Each tile's dust as they pass it: the slide slows as 1 - (1 - t)², so tile i of n is passed at 1 - √(1 - i / n) of it. On a
 	# tween of the fight's, so nothing is left to go off once it is gone.
 	var timing := combat.create_tween().set_parallel(true)
 	for i in tiles + 1:
 		var share := float(i) / float(maxi(tiles, 1))
 		var at := from.lerp(to, share) + feet
-		timing.tween_callback(func(): dust(combat, at, 0.8)).set_delay(CombatantSprite.SKID_SECONDS * (1.0 - sqrt(maxf(1.0 - share, 0.0))))
+		timing.tween_callback(func(): dust(combat, at, 0.8)).set_delay(seconds * (1.0 - sqrt(maxf(1.0 - share, 0.0))))
 	var ahead := to + feet + way.normalized() * Grid.TILE_SIZE * 0.3
-	timing.tween_callback(func(): dust(combat, ahead, SKID_PUFF)).set_delay(CombatantSprite.SKID_SECONDS * 0.85)
+	timing.tween_callback(func(): dust(combat, ahead, SKID_PUFF)).set_delay(seconds * 0.85)
 
 
 ## `mover` has run `tiles` tiles, the last of them along `way`, and stopped: beside somebody of the other side, a skid.

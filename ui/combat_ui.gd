@@ -2050,6 +2050,9 @@ func _on_end_turn_button_pressed():
 	if not _deployment_mode and controller != null and controller.has_method("is_idle") \
 			and not controller.is_idle():
 		return
+	# Nor while something plays out - a move of theirs, the last of a turn already ended (Combat "Carried off, seen").
+	if not _deployment_mode and controller != null and controller.get("action_locked") == true:
+		return
 	if _deployment_mode:
 		deployment_finished.emit()
 	else:

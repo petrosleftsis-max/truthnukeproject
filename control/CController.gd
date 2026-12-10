@@ -3709,9 +3709,11 @@ func _bar_rect_of(comb: Dictionary) -> Rect2:
 		var height := HEALTH_BAR_HEIGHT * clampf(scale * 2.0, 0.5, 1.0)
 		return Rect2(Vector2(middle.x - width / 2.0, middle.y + Grid.TILE_SIZE * 0.42 * scale + 2.0), Vector2(width, height))
 	var square := combat.rect_of(comb)
-	var left := _tile_rect(square.position).position.x
-	var right := _tile_rect(square.end - Vector2i.ONE).end.x
-	var bottom := _tile_rect(square.end - Vector2i.ONE).end.y - lift
+	# Under their figure, while it is still on its way there (Combat "Carried off, seen").
+	var behind := combat.still_to_go(comb)
+	var left := _tile_rect(square.position).position.x + behind.x
+	var right := _tile_rect(square.end - Vector2i.ONE).end.x + behind.x
+	var bottom := _tile_rect(square.end - Vector2i.ONE).end.y - lift + behind.y
 	return Rect2(Vector2(left + (right - left) * 0.14, bottom - 7.0 - HEALTH_BAR_HEIGHT - 2.0), Vector2((right - left) * 0.72, HEALTH_BAR_HEIGHT))
 
 
@@ -4135,7 +4137,7 @@ func _draw_board():
 		for comb in combat.combatants:
 			if not comb.get("alive", false) or combat.unseen_by_party(comb):
 				continue
-			var tiles: Array = combat.tiles_of(comb)
+			var tiles: Array = combat.drawn_tiles_of(comb)
 			if tiles.is_empty():
 				continue
 			if comb.has("object"):

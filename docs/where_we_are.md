@@ -16,6 +16,13 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Pushed, and seen going; a turn seen out (2026-12-10)
+
+The designer asked for it: whoever Windswept, Buffeted, a wind zone (Wind Swoon) or a strong wind moves between turns is gone to by the view
+and followed there, with a moment there before the turn goes on, and what stops a Buffeted one hurts them only once they arrive. A turn
+passes on only once its last blow has been seen out, where the next one used to take the view the moment it landed. A shove in the middle of
+a blow slides for longer the further it goes. Combat "Carried off, seen"; suite `combatview`; the timings are PROPOSAL.
+
 ## Enfina bursts through less (2026-12-10)
 
 The designer: Burn Through no longer works on something an enemy stands on or over (Erysichthon among the barrels), since she cannot

@@ -373,8 +373,9 @@ const GLIDE_THERE := 3.0
 const GLIDE_THERE_ZOOM := 0.004
 ## Room kept round everything framed, in tiles.
 const FRAME_ROOM_TILES := 1.5
-## How long a blow stays framed once it is over, before the view goes back.
-const FRAME_HOLD_SECONDS := 0.45
+## How long a blow stays framed once it is over, before the view goes back - and, at the end of a turn, before the next one begins
+## (Combat._let_it_be_seen).
+const FRAME_HOLD_SECONDS := 0.6
 ## How far what flies may lean the view, in screen pixels, how quickly it follows,
 ## and how little is nothing.
 const LEAN_MOST_PIXELS := 70.0
@@ -499,6 +500,16 @@ func end_frame():
 	if _framing:
 		_frame_hold = FRAME_HOLD_SECONDS
 	lean_off()
+
+
+## Whether a blow is in view still: going off, or just over and held a beat.
+func is_framing() -> bool:
+	return _framing
+
+
+## Whether a blow held in view is not over yet (end_frame).
+func holds_a_blow() -> bool:
+	return _framing and _frame_hold <= 0.0
 
 
 func _keep_frame(delta: float):

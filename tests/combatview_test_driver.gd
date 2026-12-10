@@ -45,7 +45,10 @@ func run_sections():
 	await end_turn_held(combat, hero)
 	await the_board(combat, hero, foe)
 	interact_as_secondary(combat)
+	await carried_off(combat, foe)
+	await a_turn_seen_out(combat, hero, foe)
 	CameraController.moves_headless = false
+	MoveFeel.plays_headless = false
 	game.queue_free()
 	await settle(2)
 
@@ -115,6 +118,77 @@ func a_blow(combat: Combat, hero: Dictionary, foe: Dictionary):
 	ok(not camera.is_gliding() and camera.position == still, "with everything in view already, it stays where it is")
 	combat._end_the_frame()
 	await until(func(): return not camera._framing, 3.0)
+	log_line("")
+
+
+## The designer, 2026-12-10: "Whenever an enemy is pushed by something like windswept, or the wind zone, show it smoothly. Put the camera
+## on them, show their movement and then go back to the next turn."
+func carried_off(combat: Combat, foe: Dictionary):
+	log_line("======== carried off between turns, and seen going ========")
+	MoveFeel.plays_headless = true
+	var camera: CameraController = combat.camera
+	var windswept: ConditionDefinition = load("res://data/conditions/windswept.tres")
+	var entry := {"stat": "condition", "op": "", "amount": 0, "duration": 3, "source_name": "a test", "source_id": -1, "condition": windswept, "dot_base": 0.0}
+	foe.status_effects.append(entry)
+	var from: Vector2i = foe.position
+	var started: Vector2 = combat.sprite_point(foe)
+	camera.position = started + Vector2(Grid.tiles(8.0), Grid.tiles(4.0))
+	camera.clamp_to_map()
+	var bar: Rect2 = combat.controller._bar_rect_of(foe)
+	combat._carried_off_waits = true
+	combat.apply_drift(foe)
+	combat._carried_off_waits = false
+	ok(foe.position != from, "the wind has them: moved at once, by the rules", "%s -> %s" % [from, foe.position])
+	ok(foe.sprite.position == started and combat.still_to_go(foe) != Vector2.ZERO, "  their figure is still where it was")
+	ok(combat.controller._bar_rect_of(foe).is_equal_approx(bar) and combat.drawn_tiles_of(foe) == [from], "  their health bar and the mark under them with it",
+		"%s" % [combat.drawn_tiles_of(foe)])
+	var was: int = combat.carried_shown
+	combat._show_the_carried_off()
+	ok(camera.is_following() and combat.controller.action_locked and not combat.controller.player_turn, "the view goes to them, and the board is nobody's meanwhile")
+	var there: Vector2 = combat.sprite_point(foe)
+	var between := {"seen": false, "near": false}
+	await until(func():
+		var at: Vector2 = foe.sprite.position
+		if at.distance_to(started) > 4.0 and at.distance_to(there) > 4.0:
+			between.seen = true
+			between.near = between.near or camera.position.distance_to(at) < Grid.tiles(3.0)
+		return combat.carried_shown > was, 6.0)
+	ok(between.seen and between.near, "they are seen on the way, the view with them")
+	ok(foe.sprite.position == there, "  and get there", "%s" % there)
+	await until(func(): return not camera.is_following(), 3.0)
+	ok(not camera.is_following() and combat.still_to_go(foe) == Vector2.ZERO and not combat.controller.action_locked, "a moment there, and the view is let go")
+	foe.status_effects.erase(entry)
+	# The further, the longer: a shove in the middle of a blow too.
+	ok(CombatantSprite.skid_seconds(1) == CombatantSprite.SKID_SECONDS and CombatantSprite.skid_seconds(5) > CombatantSprite.SKID_SECONDS * 2.0,
+		"a shove of five tiles slides for longer than one of one", "%.2f, %.2f" % [CombatantSprite.skid_seconds(1), CombatantSprite.skid_seconds(5)])
+	log_line("")
+
+
+## "... Similar to when an enemy attacks, show the entire animation and then move the camera to the next character": a turn passes on
+## once its last blow has been seen out, and whoever the next turn carries off has got there before it is theirs.
+func a_turn_seen_out(combat: Combat, hero: Dictionary, foe: Dictionary):
+	log_line("======== a turn passes on once it has been seen out ========")
+	var camera: CameraController = combat.camera
+	await combat._frame_the_blow(hero, SkillDatabase.skills["greatsword_attack"], foe.position)
+	await settled(camera)
+	ok(camera.holds_a_blow(), "a blow held in view as the turn ends")
+	var windswept: ConditionDefinition = load("res://data/conditions/windswept.tres")
+	for comb in combat.combatants:
+		if not comb.has("object"):
+			comb.status_effects.append({"stat": "condition", "op": "", "amount": 0, "duration": 3, "source_name": "a test", "source_id": -1,
+				"condition": windswept, "dot_base": 0.0})
+	var was: int = combat.carried_shown
+	var begun := []
+	combat.turn_advanced.connect(func(who): begun.append([who.name, combat.carried_shown, who.sprite.position == combat.sprite_point(who), camera.is_framing()]),
+		CONNECT_ONE_SHOT)
+	var before: int = combat.current_combatant
+	combat.advance_turn()
+	ok(combat.current_combatant == before and begun.is_empty() and combat.controller.action_locked, "the next turn waits for it")
+	await settle(2)
+	ok(combat.current_combatant == before and camera.is_framing(), "  the view still on it")
+	await until(func(): return not begun.is_empty(), 8.0)
+	ok(not begun.is_empty() and not begun[0][3], "then the next turn begins, the blow let go of", str(begun))
+	ok(not begun.is_empty() and begun[0][1] == was + 1 and begun[0][2], "  whoever it is blown where the wind took them first, and seen there")
 	log_line("")
 
 

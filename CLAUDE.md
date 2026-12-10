@@ -251,7 +251,15 @@ view onto whoever is up (`_glide_to_turn`, `glide_to`, `GLIDE_RATE`). The pan ke
 or the wheel take the view back from any of it (`_take_back`); it never moves while
 a fight is played through to catch up, nor headless unless
 `CameraController.moves_headless`. Whoever comes in late is shown one at a time
-before the next turn (`_keep_for_showing`, `_show_arrivals`, `ARRIVAL_*`). End Turn
+before the next turn (`_keep_for_showing`, `_show_arrivals`, `ARRIVAL_*`). **Whoever is
+carried off between turns is seen going** (Combat "Carried off, seen"; the designer, 2026-12-10): what moves somebody
+by no doing of theirs changes `comb.position` at once and then calls `_carried_off(comb, from, stopped)`, never
+`sprite.position` itself. While `_carried_off_waits` (a turn being handed over in `_advance_turn`) their figure stays
+where it was until `_show_the_carried_off` takes the view there and the figure along; `still_to_go` and
+`drawn_tiles_of` are for what is drawn with them meanwhile (their bar, the mark under them, riders). Otherwise they
+skid there (`MoveFeel.shoved_skid`, `CombatantSprite.skid_seconds`), a blow in view keeping them in it. A shove is
+`_shove_moves` and then `_shove_lands`, so a Buffeted one is hurt on arriving. `_let_it_be_seen` opens `_advance_turn`:
+the turn passes on once the last blow's hold is over and nobody `is_travelling`. With no view to move none of it waits. End Turn
 is out of reach for `END_TURN_HOLD_SECONDS` as a turn of this player's opens
 (`combat_ui._hold_end_turn`, counted down on the button; `holds_headless`).
 `combatview` covers it. All the numbers are PROPOSAL.

@@ -1819,7 +1819,22 @@ var _skid_tween: Tween = null
 var skids := 0
 
 
-func skid(way: Vector2, from: Vector2 = Vector2.ZERO):
+## How long a slide over `tiles` tiles takes: SKID_SECONDS for one, and longer the further it goes, so it can be followed (the
+## designer, 2026-12-10: "Whenever an enemy is pushed ... show it smoothly"). PROPOSAL.
+const SKID_SECONDS_A_TILE := 0.09
+const SKID_SECONDS_MOST := 0.9
+
+
+static func skid_seconds(tiles: int) -> float:
+	return minf(SKID_SECONDS + SKID_SECONDS_A_TILE * maxi(tiles - 1, 0), SKID_SECONDS_MOST)
+
+
+## Whether the drawing is on its way somewhere: sliding, hopping or thrown.
+func is_travelling() -> bool:
+	return (_skid_tween != null and _skid_tween.is_valid()) or (_hop_tween != null and _hop_tween.is_valid())
+
+
+func skid(way: Vector2, from: Vector2 = Vector2.ZERO, seconds: float = SKID_SECONDS):
 	var drawn = _drawn()
 	if drawn == null or way == Vector2.ZERO or lying or laid or (_hop_tween != null and _hop_tween.is_valid()):
 		return
@@ -1830,7 +1845,7 @@ func skid(way: Vector2, from: Vector2 = Vector2.ZERO):
 	_end_skid()
 	skids += 1
 	_skid_tween = create_tween()
-	_skid_tween.tween_method(_skid_at.bind(way.normalized(), from), 0.0, 1.0, SKID_SECONDS if from != Vector2.ZERO else SKID_STOP_SECONDS)
+	_skid_tween.tween_method(_skid_at.bind(way.normalized(), from), 0.0, 1.0, seconds if from != Vector2.ZERO else SKID_STOP_SECONDS)
 	_skid_tween.finished.connect(_end_skid)
 
 
