@@ -72,6 +72,14 @@ func run_test():
 	ok(carried != null, "and it carries the effect its description promises")
 	ok(carried != null and carried.duration > 0, "for a while, not for ever",
 		"%d turns" % (carried.duration if carried else 0))
+	# The designer, 2026-12-10: "Element Up becomes a secondary action gate of hermes spell of Prometheus. Make a potion as well that takes
+	# a secondary action that has the same effect".
+	ok(raiser.spell_slot_level == 2 and CombatantDatabase.combatants.prometheus.skills.has("element_up"), "through the Gates of Hermes, and Prometheus's")
+	ok(not CombatantDatabase.combatants.prometheus.starting_spells.has("element_up") and ItemDatabase.items.element_up_spellbook.teaches == "element_up", "learned from its book, as the others are")
+	var potion: ItemDefinition = ItemDatabase.items.get("element_up_potion")
+	ok(potion != null and potion.is_secondary and potion.targets_ally and not potion.deals_damage, "and there is a potion of it, drunk with a secondary action")
+	ok(potion != null and potion.all_effects().any(func(effect): return effect.type == EffectDefinition.EffectType.UPGRADE_ELEMENT and effect.duration == carried.duration),
+		"with the same effect, for as long")
 	log_line("")
 
 	Campaign.reset()
@@ -127,6 +135,10 @@ func run_test():
 		var raisable := false
 		for type in combat.elements_of(skill):
 			if Damage.can_upgrade(type):
+				raisable = true
+		# Or what it leaves has an upgraded form (Burn, Ionized).
+		for effect in skill.all_effects():
+			if effect != null and effect.condition != null and effect.condition.raised_form != null:
 				raisable = true
 		if raisable:
 			continue

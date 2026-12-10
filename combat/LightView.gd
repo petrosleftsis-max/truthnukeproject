@@ -3260,6 +3260,8 @@ func _gather_the_water():
 	while top.get_parent() != null and top.get_parent() != get_tree().root:
 		top = top.get_parent()
 	for patch in top.find_children("*", "WaterPatch", true, false):
+		if patch.drained:
+			continue
 		for tile in patch.covers(patch.first_tile(_tile_map)):
 			_water_tiles[tile] = patch
 	if _water_tiles.is_empty():

@@ -58,6 +58,10 @@ class_name MapSetup
 ## by the weather outdoors, warm indoors, cold underground. Cold gives that dark frost, glints and a low mist at its edge; warm, an
 ## edge that wavers (and embers, underground).
 @export_enum("Automatic", "Cold", "Warm", "Neither") var feels: int = 0
+## What the place is like of itself, under a roof as well as under the sky. Hot: Burn and Ionized last a turn longer. Cold: Frozen and
+## Glaciated do. Damp: Soaked lasts a turn longer, and fire on the ground a round less. None goes by the weather, and so by nothing
+## indoors. An AmbientArea can have its own. Stored as Light.Climate.
+@export_enum("None:0", "Hot:1", "Cold:2", "Damp:3") var climate: int = 0
 ## How long each of day, dusk, night and dawn lasts while walking here. Zero: it stays until told.
 @export var seconds_per_time_of_day: float = 0.0
 

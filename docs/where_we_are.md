@@ -91,6 +91,21 @@ holds the game for both).
 
 ## Done recently (newest first)
 
+- **The elements, 2026-12-10** (CLAUDE.md "The upgraded conditions", "Fire on the ground", "The elements on a map"; the answers are at the top of
+  `docs/proposals_2026-12-04_elements.md`; suites `upgraded`, `fire`, `mapelements`, `elements`, `elementup`; my own numbers PROPOSAL, in the ledger).
+  Lightning is Plasma, and Wind's upgraded element is Pressure. Each upgraded element has a condition of its own - Ionized, Glaciated, Buffeted, Sealed,
+  Corroded - never on somebody together with its base one. Element Up is Prometheus's again, a secondary action through Hermes, learned from a book
+  (which nothing sells or gives yet), and a potion the travelling merchant has. Fire on the ground spreads to what burns and down the wind, stays off
+  water and burns half as long on wet ground; a wind over it sets its whole area alight. Frost underfoot doubles shoves. A place has a Climate. A
+  Sluice empties water by a flag. Out of a fight, moves do things to the map itself: lamps, fire, ice to walk on, sensors; wading leaves wet prints,
+  deep snow slows the party. The glossary has an Elements page and the aim prompt a line for each rule. A try-it stage, "The Elements", is last of the
+  Stealth Stages. **No real map has ground that burns, deadly ground or shallow water painted yet**: the TileSet's tiles for them are placeholders.
+
+- **Erysichthon easier, and the small set, 2026-12-10** (`docs/erysichthon.md`; suites `erysichthon`, `enemies`, `steal`, `items`). His health is 285, 750 and
+  2010 at levels 1, 18 and 64; his belly gets 0.5 health for each point of a stat he devours and none for an item, so a Feast on all four gives it 140 (300
+  before); only a torn belly staggers him, and Reeling he has no reactions. What the parts of somebody big are is said in the prompt and the preview, never on the map. A quick time's buttons are rolled every time. Healing potions heal 30, 50 and 70. Cyrus can
+  Steal with his secondary action from level 1.
+
 - **Water in a fight, 2026-12-07** (CLAUDE.md "Water", Combat "Water"; suite `water`; the designer's answers to section 1 of
   `docs/proposals_2026-12-04_elements.md`; every number PROPOSAL). The TileSet has a Water layer (0 none, 1 shallow, 2 deep): the
   water tiles there were are deep, as water was (not walked, seen over), and a paler placeholder - the water tile's alternative 1 -

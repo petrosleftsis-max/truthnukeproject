@@ -143,6 +143,11 @@ const STEALTH_STAGES := [
 		"map": "res://maps/stealth_stages/wander.tscn",
 		"description": "Wandering, to walk round: N opens the map (click to pin; an arrow points the way), secrets to find (notes, stashes, a cracked wall, marks only Cyrus's eyes or a lamp show), a ledge and its ladder, a door barred from the far side, a pond that freezes and a lane that floods, people keeping hours, a foe on the roam, rest spots to travel between by Iris's rainbow, things that talk, and an archive that will not stay put. Sleep by the yard's fire to dream.",
 	},
+	{
+		"name": "The Elements",
+		"map": "res://maps/stealth_stages/elements.tscn",
+		"description": "Not a puzzle: what fire, water, wind, ice and plasma do to the ground, to walk round and try. Dry ground to set alight, a fire to put out, a pond to freeze, lamps, a sensor, a cistern with its lever, and a fight on the same ground. Signs say what each is and how it is made.",
+	},
 ]
 ## The panel a stage's way out comes back to - see StealthGoal.ends_at_menu.
 const STEALTH_PANEL := "stealth"

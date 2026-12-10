@@ -19,6 +19,10 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Falling | `enemy_falls` | yours |
 | Moves | `travel` | yours |
 | Moves | `thing_breaks` | stand-in |
+| Moves | `sluice` | stand-in |
+| Moves | `fire_catches` | stand-in |
+| Moves | `fire_out` | stand-in |
+| Moves | `water_freezes` | stand-in |
 | The day | `birds_at_dawn` | **empty, silent** |
 | The day | `insects_at_dusk` | **empty, silent** |
 | The day | `crickets_at_night` | **empty, silent** |
@@ -185,12 +189,18 @@ A tick plays the condition's own sound, else the sound of the move that put it o
 
 | Condition | Now |
 | --- | --- |
+| Buffeted | the move's own, or silent |
 | Burn | yours |
+| Corroded | the move's own, or silent |
 | Crystallised | the move's own, or silent |
+| Deeply Corroded | the move's own, or silent |
 | Dread | the move's own, or silent |
 | Frozen | the move's own, or silent |
+| Glaciated | the move's own, or silent |
+| Ionized | yours |
 | Phantom Wound | the move's own, or silent |
 | Poisoned | the move's own, or silent |
+| Sealed | the move's own, or silent |
 | Shared Fire | yours |
 | Swallowed | the move's own, or silent |
 | Windswept | the move's own, or silent |
@@ -219,6 +229,8 @@ and by element.
 | Cure Potion | stand-in | stand-in | stand-in |
 | Dancing Lights Spellbook | stand-in | stand-in | stand-in |
 | Dispel Magic Spellbook | stand-in | stand-in | stand-in |
+| Element Up Potion | stand-in | stand-in | stand-in |
+| Element Up Spellbook | stand-in | stand-in | stand-in |
 | Emetic Powder | stand-in | stand-in | stand-in |
 | False Life Spellbook | stand-in | stand-in | stand-in |
 | Fever Dart | stand-in | stand-in | stand-in |
@@ -553,6 +565,7 @@ and by element.
 | Crystalise | yours | stand-in | stand-in |
 | Dancing Lights | stand-in | stand-in | stand-in |
 | Dispel Magic | stand-in | stand-in | stand-in |
+| Element Up | stand-in | stand-in | stand-in |
 | False Life | stand-in | stand-in | stand-in |
 | Fire Blast | stand-in | stand-in | yours |
 | Flare | stand-in | stand-in | stand-in |
@@ -589,7 +602,6 @@ and by element.
 
 | Move | Launch | Travel | Impact |
 | --- | --- | --- | --- |
-| Element Up | stand-in | stand-in | stand-in |
 | Lightning Bolt | stand-in | stand-in | yours |
 | Mirror Image | stand-in | stand-in | stand-in |
 | Revitalizer | stand-in | stand-in | stand-in |

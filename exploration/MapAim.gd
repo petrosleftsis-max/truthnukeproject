@@ -14,6 +14,7 @@ const REACH_COLOUR := Color(1.0, 0.86, 0.5, 0.2)
 const AREA_COLOUR := Color(1.0, 0.42, 0.18, 0.42)
 const REFUSED_COLOUR := Color(0.85, 0.2, 0.2, 0.55)
 const RING_COLOUR := Color(1.0, 0.28, 0.16, 0.95)
+const SAID_SIZE := 34
 
 ## The map (ExplorationScene), who uses it, and which of their moves.
 var scene: Node = null
@@ -27,6 +28,8 @@ var _reach: Array = []
 var _aim := OutsideMoves.NOWHERE
 var _in_reach := false
 var _struck := {}
+## What its element would do to the map there, in words (MapElements): "freezes the water to walk on".
+var _would := ""
 
 
 func _ready():
@@ -62,6 +65,8 @@ func _process(_delta):
 	_aim = aim
 	_in_reach = OutsideMoves.in_reach(scene, key, skill, aim)
 	_struck = OutsideMoves.struck_at(scene, key, skill, aim)
+	# Whoever it catches starts a fight, and then it does nothing else out here.
+	_would = OutsideMoves.element_said(scene, skill, _struck.tiles, aim) if _in_reach and _struck.guards.is_empty() and _struck.placed == null else ""
 	queue_redraw()
 
 
@@ -84,6 +89,14 @@ func _draw():
 	var placed = _struck.get("placed")
 	if placed != null and is_instance_valid(placed):
 		draw_arc(to_local(placed.global_position), size * 0.48, 0.0, TAU, 28, RING_COLOUR, 5.0)
+	if _would != "":
+		var middle := to_local(_tile_map.to_global(_tile_map.map_to_local(_aim)))
+		var font := ThemeDB.fallback_font
+		var text := _would.left(1).to_upper() + _would.substr(1)
+		var long := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE).x
+		var at := middle + Vector2(-long / 2.0, -size * 0.75)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE, 10, Color(0.05, 0.05, 0.08, 0.9))
+		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE, Color(1.0, 0.95, 0.82))
 
 
 func _mark(tile: Vector2i, colour: Color):

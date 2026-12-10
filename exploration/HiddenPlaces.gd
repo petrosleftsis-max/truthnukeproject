@@ -1027,7 +1027,7 @@ func _find_places():
 		return
 	var setup = _scene._map_setup() if _scene != null and _scene.has_method("_map_setup") else null
 	var map_feels: int = int(setup.get("feels")) if setup != null and setup.get("feels") != null else DarkLook.Feels.AUTOMATIC
-	_slot_for(dark_look, Campaign.map_ambient, map_feels)
+	_slot_for(dark_look, Campaign.map_ambient, _feels_by_climate(map_feels, Campaign.map_climate))
 	var root := get_parent()
 	var areas: Array = root.find_children("*", "AmbientArea", true, false) if root != null else []
 	for area in areas:
@@ -1035,7 +1035,7 @@ func _find_places():
 		if own == DarkLook.Look.AUTOMATIC and dark_look == DarkLook.Look.PLAIN:
 			own = DarkLook.Look.PLAIN
 		var feels: int = int(area.get("feels")) if area.get("feels") != null else DarkLook.Feels.AUTOMATIC
-		_area_slots.append([area.tile_rect(_tile_map), _slot_for(own, area.ambient, feels)])
+		_area_slots.append([area.tile_rect(_tile_map), _slot_for(own, area.ambient, _feels_by_climate(feels, area.climate if area.climate >= 0 else Campaign.map_climate))])
 	var region := _tile_map.get_used_rect()
 	var image := Image.create(maxi(region.size.x, 1), maxi(region.size.y, 1), false, Image.FORMAT_RGBA8)
 	image.fill(_slot_colour(0))
@@ -1047,6 +1047,13 @@ func _find_places():
 	_kinds = _picture_into(_kinds, image)
 	if _material != null:
 		_material.set_shader_parameter("kinds", _kinds)
+
+
+## What a place feels like with nothing said of it but its Climate: Hot is warm, Cold is cold.
+func _feels_by_climate(feels: int, climate: int) -> int:
+	if feels != DarkLook.Feels.AUTOMATIC:
+		return feels
+	return {Light.Climate.HOT: DarkLook.Feels.WARM, Light.Climate.COLD: DarkLook.Feels.COLD}.get(climate, feels)
 
 
 ## The slot of the look `look_is` in a place of `ambient` that feels `feels`: one already taken for the same, else a new one, else

@@ -1,8 +1,33 @@
 # Elements, conditions and weather - proposals, 2026-12-04
 
 The designer asked for every rule there is on elements, conditions and the weather, and what is missing; these are the gaps written
-up to choose from, water first (the cistern, map 2 of `docs/dungeon_demo_beat_chart.md`). **Only 1.1, 1.2, 1.5 and 1.6 are built (2026-12-07), and every number
-is a PROPOSAL.** Pick by number ("1.1, 1.2, 2.1, not 3.2"), and change any number.
+up to choose from, water first (the cistern, map 2 of `docs/dungeon_demo_beat_chart.md`). **All of it is answered: 1.1, 1.2, 1.5 and 1.6 were
+built on 2026-12-07, and the rest of what the designer picked on 2026-12-10 (below).** The proposals are kept as they were written.
+
+## The designer's answers of 2026-12-10, and what was built
+
+First, above the numbers: "Since lightning is plasma, then move the properties of lightning onto plasma. Wind's upgrade element shall be
+Pressure. Each upgraded element now has their own conditions as well. Their damage is of their element... They cannot be stacked with
+their previous versions." Built (Combat "The upgraded conditions", suite `upgraded`):
+
+| Base | Upgraded | Condition | What it does |
+|---|---|---|---|
+| Fire, Burn | Plasma | Ionized | A stronger DOT, and their movement is doubled |
+| Water, Frozen | Ice | Glaciated | As Frozen; pushed or pulled, they slide until something stops them and take shoving damage from it |
+| Wind, Windswept | Pressure | Buffeted | Whoever inflicts it picks one of eight ways; they are moved 5 tiles that way at the start of each of their turns, and what stops them hurts them |
+| Earth, Crystallised | Metal | Sealed | As Crystallised, and their range is 1 tile |
+| Poison, Poisoned | Acid | Corroded | As Poisoned, and less Defense |
+
+- 1.4 built: "Soaked increases ice damage taken by 25% and doubles the duration of any frozen and glaciated applied to a soaked target".
+- 1.7 built ("Correct"). 1.8 built ("Sounds cool"): a Sluice node. 2.1, 2.2, 2.3 and 5.5: no.
+- 2.4 built, changed: a wind or pressure attack touching fire sets its whole area burning; fire goes the way a strong wind blows; out of a
+  fight it spreads every 10 seconds, and Water Spike puts it out with the flames joined to it within 3 tiles.
+- 2.5 built ("Sure"): the TileSet's Burns. 2.6: Corroded's numbers, answered in chat.
+- 3.1 built, changed: Element Up is a secondary action of Prometheus's through the Gate of Hermes, and there is a potion of it. 3.3: metal moves
+  suggested in chat. 3.4: when a whole chapter is finished.
+- 4.1 and 3.2 are the conditions above. 4.2 and 5.1: Chapter III or later. 5.2: if an eclipse comes up in the story.
+- 5.3 (half duration), 5.4 ("Double the tiles") and 5.6 built. Section 6, all of it, and section 7 built (suites `fire`, `mapelements`; the try-it
+  stage "The Elements" on the title screen).
 
 ## What there is now, in short
 
@@ -32,7 +57,7 @@ is a PROPOSAL.** Pick by number ("1.1, 1.2, 2.1, not 3.2"), and change any numbe
 - 1.4 set aside: "ignore 1.4 for now" (an earlier answer had Soaked doubling Frozen's movement loss and damage instead).
 - 1.5 built, changed: "Yes but instead it affects the entire body of water" - every water tile joined side by side, not 3 tiles.
 - 1.6 built: "Yes this is good too".
-- 1.7 and 1.8, and sections 2 to 7, wait on the designer.
+- 1.7 and 1.8, and sections 2 to 7: answered on 2026-12-10, above.
 
 1.1 **Shallow and deep water.** A TileSet custom data, **Water** (0 none, 1 shallow, 2 deep). Shallow is walked through at two
 movement a step (as deep snow is; a flier pays one). Deep is as water is now: not walked on, seen over, swum by nobody yet.

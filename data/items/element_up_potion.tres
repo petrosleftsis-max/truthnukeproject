@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="ItemDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/EffectDefinition.gd" id="1_eff"]
+[ext_resource type="Script" path="res://combat/resources/ItemDefinition.gd" id="2_item"]
+[ext_resource type="Texture2D" path="res://art/icons/buff_skill.png" id="3_icon"]
+
+[sub_resource type="Resource" id="Effect_raise"]
+script = ExtResource("1_eff")
+type = 13
+duration = 3
+
+[resource]
+script = ExtResource("2_item")
+name = "Element Up Potion"
+description = "Drunk with a secondary action. The next move of theirs with an element lands as the upgraded one, and leaves its upgraded condition: fire as plasma, water as ice, wind as pressure, earth as metal, poison as acid."
+max_range = 2
+icon = ExtResource("3_icon")
+targets_ally = true
+is_secondary = true
+effects = Array[ExtResource("1_eff")]([SubResource("Effect_raise")])
+deals_damage = false
+price = 120

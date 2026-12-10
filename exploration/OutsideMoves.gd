@@ -141,7 +141,7 @@ static func items_of(key: String) -> Array:
 	var found := []
 	for item_key in Campaign.combat_items_of(key):
 		var item: ItemDefinition = ItemDatabase.item(item_key)
-		if item != null and item.deals_damage and not found.has(item_key):
+		if item != null and (item.deals_damage or use_of(item) == Use.AMBUSH) and not found.has(item_key):
 			found.append(item_key)
 	return found
 
@@ -176,6 +176,10 @@ static func use_of(skill: SkillDefinition) -> int:
 		return Use.MEND
 	if skill.targets_ally and skill.all_effects().any(func(effect): return _quickens(effect)):
 		return Use.SPEED
+	# Nothing that hurts, but thrown at somebody all the same, and good for more than that on a map: a Frost Bottle on water
+	# (MapElements).
+	if not skill.targets_ally and not MapElements.elements_of(skill).is_empty():
+		return Use.AMBUSH
 	return Use.NONE
 
 
@@ -428,7 +432,12 @@ static func refusal(scene: Node, key: String, move: String) -> String:
 			# its opening blow - an ambush's, or a placed fight's.
 			if skill.shoots_out_lights and _any_light_to_shoot(scene):
 				return ""
-			return cannot_open_with(key, skill) if _something_to_strike(scene) else "Nothing on this map to strike"
+			if _something_to_strike(scene):
+				return cannot_open_with(key, skill)
+			# Nobody and no wall, but a lamp, water, a fire, dry ground (MapElements).
+			if elements_on(scene) != null and elements_on(scene).could_do_something(skill):
+				return cannot_pay(key, skill)
+			return "Nothing on this map to strike"
 		Use.COMPANY:
 			if watch == null:
 				return "Only where guards watch"
@@ -795,11 +804,24 @@ static func aim_refusal(scene: Node, key: String, skill: SkillDefinition, aim: V
 		return ""
 	if skill.shoots_out_lights and _light_to_shoot(scene, aim) != null:
 		return ""
+	if elements_on(scene) != null and not elements_on(scene).does(skill, struck.tiles, aim).is_empty():
+		return ""
 	if not struck.walls.is_empty():
 		return "" if breaks_walls(key, skill) else "Only a spell, an item or Enfina's blows knock a wall down"
 	if not struck.things.is_empty():
 		return "" if smashes_things(key) else "Only Enfina smashes that out here"
 	return "" if skill.aoe_radius > 0 else "Nobody there to hit"
+
+
+## What the elements do on `scene`'s map (MapElements), or null where there is none.
+static func elements_on(scene: Node) -> MapElements:
+	var found = scene.get("elements") if scene != null else null
+	return found if found != null and is_instance_valid(found) else null
+
+
+## What `skill` let go at `aim` would do to the map itself, in words, or "": "freezes the water to walk on" (MapAim).
+static func element_said(scene: Node, skill: SkillDefinition, tiles: Array, aim: Vector2i) -> String:
+	return MapElements.said(elements_on(scene).does(skill, tiles, aim)) if elements_on(scene) != null else ""
 
 
 ## Whether there is a light anywhere on the map that a shot could put out.
@@ -899,13 +921,19 @@ static func fire_at(scene: Node, key: String, move: String, aim: Vector2i) -> bo
 		for tile in struck.things:
 			scene.break_thing(tile)
 			broke += 1
+	# And what its element does to the map: lamps, fire, water, sensors.
+	var did: Array = elements_on(scene).lands(key, skill, struck.tiles, aim) if elements_on(scene) != null else []
 	if scene.has_method("show_burst"):
 		scene.show_burst(struck.tiles, Damage.type_colour(skill.damage_type))
 	if scene.has_method("log_message"):
 		var landed := "[color=yellow]%s[/color] uses %s%s, and it lands on nobody.\n"
 		if broke > 0:
 			landed = "[color=yellow]%s[/color] uses %s%s: the wall comes down.\n" if not struck.walls.is_empty() else "[color=yellow]%s[/color] uses %s%s, and smashes it to pieces.\n"
+		if broke == 0 and not did.is_empty():
+			landed = "[color=yellow]%s[/color] uses %s%s.\n"
 		scene.log_message(landed % [who, skill.name, paid_through(paid)])
+		for line in did:
+			scene.log_message(line)
 	# Heard from where it lands, not from whoever let it go.
 	if watch != null:
 		if skill.noise_tiles > 0.0 and (skill.noise == SkillDefinition.Loudness.QUIET or skill.noise == SkillDefinition.Loudness.LOUD):

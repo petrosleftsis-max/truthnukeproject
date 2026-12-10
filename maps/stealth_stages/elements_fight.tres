@@ -1,0 +1,67 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/FloorDefinition.gd" id="1_a5mfm"]
+[ext_resource type="Script" path="res://combat/resources/HazardDefinition.gd" id="2_6eghd"]
+[ext_resource type="Script" path="res://combat/resources/EncounterDefinition.gd" id="3_fbwlx"]
+[ext_resource type="Script" path="res://combat/resources/SpawnDefinition.gd" id="4_8wp0m"]
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/elements_terrain.tscn" id="5_ua1fb"]
+
+[sub_resource type="Resource" id="Resource_3cphh"]
+script = ExtResource("4_8wp0m")
+combatant_key = "enfina"
+position = Vector2i(10, 7)
+level = 24
+
+[sub_resource type="Resource" id="Resource_rrs2c"]
+script = ExtResource("4_8wp0m")
+combatant_key = "cyrus"
+position = Vector2i(11, 7)
+level = 24
+
+[sub_resource type="Resource" id="Resource_hohex"]
+script = ExtResource("4_8wp0m")
+combatant_key = "alithia"
+position = Vector2i(12, 7)
+level = 24
+
+[sub_resource type="Resource" id="Resource_fqfqd"]
+script = ExtResource("4_8wp0m")
+combatant_key = "prometheus"
+position = Vector2i(13, 7)
+level = 24
+
+[sub_resource type="Resource" id="Resource_r1y2c"]
+script = ExtResource("4_8wp0m")
+combatant_key = "barbarian"
+side = 1
+position = Vector2i(4, 8)
+level = 18
+
+[sub_resource type="Resource" id="Resource_kbas6"]
+script = ExtResource("4_8wp0m")
+combatant_key = "rat"
+side = 1
+position = Vector2i(6, 8)
+level = 18
+
+[sub_resource type="Resource" id="Resource_b8xv1"]
+script = ExtResource("4_8wp0m")
+combatant_key = "rat"
+side = 1
+position = Vector2i(7, 7)
+level = 18
+
+[sub_resource type="Resource" id="Resource_khg5n"]
+script = ExtResource("4_8wp0m")
+combatant_key = "ranger"
+side = 1
+position = Vector2i(3, 6)
+level = 18
+
+[resource]
+script = ExtResource("3_fbwlx")
+display_name = "A Fight Among the Elements"
+terrain_scene = ExtResource("5_ua1fb")
+spawns = Array[ExtResource("4_8wp0m")]([SubResource("Resource_3cphh"), SubResource("Resource_rrs2c"), SubResource("Resource_hohex"), SubResource("Resource_fqfqd"), SubResource("Resource_r1y2c"), SubResource("Resource_kbas6"), SubResource("Resource_b8xv1"), SubResource("Resource_khg5n")])
+fighters = Array[String](["enfina", "cyrus", "alithia", "prometheus"])
+skip_deployment = true

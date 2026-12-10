@@ -32,6 +32,11 @@ class_name GlossaryBook
 ## things to look up separately.
 @export_multiline var gates: String = ""
 
+@export_group("The Elements")
+## Shown at the top of the Elements page. What each element becomes, the condition each leaves and every number of the rules
+## between them are the game's own (GlossaryPanel._elements_page), so they are never out of date; this is the part to write.
+@export_multiline var elements_intro: String = ""
+
 @export_group("Terms")
 ## The Terms page: a word the game uses and what it means, one entry each, the
 ## word as the key (the designer, 2026-12-06). Each gets a page of its own in the

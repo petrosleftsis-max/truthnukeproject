@@ -86,6 +86,12 @@ const RECIPES := {
 	"wall_breaks": [[90, 40, 0.22, "sine", 0.34], [900, 180, 0.3, "noise", 0.2], [300, 90, 0.2, "noise", 0.12]],
 	# Something of the map breaking in a fight (Combat "Things that break"): a barrel or a crate, wood splitting.
 	"thing_breaks": [[1800, 600, 0.06, "noise", 0.22], [160, 70, 0.12, "sine", 0.26], [700, 250, 0.14, "noise", 0.12]],
+	# Ground catching: a soft whoosh that crackles. Put out: a hiss. Water freezing over: a creak and a ring.
+	"fire_catches": [[300, 900, 0.22, "noise", 0.12], [2600, 1400, 0.1, "noise", 0.06], [1800, 2400, 0.08, "noise", 0.05]],
+	"fire_out": [[5200, 1600, 0.5, "noise", 0.14]],
+	"water_freezes": [[420, 880, 0.12, "triangle", 0.08], [1400, 2600, 0.18, "sine", 0.07], [3000, 2400, 0.16, "noise", 0.04]],
+	# A sluice let go: iron, then a long rush of water going down.
+	"sluice": [[140, 70, 0.12, "square", 0.08], [2200, 300, 0.7, "noise", 0.16], [120, 60, 0.3, "sine", 0.12]],
 	"water_splash": [[2600, 700, 0.16, "noise", 0.14], [180, 90, 0.06, "sine", 0.12]],
 	"voice_tick": [[520, 500, 0.022, "sine", 0.1]],
 	"refused": [[196, 150, 0.07, "square", 0.07]],

@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="ConditionDefinition" format=3 uid="uid://da6hi26lshoi3"]
 
 [ext_resource type="Script" uid="uid://chikxpj0tcyq6" path="res://combat/resources/ConditionDefinition.gd" id="1_cond"]
+[ext_resource type="Resource" path="res://data/conditions/glaciated.tres" id="raised"]
 
 [resource]
 script = ExtResource("1_cond")
+raised_form = ExtResource("raised")
 longer_in_cold = 1
 display_name = "Frozen"
 description = "Locked in ice. Too stiff for a secondary action and speed is slowed by 2."

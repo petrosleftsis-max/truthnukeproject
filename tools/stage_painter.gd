@@ -8,6 +8,8 @@ class_name StagePainter
 ##     b  a barrel standing on the floor (blocks walking and sight)
 ##     o  a barrel lying on its side (the same, the other way round)
 ##     r  raised ground: the floor's own tile a step up (its alternative 1: Blocks as a barrel's, drawn lifted by Depth)
+##     d  dry ground, which burns (the stone floor's alternative 2: the TileSet's Burns)
+##     w  shallow water, waded (the water tile's alternative 1), and W deep water, walked round
 ##     anything else is floor - letters and digits can mark where things go
 ##
 ## The walls are worked out the way the lab was painted by hand: a wall tile
@@ -28,6 +30,8 @@ const WALL_TORCH := Vector2i(2, 4)
 const BLOCK := Vector2i(0, 2)
 ## The floor tiles' alternative that is raised ground.
 const RAISED_ALTERNATIVE := 1
+## Dry ground and water, placeholders of the TileSet's: atlas, alternative.
+const ELEMENTS := {"d": [Vector2i(3, 2), 2], "w": [Vector2i(6, 0), 1], "W": [Vector2i(6, 0), 0]}
 
 ## The wall piece turned to face the floor beside it: which way round each of
 ## the lab's walls is drawn. The flags are TileSetAtlasSource's own.
@@ -54,6 +58,9 @@ static func paint(tile_map: TileMap, rows: PackedStringArray, origin := Vector2i
 		for x in rows[y].length():
 			var cell = origin + Vector2i(x, y)
 			var ch = rows[y][x]
+			if ELEMENTS.has(ch):
+				tile_map.set_cell(0, cell, 0, ELEMENTS[ch][0], ELEMENTS[ch][1])
+				continue
 			if is_floor(ch):
 				var tile = FLOOR_ODD if posmod(cell.x, 2) == 1 else FLOOR_EVEN
 				if ch == "b":

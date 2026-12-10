@@ -173,7 +173,7 @@ func show_contents():
 	_go_to(_view_contents)
 
 
-## Opens the page `subject` names (SUBJECT_META's kinds, and "gates", "skills:<who>", "passives:<who>"), from wherever
+## Opens the page `subject` names (SUBJECT_META's kinds, and "gates", "elements", "skills:<who>", "passives:<who>"), from wherever
 ## the glossary is, so Back comes back. False when there is no such page.
 func open_subject(subject: String) -> bool:
 	var kind := subject.get_slice(":", 0)
@@ -202,6 +202,9 @@ func open_subject(subject: String) -> bool:
 				return true
 		"gates":
 			_go_to(_view_gates)
+			return true
+		"elements":
+			_go_to(_view_elements)
 			return true
 		"skills":
 			_filter.who = id
@@ -255,6 +258,7 @@ func _fill_contents():
 		["Character intros", _view_cast, _any_unseen(CAST.map(func(key): return "character:" + key))],
 		["Conditions", _view_conditions, _any_unseen(_conditions.map(func(condition): return "condition:" + condition.resource_path))],
 		["Gates", _view_gates],
+		["Elements", _view_elements],
 		["Skills", _view_skills, _any_unseen(_skills.map(func(entry): return "skill:" + entry.key))],
 		["Passive Skills", _view_passives, _any_unseen(_passives.map(func(entry): return "passive:" + entry.name))],
 		["Terms", _view_terms, _any_unseen(_terms().keys().map(func(word): return "term:" + word))],
@@ -299,6 +303,61 @@ func _view_gates():
 	var book := _book()
 	var written = book.gates if book != null else ""
 	_read("The Gates", written if written != "" else _unwritten("data/glossary/glossary_book.tres"))
+
+
+## The elements on one page: what each becomes and leaves, and what they do to the ground, the water and the weather (the designer,
+## 2026-12-10, 7.1). The opening is the book's; the rest is worked out here from the game's own rules, so it is never out of date.
+func _view_elements():
+	var book := _book()
+	var written: String = book.elements_intro if book != null else ""
+	_read("The Elements", (written + "\n\n" if written != "" else "") + _elements_page())
+
+
+static func _element_word(type: int) -> String:
+	return "[color=%s]%s[/color]" % [Damage.type_colour(type).to_html(false), Damage.type_name(type)]
+
+
+static func _condition_link(condition: ConditionDefinition) -> String:
+	return "[url=condition:%s]%s[/url]" % [condition.resource_path, condition.display_name]
+
+
+static func _elements_page() -> String:
+	var lines := ["[b]Each element, and what it becomes[/b]"]
+	# Each with the condition it is known by.
+	for pair in [[Damage.Type.FIRE, "burn"], [Damage.Type.WATER, "frozen"], [Damage.Type.WIND, "windswept"], [Damage.Type.EARTH, "crystallised"],
+			[Damage.Type.POISON, "poisoned"]]:
+		var base: ConditionDefinition = load("res://data/conditions/%s.tres" % pair[1])
+		var line := "%s becomes %s" % [_element_word(pair[0]), _element_word(Damage.upgraded_form(pair[0]))]
+		if base != null and base.raised_form != null:
+			line += ": %s becomes %s" % [_condition_link(base), _condition_link(base.raised_form)]
+		lines.append(line + ".")
+	lines.append("Nobody has both of a pair. The upgraded one takes the other's place; the other, landing on somebody with the upgraded one, gives it its own turns and damage, and it stays upgraded.")
+	lines.append("")
+	lines.append("[b]Water[/b]")
+	var soaked: ConditionDefinition = Combat.SOAKED
+	lines.append("Wading makes somebody %s, and so does rain. Shallow water costs twice the movement; deep water is not walked into." % _condition_link(soaked))
+	lines.append("%s: %d%% more damage from %s, and Frozen and Glaciated last twice as long." % [_condition_link(soaked), roundi(soaked.damage_taken_of_change * 100.0),
+		" and ".join(soaked.damage_taken_of.map(func(type): return _element_word(type)))])
+	lines.append("%s on somebody in water reaches everybody else in that water at %d%%, friends as well." % [_element_word(Damage.Type.PLASMA), roundi(Combat.CONDUCTED_SHARE * 100.0)])
+	lines.append("%s freezes the water it lands on for %d rounds, to be walked over. %s melts it." % [_element_word(Damage.Type.ICE), Combat.ICE_ROUNDS, _element_word(Damage.Type.FIRE)])
+	lines.append("")
+	lines.append("[b]Fire on the ground[/b]")
+	lines.append("It never lies on water. What burns beside it - dry ground, Grease - catches, a tile a round, and burns for %d rounds, once." % Combat.BURNS_ROUNDS)
+	lines.append("A %s or %s attack whose area touches fire sets all of that area burning. In windy weather fire goes a tile a round the way the wind blows." % [
+		_element_word(Damage.Type.WIND), _element_word(Damage.Type.PRESSURE)])
+	lines.append("Rain puts it out twice as fast. On ground still wet after rain it lasts half as long, and in a damp place a round less.")
+	lines.append("")
+	lines.append("[b]Frost and cold[/b]")
+	lines.append("On hard frost and on ice, whatever pushes or pulls somebody moves them twice as far.")
+	lines.append("In the heat %s and %s last longer; in the cold, %s and %s." % [_condition_link(load("res://data/conditions/burn.tres")),
+		_condition_link(load("res://data/conditions/ionized.tres")), _condition_link(load("res://data/conditions/frozen.tres")), _condition_link(load("res://data/conditions/glaciated.tres"))])
+	lines.append("")
+	lines.append("[b]Out of a fight[/b]")
+	lines.append("Aimed at the map itself, %s lights a lamp gone out, dry ground, or melts ice; %s puts out a lamp, or a fire and every flame joined to it within %d tiles; %s freezes water to walk on for %d seconds; %s stills a magic sensor for %d seconds." % [
+		_element_word(Damage.Type.FIRE), _element_word(Damage.Type.WATER), MapElements.DOUSE_TILES, _element_word(Damage.Type.ICE),
+		int(MapElements.ICE_BEATS * MapElements.SPREAD_SECONDS), _element_word(Damage.Type.PLASMA), int(MapElements.SENSOR_SECONDS)])
+	lines.append("There fire spreads every %d seconds." % int(MapElements.SPREAD_SECONDS))
+	return "\n".join(lines)
 
 
 func _view_skills():
@@ -411,6 +470,8 @@ func _page_for_condition(condition: ConditionDefinition):
 		lines.append("%s." % condition.describe_dot())
 	if condition.movement_change != 0:
 		lines.append("Movement %+d tile(s)." % condition.movement_change)
+	if condition.movement_factor != 1.0:
+		lines.append("Movement x%s." % String.num(condition.movement_factor, 2))
 	if condition.accuracy_change != 0:
 		lines.append("Accuracy %+d." % condition.accuracy_change)
 	if condition.defense_change != 0.0:
@@ -419,6 +480,16 @@ func _page_for_condition(condition: ConditionDefinition):
 		lines.append("Every skill they use reaches %d tile(s), however far it normally goes." % condition.max_range)
 	if condition.drift_tiles > 0:
 		lines.append("Blown up to %d tile(s) across the map at the start of each of their turns." % condition.drift_tiles)
+	if condition.pushed_tiles > 0:
+		lines.append("Moved %d tiles at the start of each of their turns, the way whoever inflicted it chose, and hurt by whatever stops them." % condition.pushed_tiles)
+	if condition.slides_when_shoved:
+		lines.append("Pushed or pulled, they go on until something stops them, and it hurts them.")
+	# The two forms of one condition, told from each other (the upgraded elements).
+	if condition.raised_form != null:
+		lines.append("Its upgraded form is [url=condition:%s]%s[/url], which takes its place." % [condition.raised_form.resource_path, condition.raised_form.display_name])
+	for weaker in Combat._weaker_paths(condition):
+		var base: ConditionDefinition = load(weaker)
+		lines.append("The upgraded form of [url=condition:%s]%s[/url]: it takes %s off, and %s only renews it." % [weaker, base.display_name, base.display_name, base.display_name])
 	var stops := []
 	if condition.skips_turn:
 		stops.append("taking their turn at all")
@@ -975,6 +1046,7 @@ func _link_targets() -> Array:
 		for word in _terms():
 			_link_targets_cache.append([word, "term:" + word])
 		_link_targets_cache.append(["The Gates", "gates"])
+		_link_targets_cache.append(["The Elements", "elements"])
 		_link_targets_cache.sort_custom(func(a, b): return a[0].length() > b[0].length())
 	return _link_targets_cache
 
@@ -1189,6 +1261,10 @@ static func conditions() -> Array:
 	found[Combat.SURPRISED.resource_path] = Combat.SURPRISED
 	for condition in conditions_from_combatants():
 		found[condition.resource_path] = condition
+	# And each one's upgraded form (Element Up; ConditionDefinition.raised_form).
+	for condition in found.values():
+		if condition.raised_form != null:
+			found[condition.raised_form.resource_path] = condition.raised_form
 	var dir = DirAccess.open("res://data/conditions")
 	if dir != null:
 		for file in dir.get_files():

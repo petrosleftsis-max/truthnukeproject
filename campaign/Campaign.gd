@@ -294,6 +294,8 @@ signal time_of_day_changed
 var time_of_day: int = Light.Hour.DAY
 var map_ambient: int = Light.Ambient.OUTDOORS
 var map_no_moon := false
+## What this map is like of itself (MapSetup.climate, Light.Climate): the heat and the cold indoors, and damp.
+var map_climate: int = Light.Climate.NONE
 ## This map's own sky (MapSetup.sky_tint).
 var map_sky_tint := Color.WHITE
 ## A sky or a moon a scene has fixed (set_weather, set_moon).
@@ -1316,8 +1318,8 @@ const SAVED := ["party_level", "party_state", "subclasses", "path_change_open", 
 	"gold", "flags", "cleared_triggers", "stealth_state", "dungeon_stage", "gate_recoveries_left", "gates_spent_outside", "outside_spent",
 	"meditated", "free_familiar_used", "parley", "chapter", "levels_unveiled", "sheets_revealed", "learned_spells", "containers", "stacks",
 	"controllers", "prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due",
-	"time_of_day", "map_ambient", "map_no_moon", "calendar_minutes", "map_sky_tint", "weather_fixed", "moon_fixed",
-	"exploration", "rest_spots", "lost_clues", "run_blessing"]
+	"time_of_day", "map_ambient", "map_no_moon", "map_climate", "calendar_minutes", "map_sky_tint", "weather_fixed", "moon_fixed",
+	"exploration", "rest_spots", "lost_clues", "run_blessing", "map_elements"]
 
 
 ## Everything to save, standing at `at` on `map` ("" for a dungeon's fight with
@@ -1764,6 +1766,7 @@ func reset():
 	_clock_part = 0.0
 	time_passing = false
 	map_ambient = Light.Ambient.OUTDOORS
+	map_climate = Light.Climate.NONE
 	map_no_moon = false
 	map_sky_tint = Color.WHITE
 	weather_fixed = {}
@@ -1809,6 +1812,7 @@ func reset():
 	rest_spots.clear()
 	lost_clues.clear()
 	run_blessing = ""
+	map_elements = {}
 
 
 ## One-line summary of the party's condition for the level select, e.g.
@@ -1877,6 +1881,9 @@ var rest_spots := {}
 var lost_clues := {}
 ## The blessing a rehearsal in the dream-place was given, a PassiveDefinition's file name, "" when none (DreamPlace).
 var run_blessing := ""
+
+## What the elements have done to each map: fires burning, ground burnt out, water frozen (MapElements, which says how). By map.
+var map_elements := {}
 
 
 ## --- For the things that talk (TalkingThing; the proposals of 2026-11-19, "Friendly oddities") ---

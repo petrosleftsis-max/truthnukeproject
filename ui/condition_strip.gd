@@ -155,7 +155,8 @@ static func condition_helps(condition: ConditionDefinition) -> bool:
 		return false
 	if condition.dot_modifier > 0.0 or condition.dot_max > 0:
 		return false
-	if condition.skips_turn or condition.prevents_movement or condition.prevents_secondary or condition.prevents_spells or condition.obeys_order:
+	if condition.skips_turn or condition.prevents_movement or condition.prevents_secondary or condition.prevents_spells or condition.obeys_order \
+			or condition.pushed_tiles > 0 or condition.slides_when_shoved:
 		return false
 	return condition.movement_change > 0 or condition.accuracy_change > 0 or not condition.immune_to_conditions.is_empty() \
 		or condition.is_darkness or condition.makes_invisible or condition.evades_hits > 0 or condition.sees_in_darkness \
@@ -238,6 +239,12 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 				low, high, flavour, low * turns, high * turns])
 	if condition.movement_change != 0:
 		doing.append("%+d movement" % condition.movement_change)
+	if condition.movement_factor != 1.0:
+		doing.append("movement x%s" % String.num(condition.movement_factor, 2))
+	if condition.pushed_tiles > 0 and effect.has("way"):
+		doing.append("driven %d tiles %s as each turn starts" % [condition.pushed_tiles, Combat.WAY_LABELS[maxi(Combat.WAYS.find(effect.way), 0)].to_lower()])
+	if condition.slides_when_shoved:
+		doing.append("pushed or pulled, slides until something stops them")
 	if condition.accuracy_change != 0:
 		doing.append("%+d%% to hit" % condition.accuracy_change)
 	if condition.defense_change != 0.0:

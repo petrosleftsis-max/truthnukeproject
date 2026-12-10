@@ -271,7 +271,7 @@ func rain_heat_and_cold():
 	var wet := combat.resisted_damage(enfina, Damage.Type.ICE, 100)
 	ok(wet > dry, "ice hurts her more", "%d against %d" % [wet, dry])
 	ok(combat.resisted_damage(enfina, Damage.Type.FIRE, 100) == combat.resisted_damage({"resistances": enfina.get("resistances", {}), "status_effects": []}, Damage.Type.FIRE, 100), "fire no more than it did")
-	ok(combat._weather_lengthens(enfina, FROZEN) >= 1, "and Frozen would hold on her a turn longer")
+	ok(combat._weather_lengthens(enfina, FROZEN, 3) >= 3, "and Frozen would last on her twice as long")
 	# Fire on the ground, in the rain.
 	var fire := EffectDefinition.new()
 	fire.type = EffectDefinition.EffectType.ZONE

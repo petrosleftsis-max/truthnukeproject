@@ -1,6 +1,6 @@
 # Your to-do list
 
-Everything that waits on you, as of 2026-12-07, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)
+Everything that waits on you, as of 2026-12-10, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)
 when it is done, or tell me and I will. The long version, with the reasons, is `docs/where_we_are.md` "Waiting on the designer";
 this is the short one. Nothing here is urgent: the game builds and every suite passes without any of it.
 
@@ -48,9 +48,11 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Poison Dart as the move that snuffs torches? More ways for Alithia in the light? Is Phantom Noise strong enough for Iris?
 
 **Proposals waiting for a pick** (each doc has its own questions)
-- [ ] Elements, conditions and weather: `docs/proposals_2026-12-04_elements.md` - 1.1 to 1.6 answered and built where wanted
-      (2026-12-07); still to pick: 1.7 (fire goes out on water), 1.8 (the sluice), sections 2 to 7 (elements meeting, Frozen, the three
-      questions).
+- [x] Elements, conditions and weather: all answered, and built where wanted (2026-12-10). To try it: Stealth Stages, "The Elements".
+- [ ] The elements' leftovers: Corroded's numbers and the metal moves (my suggestions are in the chat of 2026-12-10); where Prometheus
+      finds the Element Up book; the numbers that are mine (the ledger's rows of 2026-12-10).
+- [ ] Paint them on real maps: ground that burns (the TileSet's Burns), a cliff or lava that kills whoever is shoved on to it (Deadly), shallow
+      water (Water). The TileSet's tiles for the first and the last are placeholders of mine, and there is none for the second.
 - [ ] The dungeon run: `docs/proposals_2026-11-20_dungeon.md` (its five questions).
 - [ ] The card game as hacking: the gates' own cards, more Blessings, which hacks are how long and give which fragment.
 - [ ] The rest of `docs/proposals_2026-11-19.md` (you said later), and section 18 of `docs/proposals_2026-11-07.md`.

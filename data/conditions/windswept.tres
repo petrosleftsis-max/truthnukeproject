@@ -1,9 +1,11 @@
 [gd_resource type="Resource" script_class="ConditionDefinition" format=3 uid="uid://dymj1wsivd678"]
 
 [ext_resource type="Script" uid="uid://chikxpj0tcyq6" path="res://combat/resources/ConditionDefinition.gd" id="1_cond"]
+[ext_resource type="Resource" path="res://data/conditions/buffeted.tres" id="raised"]
 
 [resource]
 script = ExtResource("1_cond")
+raised_form = ExtResource("raised")
 display_name = "Windswept"
 description = "Battered by wind - slowed by 3, and blown about 3 tiles away at the start of each turn."
 dot_type = 3

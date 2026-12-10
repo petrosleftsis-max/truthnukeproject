@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 180 suites and takes a while. Each one boots the real game
+A full run is 183 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -824,6 +824,33 @@ freezes the water it lands on (`_water_meets` -> `_freeze_water_in`; `iced`, til
 step, deep too, no water to wade or carry plasma, its waders Frozen. Fire melts it (`melts_ice`, `_fire_touches` -> `_thaw`), and so
 does `_ice_round_begins`; whoever is on deep water as it thaws scrambles out soaked (`_out_of_the_water`). `water_said` in `ground_said`,
 `water_notes` in `weather_notes`, the board's `ICE_FILL`. A walk that soaks somebody cannot be undone (`board_fingerprint` counts Soaked).
+
+**The upgraded conditions** (Combat section of that name; `upgraded`; the designer, 2026-12-10; numbers PROPOSAL). Damage.Type 9, once Lightning,
+is **Pressure**, Wind's upgraded element, and everything lightning did is Plasma's. Each base condition has a `ConditionDefinition.raised_form`:
+Burn Ionized (`raised_dot`, `movement_factor`), Frozen Glaciated (`slides_when_shoved`: a shove goes on until it meets something, `SLIDE_SHARE` of the blow
+at the least), Windswept Buffeted (`pushed_tiles` 5, the way chosen as it lands by `_choose_way`, or `_ai_way`, kept as "way" on the entry, at each of their
+turns' start by `_drive_the_buffeted`), Crystallised Sealed (`max_range`, read by `condition_range_cap`), Poisoned Corroded (`outranks` for Deeply Corroded).
+A raised cast puts on `raised_condition`. Never both: `_lift_weaker`, `_upgraded_on`, `_renew_upgraded`. Anything that asks for one condition by name has to ask
+`is_or_raises_to`, so an immunity, a cure or Enfina's burning counts the upgraded one. Deadly ground: the TileSet's **Deadly** (layer 10), `_over_the_edge`; no tile
+is painted with it. Frost or ice underfoot doubles every shove (`is_slippery`, `SLIPPERY_FROST`). Element Up is Prometheus's spell (Hermes, secondary; learned
+from a book) and a potion. `weather_notes` says in the aim prompt what is raised, takes another's place, slides or is shoved twice as far.
+
+**Fire on the ground** (Combat section of that name; `fire`; the designer, 2026-12-10). Fire is any zone `is_fire` says yes to. Never on water (`_takes_fire`,
+`_fire_off_the_water`), nor does Grease there catch. A wind or pressure move whose area touches it sets that whole area burning (`_fan_the_fire`); a strong wind
+carries it a tile a round, and what the TileSet's **Burns** (layer 9; the stone floor's alternative 2 is a placeholder) says burns catches beside it
+(`_fire_round_begins`): such a fire burns by itself, `until` (tile -> round), then is in `burnt_out`. Wet ground halves it (`WET_FROM`), a Damp place
+takes a round off (`fire_turns`). **Climate** (`Light.Climate`: NONE, HOT, COLD, DAMP; MapSetup's and AmbientArea's, `Campaign.map_climate`, `Combat.climate_at`)
+works under a roof too. **Sluice** (`exploration/Sluice.gd`, in the terrain, over the water it empties): its Flag set, `Sluice.lay_all` (a fight) or
+`ExplorationScene.turn_sluice` (a map) makes that water floor. `tests/FieldHarness.gd` is the bare field `upgraded`, `fire` and `mapelements` share.
+
+**The elements on a map** (`exploration/MapElements.gd`, `ExplorationScene.elements`; `mapelements`; the designer, 2026-12-10; numbers PROPOSAL). `does` says
+what a move let go at tiles would do (lights, douses, puts_out, burns, freezes, melts, stills), `said` in words (MapAim draws it), `lands` does it; OutsideMoves asks it
+in `refusal`, `aim_refusal` and `fire_at`, so a move with nobody to hit is let go at a lamp, a fire, water or dry ground. A `beat` every `SPREAD_SECONDS` (10) spreads
+fire and wears ice away. Kept in `Campaign.map_elements[map]` (saved; the host's over a network), it goes into a fight on the map's own ground (`Combat._begin_fires`,
+`lay_fire_of_the_place`: a zone with no skill, `of_the_place`, so ask before reading a zone's skill). `BurningGround` is a fire placed on a map or terrain.
+A guard sees one that does not feed itself (the oddity "fire") and beats it out. `pace_at` is deep snow's 70% (`ExplorationParty.underfoot`); wet prints are
+StealthWatch's (`PRINT_WET_TILES`). Anything that changes a map's water or floor while it is played calls `look_again`. The stage "The Elements" on the title screen
+(`tools/build_stealth_stages.gd` `stage_elements`, `MOT_STAGES="elements"`) has one of each, with signs.
 
 **The weather on the ground and on the creatures** (LightView "The weather on the ground", CombatantSprite "The weather on the creatures";
 view only). `WET_SHADER` (multiplied) and `GROUND_SHADER` over open ground under the shade, from `_ground_mask` (red open, green snow, blue
@@ -1720,7 +1747,7 @@ or it moves the mouse of whoever is at the computer. `pad` plays it all.
 ## The glossary
 
 `ui/glossary_panel.gd` (`GlossaryPanel`; the title screen's and the pause menu's; the designer's nine of 2026-12-06), its words in
-`data/glossary/glossary_book.tres` (`GlossaryBook`: the intros, the Gates page, `terms` for the Terms page). Nothing is listed by
+`data/glossary/glossary_book.tres` (`GlossaryBook`: the intros, the Gates page, the Elements page's opening - the rest of that page is `GlossaryPanel._elements_page`, worked out from the rules' own constants, so a changed number needs nothing there -, `terms` for the Terms page). Nothing is listed by
 reading a folder (an export reshapes them): `who_has_what` asks the characters, their paths (`SubclassDefinition`), the creatures, a
 summon a party member's move calls up (theirs), the dream's blessings and gear (anybody's). `skill_entries` and `passive_entries`
 are what is shown - items, `combined:` keys, `data/skills/unused/` and what nobody has left out, an enemy's own move or passive only

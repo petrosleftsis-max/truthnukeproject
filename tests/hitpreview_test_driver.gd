@@ -190,7 +190,7 @@ func what_lies_about(combat: Combat, ui, controller, caster: Dictionary, mark: D
 		"soaked, ice bites harder on them, and it says so", "%s (elements %s)" % [notes, combat.elements_of(frost)])
 	var river: SkillDefinition = SkillDatabase.skills["frozen_river"]
 	notes = combat.weather_notes(caster, river, mark.position, [mark])
-	ok(notes.any(func(note): return note.weather == "rain" and note.text.contains("Frozen holds 1 turn longer")), "and Frozen holds on them longer", "%s" % [notes])
+	ok(notes.any(func(note): return note.weather == "rain" and note.text.contains("Frozen lasts twice as long")), "and Frozen holds on them longer", "%s" % [notes])
 	var had_lying: Dictionary = combat.lying
 	combat.lying = {}
 	combat.weather = {"snow": 0.6}

@@ -13,11 +13,11 @@ metadata/_custom_type_script = "uid://dehsr7dduivu1"
 [resource]
 script = ExtResource("2_v6ejl")
 name = "Element Up"
-description = "Through the study of Idology, upgrade the element of the next spell you cast."
+description = "Through the study of Idology, upgrade the element of the next spell you cast: fire as plasma, water as ice, wind as pressure, earth as metal, poison as acid. Whatever it leaves on them is the upgraded one too: Ionized for Burn, Glaciated for Frozen, Buffeted for Windswept, Sealed for Crystallised, Corroded for Poisoned."
 icon = ExtResource("2_igu16")
 targets_ally = true
 is_secondary = true
 effects = Array[ExtResource("1_aud5t")]([SubResource("Resource_igu16")])
 deals_damage = false
-spell_slot_level = 1
+spell_slot_level = 2
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

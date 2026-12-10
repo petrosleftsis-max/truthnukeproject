@@ -48,6 +48,8 @@ var _blocking_interaction := false
 var stealth: StealthWatch = null
 ## What is remembered of this map: its screen, its pins and secrets, the arrow at the screen's edge (MapMemory).
 var memory: MapMemory = null
+## What the elements do out here - fire, ice, lamps, sensors, snow underfoot (MapElements).
+var elements: MapElements = null
 ## The window choosing who has prepared what, while it is up.
 var preparing: PrepareSpells = null
 
@@ -127,6 +129,11 @@ func _ready():
 	familiar_keeper.scene = self
 	add_child(familiar_keeper)
 	begin_stealth()
+	# What the elements do out here: fire, ice, lamps, sensors (MapElements; the designer, 2026-12-10).
+	elements = MapElements.new()
+	elements.name = "MapElements"
+	elements.scene = self
+	add_child(elements)
 	# Walked onto a stealth map rather than back onto it from a fight: how
 	# things stand now is where Restart Stage goes back to. So too arriving by
 	# a load, which comes back with no checkpoint at all.
@@ -242,6 +249,8 @@ func _build_map():
 	_hide_grid(map)
 	# What was broken here before stays broken (Things that break, on a map).
 	_apply_broken_things()
+	# Water a lever has let out is floor (Sluice).
+	Sluice.lay_all(map, _tile_map)
 	_build_blocking()
 	_gather_climbing()
 	_interactables = []
@@ -290,6 +299,8 @@ func _begin_light():
 	var setup := _map_setup()
 	Campaign.map_ambient = setup.ambient if setup != null else Light.Ambient.OUTDOORS
 	Campaign.map_no_moon = setup != null and setup.no_moon
+	Campaign.map_climate = setup.climate if setup != null else Light.Climate.NONE
+	CombatantSprite.cold_place = Campaign.map_climate == Light.Climate.COLD
 	Campaign.map_sky_tint = setup.sky_tint if setup != null else Color.WHITE
 	if setup != null and setup.time_of_day >= 0 and not Net.follows():
 		Campaign.set_time_of_day(setup.time_of_day)
@@ -415,6 +426,8 @@ func relight_map(watch = null):
 	if watch != null:
 		sources.append_array(watch.lights_for_the_map())
 	sources.append_array(_lanterns_lit())
+	if elements != null and is_instance_valid(elements):
+		sources.append_array(elements.lights())
 	var blocks: Callable
 	if watch != null and watch.sight != null:
 		blocks = watch.sight.stops_sight
@@ -1503,6 +1516,10 @@ func _process(delta):
 		if not Net.follows():
 			Campaign.prepare_due = false
 	_hurry_on(delta)
+	# Deep snow slows whoever walks in it.
+	if elements != null:
+		for group in all_groups():
+			group.underfoot = elements.pace_at(group.position_of_leader())
 	_bring_the_called(delta)
 	# Over a network the host's map springs the traps, whoever steps on them;
 	# here, one sprung there goes dark (Net).
@@ -2809,6 +2826,35 @@ func break_thing(tile: Vector2i):
 	Rumble.tap(0.5, 0.15)
 	if stealth != null:
 		stealth.make_noise(at, THING_NOISE_TILES, true)
+
+
+## A sluice whose flag has changed: its water goes, or comes back - but not onto somebody of the party standing in it, who has to get out
+## first (Sluice._process asks again). Guards and Actors walk the new ground too.
+func turn_sluice(sluice: Sluice):
+	if _tile_map == null:
+		return
+	if not sluice.dry_now():
+		var rect := sluice.covers(_tile_map)
+		for group in all_groups():
+			for member in group._members():
+				if rect.has_point(_tile_map.local_to_map(_tile_map.to_local(member.global_position))):
+					return
+	var changed := sluice.lay(_tile_map, get_node_or_null(MAP_NODE))
+	_build_blocking()
+	_gather_climbing()
+	for tile in changed:
+		map_sight().retile(tile)
+		Actors.refresh_tile(tile)
+	if depth_view != null and is_instance_valid(depth_view):
+		depth_view.build()
+	if light_view != null and is_instance_valid(light_view):
+		light_view._gather_the_water()
+	if elements != null:
+		elements.look_again()
+	relight_map()
+	var at := sluice.global_position + Vector2(sluice.size_tiles - Vector2i.ONE) * Grid.TILE_SIZE / 2.0
+	MapFeel.sound(&"sluice", -4.0, 1.0, at)
+	log_message("%s\n" % ("The water drains away." if sluice.dry else "The water comes back."))
 
 
 ## What was smashed on this map before, smashed again as it loads: before its walls are read.

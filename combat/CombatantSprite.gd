@@ -597,6 +597,8 @@ static var snowing := 0.0
 static var ashing := 0.0
 static var sanding := 0.0
 static var cold_air := 0.0
+## A place cold of itself (MapSetup's Climate): breath shows there under a roof too.
+static var cold_place := false
 static var hot_air := 0.0
 static var hard_rain := false
 static var wind_blows := Vector2.ZERO
@@ -638,7 +640,7 @@ func _weather_on_me(delta: float):
 		return
 	_keep_drips(wetness > 0.45 and not laid)
 	_keep_steam(wetness > 0.2 and not laid and _by_a_fire())
-	_breathe(delta, _open_sky and cold_air > 0.5)
+	_breathe(delta, (_open_sky and cold_air > 0.5) or (cold_place and not laid))
 
 
 ## The pose the weather wants, falling back on idle where they have no such animation.

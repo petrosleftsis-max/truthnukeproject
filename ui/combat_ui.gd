@@ -3383,7 +3383,9 @@ const HIT_PREVIEW_THING := Color("d9b98a")
 const THINGS_LISTED := 4
 ## The weather's own colours for what it does to a move (Combat.weather_notes): the wind pale, the rain blue, the heat amber, the cold
 ## ice. PROPOSAL.
-const WEATHER_COLOURS := {"wind": Color("d3e2ec"), "rain": Color("6fb3ef"), "heat": Color("f2a24e"), "cold": Color("aee6fb")}
+const WEATHER_COLOURS := {"wind": Color("d3e2ec"), "rain": Color("6fb3ef"), "heat": Color("f2a24e"), "cold": Color("aee6fb"),
+	# Not the weather's, but of the elements themselves: a raised one, a condition taking another's place.
+	"element": Color("e8c46a")}
 ## How wide the ground's lines run before they wrap (show_ground_preview).
 const GROUND_PREVIEW_WIDTH := 380.0
 const NOT_SAID := Vector2i(-99999, -99999)
@@ -3682,6 +3684,8 @@ func _shove_line(shove: Dictionary, already: int, target: Dictionary) -> Label:
 	if shove.stays != "":
 		said = "Stays put: %s" % shove.stays
 		colour = HIT_PREVIEW_LOSES
+	elif shove.get("over_the_edge", false):
+		said = "Over the edge: lost"
 	elif shove.steps > 0:
 		said = "%s %d tile%s" % ["Dragged" if shove.pulled else "Shoved", shove.steps, "" if shove.steps == 1 else "s"]
 	var ran_into := ""

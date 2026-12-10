@@ -30,6 +30,8 @@ const PICTURE := "res://art/fx/water.png"
 const CHECK_EVERY := 1.0
 
 var frozen := false
+## Let out by a Sluice: no water, to look at or to the rules, until it is let in again.
+var drained := false
 var _check := 0.0
 var _applied := false
 
@@ -41,6 +43,8 @@ func _process(delta: float):
 	if _check > 0.0:
 		return
 	_check = CHECK_EVERY
+	if drained:
+		return
 	set_frozen(frozen_now())
 	self_modulate = LightView.lit_colour_at(global_position)
 
@@ -82,6 +86,22 @@ func _set_size_tiles(value: Vector2i):
 func _set_colour(value: Color):
 	colour = value
 	queue_redraw()
+
+
+## Let out by a sluice, or let in again (Sluice.lay).
+func drain(value: bool):
+	if value == drained:
+		return
+	drained = value
+	visible = not drained
+	var up := get_parent()
+	while up != null and not up.has_method("set_tile_opened"):
+		up = up.get_parent()
+	if up != null and up.get("_tile_map") != null and deep:
+		for tile in covers(first_tile(up._tile_map)):
+			up.set_tile_shut(tile, not drained and not frozen)
+	_applied = false
+	_check = 0.0
 
 
 ## Every tile it covers, given the map tile it is placed on.

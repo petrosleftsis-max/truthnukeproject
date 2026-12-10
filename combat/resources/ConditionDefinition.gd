@@ -19,13 +19,14 @@ class_name ConditionDefinition
 ## read long before any of that is known.
 ##
 ## Stored by number in every .tres, so a new strength goes on the END.
-enum DotStrength { NONE, WEAK, MEDIUM, STRONG, POWERFUL }
+enum DotStrength { NONE, WEAK, MEDIUM, STRONG, POWERFUL, EXTREME }
 
 const DOT_STRENGTH_NAMES := {
 	DotStrength.WEAK: "Weak",
 	DotStrength.MEDIUM: "Medium",
 	DotStrength.STRONG: "Strong",
 	DotStrength.POWERFUL: "Powerful",
+	DotStrength.EXTREME: "Extreme",
 }
 
 
@@ -83,6 +84,8 @@ const DOT_STRENGTH_NAMES := {
 @export_group("Stat changes")
 ## Added to movement while this is active - negative slows, positive hurries.
 @export var movement_change: int = 0
+## Their movement is multiplied by this while it is on them: 2 is double (Ionized).
+@export_range(0.0, 4.0, 0.25) var movement_factor: float = 1.0
 ## Added to every hit-chance roll the afflicted makes. Fear's -20 lives here.
 @export var accuracy_change: int = 0
 ## Damage taken changes by this share while it is on them: -0.1 takes a tenth
@@ -151,6 +154,17 @@ const DOT_STRENGTH_NAMES := {
 ## and end it (Combat "Orders"). Compelled.
 @export var obeys_order: bool = false
 
+@export_group("Upgraded element")
+## What a spell puts on in this one's place once its element is raised (Element Up): Burn's is Ionized, of plasma. The two are never
+## on somebody together: the upgraded one takes this one off as it lands, and this one, put on somebody who has the upgraded one, only
+## renews it - its duration and its damage are the new one's, and it stays upgraded (Combat "The upgraded conditions"; the designer,
+## 2026-12-10). Whoever is immune to this one is immune to the upgraded one.
+@export var raised_form: ConditionDefinition
+## On an upgraded one: a raised spell's tick is this many times what the weaker condition's would have been. Ionized 1.5.
+@export_range(0.0, 5.0, 0.05) var raised_dot: float = 1.0
+## Others this one stands over in the same way, besides those whose Raised Form it is: Deeply Corroded over Corroded and Poisoned.
+@export var outranks: Array[ConditionDefinition] = []
+
 @export_group("Illusions and favours")
 ## The next attack that would hit them misses - an image takes it - and this
 ## comes off. Phantom Body.
@@ -215,10 +229,14 @@ const DOT_STRENGTH_NAMES := {
 ## These put on whoever has this last Lengthens By turns longer (Soaked: Frozen).
 @export var lengthens: Array[ConditionDefinition] = []
 @export_range(0, 5) var lengthens_by: int = 0
+## And this many times as long: 2 is double (Soaked: Frozen and Glaciated).
+@export_range(1.0, 4.0, 0.25) var lengthens_times: float = 1.0
 ## Turns longer when put on in the heat of the day, or in the cold (the designer, 2026-11-07: "Burns last longer in heat, Frozen
 ## longer in cold").
 @export_range(0, 5) var longer_in_heat: int = 0
 @export_range(0, 5) var longer_in_cold: int = 0
+## Turns longer when put on in a damp place (MapSetup's and AmbientArea's Climate; Soaked).
+@export_range(0, 5) var longer_in_damp: int = 0
 
 @export_group("On The Figure")
 ## How it shows on whoever has it (ConditionLook), one at a time: the highest Figure Priority, those equal taking turns.
@@ -254,6 +272,12 @@ enum OffThem { NONE, EMBERS, DRIPS, FROST, SOFT_LIGHT, SPARKS, WIND }
 ## This is not their own movement: it spends none of their budget and provokes
 ## no reactive skills, because they aren't choosing to go.
 @export var drift_tiles: int = 0
+## At the start of their turn they are moved this many tiles the way whoever put it on them chose as it landed, and whatever stops them
+## hurts them as a shove into it would (Combat "Buffeted"). It spends none of their movement and provokes nothing. Buffeted.
+@export var pushed_tiles: int = 0
+## Pushed or pulled by anything, however few tiles, they go on until something stops them, and take the shoving damage of it
+## (Glaciated).
+@export var slides_when_shoved: bool = false
 
 @export_group("Lying down")
 ## Above 0, this is somebody lying down (Combat "Prone"): they do not walk until
@@ -286,6 +310,12 @@ func describe() -> String:
 		parts.append("skill range capped at %d" % max_range)
 	if movement_change != 0:
 		parts.append("%+d movement" % movement_change)
+	if movement_factor != 1.0:
+		parts.append("movement x%s" % String.num(movement_factor, 2))
+	if pushed_tiles > 0:
+		parts.append("moved %d tiles a chosen way as each of their turns starts" % pushed_tiles)
+	if slides_when_shoved:
+		parts.append("pushed or pulled, they slide until something stops them")
 	if accuracy_change != 0:
 		parts.append("%+d accuracy" % accuracy_change)
 	if defense_change != 0.0:

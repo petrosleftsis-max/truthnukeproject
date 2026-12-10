@@ -33,7 +33,7 @@ func _ready():
 	var only := OS.get_environment("MOT_STAGES").split(",", false)
 	var stages := {"tools": stage_tools, "watch": stage_watch, "escort": stage_escort, "disguise": stage_disguise,
 		"lights_out": stage_lights_out, "supper": stage_supper, "checkpoint": stage_checkpoint, "familiar": stage_familiar,
-		"light": stage_light, "wander": stage_wander, "dream": stage_dream}
+		"light": stage_light, "wander": stage_wander, "dream": stage_dream, "elements": stage_elements}
 	for key in stages:
 		if only.is_empty() or only.has(key):
 			stages[key].call()
@@ -272,6 +272,129 @@ func _dream_zone(root: Node, called: String, tile: Vector2i, size: Vector2i, sca
 	zone.figure_scale = scale_by
 	zone.drift = drift
 	place(root, zone, called, tile)
+
+
+## --- The Elements (docs/proposals_2026-12-04_elements.md, the designer's answers of 2026-12-10) ---
+##
+## What fire, water, wind, ice and plasma do on a map, and in a fight on the same ground, a sign to each: dry ground and a fire that
+## feeds itself, a lamp gone out and one lit, a deep pond to freeze, water to wade, a sensor to still, a cistern with its lever and a
+## cold cellar. The fight is on this very map, so what burns and what is frozen is there in it. Not a puzzle.
+const ELEMENTS_FLAG := "elements_cistern_drained"
+
+
+func stage_elements():
+	var c := Carve.new(42, 25)
+	c.room(1, 1, 20, 13)            # the yard, under the sky
+	c.room(8, 4, 14, 5, "d")        # dry ground
+	c.room(2, 9, 8, 12, "W")        # a deep pond
+	c.room(2, 8, 8, 8, "w")         # its shallow edge
+	c.put(21, 7, ".")
+	c.room(22, 1, 40, 11)           # the hall
+	c.put(24, 12, ".")
+	c.room(22, 13, 40, 23)          # the cellar
+	c.room(27, 13, 34, 23, "W")     # its cistern, from wall to wall
+	var terrain = make_terrain("elements", c)
+	_lay_the_elements(terrain)
+	var root = begin_stage(terrain, "StageElements")
+	entry(root, Vector2i(3, 3))
+	map_setup(root, ["prometheus", "alithia", "cyrus", "enfina"], ["frost_bottle"], 24)
+	var party_setup: Node = root.get_node("MapSetup")
+	party_setup.set("paths", {"prometheus": "elemental_conductor"})
+	party_setup.set("knows_every_spell", true)
+	party_setup.set("place_name", "The Elements")
+	var setup = stealth_setup(root, terrain, "Caught among the elements")
+	setup.guards_seen_only_in_sight = false
+	var dial := Node2D.new()
+	dial.set_script(load("res://exploration/DialogueInteractable.gd"))
+	dial.set("dialogue", load(LIGHT_TALK))
+	dial.set("dialogue_title", "sundial")
+	dial.set("only_once", false)
+	dial.set("prompt", "Look at the sundial")
+	dial.set("interaction_radius", Grid.tiles(1.5))
+	dial.set("sprite_frames", load(SPARKLE))
+	place(root, dial, "Sundial", Vector2i(5, 5))
+	light_sign(root, "SignFire", Vector2i(8, 2), "FIRE. The strip south of here is dry ground (a tile whose Burns is ticked in the TileSet). Aim a move of fire at it from the panel, Prometheus's Burner say, and it catches. Every ten seconds it goes on to what burns beside it, and what has burned for twenty is burnt out. It hurts whoever stands in it and lights up what is round it. In a fight it goes a tile a round.")
+	light_sign(root, "SignBurning", Vector2i(16, 2), "A FIRE ALREADY BURNING (a BurningGround node), one that feeds itself. Water, Alithia's Water Spike say, puts it out, with every flame joined to it within three tiles. A wind with an area over it, Prometheus's Wind Swoon, sets that whole area burning. Ask the sundial for a windy day and watch it go the way the wind blows.")
+	light_sign(root, "SignLamps", Vector2i(14, 8), "LAMPS. Fire lights the one gone out. Water puts out the lit one, and a guard who notices comes to light it again.")
+	var gone_out := lamp(root, Vector2i(12, 10), "LampGoneOut", 5.0)
+	gone_out.starts_lit = false
+	lamp(root, Vector2i(16, 10), "LampLit", 5.0)
+	light_sign(root, "SignPond", Vector2i(10, 8), "WATER AND ICE. The pond's near edge is shallow: it is waded, and whoever comes out of it leaves wet prints for a while, which guards follow. The rest is deep. A move of ice, such as the Frost Bottle everybody has, freezes it for a minute to walk over. In a fight, shallow water costs twice the steps and soaks whoever is in it, plasma runs through it to everybody else there, and ice holds three rounds.")
+	light_sign(root, "SignKeeper", Vector2i(18, 9), "THE KEEPER sees to what is out of place: a lamp gone out, a fire (he beats it out, unless it is one that feeds itself), wet prints on dry ground. He will see you as well: caught, the fight is on this same ground, with whatever is burning or frozen.")
+	var keeper = guard(root, "Keeper", "barbarian", Vector2i(19, 12), 180.0)
+	keeper.display_name = "The Keeper"
+	door(root, Vector2i(21, 7), "HallDoor")
+	# The hall: a sensor to still, and the fight.
+	var sensor = guard(root, "Sensor", "mimic", Vector2i(31, 2))
+	sensor.kind = Guard.Kind.SENSOR
+	sensor.display_name = "A Sensor"
+	sensor.sense_tiles = 3.0
+	sensor.can_be_taken_down = false
+	light_sign(root, "SignSensor", Vector2i(27, 2), "PLASMA. The sensor feels magic near it: somebody Invisible, or the familiar. A move of plasma at it, Prometheus's Storm Cloud say, stills it for twenty seconds.")
+	var fight := EncounterDefinition.new()
+	fight.display_name = "A Fight Among the Elements"
+	fight.terrain_scene = ResourceLoader.load(terrain, "", ResourceLoader.CACHE_MODE_REPLACE)
+	fight.skip_deployment = true
+	var spawns: Array[SpawnDefinition] = []
+	var who := ["enfina", "cyrus", "alithia", "prometheus"]
+	for i in who.size():
+		var one := SpawnDefinition.new()
+		one.combatant_key = who[i]
+		one.position = Vector2i(10 + i, 7)
+		one.level = 24
+		spawns.append(one)
+	for foe in [["barbarian", Vector2i(4, 8)], ["rat", Vector2i(6, 8)], ["rat", Vector2i(7, 7)], ["ranger", Vector2i(3, 6)]]:
+		var one := SpawnDefinition.new()
+		one.combatant_key = foe[0]
+		one.side = 1
+		one.position = foe[1]
+		one.level = 18
+		spawns.append(one)
+	fight.spawns = spawns
+	fight.fighters.assign(who)
+	var fight_path := OUT + "elements_fight.tres"
+	ResourceSaver.save(fight, fight_path)
+	var marker := EncounterInteractable.new()
+	marker.encounter = load(fight_path)
+	marker.trigger_id = ""
+	marker.set("prompt", "Start a fight in the yard")
+	marker.set("interaction_radius", Grid.tiles(1.5))
+	marker.set("sprite_frames", load(SPARKLE))
+	place(root, marker, "FightMarker", Vector2i(36, 6))
+	light_sign(root, "SignFight", Vector2i(34, 7), "A FIGHT on this very ground: it is in the yard, by the pond, and whatever you have set burning or frozen there is burning or frozen in it. Prometheus's Element Up, a secondary action, raises his next move to its upgraded element: Burner to plasma, which leaves Ionized.")
+	# The cellar: cold, and flooded from wall to wall until its lever is pulled.
+	light_sign(root, "SignCellar", Vector2i(24, 14), "A COLD PLACE (an AmbientArea's Climate, or a whole map's MapSetup): Frozen and Glaciated last a turn longer here. Hot and Damp places have their own.")
+	var lever := Node2D.new()
+	lever.set_script(load("res://exploration/ExamineInteractable.gd"))
+	lever.set("text", "The lever goes over with a groan, and the water runs out of the cistern.")
+	lever.set("prompt", "Pull the lever")
+	lever.set("sets_flag", ELEMENTS_FLAG)
+	lever.set("only_once", true)
+	lever.set("interaction_radius", Grid.tiles(1.25))
+	lever.set("sprite_frames", load(SPARKLE))
+	place(root, lever, "Lever", Vector2i(24, 18))
+	light_sign(root, "SignSluice", Vector2i(24, 21), "A SLUICE (a Sluice node, over the water it empties). The cistern is deep from wall to wall. The lever sets its flag and the water is gone, here and in a fight on this ground. Or freeze a way across.")
+	goal(root, Vector2i(39, 18), 10, "s10_goal")
+	finish_stage(root, OUT + "elements.tscn")
+
+
+## What belongs to the ground itself, so a fight on it has it too: the fire that feeds itself, the cistern's sluice, and the roofs.
+func _lay_the_elements(terrain_path: String):
+	var base: PackedScene = ResourceLoader.load(terrain_path, "", ResourceLoader.CACHE_MODE_REPLACE)
+	var root = base.instantiate()
+	place(root, BurningGround.new(), "Fire", Vector2i(17, 4))
+	var sluice := Sluice.new()
+	sluice.size_tiles = Vector2i(8, 11)
+	sluice.flag = ELEMENTS_FLAG
+	place(root, sluice, "Sluice", Vector2i(27, 13))
+	ambient_area(root, Vector2i(21, 0), "HallRoof", Vector2i(21, 13), Light.Ambient.INTERIOR)
+	var cellar := ambient_area(root, Vector2i(21, 13), "Cellar", Vector2i(21, 12), Light.Ambient.INTERIOR)
+	cellar.climate = Light.Climate.COLD
+	light_source(root, Vector2i(25, 5), "HallLamp", 3.0, 7.0, Color(1.0, 0.86, 0.6), true)
+	light_source(root, Vector2i(37, 9), "HallLampEast", 3.0, 7.0, Color(1.0, 0.86, 0.6), true)
+	light_source(root, Vector2i(23, 20), "CellarLamp", 3.0, 7.0, Color(0.8, 0.9, 1.0), false)
+	light_source(root, Vector2i(38, 15), "CellarLampEast", 3.0, 7.0, Color(0.8, 0.9, 1.0), false)
+	_save(root, terrain_path)
 
 
 ## --- Carving ---

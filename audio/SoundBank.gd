@@ -30,6 +30,12 @@ class_name SoundBank
 ## Something of the map breaking in a fight: a barrel, a crate - whatever the TileSet gives Health (Combat "Things that break").
 ## Empty: a stand-in.
 @export var thing_breaks: AudioStream
+## A lever letting water out, or in again (exploration/Sluice.gd). Empty: a stand-in.
+@export var sluice: AudioStream
+## Ground catching fire on a map, a fire put out, and water freezing over (exploration/MapElements.gd). Empty: stand-ins.
+@export var fire_catches: AudioStream
+@export var fire_out: AudioStream
+@export var water_freezes: AudioStream
 
 @export_group("The day")
 ## Looped outdoors, each at its hour (LightView). An empty one is silence, as all of these are until there is a sound for it.

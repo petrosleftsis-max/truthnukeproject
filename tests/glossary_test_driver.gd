@@ -143,6 +143,9 @@ func run_test():
 					# Or once what it put on them has run its course (Beckoned's Off Guard, ConditionDefinition.on_arrival).
 					if effect != null and effect.condition != null and effect.condition.on_arrival == condition:
 						inflicted = true
+					# Or once its element is raised (Element Up, ConditionDefinition.raised_form).
+					if effect != null and effect.condition != null and effect.condition.raised_form == condition:
+						inflicted = true
 				# Or by a rank of a skill, in place of its effect's (SkillRank.condition).
 				for rank in source[key].ranks:
 					if rank != null and rank.condition == condition:
@@ -163,6 +166,18 @@ func run_test():
 	ok("subject to change" in page, "and says the numbers are only the defaults")
 	panel._go_back()
 	await get_tree().process_frame
+	panel._go_back()
+	await get_tree().process_frame
+	log_line("")
+
+	log_line("======== the elements, as one page ========")
+	panel.open_subject("elements")
+	await get_tree().process_frame
+	var elements_page: String = panel._body.text
+	ok(panel._body_scroll.visible and offered(panel).is_empty(), "Elements opens a page")
+	for upgraded in ["Ionized", "Glaciated", "Buffeted", "Sealed", "Corroded"]:
+		ok(elements_page.contains(">%s<" % upgraded) or elements_page.contains("]%s[" % upgraded), "%s is on it, with a link" % upgraded)
+	ok(elements_page.contains("%d%% more damage" % roundi(Combat.SOAKED.damage_taken_of_change * 100.0)), "with the rules' own numbers")
 	panel._go_back()
 	await get_tree().process_frame
 	log_line("")

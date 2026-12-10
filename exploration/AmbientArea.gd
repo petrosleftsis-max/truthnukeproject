@@ -14,6 +14,9 @@ class_name AmbientArea
 @export_enum("Automatic", "Plain", "Street", "Sandstorm", "Fog", "Cold Cave", "Warm Interior") var dark_look: int = 0
 ## Whether it is cold or warm here (as MapSetup's Feels). Automatic: by the weather outdoors, warm indoors, cold underground.
 @export_enum("Automatic", "Cold", "Warm", "Neither") var feels: int = 0
+## What it is like in here of itself (as MapSetup's Climate): a furnace room Hot, an ice cellar Cold, a cistern Damp. As The Map takes
+## the map's own.
+@export_enum("As The Map:-1", "None:0", "Hot:1", "Cold:2", "Damp:3") var climate: int = -1
 
 
 func _set_size(value: Vector2i):

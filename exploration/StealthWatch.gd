@@ -2316,9 +2316,15 @@ const PRINT_EVERY_TILES := 1.5
 const PRINT_MUD_SECONDS := 30.0
 const PRINT_SNOW_SECONDS := 90.0
 const PRINT_SEEN_TILES := 4.0
+## Just out of water they waded through, they leave wet prints on any ground, under a roof or not, for this many tiles, and each is
+## dry after this long (the designer, 2026-12-10, 6.2).
+const PRINT_WET_TILES := 8.0
+const PRINT_WET_SECONDS := 20.0
 const PRINTS_KEPT := 40
 ## How far the leader has walked since the last print, and where they were last frame.
 var _since_print := 0.0
+## How much further their feet are wet, in pixels.
+var _wet_feet := 0.0
 var _leader_was := Vector2.INF
 ## [{node, until}]: the prints still fresh, oldest first.
 var _prints: Array = []
@@ -2353,21 +2359,27 @@ func _thick_now() -> bool:
 func step_taken(at: Vector2, way: Vector2):
 	if puppet:
 		return
+	var wading: bool = scene.get("elements") != null and scene.elements.wading_at(tile_of(at))
+	if wading:
+		_wet_feet = Grid.tiles(PRINT_WET_TILES)
+		# None in the water itself, and the first as soon as they are out of it.
+		_since_print = Grid.tiles(PRINT_EVERY_TILES)
+		return
+	_wet_feet = maxf(_wet_feet - way.length(), 0.0)
 	_since_print += way.length()
 	if _since_print < Grid.tiles(PRINT_EVERY_TILES):
 		return
 	_since_print = 0.0
-	if not _open_to_the_sky(at):
-		return
-	var ground := Campaign.ground_now()
+	var ground := Campaign.ground_now() if _open_to_the_sky(at) else {}
 	var in_snow: bool = float(ground.get("snow", 0.0)) >= 0.2
-	if not in_snow and float(ground.get("wet", 0.0)) < 0.3:
+	var in_mud: bool = float(ground.get("wet", 0.0)) >= 0.3
+	if not in_snow and not in_mud and _wet_feet <= 0.0:
 		return
 	var mark := Node2D.new()
 	mark.name = "Print"
 	add_child(mark)
 	mark.global_position = at
-	var lasts: float = PRINT_SNOW_SECONDS if in_snow else PRINT_MUD_SECONDS
+	var lasts: float = PRINT_SNOW_SECONDS if in_snow else (PRINT_MUD_SECONDS if in_mud else PRINT_WET_SECONDS)
 	_prints.append({"node": mark, "until": Time.get_ticks_msec() / 1000.0 + lasts})
 	_add_oddity(mark, "prints", PRINT_SEEN_TILES)
 	while _prints.size() > PRINTS_KEPT:
@@ -2442,6 +2454,7 @@ func _notice_oddities(guard: Guard):
 				"item": "notices something gone",
 				"prints": "notices fresh prints, and follows them",
 				"spot": "notices something odd about a hiding spot",
+				"fire": "sees a fire, and runs to put it out",
 			}.get(odd.what, "notices something")])
 		return
 
@@ -2476,6 +2489,11 @@ func _see_to_oddities():
 				_remove_oddity(node)
 			"prints":
 				_remove_oddity(node)
+			"fire":
+				_remove_oddity(node)
+				scene.elements.see_to(node)
+				if scene.has_method("log_message"):
+					scene.log_message("[color=yellow]%s[/color] beats the fire out.\n" % _name_of(guard))
 			"spot":
 				_remove_oddity(node)
 				var body = node.holds_body

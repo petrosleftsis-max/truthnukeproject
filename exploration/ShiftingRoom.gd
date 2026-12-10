@@ -86,6 +86,8 @@ func shift(scene: Node):
 				tile_map.set_cell(0, at, source_id, source.get_cell_atlas_coords(0, cell), source.get_cell_alternative_tile(0, cell))
 	scene._build_blocking()
 	scene._gather_climbing()
+	if scene.get("elements") != null:
+		scene.elements.look_again()
 	if scene.has_method("relight_map"):
 		scene.relight_map()
 	var depth = scene.get("depth_view")

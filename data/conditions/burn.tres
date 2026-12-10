@@ -2,9 +2,11 @@
 
 [ext_resource type="Script" uid="uid://chikxpj0tcyq6" path="res://combat/resources/ConditionDefinition.gd" id="1_cond"]
 [ext_resource type="AudioStream" path="res://audio/sfx/moves/weak_fire_damage.wav" id="sfx_tick_sound"]
+[ext_resource type="Resource" path="res://data/conditions/ionized.tres" id="raised"]
 
 [resource]
 script = ExtResource("1_cond")
+raised_form = ExtResource("raised")
 longer_in_heat = 1
 tick_sound = ExtResource("sfx_tick_sound")
 display_name = "Burn"

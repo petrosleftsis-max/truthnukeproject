@@ -16,6 +16,8 @@ enum Level { DARK, DIM, BRIGHT }
 ## Appended only: stored by number.
 enum Ambient { AS_THE_MAP, OUTDOORS, INTERIOR, UNDERGROUND }
 enum Hour { DAY, DUSK, NIGHT, DAWN }
+## What a place is like of itself, indoors or out (MapSetup.climate, AmbientArea.climate; Combat "The place's climate"). Appended only.
+enum Climate { NONE, HOT, COLD, DAMP }
 
 const TIME_NAMES := ["day", "dusk", "night", "dawn"]
 const LEVEL_NAMES := ["Dark", "Dim", "Bright"]
@@ -556,5 +558,5 @@ static func gather(root: Node, tile_map: TileMap, time: int, no_moon: bool, minu
 		if not source.is_empty():
 			found.sources.append(source)
 	for node in root.find_children("*", "AmbientArea", true, false):
-		found.areas.append({"rect": node.tile_rect(tile_map), "level": base_level(node.ambient, time, no_moon)})
+		found.areas.append({"rect": node.tile_rect(tile_map), "level": base_level(node.ambient, time, no_moon), "climate": node.climate})
 	return found

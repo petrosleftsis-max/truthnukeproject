@@ -1,17 +1,23 @@
 [gd_resource type="Resource" script_class="ConditionDefinition" format=3]
 
 [ext_resource type="Script" path="res://combat/resources/ConditionDefinition.gd" id="1_cond"]
+[ext_resource type="Resource" path="res://data/conditions/corroded.tres" id="2_corroded"]
+[ext_resource type="Resource" path="res://data/conditions/poisoned.tres" id="3_poisoned"]
 
 [resource]
 script = ExtResource("1_cond")
 display_name = "Deeply Corroded"
 tag = "DC"
-description = "Eaten through by something caustic: it burns a little every turn, and -20% Defense while it does."
+description = "Corroded to the bone: too sick to react to anything, and -20% Defense while it lasts."
 duration = 5
 dot_type = 11
-dot_modifier = 0.25
+dot_strength = 3
+dot_modifier = 1.0
+prevents_reactions = true
+outranks = Array[ExtResource("1_cond")]([ExtResource("2_corroded"), ExtResource("3_poisoned")])
 defense_change = -0.2
-dot_min = 1
-dot_max = 2
+dot_min = 3
+dot_max = 4
 figure_tint = Color(0.6, 0.35, 0.2, 0.45)
-figure_priority = 3
+figure_priority = 5
+arrival_word = "Deeply Corroded!"

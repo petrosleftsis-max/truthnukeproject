@@ -2504,6 +2504,10 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 				_order_given = await _choose_order(attacker, target, skill)
 				if not still_running():
 					return
+				# Which way it moves them from now on ("Buffeted").
+				_way_given = await _choose_way(attacker, target, skill)
+				if not still_running():
+					return
 				# Which element, for a ward its caster chooses ("Choosing an element").
 				_element_given = await _choose_element(attacker, target, skill)
 				if not still_running():
@@ -2610,6 +2614,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		_after_own_fire(attacker, skill)
 		if skill.deals_damage and effective_damage_type(attacker, skill.damage_type) == Damage.Type.FIRE:
 			_fire_touches(tiles, attacker)
+		# A wind over burning ground carries it ("Fire on the ground").
+		_fan_the_fire(attacker, skill, tiles)
 		SpeechBubbles.on_event(self, attacker, &"using", skill_key)
 		# Counted for Kindling: the next ones burn hotter.
 		if is_spell(skill):
@@ -3004,6 +3010,9 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 		_order_given = Order.NOTHING
 		if not grazed:
 			_order_given = await _choose_order(attacker, target, skill)
+			if not still_running():
+				return
+			_way_given = await _choose_way(attacker, target, skill)
 			if not still_running():
 				return
 			_element_given = await _choose_element(attacker, target, skill)
@@ -3553,6 +3562,13 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 			if ranked != effect:
 				replace_matching_tick(target, "condition", effect.condition, 0)
 				effect = ranked
+			# How hard it ticks, and the upgraded one in its place when the spell's element is raised ("The upgraded conditions").
+			var strength := dot_strength_of(attacker, skill, effect)
+			var raised := raised_condition(attacker, effect.condition)
+			if raised != effect.condition:
+				effect = effect.duplicate()
+				effect.condition = raised
+				strength *= raised.raised_dot
 			if effect.condition == null:
 				push_warning("A CONDITION effect on %s has no condition assigned." % (skill.name if skill != null else "an unnamed skill"))
 			elif immune_to_condition(target, effect.condition):
@@ -3564,15 +3580,27 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 					update_information.emit("[color=red]%s[/color] stays up: %s.\n" % [target.name, lie_down_refusal(target)])
 			else:
 				var movement_before = get_effective_stat(target, "movement")
-				replace_matching_tick(target, "condition", effect.condition, 0)
 				# A tether's to keep, not a count of turns ("Tethers").
 				var held: bool = effect.held_by_tether and skill != null and skill.tethered
+				# The upgraded one on them already: renewed, and it stays what it is ("The upgraded conditions").
+				var standing := _upgraded_on(target, effect.condition)
+				if not standing.is_empty() and not held:
+					_renew_upgraded(target, standing, effect.condition, {
+						"duration": condition_turns(target, effect, rank_duration(attacker, skill)) \
+							+ (lingering_turns(attacker) if _lingers(effect.condition) else 0) + _control_extra(attacker, effect),
+						"dot_base": dot_base_damage(attacker, skill, strength) * (lingering_bonus(attacker) if _lingers(effect.condition) else 1.0),
+						"source_name": attacker.name, "source_id": attacker.get("id", -1),
+						"sound": (skill.sound if skill.sound != null else skill.impact_sound) if skill != null else null,
+						"sound_db": skill.sound_volume_db if skill != null else 0.0})
+					return
+				replace_matching_tick(target, "condition", effect.condition, 0)
+				var took_off := _lift_weaker(target, effect.condition)
 				var lasts: int = HELD_BY_TETHER if held else condition_turns(target, effect, rank_duration(attacker, skill)) \
 					+ (lingering_turns(attacker) if _lingers(effect.condition) else 0) + _control_extra(attacker, effect)
 				var carried := {
 					"stat" = "condition",
 					"condition" = effect.condition,
-					"dot_base" = dot_base_damage(attacker, skill, dot_strength_of(attacker, skill, effect)) * (lingering_bonus(attacker) if _lingers(effect.condition) else 1.0),
+					"dot_base" = dot_base_damage(attacker, skill, strength) * (lingering_bonus(attacker) if _lingers(effect.condition) else 1.0),
 					"duration" = lasts,
 					# What it started at - to start again from (Catalyst, Contagion).
 					"full_duration" = lasts,
@@ -3604,11 +3632,16 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 				if effect.condition.called_out:
 					carried["called_by"] = attacker.get("id", -1)
 					carried["called_by_side"] = attacker.get("side", -1)
+				# Which way it moves them as their turns start, and how hard whatever stops them hits ("Buffeted").
+				if effect.condition.pushed_tiles > 0:
+					carried["way"] = _way_given if _way_given != Vector2i.ZERO else _away_from(attacker, target)
+					carried["shoves_for"] = roundi(float(base_skill_damage(attacker, skill)) * SLIDE_SHARE) if skill != null else 0
+					_way_given = Vector2i.ZERO
 				target.status_effects.append(carried)
 				if effect.condition.looks_dead:
 					_begin_looking_dead(target)
 				_metric("condition", {"target": target, "condition": effect.condition, "by": attacker, "turns": lasts})
-				if effect.condition.movement_change != 0:
+				if effect.condition.movement_change != 0 or effect.condition.movement_factor != 1.0 or took_off:
 					resync_live_movement(target, movement_before)
 				# Knocked down by it ("Prone").
 				if effect.condition.getting_up_share > 0.0:
@@ -4834,7 +4867,7 @@ static func gone_by_their_turn(effect: Dictionary) -> bool:
 ## Counted the way stored_duration counts (turns_stored).
 func condition_turns(target: Dictionary, effect: EffectDefinition, ranked: int = 0) -> int:
 	var turns: int = ranked if ranked > 0 else (effect.condition_duration if effect.condition_duration > 0 else effect.condition.duration)
-	turns += _weather_lengthens(target, effect.condition)
+	turns += _weather_lengthens(target, effect.condition, turns)
 	return turns_stored(turns, effect.condition.wears_off_at_start, on_whoever_acts(target))
 
 
@@ -5148,7 +5181,9 @@ func should_dispel(status_effect: Dictionary, dispel_effect: EffectDefinition, k
 
 ## `conditions` come off `target`, whoever put them there.
 func _lift_conditions(target: Dictionary, conditions: Array):
-	var kept: Array = target.get("status_effects", []).filter(func(entry): return not conditions.has(entry.get("condition")))
+	# What lifts a condition lifts its upgraded form too ("The upgraded conditions").
+	var kept: Array = target.get("status_effects", []).filter(func(entry): return entry.get("condition") == null \
+		or not conditions.any(func(each): return is_or_raises_to(each, entry.condition)))
 	if kept.size() != target.get("status_effects", []).size():
 		target.status_effects = kept
 		resync_movement_class(target)
@@ -5491,8 +5526,15 @@ func apply_knockback(attacker: Dictionary, target: Dictionary, effect: EffectDef
 		update_information.emit("[color=yellow]%s[/color] holds the line, and does not give ground.\n" % target.name)
 		float_number(target, "Held", Color("cfd8e3"))
 		return
+	_shoved_along(attacker, target, effect, skill, pulling, shove_walk(attacker, target, effect.knockback_distance, pulling, skill))
+
+
+## `target` shoved or dragged the way `walk` (shove_walk) says by `attacker`: moved, let go of by whoever held them, and hurt by what
+## stopped them. `impact`, when 0 or more, is how hard that is, in place of the effect's own ("Buffeted").
+func _shoved_along(attacker: Dictionary, target: Dictionary, effect: EffectDefinition, skill: SkillDefinition, pulling: bool, walk: Dictionary, with_impact: int = -1):
 	var old_position = target.position
-	var walk := shove_walk(attacker, target, effect.knockback_distance, pulling, skill)
+	# Glaciated: they slid until something stopped them, so even a pull ends in a blow.
+	var slid: bool = walk.slid
 	var final_position: Vector2i = walk.to
 	var hit_obstacle: bool = walk.wall
 	## Whoever the shove ran into, if it ran into somebody rather than something.
@@ -5519,12 +5561,18 @@ func apply_knockback(attacker: Dictionary, target: Dictionary, effect: EffectDef
 		_break_holds_on(target)
 	# Shoved into something solid by somebody whose shoves daze (Tremor) - a thud,
 	# a ring of dust and the view shaken, whoever it was (MoveFeel).
-	if not pulling and (hit_obstacle or not bumped.is_empty()):
-		MoveFeel.thud(self, MoveFeel.middle_of(self, target))
-		_tremor_impact(attacker, target)
-	if pulling or effect.max_amount <= 0:
+	if walk.over_the_edge:
+		_over_the_edge(target, attacker)
 		return
-	var impact = collision_impact(attacker, effect, skill)
+	if (not pulling or slid) and (hit_obstacle or not bumped.is_empty()):
+		MoveFeel.thud(self, MoveFeel.middle_of(self, target))
+		if not pulling:
+			_tremor_impact(attacker, target)
+	if not (hit_obstacle or not bumped.is_empty()):
+		return
+	var impact: int = with_impact if with_impact >= 0 else shove_impact(attacker, effect, skill, pulling, slid)
+	if impact <= 0:
+		return
 	if hit_obstacle and target.alive:
 		_take_collision_damage(attacker, target, effect, impact, "slammed into an obstacle")
 	elif not bumped.is_empty() and bumped.alive:
@@ -5533,9 +5581,21 @@ func apply_knockback(attacker: Dictionary, target: Dictionary, effect: EffectDef
 		if target.alive:
 			_take_collision_damage(attacker, target, effect, impact,
 				"slammed into [color=red]%s[/color]" % bumped.name)
-		if bumped.alive:
+		# Not whoever pulled them in, who was braced for it.
+		if bumped.alive and not (pulling and is_same(bumped, attacker)):
 			_take_collision_damage(attacker, bumped, effect, impact,
 				"was slammed into by [color=red]%s[/color]" % target.name)
+
+
+## How hard what stops a shove hits, before anybody soaks it: the effect's own (collision_impact) - nothing for a pull, or for a shove
+## that hurts nobody - and for somebody Glaciated, who slid, never less than SLIDE_SHARE of the blow. `rolled` off for a preview.
+func shove_impact(attacker: Dictionary, effect: EffectDefinition, skill: SkillDefinition, pulling: bool, slid: bool, rolled: bool = true) -> int:
+	var impact := 0
+	if not pulling and effect != null and effect.max_amount > 0:
+		impact = collision_impact(attacker, effect, skill) if skill != null or rolled else effect.max_amount
+	if slid and skill != null:
+		impact = maxi(impact, roundi(float(base_skill_damage(attacker, skill)) * SLIDE_SHARE))
+	return impact
 
 
 ## What `impact` comes to on `who`, once they have soaked and resisted it - one place,
@@ -5551,25 +5611,48 @@ func _collision_hurts(shover: Dictionary, who: Dictionary, effect: EffectDefinit
 ## by the shover's Push Extra; a pull stops short of the puller. The one walk: for the
 ## shove itself (apply_knockback) and for what aiming shows of it (foresee_shoves), so
 ## the two cannot disagree.
+##
+## "slid": they are Glaciated, and went on until something stopped them. "over_the_edge": the last tile is deadly ground
+## (deadly_on), and they are gone - "to" is the tile at its edge. On frosty or frozen ground every shove and pull goes twice the tiles
+## (is_slippery; the designer, 2026-12-10), a pull still stopping short of the puller.
 func shove_walk(attacker: Dictionary, target: Dictionary, distance: int, pulling: bool, skill: SkillDefinition = null) -> Dictionary:
 	# Between the nearest tiles of the two, for anybody bigger than a tile.
 	var from_tile := nearest_tile_of(attacker, target.position)
 	var direction = get_octant_direction(from_tile, nearest_tile_of(target, from_tile))
 	if pulling:
 		direction = -direction
-	var old_position: Vector2i = target.position
-	var final_position: Vector2i = target.position
-	var hit_obstacle := false
-	var bumped: Dictionary = {}
 	var max_steps = distance + (0 if pulling else push_extra_of(attacker) + _sweep_tiles(target, direction, skill))
-	if pulling:
+	if is_slippery(target.position):
+		max_steps *= 2
+	var slides := max_steps > 0 and slides_when_shoved(target)
+	if slides:
+		max_steps = SLIDE_MOST
+	elif pulling:
 		# Chebyshev distance, since movement (and this) is 8-directional -
 		# stop one tile short of the attacker rather than travelling the
 		# full configured distance regardless of how close they already are.
 		var chebyshev_distance = maxi(absi(target.position.x - attacker.position.x), absi(target.position.y - attacker.position.y))
 		max_steps = mini(max_steps, chebyshev_distance - 1)
+	var walk := _shoved_to(target, direction, max_steps)
+	walk["slid"] = slides
+	return walk
+
+
+## Where `target` ends up moved `max_steps` tiles along `direction` by force: {"to", "direction", "wall", "into", "slid", "over_the_edge"},
+## as shove_walk says.
+func _shoved_to(target: Dictionary, direction: Vector2i, max_steps: int) -> Dictionary:
+	var old_position: Vector2i = target.position
+	var final_position: Vector2i = target.position
+	var hit_obstacle := false
+	var bumped: Dictionary = {}
+	var over := false
+	if direction == Vector2i.ZERO:
+		max_steps = 0
 	for step in range(1, max_steps + 1):
 		var candidate = old_position + direction * step
+		if is_deadly_to(target, candidate):
+			over = true
+			break
 		# Something bigger than a tile, or smaller: every tile it would cover
 		# has to fit (room_for), and what stops it is whoever is in the way
 		# there, or else the ground.
@@ -5591,7 +5674,7 @@ func shove_walk(attacker: Dictionary, target: Dictionary, distance: int, pulling
 			bumped = occupant
 			break
 		final_position = candidate
-	return {"to": final_position, "direction": direction, "wall": hit_obstacle, "into": bumped}
+	return {"to": final_position, "direction": direction, "wall": hit_obstacle, "into": bumped, "slid": false, "over_the_edge": over}
 
 
 ## --- Shoves, foreseen ---
@@ -5667,7 +5750,7 @@ func _entry_for(who: Dictionary, foreseen: Array) -> Dictionary:
 		if is_same(entry.who, who):
 			return entry
 	var made := {"who": who, "from": who.position, "to": who.position, "pulled": false, "steps": 0, "stays": "",
-		"wall": false, "into": {}, "at": NO_AREA, "damage": 0, "bump": 0, "dazes": "", "drift": []}
+		"wall": false, "into": {}, "at": NO_AREA, "damage": 0, "bump": 0, "dazes": "", "drift": [], "slid": false, "over_the_edge": false}
 	foreseen.append(made)
 	return made
 
@@ -5689,21 +5772,27 @@ func _foresee_one(attacker: Dictionary, who: Dictionary, distance: int, pulling:
 		entry.steps += get_position_distance(who.position, to)
 		who.position = to
 		entry.to = to
-	if pulling or (not walk.wall and walk.into.is_empty()):
+	entry.slid = walk.slid
+	if walk.over_the_edge:
+		entry.over_the_edge = true
+		entry.at = to + walk.direction
+		return
+	if (pulling and not walk.slid) or (not walk.wall and walk.into.is_empty()):
 		return
 	entry.wall = walk.wall
 	entry.into = walk.into
 	entry.at = to + walk.direction
 	for passive in active_passives(attacker):
-		if passive.tremor_impact_condition != null and not immune_to_condition(who, passive.tremor_impact_condition):
+		if not pulling and passive.tremor_impact_condition != null and not immune_to_condition(who, passive.tremor_impact_condition):
 			entry.dazes = passive.tremor_impact_condition.display_name
 			break
-	if effect != null and effect.max_amount > 0:
-		# No skill behind it, a hazard's own figure: nothing rolled, for a preview.
-		var impact: int = collision_impact(attacker, effect, skill) if skill != null else effect.max_amount
-		entry.damage += _collision_hurts(attacker, who, effect, impact)
-		if not walk.into.is_empty():
-			entry.bump += _collision_hurts(attacker, walk.into, effect, impact)
+	# No skill behind it, a hazard's own figure: nothing rolled, for a preview.
+	var impact := shove_impact(attacker, effect, skill, pulling, walk.slid, false)
+	if impact > 0:
+		var by_what := effect if effect != null else EffectDefinition.new()
+		entry.damage += _collision_hurts(attacker, who, by_what, impact)
+		if not walk.into.is_empty() and not (pulling and is_same(walk.into, attacker)):
+			entry.bump += _collision_hurts(attacker, walk.into, by_what, impact)
 
 
 ## Why a shove from `attacker` would leave `target` where they are, in words, or "".
@@ -5823,7 +5912,7 @@ func start_of_turn_effects(comb: Dictionary, paced: bool = false):
 		if wound:
 			tick_damage_over_time(comb, eff)
 		else:
-			tick_condition_damage(comb, eff.condition, eff.get("dot_base", 0.0), 1.0, _combatant_by_id(eff.get("source_id", -1)))
+			tick_condition_damage(comb, eff.condition, eff.get("dot_base", 0.0), 1.0, _combatant_by_id(eff.get("source_id", -1)), eff.get("flat_of"))
 		if paced:
 			await get_tree().create_timer(TICK_BEAT).timeout
 			if not still_running():
@@ -5927,12 +6016,14 @@ func _who_a_tick_lands_on(comb: Dictionary, condition: ConditionDefinition, by: 
 	return comb
 
 
-func tick_condition_damage(comb: Dictionary, condition: ConditionDefinition, dot_base: float = 0.0, times: float = 1.0, by: Dictionary = {}):
+## `flat_of`: whose flat range it ticks for with no skill behind it, when that is another's - a renewed upgraded one's.
+func tick_condition_damage(comb: Dictionary, condition: ConditionDefinition, dot_base: float = 0.0, times: float = 1.0, by: Dictionary = {}, flat_of: ConditionDefinition = null):
 	if not comb.alive:
 		return
 	comb = _who_a_tick_lands_on(comb, condition, by)
 	var resistance = resistance_of(comb, condition.dot_type)
-	var amount = resisted_damage(comb, condition.dot_type, roundi(dot_tick(comb, dot_base, condition.dot_min, condition.dot_max) * times))
+	var flat := flat_of if flat_of != null else condition
+	var amount = resisted_damage(comb, condition.dot_type, roundi(dot_tick(comb, dot_base, flat.dot_min, flat.dot_max) * times))
 	amount = _burden_share(comb, amount, condition.dot_type, by)
 	lose_hp(comb, amount, condition.dot_type, by, condition.display_name)
 	show_damage(comb, amount, condition.dot_type, true)
@@ -6012,6 +6103,7 @@ func fold_stat_changes(comb: Dictionary, stat: String, value: int) -> int:
 				continue
 			if stat == "movement":
 				additive += condition.movement_change
+				multiplier *= condition.movement_factor
 			elif stat == "accuracy":
 				additive += condition.accuracy_change
 			elif stat == "defense" and condition.defense_change != 0.0 \
@@ -6039,6 +6131,8 @@ func set_next_combatant():
 		_zones_round_begins()
 		# Ice whose time is up melts ("Water").
 		_ice_round_begins()
+		# Fire on the ground goes down the wind and onto what burns ("Fire on the ground").
+		_fire_round_begins()
 		# At the top of the round, before anybody moves, so newcomers take
 		# their place in the order rather than cutting into a round already
 		# under way.
@@ -6430,6 +6524,14 @@ func _advance_turn():
 		return
 	_pace_turn(comb)
 	apply_drift(comb)
+	# Moved the way chosen for them ("Buffeted") - which may be the end of them, or bring on a last lunge.
+	_drive_the_buffeted(comb)
+	await _lunge_if_due()
+	if not still_running() or combat_over:
+		return
+	if not comb.alive:
+		await advance_turn()
+		return
 	# Flying in a strong wind ("Weather").
 	_blown_by_the_wind(comb)
 	_release_idle_tethers()
@@ -6587,6 +6689,239 @@ func apply_drift(comb: Dictionary):
 		comb.name, get_position_distance(from, landed)
 	])
 	_break_holds_on(comb)
+
+
+## --- The upgraded conditions ---
+##
+## Each upgraded element has a condition of its own, of its own element's damage, over the base element's (the designer, 2026-12-10):
+## Plasma's Ionized over Burn (a harder tick, movement doubled), Ice's Glaciated over Frozen (pushed or pulled, they slide until
+## something stops them), Pressure's Buffeted over Windswept (below), Metal's Sealed over Crystallised (their range is a tile) and
+## Acid's Corroded over Poisoned (less Defense). A spell whose element is raised (Element Up) puts the upgraded one on in the base
+## one's place (raised_condition, ConditionDefinition.raised_form); a move can put one on of itself. The two never stack: the upgraded
+## one takes the base one off (_lift_weaker), and the base one put on somebody who has the upgraded one renews it - its duration and
+## its damage, still upgraded, still of its element (_upgraded_on, _renew_upgraded). Immune to the base one is immune to the upgraded
+## one, and what lifts the one lifts the other (is_or_raises_to). Ionized is burning to everything of Enfina's (burn_turns_of).
+##
+## Buffeted: whoever put it on chooses which of the eight ways as it lands (_choose_way; the AI by _ai_way), kept on the entry as
+## "way"; as each of their turns starts they are moved BUFFETED's Pushed Tiles that way (_drive_the_buffeted: 5, the designer's), and
+## what stops them hurts them, and whoever it is, as a shove of the spell's would (SLIDE_SHARE of its blow, PROPOSAL, kept as it lands).
+## It is nobody's walk: no movement spent, nobody reacts. A base Windswept on them leaves the way as it was.
+##
+## Deadly ground (the designer's "a tile that would insta kill them, like a cliff or lava"): a TileSet's custom data Deadly. Whoever is
+## pushed, pulled, slid or driven onto it is gone (_over_the_edge), their body left at its edge; fliers pass over. No tile is
+## painted with it yet - paint Blocks on it as well, so nobody walks there.
+
+## What of the blow a slide into something solid hits with, at the least, and Buffeted's push: PROPOSAL.
+const SLIDE_SHARE := 0.5
+## As many tiles as anybody could slide.
+const SLIDE_MOST := 200
+## How much frost on the ground makes it slippery, of 1: a hard winter's frost, never the thin one of a clear spring or autumn night
+## (Light.ground, 0.5 at most), which would double every shove of an ordinary morning.
+const SLIPPERY_FROST := 0.55
+const DEADLY_LAYER := "Deadly"
+
+## The eight ways Buffeted may move somebody, and what the buttons call them.
+const WAYS := [Vector2i.UP, Vector2i(1, -1), Vector2i.RIGHT, Vector2i(1, 1), Vector2i.DOWN, Vector2i(-1, 1), Vector2i.LEFT, Vector2i(-1, -1)]
+const WAY_LABELS := ["Up", "Up and right", "Right", "Down and right", "Down", "Down and left", "Left", "Up and left"]
+
+## The way the spell landing on somebody now is to move them (_choose_way); ZERO, away from its caster.
+var _way_given := Vector2i.ZERO
+
+
+## Whether `listed` is `condition`, or what `condition` is the upgraded form of.
+static func is_or_raises_to(listed: ConditionDefinition, condition: ConditionDefinition) -> bool:
+	if listed == null or condition == null:
+		return false
+	return listed.resource_path == condition.resource_path or outranks(condition, listed)
+
+
+## Whether `stronger` stands over `weaker`: its upgraded form, or one that says so (Outranks).
+static func outranks(stronger: ConditionDefinition, weaker: ConditionDefinition) -> bool:
+	if stronger == null or weaker == null or stronger == weaker:
+		return false
+	return (weaker.raised_form != null and weaker.raised_form.resource_path == stronger.resource_path) \
+		or stronger.outranks.any(func(each): return each != null and each.resource_path == weaker.resource_path)
+
+
+## The files of the base conditions `condition` is the upgraded form of.
+static var _weaker_of := {}
+static func _weaker_paths(condition: ConditionDefinition) -> Array:
+	if _weaker_of.is_empty():
+		for base in ["burn", "frozen", "windswept", "crystallised", "poisoned"]:
+			var weaker: ConditionDefinition = load("res://data/conditions/%s.tres" % base)
+			if weaker != null and weaker.raised_form != null:
+				_weaker_of[weaker.raised_form.resource_path] = _weaker_of.get(weaker.raised_form.resource_path, []) + [weaker.resource_path]
+	return _weaker_of.get(condition.resource_path, []) + condition.outranks.filter(func(each): return each != null).map(func(each): return each.resource_path)
+
+
+## What a cast of `comb`'s puts on for `condition`: its upgraded form while the cast's element is raised.
+static func raised_condition(comb: Dictionary, condition: ConditionDefinition) -> ConditionDefinition:
+	if condition != null and condition.raised_form != null and comb.get("element_upgraded_cast", false):
+		return condition.raised_form
+	return condition
+
+
+## The entry on `target` of a condition that stands over `condition`, or {}.
+func _upgraded_on(target: Dictionary, condition: ConditionDefinition) -> Dictionary:
+	for entry in target.get("status_effects", []):
+		if entry.get("stat", "") == "condition" and not entry.has("zone_id") and outranks(entry.get("condition"), condition):
+			return entry
+	return {}
+
+
+## `standing`, the upgraded condition on `target`, renewed by `condition` landing on them: its duration and its damage are the new
+## one's (`with`), and it stays what it is, of its own element.
+func _renew_upgraded(target: Dictionary, standing: Dictionary, condition: ConditionDefinition, with: Dictionary):
+	for key in with:
+		standing[key] = with[key]
+	standing["full_duration"] = with.duration
+	# With no skill behind it, it ticks for the weaker one's own range.
+	standing["flat_of"] = condition
+	_metric("condition", {"target": target, "condition": standing.condition, "by": _combatant_by_id(with.get("source_id", -1)), "turns": with.duration})
+	update_combatants.emit(combatants)
+	MoveFeel.condition_put(self, target, standing.condition, ConditionStrip.condition_helps(standing.condition))
+	update_information.emit("[color=red]%s[/color] is still %s: the %s only renews it.\n" % [target.get("name", "They"),
+		standing.condition.display_name, condition.display_name])
+
+
+## Takes off `target` what `condition` stands over. Whether anything went.
+func _lift_weaker(target: Dictionary, condition: ConditionDefinition) -> bool:
+	var kept: Array = target.status_effects.filter(func(entry): return entry.has("zone_id") or not outranks(condition, entry.get("condition")))
+	if kept.size() == target.status_effects.size():
+		return false
+	target.status_effects = kept
+	return true
+
+
+## Whether `comb` slides on, pushed or pulled, until something stops them.
+func slides_when_shoved(comb: Dictionary) -> bool:
+	return conditions_of(comb).any(func(condition): return condition.slides_when_shoved)
+
+
+## Whether the ground on `tile` is frosty, under the open sky, or water frozen over: a shove or a pull goes twice as far on it (the
+## designer, 2026-12-10, 5.4: "Double the tiles ... independent of the skill used to push or pull").
+func is_slippery(tile: Vector2i) -> bool:
+	if iced.has(tile):
+		return true
+	return float(lying.get("frost", 0.0)) >= SLIPPERY_FROST and light != null and light.under_the_sky(tile)
+
+
+## Whether `tile` of `tile_map` is painted deadly.
+static func deadly_on(tile_map: TileMap, tile: Vector2i) -> bool:
+	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name(DEADLY_LAYER) < 0:
+		return false
+	var data = tile_map.get_cell_tile_data(0, tile)
+	return data != null and int(data.get_custom_data(DEADLY_LAYER)) > 0
+
+
+## Whether `comb` would be lost with their anchor on `anchor`: all of them over deadly ground, and not flying.
+func is_deadly_to(comb: Dictionary, anchor: Vector2i) -> bool:
+	if controller == null or controller.tile_map == null or comb.get("movement_class", 0) == 1 or comb.has("object"):
+		return false
+	var shape := footprint(comb)
+	for y in shape.y:
+		for x in shape.x:
+			if not deadly_on(controller.tile_map, anchor + Vector2i(x, y)):
+				return false
+	return true
+
+
+## `comb` goes over the edge `by` somebody's doing: down, whatever health they had, their body at its edge.
+func _over_the_edge(comb: Dictionary, by: Dictionary):
+	update_information.emit("[color=red]%s[/color] goes over the edge.\n" % comb.name)
+	lose_hp(comb, int(comb.hp) + int(comb.get("temp_hp", 0)), Damage.Type.PHYSICAL, by)
+	update_combatants.emit(combatants)
+	if comb.hp <= 0 and comb.get("alive", false):
+		combatant_die(comb)
+
+
+## The way straight away from `attacker`, for `target`.
+func _away_from(attacker: Dictionary, target: Dictionary) -> Vector2i:
+	if not attacker.has("position") or attacker.position == target.position:
+		return Vector2i.DOWN
+	var from := nearest_tile_of(attacker, target.position)
+	return get_octant_direction(from, nearest_tile_of(target, from))
+
+
+## Which way `skill` of `attacker`'s is to move `target`, now it has taken hold of them: the player's to say, the AI's to work out.
+## ZERO for a skill that moves nobody so, or somebody it will not stick to.
+func _choose_way(attacker: Dictionary, target: Dictionary, skill: SkillDefinition) -> Vector2i:
+	var moves: ConditionDefinition = null
+	if skill != null:
+		for effect in skill.all_effects():
+			if effect != null and effect.type == EffectDefinition.EffectType.CONDITION and not effect.applies_to_caster:
+				var lands := raised_condition(attacker, ranked_condition_effect(attacker, skill, effect).condition)
+				if lands != null and lands.pushed_tiles > 0:
+					moves = lands
+	if moves == null or immune_to_condition(target, moves) or target.get("untouchable", false):
+		return Vector2i.ZERO
+	if plays_for_party(attacker) and reaction_prompt != null and reaction_prompt.has_method("pick"):
+		var picked: int = await reaction_prompt.pick("%s: %s" % [attacker.name, skill.name],
+			"Which way is %s driven? %d tiles, as each of their turns starts, and whatever stops them hurts them." % [target.get("name", "They"), moves.pushed_tiles],
+			WAY_LABELS)
+		return WAYS[clampi(picked, 0, WAYS.size() - 1)]
+	return _ai_way(target, moves.pushed_tiles, attacker.get("side", 1))
+
+
+## The way that does the AI's `side` most good: over an edge, into one of the other side's, into a wall; never into its own if it can
+## help it, and else as far as they go.
+func _ai_way(target: Dictionary, tiles: int, side: int) -> Vector2i:
+	var best: Vector2i = WAYS[0]
+	var best_worth := -INF
+	for way in WAYS:
+		var walk := _driven_to(target, way, tiles)
+		var worth := 0.01 * float(get_position_distance(target.position, walk.to))
+		if walk.over_the_edge:
+			worth += 10.0
+		elif not walk.into.is_empty():
+			worth += 3.0 if walk.into.get("side", -1) != side else -1.0
+		elif walk.wall:
+			worth += 2.0
+		if worth > best_worth:
+			best_worth = worth
+			best = way
+	return best
+
+
+## Where `comb` would be driven `tiles` along `way`: twice as far on slippery ground, and on until something stops them, Glaciated.
+func _driven_to(comb: Dictionary, way: Vector2i, tiles: int) -> Dictionary:
+	var slides := slides_when_shoved(comb)
+	var walk := _shoved_to(comb, way, SLIDE_MOST if slides else tiles * (2 if is_slippery(comb.position) else 1))
+	walk["slid"] = slides
+	return walk
+
+
+## The entry on `comb` that drives them somewhere as their turns start, or {}.
+static func buffeting(comb: Dictionary) -> Dictionary:
+	for entry in comb.get("status_effects", []):
+		if entry.has("way") and entry.get("condition") != null and entry.condition.pushed_tiles > 0:
+			return entry
+	return {}
+
+
+## Where `comb` will be driven as their next turn starts (_driven_to), or {}: for the board to show.
+func buffeted_walk(comb: Dictionary) -> Dictionary:
+	var entry := buffeting(comb)
+	if entry.is_empty() or not comb.get("alive", false) or not comb.has("position") or comb.has("riding") or immune_to(comb, Immunity.Kind.SHOVED):
+		return {}
+	return _driven_to(comb, entry.way, entry.condition.pushed_tiles)
+
+
+## `comb`, Buffeted, moved the way chosen for them as their turn starts.
+func _drive_the_buffeted(comb: Dictionary):
+	var entry := buffeting(comb)
+	if entry.is_empty() or not comb.get("alive", false) or comb.has("riding"):
+		return
+	if immune_to(comb, Immunity.Kind.SHOVED):
+		shrug_off(comb, Immunity.name_of(Immunity.Kind.SHOVED))
+		return
+	var by := _combatant_by_id(entry.get("source_id", -1))
+	var push := EffectDefinition.new()
+	push.type = EffectDefinition.EffectType.PUSH
+	push.damage_type = entry.condition.dot_type
+	update_information.emit("The pressure drives [color=red]%s[/color] %s.\n" % [comb.name, WAY_LABELS[maxi(WAYS.find(entry.way), 0)].to_lower()])
+	_shoved_along(by if not by.is_empty() else {"name": entry.get("source_name", "The pressure"), "side": -1}, comb, push, null, false,
+		_driven_to(comb, entry.way, entry.condition.pushed_tiles), int(entry.get("shoves_for", 0)))
 
 
 ## Plays an enemy's turn at the speed the player asked for in Options, and a
@@ -7548,16 +7883,22 @@ func _fire_touches(tiles: Array, by: Dictionary):
 		return
 	for zone in zones.duplicate():
 		var effect: EffectDefinition = zone.get("effect")
-		if effect == null or not effect.zone_catches_fire or not zone.tiles.any(func(tile): return tile in tiles):
+		if effect == null or not effect.zone_catches_fire or not zone.tiles.any(func(tile): return tile in tiles and water_at(tile) == Water.NONE):
 			continue
-		zones.erase(zone)
+		# What lies on water does not catch ("Fire on the ground"): it stays where it is.
+		var afloat: Array = zone.tiles.filter(func(tile): return water_at(tile) != Water.NONE)
+		var ashore: Array = zone.tiles.filter(func(tile): return water_at(tile) == Water.NONE)
+		if afloat.is_empty():
+			zones.erase(zone)
+		else:
+			zone.tiles = afloat
 		var burner: SkillDefinition = SkillDatabase.skills.get("burner")
 		var owner := _combatant_by_id(zone.owner_id)
 		update_information.emit("The %s goes up!\n" % zone.name)
 		if burner != null:
 			for ground in burner.effects:
 				if ground != null and ground.type == EffectDefinition.EffectType.ZONE:
-					lay_zone(owner if not owner.is_empty() else by, ground, zone.tiles, burner)
+					lay_zone(owner if not owner.is_empty() else by, ground, ashore, burner)
 					break
 		sync_zones()
 		if controller != null:
@@ -7578,6 +7919,8 @@ const DEEP_GATE_FROM := 7
 ## Tricks: throws_friends and throws_things in _grip_refusal and _hurl; ARREST.
 
 const BURN_CONDITION := "res://data/conditions/burn.tres"
+## Burn's upgraded form: whoever has it is burning too, to everything that asks ("The upgraded conditions").
+const IONIZED_CONDITION := "res://data/conditions/ionized.tres"
 ## How far a friend is thrown, at most.
 const FRIEND_THROWN_TILES := 3
 
@@ -7587,7 +7930,7 @@ static func burn_turns_of(comb: Dictionary) -> int:
 	var most := 0
 	for entry in comb.get("status_effects", []):
 		var condition = entry.get("condition")
-		if condition != null and condition.resource_path == BURN_CONDITION:
+		if condition != null and (condition.resource_path == BURN_CONDITION or condition.resource_path == IONIZED_CONDITION):
 			most = maxi(most, int(entry.get("duration", 0)))
 	return most
 
@@ -7600,6 +7943,9 @@ func _has_passive_switch(comb: Dictionary, switch: StringName) -> bool:
 ## `mover` has come to `tile`: burning, with Blazed Path, it stays lit until their next turn.
 func blaze_where_they_walk(mover: Dictionary, tile: Vector2i):
 	if not mover.get("alive", false) or burn_turns_of(mover) <= 0 or not is_same(mover, get_current_combatant()) or not _has_passive_switch(mover, &"blazes_a_path"):
+		return
+	# No fire lies on water, nor on ice ("Fire on the ground").
+	if _water.has(tile):
 		return
 	var id: int = mover.get("id", -1)
 	for zone in zones:
@@ -7643,7 +7989,7 @@ func walks_through_fire(comb: Dictionary) -> bool:
 ## What is left to do after `user`'s move has landed: their Burn over, what comes off with it, and thawing at once as they light up.
 func _after_own_fire(user: Dictionary, skill: SkillDefinition):
 	if skill.ends_own_burn:
-		var kept: Array = user.get("status_effects", []).filter(func(entry): return entry.get("condition") == null or entry.condition.resource_path != BURN_CONDITION)
+		var kept: Array = user.get("status_effects", []).filter(func(entry): return entry.get("condition") == null or not entry.condition.resource_path in [BURN_CONDITION, IONIZED_CONDITION])
 		if kept.size() != user.get("status_effects", []).size():
 			user.status_effects = kept
 			resync_movement_class(user)
@@ -7846,12 +8192,8 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 			power = 0.5
 	else:
 		result.hit_chance = hit_chance(attacker, skill, target)
-	# The same test spend_element_upgrade makes, without spending anything.
-	var raising := false
-	if has_element_upgrade(attacker):
-		for type in elements_of(skill):
-			if Damage.can_upgrade(type):
-				raising = true
+	# Whether the element is raised by it, nothing spent yet.
+	var raising := would_raise(attacker, skill)
 	for effect in skill.all_effects():
 		if effect == null or effect.applies_to_caster:
 			continue
@@ -7868,10 +8210,11 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 			EffectDefinition.EffectType.CONDITION:
 				if effect.condition == null:
 					continue
+				var lands: ConditionDefinition = effect.condition.raised_form if raising and effect.condition.raised_form != null else effect.condition
 				if result.wins:
-					result.also.append(effect.condition.display_name)
+					result.also.append(lands.display_name)
 				else:
-					result.dropped.append(effect.condition.display_name)
+					result.dropped.append(lands.display_name)
 			_:
 				if not result.wins:
 					result.dropped.append(effect.display_name if effect.display_name != "" else "the rest")
@@ -9546,16 +9889,20 @@ func immune_to_condition(comb: Dictionary, condition: ConditionDefinition) -> bo
 		return true
 	if condition.resource_path in comb.get("immune_conditions", []):
 		return true
+	# Immune to what it is the upgraded form of: to it too.
+	for weaker in _weaker_paths(condition):
+		if weaker in comb.get("immune_conditions", []):
+			return true
 	# A passive's: a path's (Unstoppable's Grappled), or one that grows with the levels.
 	if comb.has("passives"):
 		for passive in active_passives(comb):
-			if passive.immune_to_conditions.any(func(c): return c != null and c.resource_path == condition.resource_path):
+			if passive.immune_to_conditions.any(func(c): return is_or_raises_to(c, condition)):
 				return true
-			if passive.through_the_fire and burn_turns_of(comb) > 0 and passive.immune_while_burning.any(func(c): return c != null and c.resource_path == condition.resource_path):
+			if passive.through_the_fire and burn_turns_of(comb) > 0 and passive.immune_while_burning.any(func(c): return is_or_raises_to(c, condition)):
 				return true
 	# Something on them warding it off (Steady Heart's Unafraid).
 	for held in conditions_of(comb):
-		if held.immune_to_conditions.any(func(c): return c != null and c.resource_path == condition.resource_path):
+		if held.immune_to_conditions.any(func(c): return is_or_raises_to(c, condition)):
 			return true
 	return false
 
@@ -9565,7 +9912,7 @@ func _lift_what_it_wards(comb: Dictionary, warding: ConditionDefinition):
 	if warding.immune_to_conditions.is_empty():
 		return
 	var kept: Array = comb.status_effects.filter(func(entry): return entry.get("condition") == null \
-		or not warding.immune_to_conditions.any(func(c): return c != null and c.resource_path == entry.condition.resource_path))
+		or not warding.immune_to_conditions.any(func(c): return is_or_raises_to(c, entry.condition)))
 	if kept.size() != comb.status_effects.size():
 		comb.status_effects = kept
 		update_information.emit("[color=yellow]%s[/color] shakes it off.\n" % comb.get("name", "They"))
@@ -9608,8 +9955,14 @@ func put_condition(target: Dictionary, condition: ConditionDefinition, stored: i
 	var was_down := is_prone(target)
 	# The heat, the cold, and what of theirs makes it last ("Weather"); not on what lasts as long as a zone or a tether holds.
 	if stored > 0 and stored < 90:
-		stored += _weather_lengthens(target, condition)
+		stored += _weather_lengthens(target, condition, stored)
+	# The upgraded one on them already: renewed, and it stays what it is ("The upgraded conditions").
+	var standing := _upgraded_on(target, condition)
+	if not standing.is_empty():
+		_renew_upgraded(target, standing, condition, {"duration": stored, "dot_base": 0.0, "source_name": source, "source_id": source_id})
+		return true
 	replace_matching_tick(target, "condition", condition, 0)
+	var took_off := _lift_weaker(target, condition)
 	target.status_effects.append({
 		"stat" = "condition",
 		"condition" = condition,
@@ -9628,7 +9981,9 @@ func put_condition(target: Dictionary, condition: ConditionDefinition, stored: i
 			target.status_effects[-1]["forgotten"] = forgot
 			update_information.emit("[color=yellow]%s[/color] has forgotten %s.\n" % [target.name, SkillDatabase.skills[forgot].name])
 			MapFeel.sound(&"lethe", -4.0, 1.0, sprite_point(target) if target.has("position") else Vector2.INF)
-	if condition.movement_change != 0:
+	if condition.pushed_tiles > 0:
+		target.status_effects[-1]["way"] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN][rng.randi_range(0, 3)]
+	if condition.movement_change != 0 or condition.movement_factor != 1.0 or took_off:
 		resync_live_movement(target, movement_before)
 	if condition.getting_up_share > 0.0 and not was_down:
 		_went_down(target)
@@ -12143,9 +12498,8 @@ func has_element_upgrade(comb: Dictionary) -> bool:
 ## Every element `skill` would deal, raised or not.
 ##
 ## Only what the skill itself throws. A condition it inflicts keeps its own
-## element, because a condition is a named thing - Burn is fire by definition,
-## and a Burn that was sometimes plasma would be a second condition wearing the
-## first one's name.
+## element, because a condition is a named thing: raised, a Burn is an Ionized,
+## a condition of its own ("The upgraded conditions").
 func elements_of(skill: SkillDefinition) -> Array:
 	var found: Array = []
 	for effect in skill.all_effects():
@@ -12159,6 +12513,17 @@ func elements_of(skill: SkillDefinition) -> Array:
 	return found
 
 
+## Whether `skill`, cast by `comb` now, would have its element raised: they hold
+## an upgrade, and something it throws or puts on has a raised form.
+func would_raise(comb: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null or not has_element_upgrade(comb):
+		return false
+	if elements_of(skill).any(func(type): return Damage.can_upgrade(type)):
+		return true
+	return skill.all_effects().any(func(effect): return effect != null and effect.type == EffectDefinition.EffectType.CONDITION \
+		and not effect.applies_to_caster and effect.condition != null and effect.condition.raised_form != null)
+
+
 ## Uses up `comb`'s element upgrade, if they are holding one and `skill` has an
 ## element it could raise. Marks the cast so every damage figure it produces
 ## reads the raised element, and says so in the log.
@@ -12167,13 +12532,7 @@ func elements_of(skill: SkillDefinition) -> Array:
 ## already throwing plasma - leaves the charge alone rather than wasting it.
 func spend_element_upgrade(comb: Dictionary, skill: SkillDefinition):
 	comb["element_upgraded_cast"] = false
-	if not has_element_upgrade(comb):
-		return
-	var raisable := false
-	for type in elements_of(skill):
-		if Damage.can_upgrade(type):
-			raisable = true
-	if not raisable:
+	if not would_raise(comb, skill):
 		return
 	for i in range(comb.status_effects.size() - 1, -1, -1):
 		if comb.status_effects[i].get("stat", "") == "element_up":
@@ -12186,6 +12545,9 @@ func spend_element_upgrade(comb: Dictionary, skill: SkillDefinition):
 		if Damage.can_upgrade(type):
 			became.append("%s becomes %s" % [Damage.type_name(type),
 				Damage.type_name(Damage.upgraded_form(type))])
+	for effect in skill.all_effects():
+		if effect != null and effect.type == EffectDefinition.EffectType.CONDITION and effect.condition != null and effect.condition.raised_form != null:
+			became.append("%s becomes %s" % [effect.condition.display_name, effect.condition.raised_form.display_name])
 	update_information.emit("[color=yellow]%s[/color] raises the element of %s - %s.
 " % [
 		comb.name, skill.name, ", ".join(became)])
@@ -17342,7 +17704,7 @@ static func _harmful(entry: Dictionary) -> bool:
 				or condition.prevents_spells or condition.obeys_order \
 				or condition.prevents_reactions or condition.prevents_approach or condition.confuses or condition.more_from_source > 0.0 \
 				or condition.cannot_hide or condition.holds or condition.movement_change < 0 or condition.accuracy_change < 0 or condition.damage_taken_change > 0.0 \
-				or condition.defense_change < 0.0
+				or condition.defense_change < 0.0 or condition.pushed_tiles > 0 or condition.slides_when_shoved
 		"element_up", "movement_class", "size":
 			return false
 	if entry.get("op", "add") == "multiply":
@@ -18134,8 +18496,9 @@ func _spread_conditions(comb: Dictionary):
 		for other in combatants:
 			if other == comb or not other.get("alive", false) or other.get("side", -1) != comb.side or other.has("object") \
 					or other.get("illusion", false) or not _beside(comb, other) or _carries(other, condition) \
-					or immune_to_condition(other, condition):
+					or immune_to_condition(other, condition) or not _upgraded_on(other, condition).is_empty():
 				continue
+			_lift_weaker(other, condition)
 			var copy: Dictionary = entry.duplicate()
 			copy["duration"] = entry.get("full_duration", entry.duration)
 			other.status_effects.append(copy)
@@ -18313,10 +18676,21 @@ var _zones_now: Array = []
 
 ## Leaves `effect`'s zone on `tiles`, the ground `skill` covered.
 func lay_zone(caster: Dictionary, effect: EffectDefinition, tiles: Array, skill: SkillDefinition):
+	var turns: int = effect.zone_turns
+	if effect_lays_fire(effect):
+		# Fire melts the ice under it, goes out on water, and burns shorter on wet ground and in a damp place ("Fire on the ground").
+		_thaw(tiles)
+		var dry := tiles.filter(func(tile): return water_at(tile) == Water.NONE)
+		if dry.is_empty():
+			if not tiles.is_empty():
+				update_information.emit("The fire goes out on the water.\n")
+			return
+		tiles = dry
+		turns = fire_turns(effect.zone_turns, tiles)
 	if tiles.is_empty():
 		return
 	zones.append({"id": _next_zone_id, "tiles": tiles.duplicate(), "condition": effect.zone_condition,
-		"for": effect.zone_for, "turns": effect.zone_turns, "owner_id": caster.get("id", -1),
+		"for": effect.zone_for, "turns": turns, "owner_id": caster.get("id", -1),
 		"side": caster.get("side", 0), "name": skill.name if skill != null else effect.zone_condition.display_name,
 		"unseen": effect.zone_unseen,
 		# The gate it came through, for Dispel Magic ("Dispelling") - 0, no spell's.
@@ -18329,6 +18703,10 @@ func lay_zone(caster: Dictionary, effect: EffectDefinition, tiles: Array, skill:
 		"moved_by": effect.zone_moved_by if effect.zone_moved_by != "" else MOVE_ZONE_SKILL,
 		# Ground the other side takes for deadly ("False Ground"), and who stood there already.
 		"false_ground": effect.zone_false_ground, "caught": _standing_on(tiles, caster)})
+	# Laid by a raised spell, its ground is of the upgraded element too, and leaves the upgraded condition ("The upgraded conditions").
+	if caster.get("element_upgraded_cast", false) and Damage.upgraded_form(effect.damage_type) != effect.damage_type and effect.zone_turn_damage > 0.0:
+		zones.back()["raised"] = true
+		zones.back()["colour"] = Color(Damage.type_colour(Damage.upgraded_form(effect.damage_type)), maxf(effect.zone_colour.a, 0.25))
 	if effect.zone_false_ground:
 		zones.back()["stood"] = _where_they_stand_on(tiles)
 	# On the weapon of somebody of theirs, if it was aimed at them (Daylight): it goes where they go.
@@ -18474,7 +18852,7 @@ func _zones_at_turn_start(comb: Dictionary):
 		return
 	for zone in zones.duplicate():
 		# A tether's to keep as long as it holds, not a count of turns ("Tethers").
-		if zone.owner_id == comb.get("id", -2) and not zone.has("tether_of"):
+		if zone.owner_id == comb.get("id", -2) and not zone.has("tether_of") and not zone.has("until"):
 			zone.turns -= 1
 			# Rain puts fire on the ground out twice as fast ("Weather").
 			if _zone_burns(zone) and zone.tiles.any(func(tile): return raining_on(tile)):
@@ -18492,7 +18870,8 @@ func _zones_round_begins():
 		return
 	for zone in zones.duplicate():
 		var owner := _combatant_by_id(zone.owner_id)
-		if owner.is_empty() or not owner.get("alive", false):
+		# Ground that caught fire by itself has a clock to each of its tiles ("Fire on the ground").
+		if (owner.is_empty() or not owner.get("alive", false)) and not zone.has("until"):
 			zone.turns -= 1
 			if zone.turns <= 0:
 				_zone_fades(zone)
@@ -18502,6 +18881,7 @@ func _zones_round_begins():
 ## `zone` is gone from the ground - its time up, or dispelled.
 func _zone_fades(zone: Dictionary, how: String = "fades from the ground"):
 	zones.erase(zone)
+	_leaves_it_burnt(zone)
 	update_information.emit("The %s %s.\n" % [zone.name, how])
 	if controller != null:
 		controller.queue_redraw()
@@ -18565,6 +18945,9 @@ func _zones_on_their_turn(comb: Dictionary):
 		var effect: EffectDefinition = zone.get("effect")
 		var skill: SkillDefinition = zone.get("skill")
 		var caster := _combatant_by_id(zone.owner_id)
+		if zone.get("of_the_place", false):
+			_zone_strikes(zone, comb)
+			continue
 		if effect == null or skill == null or caster.is_empty():
 			continue
 		if effect.zone_turn_damage > 0.0 and (effect.zone_hurts_everybody or comb.get("side", -1) != zone.side):
@@ -18581,11 +18964,29 @@ func _zone_strikes(zone: Dictionary, comb: Dictionary):
 	var effect: EffectDefinition = zone.get("effect")
 	var skill: SkillDefinition = zone.get("skill")
 	var caster := _combatant_by_id(zone.owner_id)
+	# Nobody's: the place's own fire.
+	if zone.get("of_the_place", false) and comb.get("alive", false):
+		if not walks_through_fire(comb):
+			hit_by_the_arena(comb, place_fire_damage(comb), Damage.Type.FIRE, load(BURN_CONDITION), 0, 0.0, "The fire")
+		return
 	if effect == null or skill == null or caster.is_empty() or not comb.get("alive", false):
 		return
 	var element: int = effect.damage_type
 	if element == Damage.Type.FIRE and walks_through_fire(comb):
 		return
+	# Laid by a raised spell, it strikes as the upgraded element and leaves the upgraded condition.
+	var raised_before: bool = caster.get("element_upgraded_cast", false)
+	caster["element_upgraded_cast"] = zone.get("raised", false)
+	_zone_strikes_as(zone, comb, effect, skill, caster, Damage.upgraded_form(element) if zone.get("raised", false) else element)
+	caster["element_upgraded_cast"] = raised_before
+
+
+## What the place's own fire does to `comb`, before their Defense: by their own level, since nobody's attribute is behind it.
+func place_fire_damage(comb: Dictionary) -> int:
+	return maxi(roundi(Stats.base_damage(Stats.main_stat_at(int(comb.get("level", 1)))) * PLACE_FIRE_DAMAGE), 1)
+
+
+func _zone_strikes_as(zone: Dictionary, comb: Dictionary, effect: EffectDefinition, skill: SkillDefinition, caster: Dictionary, element: int):
 	if effect.zone_turn_damage <= 0.0:
 		# Nothing but what it leaves on them (Blazed Path), and they may have a say in that (Grease).
 		if skill.uses_stat_contest and not wins_contest(caster, comb, skill):
@@ -18952,6 +19353,7 @@ func _begin_light():
 	CombatantSprite.set_shadows(Campaign.sky_now(_light_ambient, _light_minute()))
 	var gathered := Light.gather(terrain, tile_map, _light_time, no_moon, _light_minute(), Campaign.season_shift())
 	_placed_lights = gathered.sources
+	CombatantSprite.cold_place = Campaign.map_climate == Light.Climate.COLD
 	_ambient_areas = gathered.areas
 	if light_view == null and tile_map != null and LightView.shown():
 		light_view = LightView.new()
@@ -18973,6 +19375,7 @@ func _begin_light():
 	# Once a fight: the hour turning reads the light again, and must not melt the ice.
 	if not _water_read:
 		_begin_water(terrain, tile_map)
+		_begin_fires(terrain, tile_map)
 	sync_zones()
 
 
@@ -19189,18 +19592,20 @@ func _rain_on(comb: Dictionary):
 
 ## How many turns longer `condition` lasts put on `target` now: the heat or the cold, and anything of theirs that makes it last
 ## (Soaked's Frozen).
-func _weather_lengthens(target: Dictionary, condition: ConditionDefinition) -> int:
+func _weather_lengthens(target: Dictionary, condition: ConditionDefinition, turns: int = 0) -> int:
 	if condition == null:
 		return 0
 	var more := 0
-	if not weather.is_empty():
-		if condition.longer_in_heat > 0 and Light.hot(weather):
-			more += condition.longer_in_heat
-		if condition.longer_in_cold > 0 and Light.cold(weather, lying):
-			more += condition.longer_in_cold
+	var where: Vector2i = target.get("position", Vector2i.ZERO)
+	if condition.longer_in_heat > 0 and hot_at(where):
+		more += condition.longer_in_heat
+	if condition.longer_in_cold > 0 and cold_at(where):
+		more += condition.longer_in_cold
+	if condition.longer_in_damp > 0 and damp_at(where):
+		more += condition.longer_in_damp
 	for own in conditions_of(target):
-		if own.lengthens_by > 0 and own.lengthens.has(condition):
-			more += own.lengthens_by
+		if own.lengthens.any(func(each): return is_or_raises_to(each, condition)):
+			more += own.lengthens_by + roundi(float(turns) * (own.lengthens_times - 1.0))
 	return more
 
 
@@ -19277,12 +19682,23 @@ func _begin_water(terrain: Node, tile_map: TileMap):
 	_water_read = true
 	if tile_map == null or controller == null:
 		return
+	# What a sluice has let out is floor here too, as it is on the map.
+	var drained := Sluice.lay_all(terrain, tile_map)
+	if not drained.is_empty():
+		for tile in drained:
+			controller.retile(tile)
+		if DepthView.showing != null and is_instance_valid(DepthView.showing):
+			DepthView.showing.build()
+		controller.refresh_occupancy()
 	for tile in tile_map.get_used_cells(0):
 		var kind := water_on(tile_map, tile)
 		if kind != Water.NONE:
 			_water[tile] = kind
 	if terrain != null:
 		for patch in terrain.find_children("*", "WaterPatch", true, false):
+			# Let out by a sluice (Sluice).
+			if patch.drained:
+				continue
 			var frozen: bool = patch.frozen_now()
 			for tile in patch.covers(patch.first_tile(tile_map)):
 				if not controller.is_on_map(tile):
@@ -19481,7 +19897,7 @@ func freezes_water(user: Dictionary, skill: SkillDefinition) -> bool:
 			return true
 	for effect in skill.all_effects():
 		if effect != null and effect.type == EffectDefinition.EffectType.CONDITION and not effect.applies_to_caster \
-				and effect.condition != null and effect.condition.resource_path == FROZEN_WATER.resource_path:
+				and effect.condition != null and is_or_raises_to(FROZEN_WATER, effect.condition):
 			return true
 	return false
 
@@ -19542,6 +19958,7 @@ func _thaw(tiles: Array, how: String = "The ice melts."):
 		if _patch_deep.has(tile):
 			controller.shut_to_walkers(tile, true)
 	update_information.emit("%s\n" % how)
+	_fire_off_the_water()
 	_out_of_the_water(thawed)
 	_water_changed()
 
@@ -19628,6 +20045,386 @@ func water_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, targ
 	return notes
 
 
+## --- Fire on the ground ---
+##
+## The designer, 2026-12-10, on docs/proposals_2026-12-04_elements.md 1.7, 2.4, 2.5, 5.3 and 5.6. Fire on the ground is any zone laid
+## as fire (effect_lays_fire, is_fire: Burner's, Blazed Path's), Grease only once it has caught. Every number PROPOSAL.
+## - It is never laid on water and goes out where ice melts under it; Grease lying on water does not catch (lay_zone, _fire_touches,
+##   _fire_off_the_water).
+## - A wind or pressure attack whose area touches it sets that whole area burning: "if the aoe of a wind or pressure attack touches a
+##   burning zone, then the entire area of the aoe of the attack also becomes burning" (_fan_the_fire, from _use_skill).
+## - In a strong wind it creeps a tile the way the wind blows at the top of each round, under the open sky (_fire_round_begins).
+## - It catches what burns: the TileSet's custom data Burns (BURNS_LAYER, 9; no tile is painted with it yet but the stone floor's
+##   alternative 2, a placeholder), tile by tile, once a round, to whatever touches a burning tile side by side. What catches so burns by
+##   itself (`until`, tile -> the round it is burnt out) for BURNS_ROUNDS and never again (burnt_out); not in the rain.
+## - After rain (WET_FROM of Light.ground's wet, rain no longer falling) it lasts half as long; in a Damp place (Climate) a round less
+##   (fire_turns). Under falling rain it burns out twice as fast, as before (_zones_at_turn_start).
+
+const BURNS_LAYER := "Burns"
+## How many rounds a tile that burns by itself burns for.
+const BURNS_ROUNDS := 2
+## From how wet open ground is after rain, fire on it lasts half as long.
+const WET_FROM := 0.3
+const SIDES := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+## The tiles that burned and are burnt out: tile -> true.
+var burnt_out := {}
+
+
+## Whether the TileSet says `tile` of `tile_map` burns.
+static func burns_on(tile_map: TileMap, tile: Vector2i) -> bool:
+	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name(BURNS_LAYER) < 0:
+		return false
+	var data := tile_map.get_cell_tile_data(0, tile)
+	return data != null and bool(data.get_custom_data(BURNS_LAYER))
+
+
+## Whether the ground at `tile` burns, and has not burned already.
+func burns_at(tile: Vector2i) -> bool:
+	return controller != null and not burnt_out.has(tile) and burns_on(controller.tile_map, tile)
+
+
+## Whether `effect` lays fire on the ground.
+static func effect_lays_fire(effect: EffectDefinition) -> bool:
+	if effect == null or effect.type != EffectDefinition.EffectType.ZONE or effect.zone_catches_fire:
+		return false
+	return (effect.damage_type == Damage.Type.FIRE and (effect.zone_turn_damage > 0.0 or effect.zone_leaves_conditions)) \
+		or (effect.zone_condition != null and effect.zone_condition.dot_type == Damage.Type.FIRE \
+			and effect.zone_condition.dot_strength != ConditionDefinition.DotStrength.NONE)
+
+
+## Whether `zone` is fire on the ground, Blazed Path's among them.
+func is_fire(zone: Dictionary) -> bool:
+	return _zone_burns(zone) or effect_lays_fire(zone.get("effect"))
+
+
+## The burning tiles: tile -> the zone burning there.
+func fire_tiles() -> Dictionary:
+	var found := {}
+	for zone in zones:
+		if is_fire(zone):
+			for tile in zone.tiles:
+				found[tile] = zone
+	return found
+
+
+## Whether fire can go onto `tile`: ground somebody could walk on, with no water or ice on it.
+func _takes_fire(tile: Vector2i) -> bool:
+	return controller != null and controller.is_on_map(tile) and not controller.is_tile_blocking(tile, 0) and not _water.has(tile)
+
+
+## Whether open ground at `tile` is wet from rain that has stopped.
+func wet_underfoot(tile: Vector2i) -> bool:
+	return float(lying.get("wet", 0.0)) >= WET_FROM and light.under_the_sky(tile) and not raining_on(tile)
+
+
+## How many turns a fire of `turns` lasts laid on `tiles`: half, rounded up, where most of it is on wet ground; one less, but never
+## none, where most of it is in a damp place.
+func fire_turns(turns: int, tiles: Array) -> int:
+	if tiles.filter(wet_underfoot).size() * 2 > tiles.size():
+		turns = ceili(turns / 2.0)
+	if tiles.filter(damp_at).size() * 2 > tiles.size():
+		turns = maxi(turns - 1, 1)
+	return turns
+
+
+## Whether `skill` of `user`'s is an attack of wind or pressure.
+func fans_fire(user: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null or skill.targets_ally:
+		return false
+	for element in elements_of(skill):
+		if effective_damage_type(user, element) in [Damage.Type.WIND, Damage.Type.PRESSURE]:
+			return true
+	return false
+
+
+## What of `tiles`, the area of a wind or pressure attack, would catch from the fire it touches: [] when it touches none.
+func fanned_tiles(tiles: Array) -> Array:
+	if not _zones_laid or tiles.size() < 2:
+		return []
+	var burning := fire_tiles()
+	if not tiles.any(func(tile): return burning.has(tile)):
+		return []
+	return tiles.filter(func(tile): return not burning.has(tile) and _takes_fire(tile))
+
+
+## A wind or pressure attack of `attacker`'s has come down on `tiles`: with fire in them, all of them burn, as long as that fire does.
+func _fan_the_fire(attacker: Dictionary, skill: SkillDefinition, tiles: Array):
+	if not _zones_laid or not fans_fire(attacker, skill):
+		return
+	var catching := fanned_tiles(tiles)
+	if catching.is_empty():
+		return
+	# From the fire with the longest to burn, of those it touches.
+	var from := {}
+	for zone in zones:
+		if is_fire(zone) and zone.tiles.any(func(tile): return tile in tiles) and (from.is_empty() or _burns_for(zone) > _burns_for(from)):
+			from = zone
+	_fire_takes(from, catching)
+	update_information.emit("The wind carries the %s over all of it.\n" % from.name)
+	_metric("fire_fanned", {"by": attacker.get("name", "?"), "tiles": catching.size()})
+	sync_zones()
+	controller.queue_redraw()
+
+
+## How long `zone`, a fire, has left, in rounds or its owner's turns.
+func _burns_for(zone: Dictionary) -> int:
+	if not zone.has("until"):
+		return int(zone.turns)
+	var most := 0
+	for tile in zone.until:
+		most = maxi(most, int(zone.until[tile]) - round_number)
+	return most
+
+
+## `tiles` burn with `zone` from now on.
+func _fire_takes(zone: Dictionary, tiles: Array):
+	for tile in tiles:
+		if not tile in zone.tiles:
+			zone.tiles.append(tile)
+		if zone.has("until"):
+			zone.until[tile] = round_number + BURNS_ROUNDS
+
+
+## At the top of a round: fire goes a tile down a strong wind, onto what burns beside it, and out where the ground has burnt out.
+func _fire_round_begins():
+	if not _zones_laid or not zones.any(is_fire):
+		return
+	var burning := fire_tiles()
+	var caught := {}
+	for zone in zones.duplicate():
+		if not is_fire(zone) or zone.get("follows", false):
+			continue
+		# The way the wind blows.
+		if wind != Vector2i.ZERO:
+			var blown := []
+			for tile in zone.tiles:
+				var next: Vector2i = tile + wind
+				if not burning.has(next) and _takes_fire(next) and light.under_the_sky(tile) and light.under_the_sky(next):
+					blown.append(next)
+					burning[next] = zone
+			if not blown.is_empty():
+				_fire_takes(zone, blown)
+				update_information.emit("The wind carries the %s on.\n" % zone.name)
+		# What burns, beside it.
+		var catching := []
+		for tile in zone.tiles:
+			for side in SIDES:
+				var next: Vector2i = tile + side
+				if not burning.has(next) and burns_at(next) and _takes_fire(next) and not raining_on(next):
+					catching.append(next)
+					burning[next] = zone
+		if not catching.is_empty():
+			caught[zone.id] = [zone, catching]
+	for id in caught:
+		_fire_takes(_burning_by_itself(caught[id][0]), caught[id][1])
+		update_information.emit("The ground beside the %s catches fire.\n" % caught[id][0].name)
+	# And what has burned long enough.
+	for zone in zones.duplicate():
+		if not zone.has("until"):
+			continue
+		var out: Array = zone.until.keys().filter(func(tile): return int(zone.until[tile]) <= round_number)
+		for tile in out:
+			zone.until.erase(tile)
+			zone.tiles.erase(tile)
+			if burns_at(tile):
+				burnt_out[tile] = true
+		if zone.tiles.is_empty():
+			_zone_fades(zone, "has nothing left to burn")
+	sync_zones()
+	if controller != null:
+		controller.queue_redraw()
+
+
+## What the fire that was there already does to whoever starts a turn in it or steps onto it, as a share of a plain blow at their own
+## level (nobody cast it), and how long a fire that feeds itself burns: the whole fight.
+const PLACE_FIRE_DAMAGE := 0.5
+const PLACE_FIRE_FOREVER := 9999
+
+static var _place_fire_effect: EffectDefinition = null
+
+
+## The fire of a place, as an effect: what a zone of it is and does.
+static func _place_fire() -> EffectDefinition:
+	if _place_fire_effect == null:
+		_place_fire_effect = EffectDefinition.new()
+		_place_fire_effect.type = EffectDefinition.EffectType.ZONE
+		_place_fire_effect.damage_type = Damage.Type.FIRE
+		_place_fire_effect.zone_for = 2
+		_place_fire_effect.zone_turn_damage = PLACE_FIRE_DAMAGE
+		_place_fire_effect.zone_hurts_everybody = true
+		_place_fire_effect.zone_hurts_each_step = true
+		_place_fire_effect.zone_leaves_conditions = true
+		_place_fire_effect.zone_light_tiles = 2.0
+		_place_fire_effect.zone_colour = Color(0.95, 0.45, 0.12, 0.26)
+	return _place_fire_effect
+
+
+## Whether this fight is on the ground of the map the party is on: what burns there burns here.
+func _on_the_maps_ground(terrain: Node) -> bool:
+	return terrain != null and Campaign.map_ground != "" and terrain.scene_file_path == Campaign.map_ground
+
+
+## The fires, the ice and the burnt ground of the map this fight is on (MapElements, Campaign.map_elements), or the terrain's own
+## BurningGround where no map has been there before. Called from _begin_light, once the water is read.
+func _begin_fires(terrain: Node, tile_map: TileMap):
+	burnt_out = {}
+	var kept: Dictionary = Campaign.map_elements.get(Campaign.current_map, {}) if _on_the_maps_ground(terrain) else {}
+	var fires := {}
+	if kept.get("placed", false):
+		for tile in kept.burnt:
+			burnt_out[tile] = true
+		for tile in kept.ice:
+			if _water.has(tile):
+				iced[tile] = maxi(int(iced.get(tile, 0)), round_number + maxi(int(kept.ice[tile]), 1))
+				controller.shut_to_walkers(tile, false)
+				_patch_deep.erase(tile)
+		for tile in kept.fire:
+			fires[tile] = int(kept.fire[tile].left)
+	elif terrain != null and tile_map != null:
+		for ground in terrain.find_children("*", "BurningGround", true, false):
+			for tile in ground.covers(tile_map):
+				fires[tile] = MapElements.FOREVER if ground.feeds_itself else BURNS_ROUNDS
+	lay_fire_of_the_place(fires)
+
+
+## Lays `fires` - tile -> rounds, MapElements.FOREVER for one that feeds itself - as fire nobody cast.
+func lay_fire_of_the_place(fires: Dictionary):
+	var until := {}
+	for tile in fires:
+		if _takes_fire(tile):
+			until[tile] = PLACE_FIRE_FOREVER if int(fires[tile]) == MapElements.FOREVER else round_number + maxi(int(fires[tile]), 1)
+	if until.is_empty():
+		return
+	var effect := _place_fire()
+	zones.append({"id": _next_zone_id, "tiles": until.keys(), "condition": null, "for": 2, "turns": BURNS_ROUNDS, "owner_id": -1, "side": -1,
+		"name": "Fire", "unseen": false, "gate": 0, "skill": null, "effect": effect, "costly": false, "spares_fliers": false,
+		"centre": until.keys()[0], "radius": 0, "follows": false, "moves": false, "colour": effect.zone_colour, "moved_by": "",
+		"false_ground": false, "caught": [], "until": until, "of_the_place": true})
+	_next_zone_id += 1
+	_zones_laid = true
+
+
+## The fire of the ground itself that `zone` has set going: itself if it is one, else the one it started before, else a new one.
+func _burning_by_itself(zone: Dictionary) -> Dictionary:
+	if zone.has("until"):
+		return zone
+	for other in zones:
+		if other.get("caught_from", -1) == zone.id:
+			return other
+	var own := zone.duplicate()
+	for key in ["blazed_by", "tether_of", "stood", "follows_id"]:
+		own.erase(key)
+	own.id = _next_zone_id
+	_next_zone_id += 1
+	own.tiles = []
+	own.until = {}
+	own.turns = BURNS_ROUNDS
+	own.name = "Fire"
+	own.moves = false
+	own.caught_from = zone.id
+	zones.append(own)
+	return own
+
+
+## A fire gone from the ground leaves what burns under it burnt out.
+func _leaves_it_burnt(zone: Dictionary):
+	if not is_fire(zone):
+		return
+	for tile in zone.tiles:
+		if burns_at(tile):
+			burnt_out[tile] = true
+
+
+## Fire with water under it now - the ice it lay on melted - is out there.
+func _fire_off_the_water():
+	if not _zones_laid:
+		return
+	for zone in zones.duplicate():
+		if not is_fire(zone) or not zone.tiles.any(func(tile): return water_at(tile) != Water.NONE):
+			continue
+		zone.tiles = zone.tiles.filter(func(tile): return water_at(tile) == Water.NONE)
+		if zone.tiles.is_empty():
+			_zone_fades(zone, "goes out on the water")
+
+
+## What the ground, the rain and the wind make of `skill` of `caster`'s aimed at `aim`, for the aim prompt: [{"text", "weather"}].
+func fire_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i) -> Array:
+	var notes := []
+	var lays: EffectDefinition = null
+	for effect in skill.all_effects():
+		if effect_lays_fire(effect):
+			lays = effect
+			break
+	var fans := _zones_laid and fans_fire(caster, skill)
+	var lights := false
+	for element in elements_of(skill):
+		lights = lights or effective_damage_type(caster, element) == Damage.Type.FIRE
+	if lays == null and not fans and not (lights and _zones_laid):
+		return notes
+	var tiles: Array = get_impact_tiles(skill, nearest_tile_of(caster, aim), aim, terrain_class(caster), caster.get("size", Sizes.Size.HUMAN), caster)
+	if lays != null:
+		var dry := tiles.filter(func(tile): return water_at(tile) == Water.NONE)
+		if dry.is_empty():
+			notes.append({"weather": "rain", "text": "On water: no fire stays on the ground"})
+		else:
+			if dry.size() < tiles.size():
+				notes.append({"weather": "rain", "text": "The fire stays off the water"})
+			if dry.any(raining_on):
+				notes.append({"weather": "rain", "text": "The rain: the fire on the ground burns out twice as fast"})
+			if dry.filter(wet_underfoot).size() * 2 > dry.size():
+				notes.append({"weather": "rain", "text": "Wet ground: the fire on it lasts half as long"})
+			if dry.filter(damp_at).size() * 2 > dry.size() and lays.zone_turns > 1:
+				notes.append({"weather": "rain", "text": "The damp: the fire on the ground lasts a turn less"})
+			if dry.any(burns_at) or dry.any(func(tile): return SIDES.any(func(side): return burns_at(tile + side))):
+				notes.append({"weather": "heat", "text": "The dry ground here catches, and spreads it each round"})
+			if wind != Vector2i.ZERO and dry.any(func(tile): return light.under_the_sky(tile)):
+				notes.append({"weather": "wind", "text": "The wind carries the fire a tile on each round"})
+	if fans and not fanned_tiles(tiles).is_empty():
+		notes.append({"weather": "heat", "text": "It touches fire: its whole area will burn"})
+	if (lights or lays != null) and _zones_laid and zones.any(func(zone): return zone.get("effect") != null and zone.effect.zone_catches_fire \
+			and zone.tiles.any(func(tile): return tile in tiles and water_at(tile) == Water.NONE)):
+		notes.append({"weather": "heat", "text": "It touches what burns: that goes up in flames"})
+	return notes
+
+
+## What fire does to the ground at `tile`, for the prompt with no move chosen (ground_said): [] for ground that does not burn.
+func burning_said(tile: Vector2i) -> Array:
+	if burnt_out.has(tile):
+		return [{"title": "Burnt out", "hostile": false, "thing": false, "lines": ["It has burned, and will not again"]}]
+	if burns_at(tile):
+		return [{"title": "Dry ground", "hostile": false, "thing": false, "lines": ["Fire beside it spreads onto it at the top of the round",
+			"It burns for %d rounds, once" % BURNS_ROUNDS]}]
+	return []
+
+
+## --- The place's climate ---
+##
+## What a place is like of itself (5.6; the designer, 2026-12-10: "Yes"): MapSetup's Climate, and an AmbientArea's own over it
+## (Light.Climate). Hot and Cold do indoors what the heat and the cold of a day do under the sky (Burn and Ionized longer, Frozen and
+## Glaciated longer), whatever the sky; in a Damp place Soaked lasts longer (ConditionDefinition.longer_in_damp) and fire on the ground
+## a round less (fire_turns). None goes by the weather, as before.
+
+func climate_at(tile: Vector2i) -> int:
+	for i in range(_ambient_areas.size() - 1, -1, -1):
+		if int(_ambient_areas[i].get("climate", -1)) >= 0 and _ambient_areas[i].rect.has_point(tile):
+			return int(_ambient_areas[i].climate)
+	return Campaign.map_climate
+
+
+func hot_at(tile: Vector2i) -> bool:
+	var climate := climate_at(tile)
+	return climate == Light.Climate.HOT or (climate != Light.Climate.COLD and not weather.is_empty() and Light.hot(weather))
+
+
+func cold_at(tile: Vector2i) -> bool:
+	var climate := climate_at(tile)
+	return climate == Light.Climate.COLD or (climate != Light.Climate.HOT and not weather.is_empty() and Light.cold(weather, lying))
+
+
+func damp_at(tile: Vector2i) -> bool:
+	return climate_at(tile) == Light.Climate.DAMP
+
+
 ## --- The weather, said ---
 ##
 ## What the weather does to a move being aimed, for the aim prompt (the designer, 2026-12-04: "Whenever an environmental condition
@@ -19655,12 +20452,13 @@ func weather_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, ta
 		elif share < 1.0:
 			notes.append({"weather": "wind", "text": "Across the wind: half the reach (%d)" % _wind_reach(caster, skill, reach, from, aim)})
 	var elements := []
+	var raising := would_raise(caster, skill)
 	for element in elements_of(skill):
-		elements.append(effective_damage_type(caster, element))
+		elements.append(Damage.upgraded_form(element) if raising else element)
 	var puts_on := []
 	for effect in skill.all_effects():
 		if effect != null and effect.type == EffectDefinition.EffectType.CONDITION and not effect.applies_to_caster and effect.condition != null:
-			puts_on.append(effect.condition)
+			puts_on.append(effect.condition.raised_form if raising and effect.condition.raised_form != null else effect.condition)
 	# Soaked through: what bites harder, and what holds longer, on whoever it is.
 	for target in targets:
 		for own in conditions_of(target):
@@ -19669,33 +20467,65 @@ func weather_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, ta
 					if own.damage_taken_of.has(element):
 						notes.append({"weather": "rain", "text": "%s, %s: %+d%% %s damage" % [target.get("name", "?"), own.display_name,
 							roundi(own.damage_taken_of_change * 100.0), Damage.type_name(element).to_lower()]})
-			if own.lengthens_by > 0:
-				for condition in puts_on:
-					if own.lengthens.has(condition):
-						notes.append({"weather": "rain", "text": "%s, %s: %s holds %d turn%s longer" % [target.get("name", "?"), own.display_name,
-							condition.display_name, own.lengthens_by, "" if own.lengthens_by == 1 else "s"]})
-	# The heat and the cold: what lasts longer under this sky.
-	if not weather.is_empty():
+			for condition in puts_on:
+				if not own.lengthens.any(func(each): return is_or_raises_to(each, condition)):
+					continue
+				if own.lengthens_times > 1.0:
+					notes.append({"weather": "rain", "text": "%s, %s: %s lasts %s" % [target.get("name", "?"), own.display_name,
+						condition.display_name, "twice as long" if own.lengthens_times == 2.0 else "x%s as long" % String.num(own.lengthens_times, 2)]})
+				if own.lengthens_by > 0:
+					notes.append({"weather": "rain", "text": "%s, %s: %s holds %d turn%s longer" % [target.get("name", "?"), own.display_name,
+						condition.display_name, own.lengthens_by, "" if own.lengthens_by == 1 else "s"]})
+	# The element raised, and what it leaves taking the place of what they have ("The upgraded conditions").
+	if raising:
+		var becomes := []
+		for element in elements_of(skill):
+			if Damage.can_upgrade(element):
+				becomes.append(Damage.type_name(Damage.upgraded_form(element)).to_lower())
 		for condition in puts_on:
-			if condition.longer_in_heat > 0 and Light.hot(weather):
-				notes.append({"weather": "heat", "text": "The heat: %s lasts %d turn%s longer" % [condition.display_name, condition.longer_in_heat,
-					"" if condition.longer_in_heat == 1 else "s"]})
-			if condition.longer_in_cold > 0 and Light.cold(weather, lying):
-				notes.append({"weather": "cold", "text": "The cold: %s lasts %d turn%s longer" % [condition.display_name, condition.longer_in_cold,
-					"" if condition.longer_in_cold == 1 else "s"]})
-	# Fire laid on the ground in the rain burns out twice as fast.
-	for effect in skill.all_effects():
-		if effect == null or effect.type != EffectDefinition.EffectType.ZONE:
-			continue
-		var burns: bool = (effect.damage_type == Damage.Type.FIRE and effect.zone_turn_damage > 0.0) or (effect.zone_condition != null \
-			and effect.zone_condition.dot_type == Damage.Type.FIRE and effect.zone_condition.dot_strength != ConditionDefinition.DotStrength.NONE)
-		if burns and get_impact_tiles(skill, nearest_tile_of(caster, aim), aim, terrain_class(caster), caster.get("size", Sizes.Size.HUMAN), caster) \
-				.any(func(tile): return raining_on(tile)):
-			notes.append({"weather": "rain", "text": "The rain: the fire on the ground burns out twice as fast"})
-			break
+			if condition.raised_form == null and skill.all_effects().any(func(effect): return effect != null and effect.condition != null and effect.condition.raised_form == condition):
+				becomes.append(condition.display_name)
+		notes.append({"weather": "element", "text": "Element Up: raised to %s" % ", ".join(becomes)})
+	for target in targets:
+		for condition in puts_on:
+			var standing := _upgraded_on(target, condition)
+			if not standing.is_empty():
+				notes.append({"weather": "element", "text": "%s stays %s: %s only gives it its turns and damage" % [target.get("name", "?"),
+					standing.condition.display_name, condition.display_name]})
+				continue
+			for own in conditions_of(target):
+				if outranks(condition, own):
+					notes.append({"weather": "element", "text": "%s: %s takes the place of %s" % [target.get("name", "?"), condition.display_name, own.display_name]})
+	# Frost and ice underfoot, and whoever slides.
+	if _shoves(skill):
+		for target in targets:
+			if target.has("object") or not target.has("position"):
+				continue
+			if slides_when_shoved(target):
+				notes.append({"weather": "cold", "text": "%s slides on until something stops them" % target.get("name", "?")})
+			elif tiles_of(target).any(is_slippery):
+				notes.append({"weather": "cold", "text": "%s stands on %s: shoved twice as far" % [target.get("name", "?"),
+					"ice" if tiles_of(target).any(func(tile): return iced.has(tile)) else "frost"]})
+	# The heat and the cold: what lasts longer under this sky.
+	var where: Vector2i = targets[0].get("position", aim) if not targets.is_empty() else aim
+	for condition in puts_on:
+		if condition.longer_in_heat > 0 and hot_at(where):
+			notes.append({"weather": "heat", "text": "The heat: %s lasts %d turn%s longer" % [condition.display_name, condition.longer_in_heat,
+				"" if condition.longer_in_heat == 1 else "s"]})
+		if condition.longer_in_cold > 0 and cold_at(where):
+			notes.append({"weather": "cold", "text": "The cold: %s lasts %d turn%s longer" % [condition.display_name, condition.longer_in_cold,
+				"" if condition.longer_in_cold == 1 else "s"]})
+	# What the ground makes of fire laid on it, and of a wind over fire ("Fire on the ground").
+	notes.append_array(fire_notes(caster, skill, aim))
 	# What the water makes of it ("Water").
 	notes.append_array(water_notes(caster, skill, aim, targets))
 	return notes
+
+
+## Whether `skill` pushes or pulls whoever it lands on.
+func _shoves(skill: SkillDefinition) -> bool:
+	return skill.all_effects().any(func(effect): return effect != null and not effect.applies_to_caster \
+		and effect.type in [EffectDefinition.EffectType.PUSH, EffectDefinition.EffectType.PULL])
 
 
 ## --- The ground, said ---
@@ -19717,6 +20547,8 @@ func ground_said(tile: Vector2i) -> Array:
 		said.append({"title": zone.name, "lines": zone_lines(zone), "hostile": zone.side != Group.PLAYERS, "thing": false})
 	# Water, and ice on it ("Water").
 	said.append_array(water_said(tile))
+	# Ground that burns, or has burned ("Fire on the ground").
+	said.append_array(burning_said(tile))
 	# The parts of somebody big under the pointer.
 	var big := get_combatant_at(tile)
 	if not big.is_empty() and not unseen_by_party(big):
@@ -19751,6 +20583,11 @@ func zone_lines(zone: Dictionary) -> Array:
 	var whose := "%s's" % owner.get("name", "Somebody") if not owner.is_empty() else "Left behind"
 	if zone.has("tether_of"):
 		lines.append("%s - held on a tether, as long as it holds" % whose)
+	elif zone.has("until"):
+		if zone.until.values().any(func(round): return int(round) >= PLACE_FIRE_FOREVER):
+			lines.append("It feeds itself, and burns all through the fight")
+		else:
+			lines.append("The ground is burning by itself: each tile for %d rounds, then onto what burns beside it" % BURNS_ROUNDS)
 	else:
 		lines.append("%s - %d more %s" % [whose, int(zone.turns), ("turn of theirs" if int(zone.turns) == 1 else "turns of theirs") \
 			if owner.get("alive", false) else ("round" if int(zone.turns) == 1 else "rounds")])
@@ -19766,13 +20603,15 @@ func zone_lines(zone: Dictionary) -> Array:
 	var when := "Starting a turn in it%s, %s" % [" or stepping onto it" if effect.zone_hurts_each_step else "",
 		"anybody" if effect.zone_hurts_everybody else "the other side"]
 	var does := []
-	if effect.zone_turn_damage > 0.0 and skill != null and not owner.is_empty():
+	if zone.get("of_the_place", false):
+		does.append("fire damage by their own level, and Burn")
+	elif effect.zone_turn_damage > 0.0 and skill != null and not owner.is_empty():
 		does.append("about %d %s damage before Defense" % [roundi(power_behind(owner, skill) * effect.zone_turn_damage),
-			Damage.type_name(effect.damage_type).to_lower()])
+			Damage.type_name(Damage.upgraded_form(effect.damage_type) if zone.get("raised", false) else effect.damage_type).to_lower()])
 	if effect.zone_leaves_conditions and skill != null:
 		for leaving in skill.effects:
 			if leaving != null and leaving.type == EffectDefinition.EffectType.CONDITION and not leaving.applies_to_caster and leaving.condition != null:
-				does.append(leaving.condition.display_name)
+				does.append((leaving.condition.raised_form if zone.get("raised", false) and leaving.condition.raised_form != null else leaving.condition).display_name)
 	if not does.is_empty():
 		var contest := ""
 		if effect.zone_turn_damage <= 0.0 and skill != null and skill.uses_stat_contest:
@@ -19786,6 +20625,10 @@ func zone_lines(zone: Dictionary) -> Array:
 		lines.append("Goes up in flames the first time fire touches it")
 	if _zone_burns(zone) and zone.tiles.any(func(tile): return raining_on(tile)):
 		lines.append("The rain puts it out twice as fast")
+	if is_fire(zone):
+		if wind != Vector2i.ZERO and zone.tiles.any(func(tile): return light.under_the_sky(tile)):
+			lines.append("The wind carries it a tile on each round")
+		lines.append("A wind or pressure attack that touches it sets its whole area alight")
 	if effect.zone_blows_out:
 		lines.append("Whoever starts or ends a turn in it is blown out of it")
 	if effect.zone_melee_sweeps:

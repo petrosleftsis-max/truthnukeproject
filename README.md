@@ -890,6 +890,24 @@ Figures' shadows lean with the hour outdoors. They are drawn in code until there
 
 The look is placeholder: soft filtered shade over the tiles, and a colour for the hour.
 
+### Fire, water and the other elements
+
+What the elements do to the ground is in `docs/proposals_2026-12-04_elements.md` (the answers, at the top) and on the glossary's
+Elements page. To put it on a map:
+
+- **Water, and ground that burns or kills:** custom data of the tile, in `maps/tilesets/terrain_tileset.tres`: **Water** (1 shallow,
+  waded; 2 deep), **Burns** (fire spreads onto it) and **Deadly** (whoever is shoved onto it is gone: a cliff, lava; give it Blocks
+  as well, so nobody walks there). A **WaterPatch** node is water without painting it.
+- **A fire already burning:** a **BurningGround** node on its top-left tile. **Feeds Itself** off, it burns out.
+- **A cistern with a lever:** a **Sluice** node over the water it empties, in the terrain scene, with a **Flag**. Anything that sets the
+  flag (an Interactable's **Sets Flag**, a conversation, a hack) drains it, on the map and in its fights. **Refills** turns it round.
+- **A hot, cold or damp place:** **Climate** on the MapSetup, or on an AmbientArea for a part of the map.
+
+Put the first three in the terrain scene rather than the map, so a fight on that ground has them too. Stealth Stages' last, "The
+Elements", has one of each, with signs.
+
+A condition's **Raised Form** is its upgraded one; Element Up puts that on instead.
+
 ### Immunities, turns and auras
 
 These belong to any combatant, boss or not, in their file:

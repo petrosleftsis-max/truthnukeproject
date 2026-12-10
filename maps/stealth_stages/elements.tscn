@@ -1,0 +1,197 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/elements_terrain.tscn" id="1_bfsur"]
+[ext_resource type="Script" path="res://exploration/EntryPoint.gd" id="2_ptgn5"]
+[ext_resource type="Script" path="res://exploration/MapSetup.gd" id="3_qg0jl"]
+[ext_resource type="Script" path="res://exploration/StealthSetup.gd" id="4_bcs74"]
+[ext_resource type="Script" path="res://exploration/DialogueInteractable.gd" id="5_jpmju"]
+[ext_resource type="Resource" path="res://dialogue/light_stage.dialogue" id="6_ucxm1"]
+[ext_resource type="SpriteFrames" path="res://art/interactables/sparkle/sparkle_frames.tres" id="7_akh18"]
+[ext_resource type="Script" path="res://exploration/ExamineInteractable.gd" id="8_8pwub"]
+[ext_resource type="Script" path="res://exploration/Lamp.gd" id="9_tnyhb"]
+[ext_resource type="Script" path="res://exploration/Guard.gd" id="10_1j6f3"]
+[ext_resource type="Script" path="res://exploration/StealthDoor.gd" id="11_odsh7"]
+[ext_resource type="Script" path="res://exploration/EncounterInteractable.gd" id="12_4l6o1"]
+[ext_resource type="Resource" path="res://maps/stealth_stages/elements_fight.tres" id="13_xybgy"]
+[ext_resource type="Script" path="res://exploration/StealthGoal.gd" id="14_s2i3c"]
+[ext_resource type="Resource" path="res://dialogue/stealth_stages.dialogue" id="15_2i5fr"]
+
+[node name="StageElements" type="Node2D" unique_id=1518225419]
+
+[node name="Terrain" type="Node2D" parent="." unique_id=1058146074 instance=ExtResource("1_bfsur")]
+
+[node name="EntryPoint" type="Marker2D" parent="." unique_id=91483554]
+position = Vector2(896, 896)
+script = ExtResource("2_ptgn5")
+entry_name = "start"
+
+[node name="MapSetup" type="Node" parent="." unique_id=1403215776]
+script = ExtResource("3_qg0jl")
+members = Array[String](["prometheus", "alithia", "cyrus", "enfina"])
+level = 24
+asks_for_paths = false
+paths = {
+"prometheus": "elemental_conductor"
+}
+knows_every_spell = true
+place_name = "The Elements"
+empty_handed = true
+everyone_carries = Array[String](["frost_bottle"])
+
+[node name="StealthSetup" type="Node" parent="." unique_id=468629521]
+script = ExtResource("4_bcs74")
+battle_terrain = ExtResource("1_bfsur")
+fight_name = "Caught among the elements"
+
+[node name="Sundial" type="Node2D" parent="." unique_id=518991962]
+position = Vector2(1408, 1408)
+script = ExtResource("5_jpmju")
+dialogue = ExtResource("6_ucxm1")
+dialogue_title = "sundial"
+prompt = "Look at the sundial"
+interaction_radius = 384.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="SignFire" type="Node2D" parent="." unique_id=62279705]
+position = Vector2(2176, 640)
+script = ExtResource("8_8pwub")
+text = "FIRE. The strip south of here is dry ground (a tile whose Burns is ticked in the TileSet). Aim a move of fire at it from the panel, Prometheus's Burner say, and it catches. Every ten seconds it goes on to what burns beside it, and what has burned for twenty is burnt out. It hurts whoever stands in it and lights up what is round it. In a fight it goes a tile a round."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="SignBurning" type="Node2D" parent="." unique_id=1337396217]
+position = Vector2(4224, 640)
+script = ExtResource("8_8pwub")
+text = "A FIRE ALREADY BURNING (a BurningGround node), one that feeds itself. Water, Alithia's Water Spike say, puts it out, with every flame joined to it within three tiles. A wind with an area over it, Prometheus's Wind Swoon, sets that whole area burning. Ask the sundial for a windy day and watch it go the way the wind blows."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="SignLamps" type="Node2D" parent="." unique_id=524409617]
+position = Vector2(3712, 2176)
+script = ExtResource("8_8pwub")
+text = "LAMPS. Fire lights the one gone out. Water puts out the lit one, and a guard who notices comes to light it again."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="LampGoneOut" type="Node2D" parent="." unique_id=1044012728]
+position = Vector2(3200, 2688)
+script = ExtResource("9_tnyhb")
+light_tiles = 5.0
+starts_lit = false
+prompt = "Put out"
+interaction_radius = 332.8
+
+[node name="LampLit" type="Node2D" parent="." unique_id=2128666836]
+position = Vector2(4224, 2688)
+script = ExtResource("9_tnyhb")
+light_tiles = 5.0
+prompt = "Put out"
+interaction_radius = 332.8
+
+[node name="SignPond" type="Node2D" parent="." unique_id=346594183]
+position = Vector2(2688, 2176)
+script = ExtResource("8_8pwub")
+text = "WATER AND ICE. The pond's near edge is shallow: it is waded, and whoever comes out of it leaves wet prints for a while, which guards follow. The rest is deep. A move of ice, such as the Frost Bottle everybody has, freezes it for a minute to walk over. In a fight, shallow water costs twice the steps and soaks whoever is in it, plasma runs through it to everybody else there, and ice holds three rounds."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="SignKeeper" type="Node2D" parent="." unique_id=1519859112]
+position = Vector2(4736, 2432)
+script = ExtResource("8_8pwub")
+text = "THE KEEPER sees to what is out of place: a lamp gone out, a fire (he beats it out, unless it is one that feeds itself), wet prints on dry ground. He will see you as well: caught, the fight is on this same ground, with whatever is burning or frozen."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="Keeper" type="Node2D" parent="." unique_id=949159034]
+position = Vector2(4992, 3200)
+script = ExtResource("10_1j6f3")
+level = 10
+display_name = "The Keeper"
+facing_degrees = 180.0
+back_and_forth = true
+
+[node name="HallDoor" type="Node2D" parent="." unique_id=1909203886]
+position = Vector2(5504, 1920)
+script = ExtResource("11_odsh7")
+prompt = "Open"
+interaction_radius = 332.8
+
+[node name="Sensor" type="Node2D" parent="." unique_id=124562885]
+position = Vector2(8064, 640)
+script = ExtResource("10_1j6f3")
+combatant_key = "mimic"
+level = 10
+display_name = "A Sensor"
+kind = 5
+sense_tiles = 3.0
+back_and_forth = true
+can_be_taken_down = false
+
+[node name="SignSensor" type="Node2D" parent="." unique_id=922310822]
+position = Vector2(7040, 640)
+script = ExtResource("8_8pwub")
+text = "PLASMA. The sensor feels magic near it: somebody Invisible, or the familiar. A move of plasma at it, Prometheus's Storm Cloud say, stills it for twenty seconds."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="FightMarker" type="Node2D" parent="." unique_id=317594027]
+position = Vector2(9344, 1664)
+script = ExtResource("12_4l6o1")
+encounter = ExtResource("13_xybgy")
+prompt = "Start a fight in the yard"
+interaction_radius = 384.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="SignFight" type="Node2D" parent="." unique_id=712650070]
+position = Vector2(8832, 1920)
+script = ExtResource("8_8pwub")
+text = "A FIGHT on this very ground: it is in the yard, by the pond, and whatever you have set burning or frozen there is burning or frozen in it. Prometheus's Element Up, a secondary action, raises his next move to its upgraded element: Burner to plasma, which leaves Ionized."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="SignCellar" type="Node2D" parent="." unique_id=56982814]
+position = Vector2(6272, 3712)
+script = ExtResource("8_8pwub")
+text = "A COLD PLACE (an AmbientArea's Climate, or a whole map's MapSetup): Frozen and Glaciated last a turn longer here. Hot and Damp places have their own."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="Lever" type="Node2D" parent="." unique_id=1179428676]
+position = Vector2(6272, 4736)
+script = ExtResource("8_8pwub")
+text = "The lever goes over with a groan, and the water runs out of the cistern."
+only_once = true
+prompt = "Pull the lever"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+sets_flag = "elements_cistern_drained"
+
+[node name="SignSluice" type="Node2D" parent="." unique_id=993570742]
+position = Vector2(6272, 5504)
+script = ExtResource("8_8pwub")
+text = "A SLUICE (a Sluice node, over the water it empties). The cistern is deep from wall to wall. The lever sets its flag and the water is gone, here and in a fight on this ground. Or freeze a way across."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("7_akh18")
+
+[node name="Goal" type="Node2D" parent="." unique_id=239857839]
+position = Vector2(10112, 4736)
+script = ExtResource("14_s2i3c")
+completed_flag = "stage10_done"
+ghost_flag = "stage10_ghost"
+dialogue = ExtResource("15_2i5fr")
+dialogue_title = "s10_goal"
+ends_at_menu = true
+automatic = true
+only_once = true
+prompt = "Slip out"
+interaction_radius = 230.4
+sprite_frames = ExtResource("7_akh18")

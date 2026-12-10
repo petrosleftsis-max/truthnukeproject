@@ -3387,6 +3387,9 @@ const TRAP_EDGE := Color(0.85, 0.65, 0.3, 0.85)
 ## Water frozen over (Combat "Water"): pale ice, PROPOSAL until it is drawn.
 const ICE_FILL := Color(0.82, 0.93, 1.0, 0.5)
 const ICE_EDGE := Color(0.9, 0.97, 1.0, 0.9)
+## Ground that has burned and will not again (Combat "Fire on the ground"): char, PROPOSAL until it is drawn.
+const BURNT_FILL := Color(0.06, 0.05, 0.05, 0.5)
+const BURNT_EDGE := Color(0.02, 0.02, 0.02, 0.35)
 ## What breaks, and what goes off as it breaks, to somebody who sees weak points (Combat "Weak Points"). PROPOSAL.
 const WEAK_POINT_FILL := Color(0.95, 0.85, 0.55, 0.12)
 const WEAK_POINT_EDGE := Color(1.0, 0.88, 0.55, 0.75)
@@ -4095,6 +4098,8 @@ func _draw_board():
 		_draw_area(combat.trap_tiles(), TRAP_FILL, TRAP_EDGE)
 		# Water frozen over, walked on until it thaws (Combat "Water"; a placeholder look).
 		_draw_area(combat.iced.keys(), ICE_FILL, ICE_EDGE)
+		# What has burned out (Combat "Fire on the ground"; a placeholder look).
+		_draw_area(combat.burnt_out.keys(), BURNT_FILL, BURNT_EDGE)
 		# What breaks, and hotter what goes off as it does, to somebody who sees weak points (Combat "Weak Points").
 		if combat.weak_points_shown():
 			_draw_area(combat.weak_point_tiles(), WEAK_POINT_FILL, WEAK_POINT_EDGE)
@@ -4237,6 +4242,7 @@ func _draw_board():
 		if _blocked_target_position != null:
 			_draw_aim_mark(_blocked_target_position, Color.WHITE, true)
 		_draw_shoves()
+	_draw_the_buffeted()
 	_draw_other_pointing()
 
 
@@ -4276,13 +4282,31 @@ func _draw_shoves():
 			_draw_shove_burst(to_point.lerp(_square_middle(who, entry.at), 0.5))
 
 
-func _draw_shove_arrow(from_point: Vector2, to_point: Vector2):
+## Where everybody Buffeted will be driven as their next turn starts (Combat "The upgraded conditions"), for as long as it is on
+## them: an arrow in the element's colour, and a small burst where something stops them.
+func _draw_the_buffeted():
+	for comb in combat.combatants:
+		if not comb.get("alive", false) or combat.unseen_by_party(comb):
+			continue
+		var walk: Dictionary = combat.buffeted_walk(comb)
+		if walk.is_empty():
+			continue
+		var colour := Color(Damage.type_colour(Damage.Type.PRESSURE), 0.7)
+		var from_point := _square_middle(comb, comb.position)
+		var to_point := _square_middle(comb, walk.to)
+		if walk.to != comb.position:
+			_draw_shove_arrow(from_point, to_point, colour)
+		if walk.wall or not walk.into.is_empty() or walk.over_the_edge:
+			draw_arc(to_point.lerp(_square_middle(comb, walk.to + walk.direction), 0.5), Grid.HALF_TILE.x * 0.35, 0.0, TAU, 20, colour, 4.0)
+
+
+func _draw_shove_arrow(from_point: Vector2, to_point: Vector2, colour: Color = SHOVE_ARROW):
 	var along := (to_point - from_point).normalized()
 	var tip := to_point
 	var size := Grid.HALF_TILE.x * 0.5
-	draw_line(from_point, tip - along * size, SHOVE_ARROW, SHOVE_ARROW_WIDTH)
+	draw_line(from_point, tip - along * size, colour, SHOVE_ARROW_WIDTH)
 	var across := along.orthogonal() * size * 0.65
-	draw_colored_polygon(PackedVector2Array([tip, tip - along * size + across, tip - along * size - across]), SHOVE_ARROW)
+	draw_colored_polygon(PackedVector2Array([tip, tip - along * size + across, tip - along * size - across]), colour)
 
 
 ## A red star where somebody would run into something.

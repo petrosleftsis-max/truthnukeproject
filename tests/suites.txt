@@ -1,4 +1,7 @@
 elementup
+upgraded
+fire
+mapelements
 stuck
 gate
 blink

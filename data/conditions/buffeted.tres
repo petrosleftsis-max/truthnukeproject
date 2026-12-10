@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="ConditionDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://chikxpj0tcyq6" path="res://combat/resources/ConditionDefinition.gd" id="1_cond"]
+
+[resource]
+script = ExtResource("1_cond")
+display_name = "Buffeted"
+tag = "Bf"
+description = "Windswept, upgraded to pressure: slowed by 3, and at the start of each of their turns moved 5 tiles in the direction chosen by whoever inflicted it, taking shoving damage from whatever stops them."
+duration = 5
+dot_type = 9
+dot_strength = 2
+dot_modifier = 1.0
+dot_min = 1
+dot_max = 2
+movement_change = -3
+pushed_tiles = 5
+off_them = 6
+figure_tint = Color(0.75, 0.9, 1, 0.3)
+figure_priority = 4
+arrival_word = "Buffeted!"
