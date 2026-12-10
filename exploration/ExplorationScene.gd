@@ -171,6 +171,11 @@ func _on_party_changed():
 	var places := _places_kept
 	_lead_from = NOWHERE
 	_places_kept = {}
+	_leave_the_drowned()
+	# Nobody left to walk: the line stays as it is until the map goes (_all_lost).
+	if Campaign.living_party().is_empty():
+		_refresh_party_panel()
+		return
 	if Coop.on():
 		_build_groups(leading, from)
 	else:
@@ -179,7 +184,7 @@ func _on_party_changed():
 	# The line as it stood, for a lead passed by Stay Here: nobody jumps.
 	if not places.is_empty():
 		for group in all_groups():
-			if group.own_sprite_for(places.get("next", "")) != null:
+			if places.has("everybody") or group.own_sprite_for(places.get("next", "")) != null:
 				group.keep_places(places)
 	_refresh_party_panel()
 
@@ -313,6 +318,7 @@ func _begin_light():
 	if LightView.shown():
 		light_view = LightView.new()
 		light_view.frozen_at = _iced
+		light_view.ice_now = func() -> Dictionary: return elements.ice_shown() if elements != null and is_instance_valid(elements) else {}
 		_tile_map.add_child(light_view)
 		light_view.start(light, _tile_map, _tile_map.get_used_rect())
 		light_view.show_hour(Campaign.map_ambient, Campaign.minute_of_day(), true)
@@ -2061,6 +2067,86 @@ func stay_here() -> bool:
 	log_message("[color=yellow]%s[/color] stays where they are; [color=yellow]%s[/color] leads.\n" % [
 		Campaign.display_name_of(leading), Campaign.display_name_of(next)])
 	return true
+
+
+## --- Through the ice ---
+##
+## Ice that melts over deep water lets in whoever of the party stands on it, and nobody swims yet (MapElements._gives_way; the designer,
+## 2026-12-10: "If it's deep water for now have them simply die"): `keys` are fallen, as they would be in a fight, and are brought back
+## as from one - Resuscitate, a rest. The rest stay where they stood, the next of them leading. With nobody left, a stealth map starts
+## over and any other goes back to the title screen (_all_lost; PROPOSAL).
+
+## How long after the last of them has gone under before the map goes.
+const ALL_LOST_SECONDS := 3.5
+
+
+func drown(keys: Array):
+	if party == null or keys.is_empty():
+		return
+	var places := {"everybody": true}
+	for group in all_groups():
+		for sprite in group._line():
+			places[sprite.get_meta("combatant_key", "")] = sprite.position
+	for key in keys:
+		log_message("[color=red]%s[/color] falls through the ice into deep water, and goes under.\n" % Campaign.display_name_of(key))
+		staying.erase(key)
+		coming.erase(key)
+		if familiar_keeper != null and familiar_keeper.familiar != null and familiar_keeper.caster == key:
+			familiar_keeper.dismiss()
+	var left := Campaign.living_party().filter(func(key): return not keys.has(key))
+	if not left.is_empty():
+		places["next"] = left[0]
+		_places_kept = places
+		var next = party.sprite_for(left[0])
+		if next != null:
+			_lead_from = next.global_position
+	Campaign.fall_outside(keys)
+	if left.is_empty():
+		_all_lost()
+
+
+## Whoever of the party has fallen in the water since the line was last drawn goes under where they stand, out of the line. On a joiner
+## too, whose party the host's word has changed.
+func _leave_the_drowned():
+	if elements == null or not is_instance_valid(elements):
+		return
+	for group in all_groups():
+		for sprite in group._members():
+			var key: String = sprite.get_meta("combatant_key", "")
+			if key == "" or Campaign.is_alive(key) or sprite.sunk or not elements.wading_at(_tile_of(sprite.global_position)):
+				continue
+			var at: Vector2 = sprite.global_position
+			var deep: int = sprite.z_index
+			sprite.get_parent().remove_child(sprite)
+			sprite.remove_from_group(Depth.PARTY)
+			add_child(sprite)
+			sprite.global_position = at
+			sprite.z_index = deep
+			elements._splash(null, at, 1.0)
+			sprite.sink()
+			if not Campaign.living_party().is_empty():
+				get_tree().create_timer(CombatantSprite.sinking_seconds() + 0.3).timeout.connect(sprite.queue_free)
+
+
+## Whether the whole party has been lost on the map, which is about to go.
+var all_lost := false
+## Whether it goes by itself: off for a test.
+var leaves_when_lost := true
+
+
+func _all_lost():
+	all_lost = true
+	_blocking_interaction = true
+	log_message("[color=red]Nobody is left standing.[/color]\n")
+	if not leaves_when_lost or Net.follows():
+		return
+	await get_tree().create_timer(ALL_LOST_SECONDS).timeout
+	if not is_inside_tree() or not Campaign.living_party().is_empty():
+		return
+	if Campaign.can_restart_stealth():
+		Campaign.restart_stealth()
+	else:
+		Campaign.to_main_menu("", "The ice gave way under the whole party.")
 
 
 ## Puts everybody staying back where they stay, after the line is rebuilt.

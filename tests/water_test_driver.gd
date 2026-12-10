@@ -418,12 +418,54 @@ func thawed_under_them():
 	var enfina := who("enfina")
 	combat._freeze_water_in(who("prometheus"), deep_tiles())
 	ok(not controller.is_tile_blocking(spot(5, 2), 0), "the deep water frozen")
+	# Said before it goes, and kept off by whoever thinks.
+	for tile in deep_tiles():
+		combat.iced[tile] = combat.round_number + 2
+	ok(combat.thin_ice().is_empty() and combat.ice_shown().values().all(func(thin): return not thin), "whole, two rounds from going")
+	var said := []
+	var hear := func(text): said.append(text)
+	combat.update_information.connect(hear)
+	combat.round_number += 1
+	combat._ice_round_begins()
+	ok(combat.thin_ice().size() == deep_tiles().size() and combat.ice_shown().values().all(func(thin): return thin), "thin, a round from going")
+	ok(said.any(func(text): return text.contains("The ice is cracking")), "and the log says it is cracking", str(said))
+	ok(combat.ground_said(spot(5, 2))[0].lines.any(func(line): return line.contains("whoever is on it as it goes is lost")), "the pointer on it says what is under it", str(combat.ground_said(spot(5, 2))))
+	var foe: Dictionary = foes()[0]
+	ok(float(combat._ai_ground_map(foe).get(spot(5, 2), 0.0)) < 0.0, "an enemy counts it as ground to be off")
+	# Whoever stands on it as it goes is lost: one of the party falls, to be brought back; an enemy is killed, not knocked out.
 	put(enfina, spot(5, 2))
-	combat._thaw(deep_tiles())
-	ok(enfina.position != spot(5, 2) and not controller.is_tile_blocking(enfina.position, 0) and combat.water_at(enfina.position) != Combat.Water.DEEP,
-		"she falls through and scrambles out onto ground with room for her", "%s" % [enfina.position])
-	ok(soaked(enfina), "soaked")
+	put(foe, deep_tiles()[0] if deep_tiles()[0] != spot(5, 2) else deep_tiles()[1])
+	var blaze := zap(Damage.Type.FIRE, 1)
+	var notes: Array = combat.weather_notes(who("prometheus"), blaze, spot(5, 2), [enfina])
+	ok(notes.any(func(note): return note.text.contains("Enfina") and note.text.contains("will fall into deep water")), "aiming fire at it says who will go", str(notes))
+	said.clear()
+	combat.round_number += 1
+	combat._ice_round_begins()
+	combat.update_information.disconnect(hear)
+	ok(not enfina.alive and enfina.hp <= 0 and enfina.position == spot(5, 2), "the ice going, she goes under where she stood")
+	ok(not foe.alive and foe.get("taken", "") == "", "and so does he: dead, not knocked out", str(foe.get("taken", "")))
+	ok(said.any(func(text): return text.contains("falls through the ice into deep water")), "the log says so", str(said))
 	ok(controller.is_tile_blocking(spot(5, 2), 0), "the deep water shut again")
+	ok(is_same(combat.fallen_at(spot(5, 2), 0), enfina), "she can be reached where she went down")
+	var up := EffectDefinition.new()
+	up.type = EffectDefinition.EffectType.REVIVE
+	up.revive_health = 0.5
+	combat.revive(who("alithia"), enfina, up)
+	ok(enfina.alive and not enfina.has("lost_to") and not controller.is_tile_blocking(enfina.position, 0), "and brought back, onto ground she can stand on", str(enfina.position))
+	# Somebody who flies is not on it.
+	combat._freeze_water_in(who("prometheus"), deep_tiles())
+	put(enfina, spot(5, 2))
+	var class_was: int = enfina.movement_class
+	enfina.movement_class = 1
+	combat._thaw(deep_tiles())
+	ok(enfina.alive and enfina.position == spot(5, 2), "a flier over it stays over it")
+	enfina.movement_class = class_was
+	# And over the shallows it is only a soaking.
+	combat._freeze_water_in(who("prometheus"), [spot(2, 2)])
+	put(enfina, spot(2, 2))
+	dry_everybody()
+	combat._thaw([spot(2, 2)])
+	ok(enfina.alive and enfina.position == spot(2, 2) and soaked(enfina), "through it into the shallows: wet, and on her feet")
 	log_line("")
 
 

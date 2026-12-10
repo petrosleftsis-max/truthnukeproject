@@ -1399,6 +1399,7 @@ func apply(state: Dictionary, keeping: Array = []):
 	var sky_before := [map_sky_tint, weather_fixed, moon_fixed]
 	# A copy: Array() of an array is that same array, and would change with it.
 	var party_before := party_order.duplicate()
+	var standing_before := living_party()
 	if state.get("party_order") is Array:
 		party_order.assign(state.party_order)
 	for key in SAVED:
@@ -1418,7 +1419,8 @@ func apply(state: Dictionary, keeping: Array = []):
 	var dungeon_path := str(state.get("dungeon", ""))
 	dungeon = load(dungeon_path) if Net.in_the_game_files(dungeon_path) else null
 	current_encounter = Net.data_to_resource(state.get("encounter")) as EncounterDefinition
-	if Array(party_order) != party_before:
+	# Somebody joined, left, fell or was brought back: whoever draws the party draws it again.
+	if Array(party_order) != party_before or living_party() != standing_before:
 		party_changed.emit()
 	# Saved before there was a clock: the first day, at that part of it.
 	if not state.has("calendar_minutes") and state.has("time_of_day") and not keeping.has("time_of_day"):
@@ -1553,6 +1555,16 @@ func mend(key: String, amount: int) -> int:
 	var before: int = state.hp
 	state.hp = mini(state.hp + amount, most)
 	return state.hp - before
+
+
+## `keys` of the party fall on a map (through the ice: ExplorationScene.drown): down as in a fight, to be brought back as from one.
+func fall_outside(keys: Array):
+	for key in keys:
+		if not party_state.has(key):
+			party_state[key] = {"hp": _full_health(key), "max_hp": _full_health(key), "alive": true}
+		party_state[key].hp = 0
+		party_state[key].alive = false
+	party_changed.emit()
 
 
 ## Who of the party has fallen and is still down, in marching order.

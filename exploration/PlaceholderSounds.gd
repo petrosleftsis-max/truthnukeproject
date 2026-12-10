@@ -90,6 +90,9 @@ const RECIPES := {
 	"fire_catches": [[300, 900, 0.22, "noise", 0.12], [2600, 1400, 0.1, "noise", 0.06], [1800, 2400, 0.08, "noise", 0.05]],
 	"fire_out": [[5200, 1600, 0.5, "noise", 0.14]],
 	"water_freezes": [[420, 880, 0.12, "triangle", 0.08], [1400, 2600, 0.18, "sine", 0.07], [3000, 2400, 0.16, "noise", 0.04]],
+	# Ice that will not hold much longer: two creaks. Giving way: a crack and what is under it.
+	"ice_cracks": [[900, 500, 0.07, "triangle", 0.1], [0, 0, 0.16, "rest", 0.0], [1500, 600, 0.05, "noise", 0.08], [620, 320, 0.11, "triangle", 0.09]],
+	"ice_breaks": [[2200, 900, 0.05, "noise", 0.2], [700, 260, 0.08, "triangle", 0.14], [1600, 500, 0.16, "noise", 0.12], [150, 70, 0.14, "sine", 0.16]],
 	# A sluice let go: iron, then a long rush of water going down, as long as it is seen to go (SluiceWater), and the last of it gurgling.
 	"sluice": [[140, 70, 0.12, "square", 0.08], [1500, 2200, 0.5, "noise", 0.1], [2200, 1300, 1.6, "noise", 0.15], [1300, 500, 1.5, "noise", 0.11],
 		[170, 330, 0.13, "sine", 0.1], [0, 0, 0.07, "rest", 0.0], [150, 290, 0.12, "sine", 0.08], [0, 0, 0.1, "rest", 0.0], [130, 260, 0.14, "sine", 0.06]],

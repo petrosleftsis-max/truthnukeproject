@@ -843,8 +843,14 @@ turn's start and end). A plasma blow (`conducts`, `_plasma_of`; lightning is pla
 (`conducted_to`, `_conduct_through_water`, from `_use_skill` with `landed_on`). Ice (`freezes_water`: an ice element or Frozen put on)
 freezes the water it lands on (`_water_meets` -> `_freeze_water_in`; `iced`, tile -> round it thaws) for `ICE_ROUNDS`: walked at one a
 step, deep too, no water to wade or carry plasma, its waders Frozen. Fire melts it (`melts_ice`, `_fire_touches` -> `_thaw`), and so
-does `_ice_round_begins`; whoever is on deep water as it thaws scrambles out soaked (`_out_of_the_water`). `water_said` in `ground_said`,
-`water_notes` in `weather_notes`, the board's `ICE_FILL`. A walk that soaks somebody cannot be undone (`board_fingerprint` counts Soaked).
+does `_ice_round_begins`, which says so a round before (`thin_ice`). Whoever stands on it as it goes falls in (`_thaw` -> `_fall_through`; the
+designer, 2026-12-10: "If it's deep water for now have them simply die, later we'll add swimming mechanics"): the shallows soak them, and
+deep water under all of them (`would_drown`) is the end of them, either side and bosses too (`_drowns`: `lost_to`, so `_knocks_out` is false,
+as it is over an edge; `revive` clears it; `MoveFeel.sinks`, `CombatantSprite.sink`); somebody big partly on firm ground scrambles out. The AI
+keeps off ice that goes next round and does not set out to drown anybody. `water_said` in `ground_said`,
+`water_notes` in `weather_notes` (who would be lost, too), the board's `ICE_FILL` (its edge only, with a view to draw it). The ice is drawn by
+`combat/IceSheet.gd` (preloaded, no class_name; a child of the LightView, on a map too), which asks `LightView.ice_now` (tile -> thin or not) every
+frame and grows it or has it break into floes and dwindle, from where `LightView.ice_breaks_at` said; the rules have the water back at once. A walk that soaks somebody cannot be undone (`board_fingerprint` counts Soaked).
 
 **The upgraded conditions** (Combat section of that name; `upgraded`; the designer, 2026-12-10; numbers PROPOSAL). Damage.Type 9, once Lightning,
 is **Pressure**, Wind's upgraded element, and everything lightning did is Plasma's. Each base condition has a `ConditionDefinition.raised_form`:
@@ -871,7 +877,11 @@ deep is shut until its water has left it (`left`). Filling, the water is laid (`
 **The elements on a map** (`exploration/MapElements.gd`, `ExplorationScene.elements`; `mapelements`; the designer, 2026-12-10; numbers PROPOSAL). `does` says
 what a move let go at tiles would do (lights, douses, puts_out, burns, freezes, melts, stills), `said` in words (MapAim draws it), `lands` does it; OutsideMoves asks it
 in `refusal`, `aim_refusal` and `fire_at`, so a move with nobody to hit is let go at a lamp, a fire, water or dry ground. A `beat` every `SPREAD_SECONDS` (10) spreads
-fire and wears ice away. Kept in `Campaign.map_elements[map]` (saved; the host's over a network), it goes into a fight on the map's own ground (`Combat._begin_fires`,
+fire and wears ice away: ice with a beat left is thin (`THIN_BEATS`; it creaks, `creaks`, and may be frozen again), and gone, whoever is on it falls in
+(`_gives_way`): deep water (`deep_at`) takes a guard or a body for good (`StealthWatch.goes_under`) and one of the party as a fight would
+(`ExplorationScene.drown` -> `Campaign.fall_outside` -> `party_changed` -> `_leave_the_drowned`, on a joiner as well), the rest staying where they stood
+and the next leading; with nobody left the stage starts over, else the title screen (`_all_lost`; `leaves_when_lost` off for a test). A WaterPatch the
+season thaws goes the same way. Kept in `Campaign.map_elements[map]` (saved; the host's over a network), it goes into a fight on the map's own ground (`Combat._begin_fires`,
 `lay_fire_of_the_place`: a zone with no skill, `of_the_place`, so ask before reading a zone's skill). `BurningGround` is a fire placed on a map or terrain.
 A guard sees one that does not feed itself (the oddity "fire") and beats it out. `pace_at` is deep snow's 70% (`ExplorationParty.underfoot`); wet prints are
 StealthWatch's (`PRINT_WET_TILES`), and the trail seen is as long and lasts as long (`Footsteps.WET_TILES`, by whose feet they are: `step` and

@@ -16,6 +16,16 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## The ice lets them in (2026-12-10)
+
+"Have ice more smoothly disappear when it melts. When characters are on the ice when it melts, instead of keeping the ice below them, have them fall
+under. If it's deep water for now have them simply die, later we'll add swimming mechanics." Built, on maps and in fights: ice grows over the water,
+cracks in its last ten seconds (a fight's last round), then breaks into floes that dwindle over about three seconds (`combat/IceSheet.gd`). Whoever is on
+it as it goes falls in: the shallows soak them, deep water is the end of them, whatever their side or health - enemies die rather than being knocked
+out, bosses too. It is said a round before, and the aim prompt names who a fire move would drop in. On a map a guard is gone for good and one of the
+party is fallen, to be brought back as after a fight; with all of them lost the stage starts over (PROPOSAL, as every number is). Suites `water` and
+`mapelements`. The AI keeps off ice about to go; it does not try to drown anybody.
+
 ## Wet prints, ice and the drain (2026-12-10)
 
 From the designer's try of the Elements stage. **Wet prints** are drawn now: water painted on the map was no water to the view, so whoever
@@ -161,7 +171,7 @@ holds the game for both).
   Soaked the moment they are ("Soak somebody the moment they come in contact"). A lightning blow on somebody in water runs through
   that whole body of water ("instead it affects the entire body of water") to everybody else in it for half, either side, its user
   too. An ice move, or one putting on Frozen, freezes the water it lands on for 3 rounds: walked on at one a step, deep water
-  too, and whoever wades there is Frozen; fire melts it at once, and anybody on deep water as it melts scrambles out soaked. The
+  too, and whoever wades there is Frozen; fire melts it at once, and anybody on deep water as it melts falls in and is lost (2026-12-10; they scrambled out until then). The
   pointer on water says what it does, and the aim prompt says when a move will run through it, freeze it or melt it. Not built:
   1.3 ("Don't let them soak"), 1.4 ("ignore 1.4 for now"); 1.7 onward wait on the designer. A walk that soaks somebody
   cannot be undone, as any walk that changes what is on them.

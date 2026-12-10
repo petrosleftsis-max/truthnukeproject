@@ -6555,6 +6555,33 @@ func _marched_off(framed: Guard):
 	framed.queue_free()
 
 
+## The ice has gone from under `guard`, over deep water (MapElements._gives_way): gone for good, what he had on him with him, and a body
+## lying or dragged there too - with nothing left to be found.
+func goes_under(guard: Guard):
+	if not is_instance_valid(guard):
+		return
+	var was_up := not guard.knocked_out
+	if _dragging == guard:
+		_let_go()
+	_framed_away.append(_id_of(guard))
+	guards.erase(guard)
+	suspicion.erase(guard)
+	_bodies.erase(guard)
+	if was_up:
+		stats.takedowns += 1
+	if scene.has_method("log_message"):
+		scene.log_message(("[color=yellow]%s[/color] falls through the ice into deep water, and goes under.\n" if was_up \
+			else "[color=yellow]%s[/color] goes under with the ice, and will not be found.\n") % _name_of(guard))
+	scene.elements._splash(null, guard.global_position, 1.0)
+	guard.set_process(false)
+	guard.remove_from_group("guards")
+	if guard.sprite == null or not LightView.shown():
+		guard.queue_free()
+		return
+	guard.sprite.sink()
+	get_tree().create_timer(CombatantSprite.sinking_seconds() + 0.3).timeout.connect(guard.queue_free)
+
+
 ## Whether `guard` has been marched off (for a test, and the snapshot).
 func marched_off(id: String) -> bool:
 	return _framed_away.has(id)

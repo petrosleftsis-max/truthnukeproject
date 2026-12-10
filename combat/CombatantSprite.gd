@@ -468,6 +468,9 @@ uniform float dust = 0.0;
 uniform float cold_on = 0.0;
 uniform float heat_on = 0.0;
 uniform vec2 wind_wave = vec2(0.0);
+// Going under: how far down the world the surface is, and over how much further nothing more of them is seen (sink).
+uniform float surface = 10000000.0;
+uniform float seen_under = 128.0;
 varying vec2 world;
 varying float up;
 varying vec4 vertex_colour;
@@ -558,6 +561,11 @@ void fragment() {
 			+ texture(TEXTURE, UV + vec2(0.0, step_by.y)).a + texture(TEXTURE, UV - vec2(0.0, step_by.y)).a;
 		float edge = clamp(near, 0.0, 1.0) * (1.0 - clamp(here * 4.0, 0.0, 1.0));
 		COLOR = mix(COLOR, vec4(rim.rgb, rim.a * figure_alpha), edge * clamp(rim_on, 0.0, 1.0));
+	}
+	if (world.y > surface) {
+		float under = clamp((world.y - surface) / seen_under, 0.0, 1.0);
+		COLOR.rgb = mix(COLOR.rgb, vec3(0.13, 0.3, 0.38), 0.5 + 0.4 * under);
+		COLOR.a *= 0.6 * (1.0 - under);
 	}
 }
 """
@@ -921,7 +929,8 @@ var _frame_height := 0.0
 func setup(combatant_sprite_frames: SpriteFrames, map_sprite: Texture2D, facing_flip: bool):
 	# Under everything else of theirs.
 	if LightView.shown():
-		add_child(_Shadow.new())
+		_shadow = _Shadow.new()
+		add_child(_shadow)
 	else:
 		set_process(false)
 	if combatant_sprite_frames != null:
@@ -1330,6 +1339,7 @@ func set_alive():
 	if _flash_tween != null and _flash_tween.is_valid():
 		_flash_tween.kill()
 	_life_stopped = false
+	_come_up()
 	set_lying(false)
 	if _static != null:
 		_static.frame = 0
@@ -1351,6 +1361,17 @@ func set_dead():
 			_animated.stop()
 	else:
 		_static.frame = 1
+	_stop_everything()
+	var drawn = _drawn()
+	var fade = create_tween()
+	fade.set_parallel(true)
+	fade.tween_property(self, "modulate", Color(0.6, 0.6, 0.6, DEATH_ALPHA), DEATH_SECONDS)
+	if drawn != null:
+		fade.tween_property(drawn, "position:y", drawn.position.y + DEATH_SINK, DEATH_SECONDS).set_ease(Tween.EASE_OUT)
+
+
+## Whatever their drawing was in the middle of, stopped: they are down.
+func _stop_everything():
 	# Any recoil still springing back would fight the sink for the same
 	# property, and the corpse would end up wherever the two happened to stop.
 	if _recoil_tween != null and _recoil_tween.is_valid():
@@ -1370,11 +1391,108 @@ func set_dead():
 	var drawn = _drawn()
 	if drawn != null:
 		drawn.scale = _rest_scale
-	var fade = create_tween()
-	fade.set_parallel(true)
-	fade.tween_property(self, "modulate", Color(0.6, 0.6, 0.6, DEATH_ALPHA), DEATH_SECONDS)
-	if drawn != null:
-		fade.tween_property(drawn, "position:y", drawn.position.y + DEATH_SINK, DEATH_SECONDS).set_ease(Tween.EASE_OUT)
+
+
+## --- Through the ice ---
+##
+## Ice that melts under somebody lets them into the water (Combat _fall_through, MapElements _gives_way; the designer, 2026-12-10: "have
+## them fall under"). Into deep water they go under (sink): in to the chest, up again, and down, cut off at the surface by
+## FIGURE_SHADER's `surface` and lost to sight below it. Into the shallows they only drop in (drop_in), from the height of the ice.
+## Only the drawing moves. PROPOSAL.
+
+const PLUNGE_SECONDS := 0.28
+const BOB_SECONDS := 0.5
+const SINK_SECONDS := 1.35
+const SINK_SWAY := 7.0
+const SINK_PACE := 1.7
+const DROP_IN_SECONDS := 0.24
+## How high the ice stood over the bottom of the shallows, as a share of a tile.
+const DROP_IN := 0.16
+var _shadow: Node2D = null
+## Gone under, and not come up again.
+var sunk := false
+var _sink_tween: Tween = null
+
+
+## How long it takes them to go under, start to end.
+static func sinking_seconds() -> float:
+	return PLUNGE_SECONDS + BOB_SECONDS + SINK_SECONDS
+
+
+func sink():
+	_stop_everything()
+	sunk = true
+	var drawn = _drawn()
+	if drawn == null:
+		return
+	# Struggling, until there is a picture of it: their walk, hurried.
+	if _animated != null and _animated.sprite_frames.has_animation("walk"):
+		_animated.play("walk")
+	if _shadow != null:
+		_shadow.visible = false
+	set_wading(0.0)
+	var tile := float(Grid.TILE_SIZE)
+	var body := _body_in_frame()
+	var tall := body.size.y * absf(drawn.scale.y)
+	if _figure_material != null:
+		_figure_material.set_shader_parameter("surface", to_global(drawn.position + Vector2(0.0, body.end.y * absf(drawn.scale.y) - tile * 0.05)).y)
+		_figure_material.set_shader_parameter("seen_under", tile * 0.45)
+	var home: Vector2 = drawn.position
+	var side := deg_to_rad(SINK_SWAY)
+	_sink_tween = create_tween().set_ignore_time_scale(true)
+	_sink_tween.tween_property(drawn, "position:y", home.y + tall * 0.6, PLUNGE_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_sink_tween.tween_property(drawn, "position:y", home.y + tall * 0.3, BOB_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	_sink_tween.parallel().tween_property(drawn, "rotation", -side, BOB_SECONDS).set_trans(Tween.TRANS_SINE)
+	_sink_tween.tween_property(drawn, "position:y", home.y + tall * 1.2, SINK_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	_sink_tween.parallel().tween_property(drawn, "rotation", side, SINK_SECONDS).set_trans(Tween.TRANS_SINE)
+	_sink_tween.parallel().tween_property(self, "modulate:a", 0.0, SINK_SECONDS * 0.3).set_delay(SINK_SECONDS * 0.7)
+
+
+## Where in their frame they are drawn, from its middle: a frame is often a good deal taller than who is in it.
+func _body_in_frame() -> Rect2:
+	var picture: Texture2D = null
+	if _animated != null:
+		var called := &"idle" if _animated.sprite_frames.has_animation("idle") else _animated.animation
+		if _animated.sprite_frames.get_frame_count(called) > 0:
+			picture = _animated.sprite_frames.get_frame_texture(called, 0)
+	var whole := Vector2(Grid.TILE_SIZE, maxf(_frame_height, Grid.TILE_SIZE))
+	var used := Rect2(Vector2.ZERO, whole)
+	var image: Image = picture.get_image() if picture != null and LightView.shown() else null
+	if image != null:
+		if image.is_compressed():
+			image.decompress()
+		whole = Vector2(image.get_size())
+		used = Rect2(image.get_used_rect())
+		if used.size.y < 8.0:
+			used = Rect2(Vector2.ZERO, whole)
+	used.position -= whole / 2.0
+	return used
+
+
+## Up out of the water again, if they went under it.
+func _come_up():
+	if not sunk:
+		return
+	sunk = false
+	if _sink_tween != null and _sink_tween.is_valid():
+		_sink_tween.kill()
+	if _shadow != null:
+		_shadow.visible = true
+	if _figure_material != null:
+		_figure_material.set_shader_parameter("surface", 10000000.0)
+
+
+## Down into shallow water from the ice that was over it.
+func drop_in():
+	var drawn = _drawn()
+	if drawn == null or sunk or _life_stopped:
+		return
+	end_hop()
+	var home: Vector2 = drawn.position
+	drawn.position.y = home.y - float(Grid.TILE_SIZE) * DROP_IN
+	var down := create_tween().set_ignore_time_scale(true)
+	down.tween_property(drawn, "position:y", home.y + float(Grid.TILE_SIZE) * 0.03, DROP_IN_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	down.tween_property(drawn, "position:y", home.y, DROP_IN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 ## Falls, seen (MoveFeel.falls): knocked back along `away`, then collapsing, ending as
@@ -1726,7 +1844,7 @@ func _keep_pace(delta: float):
 	if _settle_left > 0.0:
 		_settle_left = maxf(_settle_left - delta, 0.0)
 	if _animated != null:
-		_animated.speed_scale = idle_pace() if _idling() else 1.0
+		_animated.speed_scale = SINK_PACE if sunk else (idle_pace() if _idling() else 1.0)
 
 
 ## Whether they are drawn turned round (set_facing's `flip`).

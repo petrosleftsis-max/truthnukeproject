@@ -368,7 +368,7 @@ func the_button():
 	var whole: int = controller.movement
 	ui._refresh_prone()
 	ok(ui._prone_button.visible and ui._prone_button.text == "Go Prone" and not ui._prone_button.disabled, "on her turn, Go Prone", ui._prone_button.text)
-	ok(ui._prone_button.tooltip_text.contains("50% Damage Mitigation"), "  saying what it does")
+	ok(ui._prone_button.tooltip_text.contains("half your total movement"), "  saying what it does")
 	ok(InputMap.has_action(&"prone"), "there is a key for it", Pad.key(&"prone"))
 	ui._prone_button.pressed.emit()
 	await settle()

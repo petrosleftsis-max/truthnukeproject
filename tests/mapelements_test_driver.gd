@@ -28,6 +28,8 @@ func run_sections():
 	await the_stage()
 	await wet_feet_seen()
 	await water_goes_down()
+	await falls_in()
+	await ice_seen_to_go()
 	await in_the_fight()
 
 
@@ -204,12 +206,16 @@ func ice():
 	ok(tiles_in(4, 6, 2).all(func(tile): return standable(m, tile)), "frozen, it is walked across")
 	ok(not elements.wading_at(spot(5, 2)), "dry shod")
 	await party_at(5, 2)
+	var creaked := int(MapFeel.heard.get(&"ice_cracks", 0))
+	for i in MapElements.ICE_BEATS - 1:
+		elements.beat()
+	ok(standable(m, spot(5, 2)) and elements.ice_shown()[spot(5, 2)] and int(MapFeel.heard.get(&"ice_cracks", 0)) == creaked + 1, "its last ten seconds it cracks, and is heard to")
+	elements.lands("prometheus", frost, [spot(4, 2)], spot(4, 2))
+	ok(not elements.ice_shown()[spot(5, 2)], "frozen again, it holds again")
+	await party_at(2, 2)
 	for i in MapElements.ICE_BEATS:
 		elements.beat()
-	ok(standable(m, spot(5, 2)) and not standable(m, spot(4, 0)), "it thaws in a minute, never from under anybody's feet")
-	await party_at(2, 2)
-	elements.beat()
-	ok(not standable(m, spot(5, 2)), "and the rest once they are off it")
+	ok(not standable(m, spot(5, 2)) and Campaign.fallen_members().is_empty(), "it thaws in a minute, with nobody on it")
 	elements.lands("prometheus", frost, [spot(4, 2)], spot(4, 2))
 	elements.lands("prometheus", move_of(Damage.Type.FIRE), [spot(5, 2)], spot(5, 2))
 	ok(not standable(m, spot(5, 2)) and standable(m, spot(4, 2)), "fire melts it where it lands")
@@ -409,6 +415,130 @@ func wet_feet_seen():
 			offered.append([tile, scene.stealth.vault_over()])
 	ok(offered.is_empty(), "and no vault is offered over the ice", str(offered))
 	ok(not scene.stealth.is_cover(Vector2i(5, 10)), "none of it being in the way")
+	scene.queue_free()
+	MenuPause.clear(get_tree())
+	LightView.plays_headless = false
+	await settle()
+	log_line("")
+
+
+## The designer, 2026-12-10: "When characters are on the ice when it melts, instead of keeping the ice below them, have them fall
+## under. If it's deep water for now have them simply die".
+func falls_in():
+	log_line("======== the ice goes from under them ========")
+	await open_ground()
+	m.scene.leaves_when_lost = false
+	var frost := move_of(Damage.Type.ICE)
+	var blaze := move_of(Damage.Type.FIRE)
+	var shallow := tiles_in(1, 3, 4)
+	lay(shallow, SHALLOW)
+	var pond := []
+	for y in range(0, 4):
+		pond.append_array(tiles_in(4, 7, y))
+	lay(pond, DEEP)
+	var guard := add_guard(m, "Warden", spot(9, 4), 180.0)
+	var bather := add_guard(m, "Paddler", spot(10, 4), 180.0)
+	var watch := await watch_it(m, spot(12, 4))
+	# The shallows: a splash, and on their feet.
+	elements.lands("prometheus", frost, [spot(2, 4)], spot(2, 4))
+	await party_at(2, 4)
+	ok(not elements.wading_at(spot(2, 4)), "the shallows are frozen under them")
+	elements.lands("prometheus", blaze, [spot(2, 4)], spot(2, 4))
+	ok(elements.wading_at(spot(2, 4)) and Campaign.fallen_members().is_empty(), "melted, they are in the shallows, on their feet")
+	# Deep water: whoever is on it goes under, and only they.
+	elements.lands("prometheus", frost, [spot(4, 2), spot(6, 2)], spot(5, 2))
+	m.scene.party.teleport(at(m, spot(2, 2)))
+	await settle()
+	var line: Array = Campaign.living_party().duplicate()
+	var first: String = line[0]
+	var rest := {}
+	for key in line:
+		var sprite = m.scene.party.sprite_for(key)
+		sprite.position = at(m, spot(2, 2)) if key != first else at(m, spot(5, 2))
+		rest[key] = sprite.global_position
+	for i in MapElements.ICE_BEATS:
+		elements.beat()
+	await settle()
+	ok(Campaign.fallen_members() == [first], "whoever was on it goes under", str(Campaign.fallen_members()))
+	ok(int(Campaign.party_state[first].hp) == 0, "with no health left")
+	ok(m.scene.party.sprite_for(first) == null, "out of the line")
+	ok(Campaign.leader() == line[1], "the next of them leads", Campaign.leader())
+	ok(line.slice(1).all(func(key): return m.scene.party.sprite_for(key) != null and m.scene.party.sprite_for(key).global_position.distance_to(rest[key]) < Grid.TILE_SIZE * 0.6),
+		"and the rest are where they stood")
+	ok(not m.scene.all_lost and not standable(m, spot(5, 2)), "the pond open water again")
+	# Somebody flying over it is not on it.
+	elements.lands("prometheus", frost, [spot(5, 2)], spot(5, 2))
+	m.scene.party.teleport(at(m, spot(5, 2)))
+	await settle()
+	m.scene._flying_left = 5.0
+	elements.lands("prometheus", blaze, tiles_in(4, 7, 2), spot(5, 2))
+	ok(Campaign.fallen_members().size() == 1, "nobody flying over it falls in")
+	m.scene._flying_left = 0.0
+	m.scene.party.teleport(at(m, spot(2, 2)))
+	await settle()
+	# A guard on it is gone for good; a body too.
+	elements.lands("prometheus", frost, [spot(5, 1)], spot(5, 1))
+	guard.global_position = at(m, spot(5, 1))
+	bather.global_position = at(m, spot(6, 1))
+	bather.knock_out() if bather.has_method("knock_out") else bather.set("knocked_out", true)
+	watch._bodies[bather] = false
+	var ids := [watch._id_of(guard), watch._id_of(bather)]
+	elements.lands("prometheus", blaze, [spot(5, 1), spot(6, 1)], spot(5, 1))
+	ok(not guard in watch.guards and not bather in watch.guards, "a guard on it goes under, and a body left there")
+	ok(ids.all(func(id): return id in watch._framed_away) and not watch._bodies.has(bather), "gone for good, with nothing to be found")
+	await settle()
+	# And the last of them.
+	for key in Campaign.living_party():
+		m.scene.party.sprite_for(key).position = at(m, spot(5, 2))
+	elements.lands("prometheus", frost, [spot(5, 2)], spot(5, 2))
+	elements.lands("prometheus", blaze, tiles_in(4, 7, 2), spot(5, 2))
+	await settle()
+	ok(Campaign.living_party().is_empty() and m.scene.all_lost and m.scene.is_holding(), "all of them on it, all of them are lost, and the map stands still")
+	await settle(4)
+	ok(is_instance_valid(m.scene.party) and m.scene.is_inside_tree(), "with nothing broken by there being nobody to lead")
+	await close_map(m)
+
+
+## "Have ice more smoothly disappear when it melts."
+func ice_seen_to_go():
+	log_line("======== ice seen to go ========")
+	LightView.plays_headless = true
+	Campaign.reset()
+	Campaign.current_map = "res://maps/stealth_stages/elements.tscn"
+	var scene: ExplorationScene = load("res://scenes/exploration.tscn").instantiate()
+	get_tree().root.add_child(scene)
+	await settle(6)
+	scene.end_blocking_interaction()
+	var sheet = scene.light_view._ice
+	var pond := [Vector2i(5, 9), Vector2i(5, 10)]
+	ok(sheet != null and sheet.cells.is_empty(), "no ice yet, and none drawn")
+	var how := func(tile: Vector2i) -> float: return float(sheet.cells.get(tile, {}).get("now", 0.0))
+	scene.elements.lands("alithia", OutsideMoves.definition_of("frost_bottle"), pond, pond[0])
+	sheet._process(0.1)
+	ok(how.call(pond[0]) < 0.5, "it grows over the water", str(how.call(pond[0])))
+	for i in 40:
+		sheet._process(0.05)
+	ok(is_equal_approx(how.call(pond[0]), 1.0), "until it is whole")
+	for i in MapElements.ICE_BEATS - 1:
+		scene.elements.beat()
+	for i in 20:
+		sheet._process(0.05)
+	ok(is_equal_approx(how.call(pond[0]), sheet.THIN), "cracked, its last ten seconds", str(how.call(pond[0])))
+	scene.elements.beat()
+	ok(scene.elements.ice_shown().is_empty() and how.call(pond[0]) > 0.5, "gone to the rules, and not yet to the eye")
+	sheet._process(1.0)
+	sheet._process(1.0)
+	var half: float = how.call(pond[0])
+	ok(half > 0.0 and half < sheet.THIN, "it dwindles", str(half))
+	for i in 30:
+		sheet._process(0.2)
+	ok(sheet.cells.is_empty() and not sheet.visible, "to nothing")
+	# Somebody gone under, and up again.
+	var figure: CombatantSprite = scene.party.leader
+	figure.sink()
+	ok(figure.sunk and not figure._shadow.visible, "somebody going under casts no shadow")
+	figure.set_alive()
+	ok(not figure.sunk and figure._shadow.visible, "brought back, they are up and dry")
 	scene.queue_free()
 	MenuPause.clear(get_tree())
 	LightView.plays_headless = false

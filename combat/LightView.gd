@@ -1293,6 +1293,9 @@ func _make_the_ground(region: Rect2i):
 	_water.light_mask = 1
 	_water.visible = false
 	_make_the_mirror()
+	_ice = IceSheet.new()
+	_ice.view = self
+	add_child(_ice)
 	var half := Vector2(Grid.TILE_SIZE, Grid.TILE_SIZE) / 2.0
 	var origin: Vector2 = _tile_map.to_global(_tile_map.map_to_local(region.position) - half)
 	var far: Vector2 = _tile_map.to_global(_tile_map.map_to_local(region.end) - half)
@@ -2131,6 +2134,12 @@ var _water_tiles := {}
 var _painted_water := {}
 ## Set by whoever has the view: whether the water at a tile is ice now. Unset, none is.
 var frozen_at := Callable()
+## Set by whoever has the view: what is frozen now, tile -> whether it is thin and will not hold much longer, for IceSheet to draw.
+var ice_now := Callable()
+const IceSheet := preload("res://combat/IceSheet.gd")
+var _ice: Node2D = null
+## Where ice has just given way, said by the rules as it does (ice_breaks_at), until the sheet has taken it.
+static var _ice_breaks: Array = []
 static var _leaf_pictures := {}
 
 ## The map's water: a pixel a tile in `water` (its colour, and in alpha whether there is any, 1 with foam at its edges and 0.6
@@ -3271,6 +3280,23 @@ class _Mirrored extends Node2D:
 
 
 ## --- Water that moves ---
+
+
+## The ice has given way at `tiles`: that is where it is seen to break first, the rest going outward from there (IceSheet).
+static func ice_breaks_at(tiles: Array):
+	if shown():
+		_ice_breaks.append_array(tiles)
+
+
+func take_ice_breaks() -> Array:
+	var taken := _ice_breaks
+	_ice_breaks = []
+	return taken
+
+
+## Whether there is water at `tile`, painted or placed, frozen or not.
+func is_water(tile: Vector2i) -> bool:
+	return _water_tiles.has(tile) or _painted_water.has(tile)
 
 
 ## The map's water (WaterPatch), gathered once: the tiles it covers, and a picture of it a pixel a tile for WATER_SHADER.

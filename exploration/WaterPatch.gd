@@ -45,8 +45,41 @@ func _process(delta: float):
 	_check = CHECK_EVERY
 	if drained:
 		return
-	set_frozen(frozen_now())
+	if frozen and _applied and not frozen_now() and _map() != null:
+		# It cracks before it goes, with whoever is on it warned; nothing goes on while everybody is held.
+		var map := _map()
+		if map.is_holding():
+			return
+		if _thaws_in <= 0.0:
+			_thaws_in = THAW_WARNING
+			map.elements.creaks(covers(first_tile(map._tile_map)))
+		_thaws_in -= CHECK_EVERY
+		if _thaws_in > 0.0:
+			return
+		set_frozen(false)
+		map.elements._gives_way(covers(first_tile(map._tile_map)))
+	else:
+		_thaws_in = 0.0
+		set_frozen(frozen_now())
 	self_modulate = LightView.lit_colour_at(global_position)
+
+
+## How long it cracks before it goes, when the season lets it go under somebody's eyes. PROPOSAL.
+const THAW_WARNING := 10.0
+var _thaws_in := 0.0
+
+
+## The map it is on, once what the elements do there is up; null in a fight, where its ice is the fight's (Combat "Water").
+func _map() -> ExplorationScene:
+	var up := get_parent()
+	while up != null and not up is ExplorationScene:
+		up = up.get_parent()
+	return up if up != null and up._tile_map != null and up.elements != null and is_instance_valid(up.elements) else null
+
+
+## Whether its ice is about to go.
+func thin() -> bool:
+	return frozen and _thaws_in > 0.0
 
 
 ## Whether the season has it frozen now: in winter, or with frost or snow lying. Asked by a fight on the map's ground too
@@ -120,7 +153,8 @@ func first_tile(tile_map: TileMap) -> Vector2i:
 
 func _draw():
 	if not Engine.is_editor_hint():
-		if frozen:
+		# The view draws it (IceSheet) on a map; without one, plainly.
+		if frozen and not LightView.shown():
 			var tile_px := float(Grid.TILE_SIZE)
 			var ice := Rect2(-Vector2.ONE * tile_px / 2.0, Vector2(size_tiles) * tile_px)
 			draw_rect(ice, Color(0.82, 0.9, 0.97, 0.88))

@@ -94,7 +94,7 @@ interaction_radius = 332.8
 [node name="SignPond" type="Node2D" parent="." unique_id=384821341]
 position = Vector2(2688, 2176)
 script = ExtResource("8_8pwub")
-text = "WATER AND ICE. The pond's near edge is shallow: it is waded, and whoever comes out of it leaves wet prints for a while, which guards follow. The rest is deep. A move of ice, such as the Frost Bottle everybody has, freezes it for a minute to walk over. In a fight, shallow water costs twice the steps and soaks whoever is in it, plasma runs through it to everybody else there, and ice holds three rounds."
+text = "WATER AND ICE. The pond's near edge is shallow: it is waded, and whoever comes out of it leaves wet prints for a while, which guards follow. The rest is deep. A move of ice, such as the Frost Bottle everybody has, freezes it for a minute to walk over. In a fight, shallow water costs twice the steps and soaks whoever is in it, plasma runs through it to everybody else there, and ice holds three rounds. Be off it before it goes: it cracks first, and whoever is on it falls in, guards too. The shallows only soak them; nobody swims out of the deep."
 prompt = "Read"
 interaction_radius = 320.0
 sprite_frames = ExtResource("7_akh18")

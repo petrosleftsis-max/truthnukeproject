@@ -15,6 +15,11 @@ class_name MapElements
 ## burns beside it and a tile down a strong wind, and what has burned BURNS_BEATS of them is burnt out. It hurts whoever of the party
 ## stands in it, gives light, and a guard who sees it comes to beat it out. BurningGround is a fire placed on the map.
 ##
+## - **Ice** is gone in a minute, or under fire, and cracks for its last ten seconds (THIN_BEATS; creaks). Whoever stands on it as it
+##   goes falls in, guards and bodies too (_gives_way; the designer, 2026-12-10: "have them fall under. If it's deep water for now have
+##   them simply die"): into the shallows with a splash, into deep water for good - one of the party is fallen, as in a fight
+##   (ExplorationScene.drown), a guard is gone from the map (StealthWatch.goes_under). Nobody flying is on it.
+##
 ## All of it is kept in Campaign.map_elements by map - {"fire": {tile: {"left", "blown"}}, "burnt": {tile: true}, "ice": {tile: left},
 ## "placed": true} - so it is saved, sent to whoever joins, and carried into a fight on the map's own ground (Combat._begin_fires).
 ## Only the host's map moves it on (Net.follows). Every number is PROPOSAL; the flames are drawn here until there is a picture.
@@ -41,6 +46,10 @@ const BRIGHT_TILES := 1.5
 const DIM_TILES := 3.5
 ## How far off a guard makes out a fire.
 const SEEN_TILES := 10.0
+## With how many beats left ice is thin: cracked to look at, and creaking.
+const THIN_BEATS := 1
+## How far off somebody falling through it is heard.
+const FALL_NOISE_TILES := 8.0
 ## The party's pace in snow deep enough to cost a fight's steps twice (Light.DEEP_SNOW; the designer's 70%).
 const SNOW_PACE := 0.7
 
@@ -172,7 +181,8 @@ func does(skill: SkillDefinition, tiles: Array, aim: Vector2i) -> Dictionary:
 				if struck.size() > 1 and struck.any(func(tile): return kept.fire.has(tile)):
 					_add(found, "burns", struck.filter(func(tile): return not kept.fire.has(tile) and _takes_fire(tile)))
 			Damage.Type.ICE:
-				_add(found, "freezes", _joined(struck, FREEZE_TILES, func(tile): return water_at(tile) and not kept.ice.has(tile)))
+				# Thin ice is made good again.
+				_add(found, "freezes", _joined(struck, FREEZE_TILES, func(tile): return water_at(tile) and int(kept.ice.get(tile, 0)) <= THIN_BEATS))
 			Damage.Type.PLASMA:
 				_add(found, "stills", _sensors_at(struck))
 	return found
@@ -260,7 +270,102 @@ func lands(key: String, skill: SkillDefinition, tiles: Array, aim: Vector2i) -> 
 			lines.append("The plasma runs through the sensor: it goes dark for %d seconds.\n" % int(SENSOR_SECONDS))
 	if not found.is_empty():
 		_show()
+	if found.has("melts"):
+		_gives_way(found.melts)
 	return lines
+
+
+## --- Ice ---
+
+## Whether the water at `tile`, under ice or not, is deep.
+func deep_at(tile: Vector2i) -> bool:
+	if not water_at(tile):
+		return false
+	var patch := _patch_at(tile)
+	return patch.deep if patch != null else Combat.water_on(_tile_map(), tile) == Combat.Water.DEEP
+
+
+## What is frozen, for the view: tile -> whether it is thin (LightView.ice_now). The season's ice too (WaterPatch).
+func ice_shown() -> Dictionary:
+	var shown := {}
+	var kept := record()
+	for tile in kept.ice:
+		shown[tile] = int(kept.ice[tile]) <= THIN_BEATS
+	for tile in _water:
+		if not shown.has(tile):
+			var patch := _patch_at(tile)
+			if patch != null and patch.frozen:
+				shown[tile] = patch.thin()
+	return shown
+
+
+## The ice on `tiles` creaks: it will not hold much longer.
+func creaks(tiles: Array):
+	if tiles.is_empty():
+		return
+	sound(&"ice_cracks", tiles[0])
+	if not scene.flying() and _of_the_party_on(tiles).any(func(key): return deep_at(_tile_of_key(key))):
+		scene.log_message("[color=orange]The ice creaks under you: it will not hold much longer.[/color]\n")
+
+
+func _tile_of_key(key: String) -> Vector2i:
+	var sprite = scene.party.sprite_for(key) if scene.party != null else null
+	return Vector2i(-99999, -99999) if sprite == null else _tile_map().local_to_map(_tile_map().to_local(sprite.global_position))
+
+
+func _of_the_party_on(tiles: Array) -> Array:
+	return Campaign.living_party().filter(func(key): return _tile_of_key(key) in tiles)
+
+
+## The ice on `tiles` has gone, the water there as it was: whoever stood on it falls in.
+func _gives_way(tiles: Array):
+	var struck := []
+	var lost := []
+	var watch = scene.get("stealth")
+	var tile_map := _tile_map()
+	# The season may have that water frozen still.
+	var open := tiles.filter(wading_at)
+	if watch != null and is_instance_valid(watch):
+		for guard in watch.guards.duplicate():
+			if is_instance_valid(guard) and not watch.is_stashed(guard):
+				var tile := tile_map.local_to_map(tile_map.to_local(guard.global_position))
+				if tile in open:
+					struck.append(tile)
+					if not Net.follows():
+						if deep_at(tile):
+							watch.goes_under(guard)
+						else:
+							_splash(guard.sprite, guard.global_position, 0.6)
+	if not scene.flying():
+		for key in _of_the_party_on(open):
+			var tile := _tile_of_key(key)
+			struck.append(tile)
+			if deep_at(tile):
+				lost.append(key)
+			else:
+				_splash(scene.party.sprite_for(key), tile_map.to_global(tile_map.map_to_local(tile)), 0.6)
+				scene.log_message("[color=yellow]%s[/color] falls through the ice into the shallows.\n" % Campaign.display_name_of(key))
+	LightView.ice_breaks_at(struck)
+	var familiar = scene.familiar_keeper.familiar if scene.familiar_keeper != null else null
+	if familiar != null and is_instance_valid(familiar) and familiar.perched_on == null and not Net.follows():
+		var tile := tile_map.local_to_map(tile_map.to_local(familiar.global_position))
+		if tile in open and deep_at(tile) and not familiar.form.flies():
+			_splash(null, familiar.global_position, 0.4)
+			scene.familiar_keeper.dismiss("The ice goes from under the %s, and it is gone.\n" % familiar.form.name.to_lower())
+	if not lost.is_empty() and not Net.follows():
+		scene.drown(lost)
+
+
+## Somebody goes into the water at `at`: the ice breaking, the splash seen and heard, guards coming to look.
+func _splash(sprite, at: Vector2, strength: float):
+	MapFeel.sound(&"ice_breaks", lerpf(-12.0, -5.0, strength), 1.0, at)
+	MapFeel.spawn(self, &"splash", to_local(at), {"strength": strength})
+	LightView.land_in_water(at + Vector2(0.0, Grid.TILE_SIZE * 0.42), strength)
+	if sprite != null and is_instance_valid(sprite):
+		sprite.drop_in()
+	var watch = scene.get("stealth")
+	if watch != null and is_instance_valid(watch) and not watch.puppet:
+		watch.make_noise(at, FALL_NOISE_TILES * strength, true)
 
 
 ## --- Fire ---
@@ -340,13 +445,18 @@ func beat():
 		_catch(tile, catching[tile])
 	if not catching.is_empty():
 		sound(&"fire_catches", catching.keys()[0])
-	var under := _party_tiles()
+	var gone := []
+	var thin := []
 	for tile in kept.ice.keys():
-		# It never goes from under anybody's feet.
-		kept.ice[tile] = maxi(int(kept.ice[tile]) - 1, 0)
-		if int(kept.ice[tile]) <= 0 and not under.has(tile):
+		kept.ice[tile] = int(kept.ice[tile]) - 1
+		if int(kept.ice[tile]) <= 0:
 			kept.ice.erase(tile)
+			gone.append(tile)
+		elif int(kept.ice[tile]) == THIN_BEATS:
+			thin.append(tile)
 	_show()
+	creaks(thin)
+	_gives_way(gone)
 
 
 func _process(delta: float):
@@ -390,24 +500,6 @@ func _burn_the_party():
 		scene.log_message("The fire burns [color=red]%s[/color].\n" % Campaign.display_name_of(key))
 		MapFeel.spawn(self, &"smoke", to_local(sprite.global_position), {})
 		scene._refresh_party_panel()
-
-
-## The tiles the party and the guards stand on.
-func _party_tiles() -> Dictionary:
-	var found := {}
-	var tile_map := _tile_map()
-	var watch = scene.get("stealth")
-	if watch != null and is_instance_valid(watch):
-		for guard in watch.guards:
-			if is_instance_valid(guard):
-				found[tile_map.local_to_map(tile_map.to_local(guard.global_position))] = true
-	if scene.party == null:
-		return found
-	for key in Campaign.living_party():
-		var sprite = scene.party.sprite_for(key)
-		if sprite != null:
-			found[tile_map.local_to_map(tile_map.to_local(sprite.global_position))] = true
-	return found
 
 
 ## The flames joined to `tile`, a guard's to beat out: every one within DOUSE_TILES of it.
@@ -624,16 +716,9 @@ func _draw():
 		return
 	var size := float(Grid.TILE_SIZE)
 	var kept := record()
-	var dark := LightView.lit_colour_at(global_position)
 	for tile in kept.burnt:
 		var at := to_local(tile_map.to_global(tile_map.map_to_local(tile)))
 		draw_rect(Rect2(at - Vector2.ONE * size * 0.5, Vector2.ONE * size), Color(0.07, 0.06, 0.06, 0.55))
-	for tile in kept.ice:
-		var at := to_local(tile_map.to_global(tile_map.map_to_local(tile)))
-		draw_rect(Rect2(at - Vector2.ONE * size * 0.5, Vector2.ONE * size), Color(0.82, 0.9, 0.97, 0.88) * dark)
-		for i in 2:
-			var from := at + Vector2(fmod(tile.x * 71.0 + i * 113.0, size) - size * 0.5, fmod(tile.y * 59.0 + i * 47.0, size) - size * 0.5) * 0.7
-			draw_line(from, from + Vector2(size * 0.26, size * 0.1), Color(1, 1, 1, 0.7) * dark, 3.0)
 	var now := Time.get_ticks_msec() / 1000.0
 	for tile in kept.fire:
 		var at := to_local(tile_map.to_global(tile_map.map_to_local(tile)))

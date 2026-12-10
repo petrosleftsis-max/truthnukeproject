@@ -4158,7 +4158,8 @@ func _draw_board():
 		# The party's own traps, which nobody else can see.
 		_draw_area(combat.trap_tiles(), TRAP_FILL, TRAP_EDGE)
 		# Water frozen over, walked on until it thaws (Combat "Water"; a placeholder look).
-		_draw_area(combat.iced.keys(), ICE_FILL, ICE_EDGE)
+		# The ice itself is the view's to draw (IceSheet); with none, the whole area.
+		_draw_area(combat.iced.keys(), Color(ICE_FILL, 0.0) if LightView.shown() else ICE_FILL, Color(ICE_EDGE, 0.35) if LightView.shown() else ICE_EDGE)
 		# What has burned out (Combat "Fire on the ground"; a placeholder look).
 		_draw_area(combat.burnt_out.keys(), BURNT_FILL, BURNT_EDGE)
 		# What breaks, and hotter what goes off as it does, to somebody who sees weak points (Combat "Weak Points").

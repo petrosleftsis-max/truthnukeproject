@@ -23,6 +23,8 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Moves | `fire_catches` | stand-in |
 | Moves | `fire_out` | stand-in |
 | Moves | `water_freezes` | stand-in |
+| Moves | `ice_cracks` | stand-in |
+| Moves | `ice_breaks` | stand-in |
 | The day | `birds_at_dawn` | **empty, silent** |
 | The day | `insects_at_dusk` | **empty, silent** |
 | The day | `crickets_at_night` | **empty, silent** |

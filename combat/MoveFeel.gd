@@ -506,6 +506,43 @@ static func falls(combat: Combat, comb: Dictionary):
 			spawn(combat, &"dust", at, {"colour": Color(0.78, 0.7, 0.58), "strength": 1.3})
 
 
+## `comb` goes through the ice into deep water (Combat._drowns): no blow to throw them, so they go under where they stand, the ice
+## in pieces round them, with rings where they were.
+static func sinks(combat: Combat, comb: Dictionary):
+	var sprite = comb.get("sprite")
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	SoundFollows.give_way(SoundFollows.FALL_SECONDS)
+	if combat.camera != null and is_instance_valid(combat.camera) and combat.camera.has_method("punch_in"):
+		combat.camera.punch_in()
+	_into_water(combat, comb, 1.0)
+	sprite.sink()
+	var feet := LightView.feet_of(sprite)
+	for i in 3:
+		combat.get_tree().create_timer(0.55 + 0.6 * i).timeout.connect(func():
+			if is_instance_valid(combat):
+				spawn(combat, &"ripples", feet, {"colour": Color(0.86, 0.94, 1.0)}))
+
+
+## `comb` goes through the ice into the shallows: a drop and a splash.
+static func drops_in(combat: Combat, comb: Dictionary):
+	if not shown():
+		return
+	var sprite = comb.get("sprite")
+	if sprite == null or not is_instance_valid(sprite):
+		return
+	_into_water(combat, comb, 0.6)
+	sprite.drop_in()
+
+
+static func _into_water(combat: Combat, comb: Dictionary, strength: float):
+	var feet := LightView.feet_of(comb.sprite)
+	MapFeel.sound(&"ice_breaks", lerpf(-10.0, -4.0, strength), 1.0, feet)
+	spawn(combat, &"shatter", feet, {"colour": Color(0.84, 0.94, 1.0)})
+	spawn(combat, &"ripples", feet, {"colour": Color(0.86, 0.94, 1.0)})
+	LightView.land_in_water(feet, strength)
+
+
 ## Mended: motes rising off `target`.
 static func mended(combat: Combat, target: Dictionary):
 	spawn(combat, &"motes", middle_of(combat, target), {"colour": Projectile.MEND, "on": target,

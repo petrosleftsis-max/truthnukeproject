@@ -339,7 +339,7 @@ static func _elements_page() -> String:
 	lines.append("%s: %d%% more damage from %s, and Frozen and Glaciated last twice as long." % [_condition_link(soaked), roundi(soaked.damage_taken_of_change * 100.0),
 		" and ".join(soaked.damage_taken_of.map(func(type): return _element_word(type)))])
 	lines.append("%s on somebody in water reaches everybody else in that water at %d%%, friends as well." % [_element_word(Damage.Type.PLASMA), roundi(Combat.CONDUCTED_SHARE * 100.0)])
-	lines.append("%s freezes the water it lands on for %d rounds, to be walked over. %s melts it." % [_element_word(Damage.Type.ICE), Combat.ICE_ROUNDS, _element_word(Damage.Type.FIRE)])
+	lines.append("%s freezes the water it lands on for %d rounds, to be walked over. %s melts it. Whoever is on it as it goes falls in, and deep water is the end of them." % [_element_word(Damage.Type.ICE), Combat.ICE_ROUNDS, _element_word(Damage.Type.FIRE)])
 	lines.append("")
 	lines.append("[b]Fire on the ground[/b]")
 	lines.append("It never lies on water. What burns beside it - dry ground, Grease - catches, a tile a round, and burns for %d rounds, once." % Combat.BURNS_ROUNDS)
