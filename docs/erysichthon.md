@@ -4,6 +4,10 @@ The designer's redesign: "Remove anything else it already has, we are starting o
 the same day. Everything here is built. His file is still `data/enemies/glutton.tres` (key `glutton`), so everything that names him
 finds him. Suite: `erysichthon`.
 
+**Experimental, 2026-12-10.** The designer's balance changes of that day (his health, what feeds his belly, his stagger and what it does),
+"approved for playtesting, not necessarily final values", are in below, each marked 2026-12-10; "The balance of 2026-12-10" at the end has
+them side by side with what was, and the two ideas kept for later.
+
 **Approved for now** (2026-12-05). After playing him, the designer changed a handful of numbers (below, each marked 2026-12-05) and
 approved the rest: "Every other pick seems good for now, but of course everything is always subject to change with playtesting etc.
 but the values of Erysichton.md with the changes i just mentioned are approved for now". So every value on this page is an approved
@@ -12,14 +16,14 @@ which are new picks of mine: **PROPOSAL**.
 
 ## What he is
 
-- Enormous, 4 x 4. Health 225 at level 1, 1575 at 64 (589 at 18; the designer, 2026-12-06: "try reducing erysichton's max hp to
-  3/4 of what it is now" - it was 300 and 2100, 786 at 18). Movement 8, initiative 7 (6 in the turn order, as
+- Enormous, 4 x 4. Health 285 at level 1, 2010 at 64, so **750 at 18** (the designer, 2026-12-10: "approximately 750 HP at level 18";
+  it was 225 and 1575, 589 at 18, from 2026-12-06, and 300 and 2100, 786 at 18, before). Movement 8, initiative 7 (6 in the turn order, as
   every enemy is one lower so the party goes first on a tie; it was 6 until 2026-12-05).
 - Immune to fire and earth (resistance 100), weak to poison (-50; it was -25 until 2026-12-05).
 - Passives: **Hollow Frame** (kept: he folds to fit gaps), **Vitality Devour**, **Boss Immunities**, **Starving**.
 - Skills: **Claw**, **Chomp**, **Gate Devour**; **Feast** from half health.
 - Three reactions a round (`CombatantDefinition.reactions_per_round`, anybody can have it).
-- A stagger bar that costs him no turn (below), and one part: the belly.
+- A stagger bar that costs him no turn and that only his belly torn open fills (below), and one part: the belly.
 - Kept from before: name, look and tint, the title card "The Hunger That Ate Itself", his reveal and phase sounds, his AI's mind
   (Cunning, never keeps from hazards).
 - Gone: Ravenous Bite, Grab, Devour, Catch the Scent, Rending Claws, Rib Maws; the Jaws, Belly Hole, Hind Legs, Second Head; meals,
@@ -77,8 +81,11 @@ breaking the belly gives the stat back. Otherwise he does not react at all, so n
 ## The belly
 
 Not there until he devours something; then a 2 x 2 part where the Belly Hole was. Everything he devours grows its health and
-maximum health: 1 a point of maximum health, 3 a point of main stat, 25 a spell, 15 an item, 1 a point eaten off a tree, and the
-health left in somebody swallowed. Hits on it come off his own health too. Torn open, it lets out whoever is inside,
+maximum health: 1 a point of maximum health, **half a point** a point of main stat (2026-12-10; it was 3), 25 a spell, **nothing** an item
+(2026-12-10; it was 15 - it is still kept in there and given back), 1 a point eaten off a tree, and the health left in somebody swallowed.
+Halves are kept to the half (`Combat.belly_fed`) and its health shown rounded up, so two Chomps make 25 of it, not 26. A Feast on the
+whole party fills it by 140 (122.5 with a Rotten Meal taken), where it was 300. Nothing but an item in it, and there is no belly to
+aim at: the item comes back with the next thing that grows it, or when he falls. Hits on it come off his own health too. Torn open, it lets out whoever is inside,
 alive, and gives everything back to whoever it came from - maximum health, main stat, spells, items (not the Rotten Meal, which he
 ate) - and he does not lose a turn. The first time, something an earlier victim carried falls out for whoever broke it, and what it
 is depends on the stage (2026-12-05: "The item it drops depends on the stage"; it was one of a Potent Cure Potion, a Big Bomb or a
@@ -138,19 +145,23 @@ At 22, before the fight was set at 18: his health 900 and Physical 35, theirs 15
 | Alithia | 15 | 22 | 37 | 23 (Sass Club) | 40 (Frozen River, Pandora) |
 | Prometheus | 17 | 25 | **42** (more than his 38) | 15 (Zephyr Dart) | 26 (Wind Shot, World) |
 
-Him at 18: health 589 (786 before 2026-12-06), Physical 30, Defense 20, weapon base 12, stagger bar 150. One blow each at will is
-about 104 a round, so about six rounds to bring him down (eight at 786) before what he eats back; the Rotten Meal does 38 to him. The Gate Devour contest is a tie at 30, so
+Him at 18: health 750 (589 before 2026-12-10), Physical 30, Defense 20, weapon base 12, stagger bar 150. One blow each at will is
+about 104 a round, so about eight rounds to bring him down (six at 589) before what he eats back; the Rotten Meal does 38 to him. The Gate Devour contest is a tie at 30, so
 spells get through until he wears a caster's stat down. A turn of Claw and Chomp on Prometheus downs him from full.
 
 ## Staggered
 
-His bar: 150, filled 0.6 a point of damage and 15 for each condition he shrugs off (his old numbers), +50% Output Efficiency
-against him while it lasts. Full, he is **Reeling** and keeps his turn: hit harder until the start of the next turn of whoever's
+His bar: 150, and **only his belly torn open fills it** (2026-12-10; it was 0.6 a point of damage and 15 for each condition he shrugs
+off): by **0.75 of the most health the belly had** right before it was torn, whatever was left of it and however hard the last blow was -
+20 gives 15, 40 gives 30, 100 gives 75, 140 gives 105, 200 gives 150. Once each time it is torn; nothing when he falls, when the blow that
+tears it fells him, or when he heaves somebody up. So the belly is torn early for what is in it, or left to grow for the stagger.
++50% Output Efficiency against him while it lasts, and **he cannot react** (2026-12-10): no Claw at whoever walks off, no Gate Devour. The
+reactions he has left that round are his again once it is over. Full, he is **Reeling** and keeps his turn: hit harder until the start of the next turn of whoever's
 turn he was staggered in, and his bar cannot fill until then (the designer: "keep the damage vulnerability until the start of the
 turn of the creature in whose turn the boss got staggered. When the damage vulnerability leaves, its stagger bar can increase
 again. For Erysichthon lets have it like this for now"). Staggered, he heaves up whoever he has swallowed. Rules:
-`StaggerDefinition.harder_until` (THE_STAGGERERS_NEXT_TURN), `Combat.REELING` (`data/conditions/reeling.tres`), `stagger`,
-`_reeling_ends_for`.
+`StaggerDefinition.harder_until` (THE_STAGGERERS_NEXT_TURN), `per_belly`, `stops_reactions` (asked by `Combat.has_restriction`),
+`Combat.belly_stagger` (from `_break_part`), `Combat.REELING` (`data/conditions/reeling.tres`), `stagger`, `_reeling_ends_for`.
 
 **Every boss its own rule** (the designer, 2026-12-05: "Every boss will have their own unique stagger rule"). Erysichthon's is the
 one above; each boss to come is given its own as it is made, so there is no rule for bosses in general to settle. Meanwhile the
@@ -223,6 +234,36 @@ How it is built (Combat "A last lunge"; suite `erysichthon`):
   `answers_lunge_times`, `answers_lunge_leap_tiles`), and the lunge on the creature ("A last lunge": `last_lunge_below` 0.1,
   `last_lunge_quick_time`, `last_lunge_skill` chomp, `last_lunge_bites` 2), so anybody can be given either. Alithia and Prometheus
   have no answer: theirs only slips the jaws (the designer, 2026-12-07: "Alithia and Prometheus simply don't take any damage").
+
+## The balance of 2026-12-10, side by side
+
+| | Before | Now |
+|---|---|---|
+| Health at 1 / 18 / 64 | 225 / 589 / 1575 | 285 / **750** / 2010 |
+| Belly, a point of maximum health devoured | 1 | 1 |
+| Belly, a point of a main stat devoured | 3 | **0.5** |
+| Belly, an item devoured | 15 | **0** |
+| Belly, a spell devoured | 25 | 25 |
+| Belly, a point eaten off a tree | 1 | 1 |
+| Belly, somebody swallowed | the health they had left | the same |
+| Belly, one Claw landing / one Chomp landing | 10 / 25 | 10 / 12.5 |
+| Belly, a Feast on all four, no Rotten Meal | 300 | 140 |
+| Stagger, a point of damage | 0.6 | **0** |
+| Stagger, a condition shrugged off | 15 | **0** |
+| Stagger, the belly torn open | 0 | **0.75 of the most health it had** |
+| Stagger bar | 150 | 150 |
+| Reeling | +50% against him, heaves up whoever is inside | the same, and **no reactions** |
+
+His phases are where they were (half and a quarter: 375 and 187 of 750), and so are Feast, Claw, Chomp, Starving, Gate Devour's contest, the
+trees, the Gnawers, the Rotten Meal and his last lunge. The laboratory's summary (`tools/lab_metrics.gd`) has, for him: each time his belly
+was torn open - the most health it had, what was left before that blow, the stagger it gave, his phase and health, and the rounds, turns and
+seconds since his last Feast - the round, phase and health of every stagger, how many there were, and how many spells he devoured.
+
+**Ideas kept for later, not built (PROPOSAL; the designer, 2026-12-10):**
+- **Devouring staggers him, in Insatiable only.** His hunger makes him stronger most of the fight and turns on him at the end. Before that,
+  a Feast should not punish him by itself: the party has to go for the weakness.
+- **A Wildfire Gate Nade for certain**, before or during the fight - perhaps what falls out of his belly the first time - so there is an
+  answer to the sacred trees whatever spells are prepared.
 
 ## What Study does not show
 

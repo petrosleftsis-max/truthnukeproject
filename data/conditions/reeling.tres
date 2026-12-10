@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Reeling"
 tag = "Re"
-description = "Staggered, but keeping its turn: every blow on it has +50% Output Efficiency (or as much as its stagger bar says) until whoever staggered it acts again. Its stagger bar fills again after that."
+description = "Staggered, but keeping its turn: every blow on it has +50% Output Efficiency (or as much as its stagger bar says), and it cannot react, until whoever staggered it acts again. Its stagger bar fills again after that."
 duration = 1
 round_them = 1
 figure_pose = &"stunned"

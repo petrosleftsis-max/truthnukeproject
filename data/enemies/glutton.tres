@@ -46,11 +46,12 @@ unlimited_skills = Array[String](["feast"])
 
 [sub_resource type="Resource" id="Stagger_bar"]
 script = ExtResource("14_stagger")
-hint = "Hit it hard, and try on it what it shrugs off. Staggered, it heaves up whoever it has swallowed, and is hit harder until whoever staggered it acts again."
+hint = "Tear its belly open: the more it has devoured, the more it staggers. Staggered, it heaves up whoever it has swallowed, cannot react, and is hit harder until whoever staggered it acts again."
 max_value = 150.0
-per_damage = 0.6
-per_blocked_condition = 15.0
+per_damage = 0.0
+per_belly = 0.75
 harder_until = 1
+stops_reactions = true
 
 [sub_resource type="Resource" id="Boss"]
 script = ExtResource("3_boss")
@@ -73,8 +74,8 @@ frees_the_swallowed = true
 script = ExtResource("5_comb")
 name = "Erysichthon"
 glossary_text = "An undead wolf grown to an abomination, that never stops eating and is never full. Whatever it bites, it drains; whatever it devours - your main attribute, spells, the things you carry - goes into its belly, where it can be torn back out."
-max_hp = 225
-max_hp_level_20 = 1575
+max_hp = 285
+max_hp_level_20 = 2010
 size = 4
 movement = 8
 initiative = 7
@@ -91,6 +92,8 @@ reactions_per_round = 3
 attack_sets = Array[ExtResource("6_set")]([SubResource("Set_first")])
 boss = SubResource("Boss")
 parts = Array[ExtResource("4_part")]([SubResource("Part_belly")])
+belly_per_stat = 0.5
+belly_per_item = 0
 feeds_with = Array[String](["claw"])
 calls_creature = "gnawer"
 calls_out_of = "sacred_tree"

@@ -250,6 +250,14 @@ func the_run():
 	combat.put_condition(boss, load("res://data/conditions/poisoned.tres"), 2, cyrus.name, true, cyrus.id)
 	combat.shrug_off(boss, "Stunned", true)
 	combat.cue("ate:Carrion Heap")
+	# What the designer asked the laboratory to keep of his belly (2026-12-10): a Feast, then the belly torn open and a stagger from it.
+	var belly_bar: StaggerDefinition = load("res://data/enemies/glutton.tres").boss.stagger
+	combat._set_stagger_bar(boss, belly_bar)
+	combat._metric("action", {"who": boss, "skill": SkillDatabase.skills["feast"]})
+	combat._feed_belly(boss, 25.0, {"kind": "spell", "from": enfina.id, "key": "a_test"})
+	combat._feed_belly(boss, 175.0, {"kind": "meal"})
+	combat._break_part(boss, int(boss.belly.index), enfina, 12)
+	boss.belly.inside.clear()
 	combat.groups[Combat.Group.ENEMIES].clear()
 	combat.combat_finish()
 	await settle(4)
@@ -265,6 +273,10 @@ func the_run():
 	ok(summary.contains("- Put on it: Poisoned (Cyrus x1)"), "  what was put on it, and by whom")
 	ok(summary.contains("- Shrugged off: Stunned x1"), "  what it shrugged off")
 	ok(summary.contains(": eats Carrion Heap"), "  and what it ate")
+	ok(summary.contains("- Spells devoured: 1. Staggered: 1 time(s). Belly torn open: 1 time(s):"), "  the spells it devoured, its staggers, its belly torn open")
+	ok(summary.contains("the belly had 200 most health (12 left before that blow); 150 stagger gained") and summary.contains("after its last Feast"),
+		"  what the belly had, what it put on its bar, and how long after a Feast")
+	ok(summary.contains(": staggered (round ") and summary.contains("its turns kept"), "  and when it was staggered, in which phase, at what health")
 	var events := FileAccess.get_file_as_string(LabMetrics.events_path())
 	ok(events.contains(",declared,") and events.contains(",declared dropped,") and events.contains(",stagger,")
 		and events.contains(",condition,Cyrus,") and events.contains(",blocked,") and events.contains(",cue,"), "and in the events")

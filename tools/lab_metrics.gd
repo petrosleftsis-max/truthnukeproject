@@ -17,7 +17,9 @@ class_name LabMetrics
 ## - declared (telegraphed) moves: called, landed, dropped and why; who of the
 ##   other side stood in the marked tiles when it was called and when it landed,
 ##   who got out, and what it did to them
-## - stagger gained, by source; staggers; damage dealt while staggered
+## - stagger gained, by source; staggers (the round, the phase, the health left); damage dealt while staggered
+## - for a boss that devours: the spells it devoured, and each time its belly was torn open - its most health, what it put on the
+##   stagger bar, and how long after the last Feast
 ##
 ## Run by demos/lab_sequence_*.tscn, which set the run's label. From the editor
 ## the files go to docs/lab_runs/; in a build, to user://lab_runs/.
@@ -87,6 +89,11 @@ var _dealt_by := {}
 var _lingering_by := {}
 var _conditions_by := {}
 var _events: PackedStringArray = []
+## Per devourer (Erysichthon): every time its belly was torn open, the spells it devoured, and its last Feast ([round, its turns
+## so far, seconds]), to say how long after one its belly goes.
+var _ruptures := {}
+var _spells_eaten := {}
+var _feasted := {}
 
 
 func _boss(comb: Dictionary) -> Dictionary:
@@ -166,6 +173,8 @@ func _on_metric(event: String, data: Dictionary):
 			var kind := "reaction" if data.get("reaction", false) else ("declared, landing" if data.get("landing", false) else ("secondary" if data.get("secondary", false) else "main"))
 			_add(_actions, _name(who), "%s (%s)" % [skill.name if skill != null else "?", kind])
 			_in_landing = {}
+			if who.has("belly") and skill != null and skill.name == "Feast":
+				_feasted[_name(who)] = [_round, _turns_had(), (Time.get_ticks_msec() - _began_msec) / 1000.0]
 			_event("action", _name(who), _side(who), "", "", "%s - %s" % [skill.name if skill != null else "?", kind])
 		"gate":
 			var who: Dictionary = data.who
@@ -247,9 +256,33 @@ func _on_metric(event: String, data: Dictionary):
 		"staggered":
 			var who: Dictionary = data.who
 			_staggers[_name(who)] = _staggers.get(_name(who), 0) + 1
-			_event("staggered", _name(who), _side(who), "", data.turns_lost, "turns lost")
+			var when := "round %d, %s, %d / %d health" % [_round, data.phase if str(data.get("phase", "")) != "" else "its first phase",
+				int(data.get("hp", 0)), int(data.get("max_hp", 0))]
+			_event("staggered", _name(who), _side(who), "", data.turns_lost, "turns lost; %s" % when)
 			if who.has("boss"):
-				_boss(who).story.append("Round %d: staggered - %d turn(s) lost" % [_round, data.turns_lost])
+				_boss(who).story.append("Round %d: staggered (%s) - %s" % [_round, when,
+					"%d turn(s) lost" % data.turns_lost if int(data.turns_lost) > 0 else "its turns kept"])
+		"devoured":
+			var who: Dictionary = data.who
+			if str(data.kind) == "spell":
+				_spells_eaten[_name(who)] = _spells_eaten.get(_name(who), 0) + 1
+			_event("devoured", _name(who), _side(who), _name(data.from), snappedf(float(data.grew), 0.1),
+				str(data.kind) + ((" " + str(data.key)) if str(data.key) != "" else ""))
+		"belly_broken":
+			var who: Dictionary = data.who
+			var since := "no Feast before it"
+			if _feasted.has(_name(who)):
+				var feast: Array = _feasted[_name(who)]
+				since = "%d round(s), %d turn(s), %d s after its last Feast" % [_round - int(feast[0]), _turns_had() - int(feast[1]),
+					roundi((Time.get_ticks_msec() - _began_msec) / 1000.0 - float(feast[2]))]
+				_feasted.erase(_name(who))
+			var said := "Round %d, by %s: the belly had %s most health (%d left before that blow); %s stagger gained; phase %s, boss at %d / %d; %s" % [
+				_round, _name(data.by), _number(data.most), int(data.left), _number(data.stagger),
+				data.phase if str(data.phase) != "" else "its first", int(data.hp), int(data.max_hp), since]
+			if not _ruptures.has(_name(who)):
+				_ruptures[_name(who)] = []
+			_ruptures[_name(who)].append(said)
+			_event("belly torn open", _name(data.by), _side(data.by) if not data.by.is_empty() else "", _name(who), snappedf(float(data.stagger), 0.1), said)
 		"condition":
 			var target: Dictionary = data.target
 			var condition: ConditionDefinition = data.condition
@@ -298,6 +331,21 @@ func _on_metric(event: String, data: Dictionary):
 					if not boss.is_empty():
 						var said := {"ate:": "eats %s", "used:": "the party uses %s", "broke:": "its %s breaks", "phase:": "phase: %s"}
 						_boss(boss).story.append("Round %d: %s" % [_round, said[kind] % what.trim_prefix(kind)])
+
+
+## A number as it reads best: whole, or to a tenth.
+static func _number(value) -> String:
+	var to_a_tenth := snappedf(float(value), 0.1)
+	return str(int(to_a_tenth)) if is_equal_approx(to_a_tenth, roundf(to_a_tenth)) else str(to_a_tenth)
+
+
+## How many turns have begun so far, of anybody's.
+func _turns_had() -> int:
+	var all := 0.0
+	for side in _turns:
+		for outcome in _turns[side]:
+			all += _turns[side][outcome]
+	return int(all)
 
 
 ## The other side's fighters standing on any of `tiles`.
@@ -478,6 +526,11 @@ func _boss_section(name: String, record: Dictionary) -> Array:
 	lines.append("- Put on it: %s" % (", ".join(landed_text) if not landed_text.is_empty() else "nothing"))
 	var blocked: Dictionary = record.blocked
 	lines.append("- Shrugged off: %s" % (", ".join(blocked.keys().map(func(k): return "%s x%d" % [k, int(blocked[k])])) if not blocked.is_empty() else "nothing"))
+	if _ruptures.has(name) or _spells_eaten.has(name):
+		lines.append("- Spells devoured: %d. Staggered: %d time(s). Belly torn open: %d time(s)%s" % [_spells_eaten.get(name, 0),
+			_staggers.get(name, 0), _ruptures.get(name, []).size(), ":" if _ruptures.has(name) else ""])
+		for said in _ruptures.get(name, []):
+			lines.append("  - %s" % said)
 	lines.append("- What happened around it:")
 	if record.story.is_empty():
 		lines.append("  - nothing logged")

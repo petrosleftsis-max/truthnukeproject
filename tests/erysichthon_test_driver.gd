@@ -71,6 +71,19 @@ func near(boss: Dictionary, comb: Dictionary, gap: int = 1) -> Vector2i:
 	return Vector2i(-99999, -99999)
 
 
+## As near, but two to four tiles out and where `boss` sees it.
+func seen_near(boss: Dictionary, comb: Dictionary) -> Vector2i:
+	var rect: Rect2i = combat.rect_of(boss)
+	for gap in [3, 2, 4]:
+		for y in range(rect.position.y - gap, rect.end.y + gap):
+			for x in range(rect.position.x - gap, rect.end.x + gap):
+				var tile := Vector2i(x, y)
+				if combat.rect_gap(rect, Rect2i(tile, Vector2i.ONE)) == gap and combat.room_for(comb, tile) \
+						and combat.get_combatant_at(tile).is_empty() and combat.sees_tile(boss, tile):
+					return tile
+	return comb.position
+
+
 func heard(words: String) -> bool:
 	return said.any(func(line): return words in line)
 
@@ -103,6 +116,7 @@ func run_test():
 	await sheet_changes()
 	await starving()
 	await staggered()
+	await torn_to_stagger()
 	await hidden_phases()
 	await the_trees()
 	await the_grove()
@@ -513,6 +527,97 @@ func staggered():
 	log_line("")
 
 
+## The designer, 2026-12-10 (docs/erysichthon.md "Staggered"): only his belly torn open fills his bar, by 0.75 of the most health it
+## had, and Reeling he cannot react, his reactions kept for after.
+func torn_to_stagger():
+	log_line("======== staggered by his belly alone ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	var alithia := who("alithia")
+	var enfina := who("enfina")
+	var bar: StaggerDefinition = boss.stagger_def
+	ok(is_zero_approx(bar.per_damage) and is_zero_approx(bar.per_hit) and is_zero_approx(bar.per_blocked_condition) and bar.from_skills.is_empty()
+		and is_equal_approx(bar.per_belly, 0.75) and is_equal_approx(bar.max_value, 150.0) and bar.stops_reactions, "0.75 a point of belly, and nothing else",
+		bar.describe().replace("\n", " | "))
+	for comb in combat.combatants:
+		comb.reaction_used = comb != boss
+	combat.lose_hp(boss, 50, Damage.Type.PHYSICAL, cyrus)
+	combat.shrug_off(boss, "stunned", true)
+	combat._stagger_from_hit(boss, SkillDatabase.skills["claw"])
+	ok(is_zero_approx(boss.stagger), "damage, hits and what he shrugs off fill none of it", "%s" % boss.stagger)
+	# The designer's table.
+	combat.current_combatant = combat.combatants.find(cyrus)
+	for row in [[20, 15.0], [40, 30.0], [100, 75.0], [140, 105.0]]:
+		boss.stagger = 0.0
+		combat._feed_belly(boss, row[0], {"kind": "meal"})
+		combat._break_part(boss, int(boss.belly.index), cyrus)
+		ok(is_equal_approx(boss.stagger, row[1]) and not combat.is_staggered(boss), "a belly of %d: %d" % [row[0], int(row[1])], "%s" % boss.stagger)
+	# A blow that fells him as it tears it.
+	boss.stagger = 0.0
+	combat._feed_belly(boss, 100, {"kind": "meal"})
+	var his_hp: int = boss.hp
+	boss.hp = 0
+	combat._break_part(boss, int(boss.belly.index), cyrus)
+	ok(is_zero_approx(boss.stagger), "the blow that fells him: none", "%s" % boss.stagger)
+	boss.hp = his_hp
+	# One reaction spent, then a belly of 200 with Alithia in it torn open: full at once, and she falls out once.
+	boss["reactions_spent"] = 1
+	var chomp: SkillDefinition = SkillDatabase.skills["chomp"]
+	alithia.hp = 10
+	combat.swallow_whole(boss, alithia, chomp.effects[0], chomp)
+	ok(is_equal_approx(combat.belly_fed(boss), 10.0), "Alithia swallowed: the 10 health she had left, as before", "%s" % combat.belly_fed(boss))
+	combat._feed_belly(boss, 190, {"kind": "meal"})
+	ok(combat._can_react(boss), "he can react, two of his three left")
+	said.clear()
+	combat._break_part(boss, int(boss.belly.index), cyrus)
+	await settle()
+	ok(combat.is_staggered(boss) and boss.get("reeling_until", -1) == cyrus.id and is_zero_approx(boss.stagger), "a belly of 200: staggered at once",
+		"%s" % boss.stagger)
+	ok(not combat.is_inside(alithia) and alithia.alive and said.filter(func(line): return "alive" in line).size() == 1, "  and Alithia out of it, once")
+	ok(not combat.has_restriction(boss, "skips_turn") and is_equal_approx(combat.damage_taken_multiplier(boss), 1.5), "  his turn kept, hit +50% harder")
+	ok(not combat._can_react(boss) and heard("cannot react"), "  and he cannot react")
+	# Neither of his reactions: Claw at somebody walking off, Gate Devour at a spell he would win the contest for.
+	var inside := near(boss, cyrus, 2)
+	var outside := near(boss, cyrus, 3)
+	put(cyrus, inside)
+	var had: int = cyrus.hp
+	put(cyrus, outside)
+	await combat.check_reactive_skills(cyrus, inside, outside)
+	ok(cyrus.hp == had and combat.find_triggering_reactions_along_path(cyrus, [inside, outside]).all(func(entry): return entry.reactor != boss),
+		"  no Claw at Cyrus walking out of its reach, nor any warning of one")
+	var prometheus := who("prometheus")
+	var spell := ""
+	for key in combat.spell_skills_of(prometheus):
+		if Combat.is_spell(SkillDatabase.skills[key]) and not ItemDatabase.is_item(key):
+			spell = key
+			break
+	put(prometheus, seen_near(boss, prometheus))
+	combat.drain_stat(boss, prometheus, 10, 1, 0.1)
+	ok(spell != "" and not await combat._react_to_casting(prometheus, spell, SkillDatabase.skills[spell]) and combat.devoured_by(prometheus, SkillDatabase.skills[spell]).is_empty(),
+		"  no Gate Devour at Prometheus's %s" % spell)
+	# The belly grows and can be torn again meanwhile, and fills nothing.
+	combat._feed_belly(boss, 100, {"kind": "meal"})
+	combat._break_part(boss, int(boss.belly.index), enfina)
+	ok(is_zero_approx(boss.stagger) and boss.staggers == 1, "  torn open again as he reels: no more stagger", "%s" % boss.stagger)
+	combat._reeling_ends_for(cyrus)
+	ok(not combat.is_staggered(boss) and combat._can_react(boss) and int(boss.get("reactions_spent", 0)) == 1 and not boss.reaction_used,
+		"Cyrus's next turn: he steadies and can react again, the two he had left still his", "%s spent" % boss.get("reactions_spent", 0))
+	put(prometheus, seen_near(boss, prometheus))
+	combat.drain_stat(boss, prometheus, 10, 1, 0.1)
+	ok(await combat._react_to_casting(prometheus, spell, SkillDatabase.skills[spell]), "  and swallows the next spell", "%s: contest %s, sees %s, distance %d" % [spell, combat.out_devours(boss, prometheus, SkillDatabase.skills["gate_devour"], SkillDatabase.skills[spell]),
+		combat.sees_tile(boss, prometheus.position, prometheus), combat.get_distance(boss, prometheus)])
+	# Staggered some other way, what he lets out is no torn belly.
+	combat._free_the_swallowed(boss, false, "is heaved back up, alive")
+	ok(is_zero_approx(boss.stagger), "heaving somebody up fills nothing", "%s" % boss.stagger)
+	# Nobody else's bar knows of it: the defaults are what they were.
+	var plain := StaggerDefinition.new()
+	ok(is_equal_approx(plain.per_damage, 1.0) and is_zero_approx(plain.per_belly) and not plain.stops_reactions, "any other boss's bar as it was")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
 func hidden_phases():
 	log_line("======== what Study does not show ========")
 	var game = await open_fresh()
@@ -569,6 +674,7 @@ func the_stage():
 	ok(boss.has("belly") and not combat.belly_open(boss) and combat.part_marks().is_empty()
 		and combat.part_index_at(boss, boss.position + Vector2i(0, 2)) == -1, "no belly yet: nothing to aim at")
 	var bar: StaggerDefinition = boss.get("stagger_def")
+	ok(boss.max_hp == 750 and boss.hp == 750, "750 health at 18 (the designer, 2026-12-10)", "%d" % boss.max_hp)
 	ok(bar != null and bar.harder_until == StaggerDefinition.HarderUntil.THE_STAGGERERS_NEXT_TURN and is_equal_approx(bar.max_value, 150.0),
 		"a stagger bar of 150 that costs him no turn")
 	var trees := all_of("sacred_tree")
@@ -762,7 +868,16 @@ func draining():
 	await combat.use_skill("chomp", boss, cyrus.position, false)
 	await settle()
 	ok(combat.stat_of(cyrus, main) == had - 5, "a Chomp: 5 of his %s gone" % Stats.stat_name(main), "%d -> %d" % [had, combat.stat_of(cyrus, main)])
-	ok(int(boss.belly.most) == 10 + 10 + 15, "the belly: 10 more for the bite, 15 for the stat", "%d" % int(boss.belly.most))
+	# The designer, 2026-12-10: half a point for each point of a stat, so a Chomp's five are 2.5, and nothing lost to rounding.
+	ok(is_equal_approx(combat.belly_fed(boss), 22.5) and int(boss.belly.most) == 23 and boss.parts_hp[boss.belly.index] == 23,
+		"the belly: 10 more for the bite, 2.5 for the stat, shown rounded up", "%s, %d" % [combat.belly_fed(boss), int(boss.belly.most)])
+	cyrus.hp = combat.get_effective_stat(cyrus, "max_hp")
+	boss.skill_used_this_turn = false
+	boss.secondary_used_this_turn = false
+	await combat.use_skill("chomp", boss, cyrus.position, false)
+	await settle()
+	ok(is_equal_approx(combat.belly_fed(boss), 35.0) and int(boss.belly.most) == 35 and boss.parts_hp[boss.belly.index] == 35,
+		"  and a second Chomp makes 35 of it, not 36", "%s, %d" % [combat.belly_fed(boss), int(boss.belly.most)])
 	for i in 20:
 		combat.drain_stat(boss, cyrus, 5, 10, 0.25)
 	var floor_at: int = maxi(10, ceili(int(cyrus.stats[Stats.stat_key(main)]) * 0.25))
@@ -860,8 +975,9 @@ func the_belly():
 	ok(item != "" and combat.belly_open(boss) and boss.belly.inside.size() == 4, "maximum health, a stat, a spell and an item inside",
 		"%d inside" % boss.belly.inside.size())
 	ok(combat.belly_marks().size() == 1 and combat.belly_marks()[0].icons.size() >= 1, "what it holds shown over it")
-	var expected: int = 10 + 15 + 25 + 15
-	ok(int(boss.belly.most) == expected, "its health: 10 + 15 + 25 + 15", "%d" % int(boss.belly.most))
+	var expected: int = 38
+	ok(is_equal_approx(combat.belly_fed(boss), 10.0 + 2.5 + 25.0) and int(boss.belly.most) == expected,
+		"its health: 10 + 2.5 + 25, and nothing for the item (the designer, 2026-12-10)", "%s, %d" % [combat.belly_fed(boss), int(boss.belly.most)])
 	# What falls out is the stage's (the designer, 2026-12-05: "The item it drops depends on the stage"): a Big Bomb here, a Potent
 	# Cure Potion in the laboratory's Stage C; he has none of his own.
 	var lab: EncounterDefinition = load("res://data/encounters/lab/lab_c_erysichthon.tres")
@@ -873,9 +989,16 @@ func the_belly():
 		prizes_before[key] = Campaign.count_of("cyrus", key)
 	var boss_hp: int = boss.hp
 	combat._aimed_tile = boss.position + Vector2i(0, 2)
-	combat._hit_part(boss, expected, cyrus)
+	# Worn down first, then torn: his bar fills by three quarters of the most it had, not by what was left of it nor the last blow.
+	combat._hit_part(boss, 30, cyrus)
+	ok(combat.belly_open(boss) and is_zero_approx(boss.stagger), "struck for most of it: still whole, and his bar empty", "%s" % boss.stagger)
+	combat._hit_part(boss, 99, cyrus)
+	ok(not combat.belly_open(boss) and heard("torn open"), "struck for the rest: torn open")
+	ok(is_equal_approx(boss.stagger, 0.75 * 37.5), "his stagger bar fills by 0.75 of the 37.5 it had at the most", "%s" % boss.stagger)
+	combat._hit_part(boss, 99, cyrus)
+	combat._break_part(boss, int(boss.belly.index), cyrus)
+	ok(is_equal_approx(boss.stagger, 0.75 * 37.5), "  once: a blow where it was does nothing more", "%s" % boss.stagger)
 	combat._aimed_tile = null
-	ok(not combat.belly_open(boss) and heard("torn open"), "struck for all of it: torn open")
 	ok(combat.get_effective_stat(cyrus, "max_hp") == most and combat.stat_of(cyrus, main) == had,
 		"Cyrus's maximum health and %s back" % Stats.stat_name(main))
 	ok(cyrus.get("devoured_spells", {}).is_empty(), "his spell back")
@@ -887,10 +1010,12 @@ func the_belly():
 	ok(prized and heard("Out of the torn belly falls"), "and something an earlier victim carried falls out, for Cyrus")
 	combat.drain_health(boss, cyrus, 10, 0.25)
 	ok(combat.belly_open(boss) and int(boss.belly.most) == 10, "the next bite grows it again, from nothing")
+	var bar_was: float = boss.stagger
 	boss.hp = 1
 	combat.lose_hp(boss, 5)
 	combat.combatant_die(boss)
 	ok(combat.get_effective_stat(cyrus, "max_hp") == most, "he falls: all of it comes back")
+	ok(is_equal_approx(boss.stagger, bar_was), "  and that fills no bar", "%s" % boss.stagger)
 	game.queue_free()
 	await settle()
 	log_line("")
@@ -995,6 +1120,9 @@ func feast():
 	ok(only_the_blow, "each down by Feast's damage alone: the maximum health it devours takes nothing more off what they have",
 		"%s" % [party.map(func(member): return "%s lost %d, dealt %d" % [member.name, before[member.id].hp - member.hp, int(taken.get(member.id, -1))])])
 	ok(boss.skill_used_this_turn and boss.secondary_used_this_turn, "his whole turn")
+	# 30 and half of 10 off each of three, half of both off Cyrus; the items nothing.
+	ok(is_equal_approx(combat.belly_fed(boss), 3 * 35.0 + 17.5), "his belly: 122.5 (140 from four with no Rotten Meal among them)", "%s" % combat.belly_fed(boss))
+	ok(boss.belly.inside.any(func(record): return record.kind == "item"), "  with the items in it all the same")
 	ok(heard("Rotten Meal - and it does not sit well") and not boss.belly.inside.any(func(record): return record.get("key", "") == "rotten_meal"),
 		"Cyrus's Rotten Meal eaten - not kept")
 	log_line("    Erysichthon: %d -> %d (healed by what he drained, less the meal)" % [boss_before, boss.hp])

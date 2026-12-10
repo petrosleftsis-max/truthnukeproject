@@ -4718,6 +4718,10 @@ func has_restriction(comb: Dictionary, restriction: String) -> bool:
 	# Nothing roots the Unstoppable.
 	if restriction == "prevents_movement" and unstoppable(comb):
 		return false
+	# Staggered, and their bar says they cannot react meanwhile (StaggerDefinition.stops_reactions). None of those they have left
+	# this round is spent by it.
+	if restriction == "prevents_reactions" and comb.get("stagger_def") != null and comb.stagger_def.stops_reactions and is_staggered(comb):
+		return true
 	for condition in conditions_of(comb):
 		if condition.get(restriction):
 			return true
@@ -9885,7 +9889,8 @@ func stagger(comb: Dictionary):
 	var bar: StaggerDefinition = comb.stagger_def
 	comb.stagger = 0.0
 	comb.staggers += 1
-	_metric("staggered", {"who": comb, "turns_lost": bar.turns_lost})
+	_metric("staggered", {"who": comb, "turns_lost": 0 if bar.harder_until == StaggerDefinition.HarderUntil.THE_STAGGERERS_NEXT_TURN else bar.turns_lost,
+		"phase": comb.get("phase_name", ""), "hp": comb.hp, "max_hp": get_effective_stat(comb, "max_hp")})
 	comb.stagger_max = bar.max_value * pow(1.0 + bar.grows_by, comb.staggers)
 	comb["stagger_hit_bonus"] = bar.damage_taken
 	# Keeping its turn (the designer, 2026-11-27, Erysichthon's): Reeling, hit harder until the next turn of whoever's turn this
@@ -9916,8 +9921,8 @@ func stagger(comb: Dictionary):
 	MoveFeel.staggered(self, comb)
 	slow_motion(SLOW_MOTION_SECONDS, SLOW_MOTION_SHARE)
 	if keeps_its_turn:
-		update_information.emit("[color=yellow]%s is staggered![/color] Every blow on it has +%d%% Output Efficiency until %s next turn.\n" % [
-			comb.name, roundi((bar.damage_taken - 1.0) * 100.0), "its" if is_same(whose_turn, comb) else "%s's" % whose_turn.get("name", "the next")])
+		update_information.emit("[color=yellow]%s is staggered![/color] Every blow on it has +%d%% Output Efficiency%s until %s next turn.\n" % [
+			comb.name, roundi((bar.damage_taken - 1.0) * 100.0), ", and it cannot react," if bar.stops_reactions else "", "its" if is_same(whose_turn, comb) else "%s's" % whose_turn.get("name", "the next")])
 	else:
 		update_information.emit("[color=yellow]%s is staggered![/color] It loses %s, and every blow on it has +%d%% Output Efficiency until then.\n" % [
 			comb.name, "its next turn" if bar.turns_lost == 1 else "its next %d turns" % bar.turns_lost,
@@ -11995,7 +12000,8 @@ func find_triggering_reactions_along_path(comb: Dictionary, path: Array) -> Arra
 		var from_tile = path[i - 1]
 		var to_tile = path[i]
 		for reactor in combatants:
-			if not reactor.alive or reactor == comb or reactor.reaction_used or reactor in already_triggered:
+			if not reactor.alive or reactor == comb or reactor.reaction_used or reactor in already_triggered \
+					or has_restriction(reactor, "prevents_reactions"):
 				continue
 			if is_hidden(reactor) or is_hidden(comb):
 				continue
@@ -23061,17 +23067,19 @@ func _hit_part(target: Dictionary, damage: int, by: Dictionary = {}):
 	var index := part_index_at(target, _aimed_tile)
 	if index == -1 or part_broken(target, index):
 		return
-	target.parts_hp[index] = maxi(target.parts_hp[index] - damage, 0)
+	var had: int = target.parts_hp[index]
+	target.parts_hp[index] = maxi(had - damage, 0)
 	# The struck part's outline flashing (MoveFeel).
 	for mark in part_marks():
 		if mark.id == target.get("id", -1) and mark.name == target.parts[index].name:
 			MoveFeel.part_struck(self, mark.tiles, CController.PART_COLOURS.get(mark.kind, Color.WHITE))
 			break
 	if target.parts_hp[index] == 0:
-		_break_part(target, index, by)
+		_break_part(target, index, by, had)
 
 
-func _break_part(target: Dictionary, index: int, by: Dictionary = {}):
+## `target`'s part `index` breaks. `by`: whoever struck it; `left`: the health it had before that blow, for the laboratory.
+func _break_part(target: Dictionary, index: int, by: Dictionary = {}, left: int = -1):
 	var part: BodyPartDefinition = target.parts[index]
 	# A belly torn open gives back all it devoured, and is gone until the next thing goes in ("Devouring").
 	if part.when_broken == BodyPartDefinition.Broken.GIVES_BACK:
@@ -23079,10 +23087,16 @@ func _break_part(target: Dictionary, index: int, by: Dictionary = {}):
 			return
 		update_information.emit("[color=red]%s[/color]'s %s is torn open!\n" % [target.name, part.name.to_lower()])
 		float_number(target, "%s broken!" % part.name, PART_COLOUR)
+		# What it held, before it is gone: its bar fills by that (StaggerDefinition.per_belly).
+		var held := belly_fed(target)
+		var staggers_by := belly_stagger(target, held)
+		_metric("belly_broken", {"who": target, "by": by, "most": held, "left": left, "stagger": staggers_by,
+			"phase": target.get("phase_name", ""), "hp": target.hp, "max_hp": get_effective_stat(target, "max_hp")})
 		# Whoever it swallowed falls out through it, alive.
 		_free_the_swallowed(target, true, "falls out of the torn belly, alive")
 		give_back_all(target, "heaves", by)
 		cue("broke:%s" % part.name)
+		add_stagger(target, staggers_by, "its belly torn open")
 		update_combatants.emit(combatants)
 		return
 	var broken: Array = target.get("parts_broken", [])
@@ -23115,6 +23129,15 @@ func _break_part(target: Dictionary, index: int, by: Dictionary = {}):
 		_free_the_swallowed(target, true, "falls out through the hole, alive")
 	cue("broke:%s" % part.name)
 	update_combatants.emit(combatants)
+
+
+## What a belly of `fed` most health torn open puts on `comb`'s stagger bar (StaggerDefinition.per_belly; Erysichthon's, the
+## designer, 2026-12-10): nothing if the blow that tore it felled them, or while they are staggered already (add_stagger).
+func belly_stagger(comb: Dictionary, fed: float) -> float:
+	var bar: StaggerDefinition = comb.get("stagger_def")
+	if bar == null or int(comb.get("hp", 0)) <= 0 or is_staggered(comb):
+		return 0.0
+	return fed * bar.per_belly
 
 
 ## What broken parts do to a hit by `attacker` on `target`: weakened arms on
@@ -23221,6 +23244,13 @@ func belly_open(comb: Dictionary) -> bool:
 	return comb.has("belly") and int(comb.belly.most) > 0
 
 
+## What `comb`'s belly has been fed since it was last empty, to the fraction (_feed_belly): its most health, not rounded up.
+func belly_fed(comb: Dictionary) -> float:
+	if not belly_open(comb):
+		return 0.0
+	return float(comb.belly.get("fed", comb.belly.most))
+
+
 ## How much `stat` of `comb`'s has been drained ("max_hp", or an attribute's key).
 static func drained_of(comb: Dictionary, stat: String) -> int:
 	return int(comb.get("drained", {}).get(stat, 0))
@@ -23239,14 +23269,20 @@ func _undrained_most(comb: Dictionary) -> int:
 	return get_effective_stat(comb, "max_hp") + drained_of(comb, "max_hp")
 
 
-## Grows `devourer`'s belly by `amount` for `record`, the thing that went in ({kind, from, ...}): there, if it was not.
-func _feed_belly(devourer: Dictionary, amount: int, record: Dictionary):
+## Grows `devourer`'s belly by `amount` for `record`, the thing that went in ({kind, from, ...}): there, if it was not. What it
+## has been fed is kept to the fraction (`fed`: five points of a stat at 0.5 each are 2.5), and its health is that rounded up, so
+## nothing is gained or lost by how many bites it came in. An item can be worth nothing to it (Erysichthon's, 2026-12-10) and
+## still be kept in there, and given back.
+func _feed_belly(devourer: Dictionary, amount: float, record: Dictionary):
 	_fed(devourer)
+	_metric("devoured", {"who": devourer, "from": combatant_with_id(int(record.get("from", -1))), "kind": record.get("kind", ""),
+		"key": record.get("key", ""), "grew": maxf(amount, 0.0)})
 	if not devourer.has("belly") or not devourer.get("alive", false):
 		return
 	var belly: Dictionary = devourer.belly
 	var index: int = belly.index
-	var grown := maxi(amount, 0)
+	belly["fed"] = maxf(amount, 0.0) + (belly_fed(devourer) if int(belly.most) > 0 else 0.0)
+	var grown: int = ceili(belly.fed - 0.001) - maxi(int(belly.most), 0)
 	if int(belly.most) <= 0:
 		# Out of nothing: the first thing in it, or the first since it was torn open.
 		belly.most = grown
@@ -23721,7 +23757,7 @@ func drain_health(devourer: Dictionary, target: Dictionary, amount: int, down_to
 	MoveFeel.drained(self, devourer, target, &"health")
 	update_information.emit("[color=red]%s[/color] devours %d of [color=yellow]%s[/color]'s maximum health.\n" % [devourer.name, taken, target.name])
 	_mend_by(devourer, taken)
-	_feed_belly(devourer, roundi(taken * float(devourer.get("belly", {}).get("per_health", 1.0))),
+	_feed_belly(devourer, taken * float(devourer.get("belly", {}).get("per_health", 1.0)),
 		{"kind": "max_hp", "from": target.get("id", -1), "amount": taken})
 	return taken
 
@@ -23745,7 +23781,7 @@ func drain_stat(devourer: Dictionary, target: Dictionary, amount: int, floor: in
 	MoveFeel.drained(self, devourer, target, &"stat")
 	update_information.emit("[color=red]%s[/color] devours %d of [color=yellow]%s[/color]'s %s.\n" % [
 		devourer.name, taken, target.name, Stats.stat_name(target.main_stat)])
-	_feed_belly(devourer, roundi(taken * float(devourer.get("belly", {}).get("per_stat", 3.0))),
+	_feed_belly(devourer, taken * float(devourer.get("belly", {}).get("per_stat", 3.0)),
 		{"kind": "stat", "from": target.get("id", -1), "key": key, "amount": taken})
 	return taken
 
@@ -23845,7 +23881,7 @@ func _eat_from(attacker: Dictionary, thing: Dictionary, skill: SkillDefinition, 
 		return
 	update_information.emit("[color=red]%s[/color] tears %d off the [color=orange]%s[/color] and eats it.\n" % [attacker.name, amount, thing.name])
 	_mend_by(attacker, amount)
-	_feed_belly(attacker, roundi(amount * float(attacker.get("belly", {}).get("per_meal", 1.0))),
+	_feed_belly(attacker, amount * float(attacker.get("belly", {}).get("per_meal", 1.0)),
 		{"kind": "meal", "from": thing.get("id", -1), "amount": amount})
 
 
@@ -23891,6 +23927,7 @@ func give_back_all(devourer: Dictionary, why: String = "", by: Dictionary = {}):
 	var inside: Array = belly.inside.duplicate()
 	belly.inside = []
 	belly.most = 0
+	belly["fed"] = 0.0
 	devourer.parts_hp[belly.index] = 0
 	for record in inside:
 		_give_back(devourer, record)
@@ -24491,7 +24528,7 @@ func _run_for_a_way_out(comb: Dictionary):
 ## Whether anybody of the other side who could react has `comb` in reach.
 func _leaves_a_reach(comb: Dictionary) -> bool:
 	for other in combatants:
-		if not other.alive or other.side == comb.side or other.get("reaction_used", false):
+		if not other.alive or other.side == comb.side or other.get("reaction_used", false) or has_restriction(other, "prevents_reactions"):
 			continue
 		if rect_gap(rect_of(other), rect_of(comb)) <= 1:
 			return true

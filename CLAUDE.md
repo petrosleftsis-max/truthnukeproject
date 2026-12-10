@@ -2648,7 +2648,9 @@ one section each, and every rule is a per-creature switch:
   (`health_bars`' `devoured`, `HEALTH_BAR_DEVOURED`) and on the sheet (`_show_health`: the bar as long as it usually is, "base N: M
   devoured", the designer, 2026-12-05); a drain only clamps health to the new most, after the blow's damage; `comb.devoured_spells` (key -> devourer id)
   makes `can_afford_skill` false and `wasted_on` say "Devoured by"; `comb.belly` is the GIVES_BACK part (absent while
-  `most` is 0: `_part_absent` keeps it out of `part_index_at` and `part_marks`), grown by `_feed_belly`, emptied by
+  `most` is 0: `_part_absent` keeps it out of `part_index_at` and `part_marks`), grown by `_feed_belly` (a float: `belly_fed` is the exact
+  sum, `most` it rounded up), and since 2026-12-10 the only thing that fills his stagger bar, as it is torn (`StaggerDefinition.per_belly`,
+  `belly_stagger` from `_break_part`; `stops_reactions` is asked by `has_restriction`), emptied by
   `give_back_all` (from `_break_part`, `combatant_die`, `combat_finish`); its first prize is the stage's (`belly_prize_for`:
   `EncounterDefinition.belly_prize`, else the creature's; the designer, 2026-12-05). A Rotten Meal (`ItemDefinition.halves_its_devouring`)
   taken by a Feast spares whoever it was taken from half of that blow: `meal_share`, read in `damage_dealt_multiplier`
