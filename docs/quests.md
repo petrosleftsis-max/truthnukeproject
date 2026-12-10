@@ -109,4 +109,5 @@ It reads text, so it cannot tell whether a flag that is set somewhere can be *re
 `QuestStep.gd`, `QuestEnding.gd` and `QuestPart.gd` are the file. `ui/quest_page.gd` is the Journal's page, `ui/work_board.gd` a board's,
 `ui/chapter_account.gd` the account. `tools/quest_check.gd` is the check.
 
-Not built, waiting on a yes: each quest written by one of the four (Q6), and a personal quest a chapter for each of them (Q11).
+Not built, waiting on a yes: each quest written by one of the four (Q6), and a personal quest for each of them (Q11). The plans for both are in
+`docs/proposals_2026-12-10_quests.md`.

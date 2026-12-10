@@ -11,17 +11,49 @@ story is the designer's. **Built the same day but for Q6 and Q11**, as the desig
 | Q1 to Q3 | "def do" | Built |
 | Q4, questions | "I'd like to try it out" | Built, an option of each quest (Asks) |
 | Q5, the Journal can be wrong | "I like this but ofc make it optional as it shall depend on the quest" | Built, an option |
-| Q6, written by somebody | "this is moreso dependent on me, what were you planning to build for this?" | Told in chat; waits on a yes |
+| Q6, written by somebody | "this is moreso dependent on me, what were you planning to build for this?" | Not built: the plan is below, waiting on a yes |
 | Q7, several ways out | "Yes. Not every quest will be like this, but I would like this option for some" | Built, an option |
 | Q8, a word given | "Also optional but I like it, some quests can have this, it's basically sub quests" | Built, an option |
 | Q9, it goes on without you | "I also like this, again optional depending on the quest" | Built, an option |
 | Q10, rumours | "I like this, although we'll see if I'll actually utilise it" | Built |
-| Q11, one for each of the four | "Elaborate a bit more on this" | Told in chat; waits on a yes |
+| Q11, one for each of the four | "Elaborate a bit more on this" | Not built: more of it is below, waiting on a yes |
 | Q12, work for pay | "Yes I'd like to have these kinds of quests as well" | Built |
 | The map | "As for A-C, I'd frankly like to test all three" | All three, a switch in Options and on the map screen; B as it comes |
 | Levels | "Only the main story quests will give levels and it'll be milestone, not exp" | So: an ending's Party Reaches Level, for the Story kind alone |
 | Whose they are | "The quests are the party's" | So; over a network each player follows their own |
 | The name | "I like the classic rpg style of just calling them quests" | Quests |
+
+### Q6, written by somebody: what I would build
+
+The writing is all yours; what I would build is the room for it. Three things on a quest, each doing nothing while it is empty:
+
+- **Written By**: one of the four. Their name stands at the foot of the page, with their own ink colour and a slot for a handwriting font.
+- **Margin notes** on any step or ending: who, what they say, and the flag that makes it appear. That is where Prometheus's footnotes would go,
+  or Cyrus writing "not what happened" beside Enfina's account.
+- **Left out**: a line the writer kept back, which shows once a flag is set. It works as the Journal's truths do now.
+
+About a session's work, since the page and the truths are there already. I would use it for the story's quests and the personal ones only: a
+notice about rats does not need an author.
+
+### Q11, one for each of the four: more of it
+
+A quest about one of them, which the whole party goes on. How one would go:
+
+1. **It starts at a rest.** The rest menu gets a line, "Enfina has something to say", once its chapter and any flag you name allow it. It can
+   be put off, and stays until the chapter ends.
+2. **It is an ordinary quest** of the kind Personal, so everything built now works in it: a question, a promise, a lie in the Journal, several ways out.
+3. **Who is there matters.** The last conversation can ask who is leading, and who else is standing there. With two players that is always at
+   least two characters, so the second player's always has lines too.
+4. **It gives something only theirs**: a move or spell that cannot be had otherwise, a piece of gear made for them, or a change in how they look.
+
+An example, made up: somebody is selling, in a town you pass through, things Cyrus stole years ago and gave away. He wants to know who was
+robbed the second time. Settled with him leading, he does it his way; with Enfina leading, she asks him why he never said.
+
+**There already:** the kind Personal, gear, flags, clues, endings. **To build:** the line at a rest, an ending that opens a move or a look, and
+the question of who is leading for a conversation.
+
+**To decide:** one a chapter for each (twenty, a lot of writing), or one each for the whole game (four; my suggestion to begin with)? And can one
+be missed for good?
 
 What follows is the proposal as it was.
 
