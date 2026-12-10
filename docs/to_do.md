@@ -53,6 +53,7 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
       finds the Element Up book; the numbers that are mine (the ledger's rows of 2026-12-10).
 - [ ] Paint them on real maps: ground that burns (the TileSet's Burns), a cliff or lava that kills whoever is shoved on to it (Deadly), shallow
       water (Water). The TileSet's tiles for the first and the last are placeholders of mine, and there is none for the second.
+- [ ] A quest system: `docs/proposals_2026-12-10_quests.md` (which of Q4 to Q12, how much the map shows, and what a quest is called).
 - [ ] The dungeon run: `docs/proposals_2026-11-20_dungeon.md` (its five questions).
 - [ ] The card game as hacking: the gates' own cards, more Blessings, which hacks are how long and give which fragment.
 - [ ] The rest of `docs/proposals_2026-11-19.md` (you said later), and section 18 of `docs/proposals_2026-11-07.md`.
