@@ -77,7 +77,11 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Your "sword" sound, for Sweep Strike, Chain Hook and Disarm; and where `frog`, `train_passby` and `funny_boing` go, if anywhere.
 - [ ] The music in layers, if you want them: `<track>_wary` and `<track>_fighting` beside a track.
 
-**Pictures**
+**Pictures** (`docs/art_slots.md` has every one: the file's name, its folder, its size, and what shows now. Most are files that do
+not exist yet, so there is nothing to find until you save one there.)
+- [x] The Sacred Tree and the Rotten Fruit (2026-12-11: yours, in the game).
+- [ ] Cyrus's walk, throw and fight at his new idle's size (384 x 384 a frame); then the other three.
+- [ ] Erysichthon himself: he borrows the Barbarian's drawing.
 - [ ] Erysichthon's eight picture slots in `art/fx/erysichthon/` (rake, jaws, tongue, Feast's shadow, the thread, a mote, a shard,
       his eyes): `docs/erysichthon.md` "Picture slots".
 - [ ] The 2.5D slots in `art/terrain/depth/` (faces, tops, things standing): `docs/2_5d_plan.md`.
