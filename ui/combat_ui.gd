@@ -3818,7 +3818,7 @@ func _charge_line(charge: Dictionary, target: Dictionary, caster: Dictionary, dr
 ## empties one of them, chosen as it lands.
 func _carried_line(target: Dictionary) -> Label:
 	var lines := []
-	for choice in combat.steal_choices(target):
+	for choice in combat.carries_as_seen(target):
 		var names := []
 		for key in choice.items:
 			var item: ItemDefinition = ItemDatabase.item(key)

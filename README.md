@@ -382,8 +382,11 @@ pocket - what it fights with - or what it carries besides. It goes into the
 thief's bag, onto the baldric first so it can be used straight away, and further
 back for after the fight. If the bag is full, the target keeps it. **Steal
 Count** limits how many items it takes; 0 means all of them. While a Steal is
-aimed, hovering anybody on the other side shows what they carry, container by
-container - in reach or not, saying why not when it cannot be used on them.
+aimed, everybody on the other side the player can see has what they carry over
+their head, a container at a time, edged in gold when it can be let go at them
+now; somebody with nothing has no mark, and nobody hidden is given away. Hovering
+one of them says it in the prompt too - in reach or not, with why not when it
+cannot be used on them.
 
 An **Invisible** effect - Prometheus's **Invisibility** - hides whoever it lands
 on, themselves or an ally, even while an enemy is watching. Being seen or caught

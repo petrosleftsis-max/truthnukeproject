@@ -168,6 +168,7 @@ func in_a_fight():
 		ok(ui._hit_preview.visible and said_over.contains("Frost Bottle"), "somebody out of reach can still be looked over", said_over)
 		far_foe["pocket"] = []
 	controller.cancel_skill_selection()
+	await who_has_what(combat, controller, ui, cyrus, mark, empty_handed)
 
 	log_line("")
 	log_line("======== lifted ========")
@@ -253,6 +254,88 @@ func in_a_fight():
 	ok(Campaign.count_of("cyrus", "medium_bomb") == 1, "what he stole is still his once the fight is over")
 	Campaign.reset()
 	log_line("")
+
+
+## While a Steal is aimed, what each of them has stands over their head (the designer, 2026-12-10).
+func who_has_what(combat, controller, ui, cyrus: Dictionary, mark: Dictionary, empty_handed: Dictionary):
+	log_line("")
+	log_line("======== who has what, over their heads ========")
+	var enemies: Array = combat.combatants.filter(func(c): return c.side == 1 and c.alive)
+	var far_foe: Dictionary = enemies[2]
+	var kept: Array = mark.pocket.duplicate()
+	mark["pocket"] = ["cure_potion", "medium_bomb", "cure_potion"]
+	mark["carried"] = ["medicine"]
+	far_foe["pocket"] = ["frost_bottle"]
+	controller.set_selected_skill("rapier")
+	controller.begin_target_selection()
+	ok(controller._carried_marks == null or controller._carried_marks.panels_shown().is_empty(), "aiming anything else shows nothing of it")
+	controller.cancel_skill_selection()
+	controller.set_selected_skill("steal")
+	controller.begin_target_selection()
+	await settle(2)
+	var marks = controller._carried_marks
+	var over := {}
+	for one in marks.marks:
+		over[one.who] = one
+	ok(over.has(mark.id) and over.has(far_foe.id) and not over.has(empty_handed.id) and over.size() == 2,
+		"Steal chosen, everybody with something on them has it over them, near or far, and nobody else", "%s" % [over.keys()])
+	var groups: Array = over[mark.id].groups
+	ok(groups.size() == 2 and groups[0].map(func(thing): return thing.text) == ["Cure Potion x2", "Medium Bomb"] and groups[1][0].text == "Medicine",
+		"each thing named once with how many, a container at a time", "%s" % [groups.map(func(g): return g.map(func(thing): return thing.text))])
+	ok(groups[0][0].icon != null, "with its picture")
+	ok(over[mark.id].reach and not over[far_foe.id].reach, "the one he can rob now is told from the one he cannot get to")
+	ok(marks.get_parent() == ui.get_parent() and marks.get_index() < ui.get_index(), "under the HUD and its prompt")
+	var blocked := []
+	var look := [marks]
+	while not look.is_empty():
+		var node = look.pop_back()
+		if node is Control and node.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			blocked.append(node)
+		look.append_array(node.get_children())
+	ok(blocked.is_empty(), "nothing of it stops a click on the board", "%s" % [blocked])
+	var crowd: Array = marks.panels_shown()
+	var lie_on := false
+	for i in crowd.size():
+		for j in range(i + 1, crowd.size()):
+			lie_on = lie_on or crowd[i].drawn_rect().intersects(crowd[j].drawn_rect())
+	ok(not lie_on, "and no two lie on one another")
+	controller.cancel_skill_selection()
+	far_foe["pocket"] = load("res://data/encounters/alchemist_den.tres").spawns.filter(func(one): return one.combatant_key == "alchemist")[0].starting_items.duplicate()
+	controller.set_selected_skill("steal")
+	controller.begin_target_selection()
+	await settle(2)
+	var words := ""
+	for panel in marks.get_children():
+		words += texts_in(panel)
+	ok(far_foe.pocket.size() > 10 and far_foe.pocket.all(func(key): return words.contains(ItemDatabase.item(key).name)),
+		"somebody with as much as the Alchemist has all of it there, nothing left out", "%d things" % far_foe.pocket.size())
+	far_foe["pocket"] = ["frost_bottle"]
+	controller.cancel_skill_selection()
+	await settle(2)
+	ok(marks.panels_shown().is_empty() and marks.marks.is_empty(), "the aim put away, it is gone")
+
+	combat.set_hidden(far_foe, true)
+	ok(combat.carried_against(cyrus).all(func(one): return one.who.id != far_foe.id), "somebody hidden is not given away by it")
+	combat.set_hidden(far_foe, false)
+
+	# An image of the other side's carries what whoever it is of does, until a hand goes through it.
+	var tile := free_beside(combat, far_foe.position, far_foe.movement_class)
+	combat._placing_at = tile
+	combat.summon_decoy(far_foe, far_foe)
+	combat._placing_at = combat.NO_AREA
+	var images: Array = combat.combatants.filter(func(c): return c.get("illusion", false) and c.alive)
+	if images.is_empty():
+		ok(false, "an image of the other side's was made")
+	else:
+		var image: Dictionary = images[0]
+		ok(combat.carried_against(cyrus).any(func(one): return one.who.id == image.id and one.choices[0].items == ["frost_bottle"]),
+			"an image of theirs seems to carry what the one it is of does")
+		combat.steal(cyrus, image, SkillDatabase.skills.steal.effects[0], SkillDatabase.skills.steal)
+		ok(not image.alive and far_foe.pocket == ["frost_bottle"], "and shatters at a hand in its pocket, nothing taken")
+	mark["pocket"] = kept
+	mark["carried"] = []
+	far_foe["pocket"] = []
+	give_turn(combat, cyrus)
 
 
 func handed_out_by_the_encounter():

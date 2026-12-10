@@ -16,6 +16,11 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Who has what, shown while a Steal is aimed (2026-12-10)
+
+The designer asked for it, as Hide shows the lines of sight: choosing Steal puts what each enemy in sight carries over their head
+(`control/CarriedMarks.gd`; README "Steal"). Nothing hidden is given away, and an image of theirs seems to carry what its original does.
+
 ## Wording answers taken in, and what they changed (2026-12-10)
 
 The designer's answers in `docs/wording_2026-12-04.md` and `docs/wording_interface_2026-12-05.md` are in the game, plain slips of spelling

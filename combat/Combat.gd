@@ -8666,6 +8666,32 @@ func steal_choices(target: Dictionary) -> Array:
 	return found
 
 
+## What `target` seems to carry to whoever looks them over: an image of one of the other side's has on it whatever they have, so
+## that nothing tells the two apart until it is touched.
+func carries_as_seen(target: Dictionary) -> Array:
+	if target.get("illusion", false) and target.get("side", 0) != Group.PLAYERS and target.has("image_of"):
+		var original := _combatant_by_id(target.image_of)
+		if not original.is_empty():
+			return steal_choices(original)
+	return steal_choices(target)
+
+
+## Everybody standing against `comb` whom the player can see, with something on them to take, and what: what is shown over them
+## while a Steal is aimed (control/CarriedMarks.gd). [{"who": the combatant, "choices": carries_as_seen, "immune": nothing can be
+## taken from them}].
+func carried_against(comb: Dictionary) -> Array:
+	var found := []
+	for other in combatants:
+		if not other.get("alive", false) or other.get("side", -1) == comb.get("side", 0) or other.has("object") or is_inside(other):
+			continue
+		if hidden_from(comb, other) or unseen_by_party(other):
+			continue
+		var choices := carries_as_seen(other)
+		if not choices.is_empty():
+			found.append({"who": other, "choices": choices, "immune": immune_to(other, Immunity.Kind.STOLEN_FROM)})
+	return found
+
+
 ## Whether anybody standing against `comb` has something on them to take.
 func anyone_carrying_against(comb: Dictionary) -> bool:
 	for other in combatants:
@@ -8703,6 +8729,10 @@ const RUMMAGE_SECONDS := 1.6
 
 
 func steal(attacker: Dictionary, target: Dictionary, effect: EffectDefinition, skill: SkillDefinition = null):
+	# A hand in an image's pocket goes through it.
+	if target.get("illusion", false):
+		_shatter(target)
+		return
 	if immune_to(target, Immunity.Kind.STOLEN_FROM):
 		shrug_off(target, Immunity.name_of(Immunity.Kind.STOLEN_FROM))
 		return

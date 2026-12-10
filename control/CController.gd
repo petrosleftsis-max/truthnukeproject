@@ -2806,8 +2806,62 @@ func begin_target_selection():
 		# Of themselves, so there is no asking who: on to where it goes.
 		_teleport_subject = caster.position
 		_range_preview_positions = landable_tiles(_range_preview_positions, caster)
+	_show_carried_marks(skill, caster)
 	target_selection_started.emit()
 	queue_redraw()
+
+
+## --- Who has what, while a Steal is aimed ---
+##
+## The designer, 2026-12-10: "Similar to how when a player selects hide they can see lines of sight, I'd like it when players select
+## Steal, they see which enemy has what consumable". What each of them in sight has on them stands over their head
+## (control/CarriedMarks.gd), from the moment a Steal is chosen until it is let go or put away; brighter over whoever it can be
+## let go at now. Only to look at.
+
+const CarriedMarks := preload("res://control/CarriedMarks.gd")
+var _carried_marks: Control = null
+
+
+## Whether what is being aimed takes things off people.
+func aiming_a_steal() -> bool:
+	return _skill_selected and SkillDatabase.skills.has(_selected_skill) and Combat.steals(SkillDatabase.skills[_selected_skill])
+
+
+func _show_carried_marks(skill: SkillDefinition, caster: Dictionary):
+	if not Combat.steals(skill):
+		if _carried_marks != null and is_instance_valid(_carried_marks):
+			_carried_marks.clear()
+		return
+	var hud = combat.game_ui
+	if hud == null or not is_instance_valid(hud) or hud.get_parent() == null:
+		return
+	if _carried_marks == null or not is_instance_valid(_carried_marks):
+		_carried_marks = CarriedMarks.new()
+		_carried_marks.controller = self
+		# Under the HUD and its prompt, over everything on the board.
+		hud.get_parent().add_child(_carried_marks)
+		hud.get_parent().move_child(_carried_marks, 0)
+	var shown := []
+	for one in combat.carried_against(caster):
+		var groups := []
+		for choice in one.choices:
+			groups.append(_counted(choice.items))
+		if one.immune:
+			groups.append([{"icon": null, "text": "Cannot be stolen from"}])
+		shown.append({"who": one.who.get("id", -1), "sprite": one.who.get("sprite"), "groups": groups,
+			"reach": not one.immune and refusal_at(one.who.position, one.who) == ""})
+	_carried_marks.show_marks(shown)
+
+
+## Item keys as they are written: each thing once, in the order they come, with how many: [{"icon", "text"}].
+func _counted(keys: Array) -> Array:
+	var count := {}
+	for key in keys:
+		count[key] = int(count.get(key, 0)) + 1
+	return count.keys().map(func(key):
+		var item: ItemDefinition = ItemDatabase.item(key)
+		var called: String = item.name if item != null else str(key)
+		return {"icon": item.icon if item != null else null, "text": called if count[key] == 1 else "%s x%d" % [called, count[key]]})
 
 
 ## Commits the aimed skill. The HUD stays hidden until the skill has actually
@@ -3098,7 +3152,7 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 				return "%s is only for allies" % skill.name
 			if not skill.targets_ally and comb.side == caster.side:
 				return "%s is only for enemies" % skill.name
-		if Combat.steals(skill) and combat.steal_choices(comb).is_empty():
+		if Combat.steals(skill) and combat.carries_as_seen(comb).is_empty():
 			return "%s has nothing on them to steal" % comb.name
 	# Taunted, out of leverage, too heavy to lift - Combat's rules, asked the
 	# same way use_skill asks them.

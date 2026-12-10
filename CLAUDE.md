@@ -271,6 +271,13 @@ each in the weather's colour (Combat "The weather, said": `weather_notes`, `WEAT
 chosen, the pointer on a zone or a barrel says what it is in the prompt's place (`CController._say_the_ground` ->
 `combat_ui.show_ground_preview`; Combat "The ground, said": `ground_said`, `zone_lines`). A thing that breaks has a health bar as
 somebody does (`combatants_with_bars`, `HEALTH_BAR_THING`).
+**Who has what, while a Steal is aimed** (CController section of that name, `control/CarriedMarks.gd`, preloaded, no class_name; `steal`;
+the designer, 2026-12-10: as Hide shows the lines of sight). `begin_target_selection` -> `_show_carried_marks`: over the head of everybody
+the player can see with something on them (`Combat.carried_against`), each thing once with how many, a line between one container and the
+next, a column for every `LINES_A_COLUMN`, a gold edge where the Steal can be let go now. Worked out once as the aim begins, placed each
+frame, first in the HUD's layer so the prompt is over it; gone by itself once `aiming_a_steal` is false. `carries_as_seen` is what
+somebody seems to carry: an image of the other side's what its original has, so ask it, not `steal_choices`, for anything shown; a
+Steal at an image shatters it.
 **Several on one tile** (Combat section of that name; the designer, 2026-12-05: "the damage preview of several stuff on the same tile
 show one over the other. also if theres more than one creature in one tile or objects or both, allow the player to choose what to
 attack"). Every bar is `CController.health_bars()`: a sharer's under its own figure (`_bar_rect_of`, by `drawing_offset`, as narrow as
