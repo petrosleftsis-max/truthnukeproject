@@ -18,6 +18,8 @@ extends Node
 ## While it is open the game is held (MenuPause) - unless something else, the
 ## pause menu or the character sheet, is holding it already: then it does not
 ## open at all.
+##
+## It has three pages: quests (QuestPage, "Quests" below), clues and the enemy codex.
 
 ## Whatever was shown at the last present(): a clue's key, an item's key, or ""
 ## for nothing (backed out).
@@ -31,6 +33,8 @@ signal _done
 ## asking for something to show is still holding.
 const LAYER := 40
 const TOAST_LAYER := 45
+## How far down the corner its notes may stand, in pixels, before they make room.
+const TOASTS_DOWN_TO := 320.0
 ## The scenes J opens it in, besides anywhere a picture is up.
 const OPENS_IN := ["res://scenes/exploration.tscn", "res://scenes/game.tscn"]
 
@@ -73,6 +77,18 @@ var _page_button: Button = null
 ## had been read of the page open when it was opened (Campaign.codex_read_as), so the marks stay while it is open.
 var _codex_new: Label = null
 var _codex_read_before := {}
+## The quests (QuestPage): whether they are the page on show, which quest, its page, the buttons that are only its own, and what is new
+## in which since it was last looked at here.
+var _quests := false
+var _quest_key := ""
+var _quest_box: VBoxContainer = null
+var _quests_button: Button = null
+var _follow: Button = null
+var _let_go: Button = null
+var _let_go_sure := false
+var _quest_news := {}
+## Which page it opens on: the quests, unless a clue has come since, or another page was left open.
+var _opens_on_quests := true
 
 
 func _ready():
@@ -81,6 +97,7 @@ func _ready():
 	add_to_group(&"pad_menu")
 	if not Campaign.clue_learned.is_connected(_on_clue_learned):
 		Campaign.clue_learned.connect(_on_clue_learned)
+	_listen_for_quests()
 
 
 func is_open() -> bool:
@@ -93,6 +110,7 @@ func open():
 		return
 	_mode = Mode.BROWSE
 	_prompt = ""
+	_quests = _opens_on_quests and not QuestPage.sections().is_empty()
 	_show()
 
 
@@ -105,6 +123,7 @@ func present(prompt: String = "") -> void:
 		close()
 	_mode = Mode.PRESENT
 	_prompt = prompt
+	_quests = false
 	_show()
 	await _done
 
@@ -123,6 +142,7 @@ func close():
 	_codex = false
 	_codex_key = ""
 	_codex_read_before = {}
+	_quests = false
 	MenuPause.release(self)
 	if _mode == Mode.PRESENT:
 		_mode = Mode.BROWSE
@@ -157,6 +177,8 @@ func connect_picked() -> String:
 	var deduced = ClueBook.deduced_from(a, b)
 	var knew = deduced != "" and Campaign.knows_clue(deduced)
 	Campaign.connect_clues(a, b)
+	# The party's clues are the host's to keep.
+	Net.do_on_host("connect", [a, b])
 	_play("no_deduction" if deduced == "" else ("look" if knew else ""))
 	if deduced == "":
 		_say("These two don't connect.")
@@ -316,6 +338,11 @@ func _build():
 	_detail_from.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_from.add_theme_color_override("font_color", MUTED)
 	detail.add_child(_detail_from)
+	_quest_box = VBoxContainer.new()
+	_quest_box.name = "Quest"
+	_quest_box.add_theme_constant_override("separation", 8)
+	_quest_box.visible = false
+	detail.add_child(_quest_box)
 	_result = Label.new()
 	_result.add_theme_color_override("font_color", GOLD)
 	_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -330,8 +357,14 @@ func _build():
 		buttons.add_child(_button(Pad.hint("Show nothing", &"ui_cancel"), cancel))
 		_connect = null
 	else:
+		_quests_button = _button("Quests", toggle_quests)
+		buttons.add_child(_quests_button)
 		_tab_button = _button("Enemy Codex", toggle_codex)
 		buttons.add_child(_tab_button)
+		_follow = _button("Follow", _press_follow)
+		buttons.add_child(_follow)
+		_let_go = _button("Let it go", _press_let_go)
+		buttons.add_child(_let_go)
 		_page_button = _button("Next page", turn_page)
 		_page_button.visible = false
 		buttons.add_child(_page_button)
@@ -350,6 +383,10 @@ func _rebuild():
 	for child in _list.get_children():
 		_list.remove_child(child)
 		child.queue_free()
+	_dress_for_the_page()
+	if _quests:
+		_rebuild_quests()
+		return
 	if _codex:
 		_rebuild_codex()
 		return
@@ -492,6 +529,7 @@ func _play(event: String):
 
 
 func _on_clue_learned(key: String, deduced: bool):
+	_opens_on_quests = false
 	_play("deduction" if deduced else "clue")
 	toast(("Worked out: %s" if deduced else "New clue: %s") % _title_of(key))
 	if is_open():
@@ -507,8 +545,16 @@ func toast(text: String):
 		_toast_layer.name = "JournalToast"
 		_toast_layer.layer = TOAST_LAYER
 		add_child(_toast_layer)
+	# Under whatever is there already: a clue that moves a quest on says two things at once.
+	var below := 18.0
 	for old in _toast_layer.get_children():
-		old.queue_free()
+		if old.is_queued_for_deletion():
+			continue
+		below = maxf(below, old.get_meta(&"rests", 18.0) + old.size.y + 8.0)
+	if below > TOASTS_DOWN_TO:
+		for old in _toast_layer.get_children():
+			old.queue_free()
+		below = 18.0
 	var note := PanelContainer.new()
 	note.name = "Toast"
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -521,7 +567,8 @@ func toast(text: String):
 	_toast_layer.add_child(note)
 	note.reset_size()
 	var screen := note.get_viewport_rect().size
-	var resting := Vector2(screen.x - note.size.x - 24.0, 18.0)
+	var resting := Vector2(screen.x - note.size.x - 24.0, below)
+	note.set_meta(&"rests", below)
 	note.position = resting
 	if not PictureFeedback.current().animate:
 		var gone := note.create_tween()
@@ -543,10 +590,18 @@ func toast(text: String):
 func toast_text() -> String:
 	if _toast_layer == null or not is_instance_valid(_toast_layer):
 		return ""
+	var newest := ""
 	for note in _toast_layer.get_children():
 		if not note.is_queued_for_deletion():
-			return note.get_child(0).text
-	return ""
+			newest = note.get_child(0).text
+	return newest
+
+
+## Every note showing, the oldest first - for tests.
+func toasts() -> Array:
+	if _toast_layer == null or not is_instance_valid(_toast_layer):
+		return []
+	return _toast_layer.get_children().filter(func(note): return not note.is_queued_for_deletion()).map(func(note): return note.get_child(0).text)
 
 
 ## --- Keys ---
@@ -608,6 +663,160 @@ func _can_open_here() -> bool:
 	return scene != null and OPENS_IN.has(scene.scene_file_path)
 
 
+## --- Quests ---
+##
+## The page of what the party has in hand (QuestPage builds it, QuestLog says how it stands), a quest at a time. Its clues are pinned on
+## its page and connected there as on their own. One quest is followed, the one the map shows; letting one go asks to be sure. A line
+## slides in at the corner as one begins, moves on, ends or runs out of time, and the journal opened after it opens on that quest.
+
+
+## What the pages have of their own: the heading, the line under it, and the buttons.
+func _dress_for_the_page():
+	if _mode == Mode.PRESENT:
+		return
+	if _heading != null:
+		_heading.text = "Quests" if _quests else ("Enemy Codex" if _codex else "Journal")
+	if _hint != null:
+		_hint.text = "What the party has in hand, and what came of it." if _quests else (
+			"A page for every enemy - written when Enfina or Prometheus study one. A boss has a second page, once it has shown more of itself." \
+			if _codex else "Pick two clues and Connect them to work something out.")
+	if _tab_button != null:
+		_tab_button.text = "Clues" if _codex else "Enemy Codex"
+	if _quests_button != null:
+		_quests_button.text = "Clues" if _quests else ("Quests" if _quest_news.is_empty() else "Quests  " + UNREAD_MARK)
+	if _connect != null:
+		_connect.visible = not _codex and (not _quests or QuestPage.clues_known(QuestBook.quest(_quest_key)).size() >= 2)
+	if _follow != null:
+		_follow.visible = false
+		_let_go.visible = false
+	for label in [_detail_text, _detail_from]:
+		label.visible = not _quests
+	_quest_box.visible = _quests
+
+
+## Between the quests and the clues.
+func toggle_quests():
+	_quests = not _quests
+	_opens_on_quests = _quests
+	_codex = false
+	_codex_key = ""
+	_codex_read_before = {}
+	_picked.clear()
+	_say("")
+	_rebuild()
+
+
+## Opens `key`'s page.
+func show_quest(key: String):
+	if not Campaign.quests.is_begun(key):
+		return
+	_quests = true
+	_codex = false
+	_quest_key = key
+	_let_go_sure = false
+	_picked.clear()
+	_say("")
+	_rebuild()
+
+
+func _rebuild_quests():
+	if _page_button != null:
+		_page_button.visible = false
+	_show_built_around(null)
+	var quests: QuestLog = Campaign.quests
+	var listed := []
+	for section in QuestPage.sections():
+		for entry in section.keys:
+			listed.append(entry[0])
+	if not listed.has(_quest_key):
+		_quest_key = quests.followed() if listed.has(quests.followed()) else (listed[0] if not listed.is_empty() else "")
+	_quest_news.erase(_quest_key)
+	_dress_for_the_page()
+	QuestPage.fill_list(_list, _quest_key, _quest_news, show_quest)
+	for child in _quest_box.get_children():
+		_quest_box.remove_child(child)
+		child.queue_free()
+	var quest := QuestBook.quest(_quest_key)
+	_detail_title.text = quest.shown_title(_quest_key) if quest != null else ""
+	if quest == null:
+		return
+	QuestPage.fill(_quest_box, _quest_key, _picked.map(func(entry): return entry.key), pick)
+	if _connect != null:
+		_connect.disabled = _picked.size() != 2
+	_follow.visible = quests.is_under_way(_quest_key) and quest.kind != QuestDefinition.Kind.RUMOUR
+	_follow.text = "Stop following" if quests.followed() == _quest_key else "Follow"
+	_let_go.visible = quests.is_under_way(_quest_key) and quest.can_be_let_go
+	_let_go.text = "Sure? Let it go" if _let_go_sure else "Let it go"
+
+
+func _press_follow():
+	Campaign.quests.follow("" if Campaign.quests.followed() == _quest_key else _quest_key)
+
+
+## Asked twice: there is no taking it back.
+func _press_let_go():
+	if not _let_go_sure:
+		_let_go_sure = true
+		_rebuild()
+		return
+	_let_go_sure = false
+	Campaign.quests.ask("let_go", _quest_key)
+
+
+func _listen_for_quests():
+	var quests: QuestLog = Campaign.quests
+	if quests.begun.is_connected(_on_quest_begun):
+		return
+	quests.begun.connect(_on_quest_begun)
+	quests.moved.connect(func(key, _step): _quest_note(key, "Further on: %s", &"quest_moved"))
+	quests.over.connect(_on_quest_over)
+	quests.warned.connect(func(key, left): _quest_note(key, "%s left: %%s" % QuestLog.length_text(left), &"quest_warned"))
+	quests.changed.connect(func():
+		if is_open() and _quests:
+			_rebuild())
+
+
+const BEGUN_WORDS := ["New quest: %s", "New quest: %s", "New quest: %s", "Work taken on: %s", "Your word given: %s", "A rumour: %s"]
+
+
+func _on_quest_begun(key: String):
+	_quest_note(key, BEGUN_WORDS[QuestBook.quest(key).kind], &"quest_begun")
+
+
+func _on_quest_over(key: String):
+	var quests: QuestLog = Campaign.quests
+	if quests.is_over(key, QuestLog.BECAME):
+		return
+	var lost := quests.came_to_nothing(key)
+	var word := quests.word_of(key)
+	var said := "Come to nothing: %s" if lost else "Settled: %s"
+	if word != QuestEnding.Word.NONE:
+		said = "Your word %s: %%s" % QuestLog.WORDS[word]
+	_quest_note(key, said, &"quest_lost" if lost else &"quest_settled")
+
+
+func _quest_note(key: String, said: String, sound: StringName):
+	MapFeel.sound(sound, -6.0)
+	var quest := QuestBook.quest(key)
+	toast(said % quest.shown_title(key))
+	if quest.is_timed() and Campaign.quests.is_under_way(key) and sound == &"quest_begun":
+		toast(Campaign.quests.due_text(key))
+	if not (is_open() and _quests and _quest_key == key):
+		_quest_news[key] = true
+	if not is_open():
+		_opens_on_quests = true
+		_quest_key = key
+
+
+## What the quest's page says, for a test (QuestPage.text_of), and whether the quests are the page on show.
+func quest_text() -> String:
+	return QuestPage.text_of(_quest_box) if _quest_box != null and is_instance_valid(_quest_box) else ""
+
+
+func quests_showing() -> bool:
+	return is_open() and _quests
+
+
 ## --- The enemy codex ---
 ##
 ## The Enemy Codex button swaps the clues for a page per enemy - written when
@@ -618,19 +827,12 @@ func _can_open_here() -> bool:
 ## Swaps between the clues and the codex.
 func toggle_codex():
 	_codex = not _codex
+	_quests = false
+	_opens_on_quests = false
 	_picked.clear()
 	_codex_key = ""
 	_codex_read_before = {}
 	_codex_page = 1
-	if _heading != null:
-		_heading.text = "Enemy Codex" if _codex else "Journal"
-	if _hint != null:
-		_hint.text = "A page for every enemy - written when Enfina or Prometheus study one. A boss has a second page, once it has shown more of itself." \
-			if _codex else "Pick two clues and Connect them to work something out."
-	if _tab_button != null:
-		_tab_button.text = "Clues" if _codex else "Enemy Codex"
-	if _connect != null:
-		_connect.visible = not _codex
 	_say("")
 	_rebuild()
 

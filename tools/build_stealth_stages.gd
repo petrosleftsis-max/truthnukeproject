@@ -33,7 +33,8 @@ func _ready():
 	var only := OS.get_environment("MOT_STAGES").split(",", false)
 	var stages := {"tools": stage_tools, "watch": stage_watch, "escort": stage_escort, "disguise": stage_disguise,
 		"lights_out": stage_lights_out, "supper": stage_supper, "checkpoint": stage_checkpoint, "familiar": stage_familiar,
-		"light": stage_light, "wander": stage_wander, "dream": stage_dream, "elements": stage_elements}
+		"light": stage_light, "wander": stage_wander, "dream": stage_dream, "elements": stage_elements,
+		"quests": stage_quests}
 	for key in stages:
 		if only.is_empty() or only.has(key):
 			stages[key].call()
@@ -198,6 +199,173 @@ func stage_wander():
 	_sound_area(root, Vector2i(21, 14), Vector2i(14, 9), SoundArea.Ambience.DRIPS, SoundArea.Surface.STONE)
 	_sound_area(root, Vector2i(1, 18), Vector2i(6, 5), SoundArea.Ambience.NONE, SoundArea.Surface.WOOD)
 	finish_stage(root, WANDER_MAP)
+
+
+## --- Quests (the designer's picks of 2026-12-10, docs/proposals_2026-12-10_quests.md) ---
+##
+## A barracks yard with one quest of every kind in it (data/quests/try_*.tres), and a cellar under it for the one that leads to another
+## map: a question with a lie in it and three ways out, a word given with a day to keep it, talk by the well that grows into something,
+## and a board with two jobs. The sundial lets time go by, and the clerk shows the chapter's account.
+const QUEST_TALK := "res://dialogue/quests_stage.dialogue"
+const QUEST_MAP := "res://maps/stealth_stages/quests.tscn"
+const QUEST_CELLAR := "res://maps/stealth_stages/quests_cellar.tscn"
+
+
+func stage_quests():
+	var c := Carve.new(36, 20)
+	c.room(1, 1, 20, 12)             # the yard
+	c.put(21, 5, ".")
+	c.room(22, 2, 33, 9)             # the stores
+	c.put(10, 13, ".")
+	c.room(1, 14, 30, 17)            # the ditch
+	var terrain := make_terrain("quests", c)
+	var root := begin_stage(terrain, "StageQuests")
+	entry(root, Vector2i(3, 10))
+	var from_cellar := Marker2D.new()
+	from_cellar.set_script(load("res://exploration/EntryPoint.gd"))
+	from_cellar.set("entry_name", "hatch")
+	place(root, from_cellar, "HatchEntry", Vector2i(26, 15))
+	_quest_setup(root, "The Barracks Yard")
+	var dial := _quest_talk(root, "Sundial", Vector2i(17, 9), "sundial", "Look at the sundial")
+	dial.interaction_radius = Grid.tiles(1.5)
+	light_sign(root, "SignStart", Vector2i(4, 8), "QUESTS. The Journal (J) has a page for them: what is under way, rumours, what was settled and what came to nothing. A line in the corner says when one begins, moves on or ends. One is followed, and the map (N) shows as much of it as its button says: nothing, the neighbourhood, or the spot. docs/quests.md says how to make one.")
+	# The question, with a lie in it and three ways out.
+	light_sign(root, "SignQuestion", Vector2i(19, 7), "A QUESTION (try_oil). Talk to Oda in the stores. The page shows only what has been found out, with its clues under it to connect. The captain's word is written down as if it were true, until it is found out. It ends by telling Oda, by taking the captain's gold, or by letting it go in the Journal. Telling Oda takes the party to level 11, as a quest of the story may.")
+	_quest_talk(root, "Oda", Vector2i(25, 4), "oda")
+	_quest_talk(root, "Ledger", Vector2i(28, 3), "ledger", "Read the ledger")
+	_quest_talk(root, "CaptainVell", Vector2i(31, 7), "vell")
+	_quest_talk(root, "Roster", Vector2i(23, 8), "roster", "Read the roster")
+	_quest_talk(root, "TornLetter", Vector2i(5, 16), "letter", "Pick up the letter")
+	# The word given.
+	light_sign(root, "SignWord", Vector2i(13, 2), "A WORD GIVEN (try_lantern), with a day to keep it. Promise Ilse a lantern: one lies by the east wall of the yard. The Journal says by when, and the corner says when hours are left. The sundial lets time go by. She remembers whether it was kept, broken to her face, or forgotten.")
+	_quest_talk(root, "Ilse", Vector2i(15, 3), "ilse")
+	var lantern := Stash.new()
+	lantern.items = ["lantern"]
+	place(root, lantern, "LanternStash", Vector2i(19, 11))
+	# The rumour, and what it grows into.
+	light_sign(root, "SignRumour", Vector2i(7, 6), "A RUMOUR (try_hum_rumour). Stand by the well and listen to the end. It goes under Rumours. Look at the hatch at the far end of the ditch, and it becomes a quest (try_hum), whose last step is on another map.")
+	var first := _quest_talk(root, "WellWoman", Vector2i(9, 9), "well_woman")
+	var second := _quest_talk(root, "WellMan", Vector2i(12, 9), "well_man")
+	var talk_there := Overheard.new()
+	talk_there.rumour = "try_hum_rumour"
+	talk_there.lines = ["There's a hum under the ditch. My teeth ache with it.", "That's the rats.", "Rats don't hum in tune.", "Then leave it be, and keep off the hatch."]
+	place(root, talk_there, "WellTalk", Vector2i(10, 8))
+	talk_there.speakers = [talk_there.get_path_to(first), talk_there.get_path_to(second)]
+	var hatch_note := ExamineInteractable.new()
+	hatch_note.text = "The hatch is warm, and it hums."
+	hatch_note.prompt = "Listen at the hatch"
+	hatch_note.sets_flag = "quests_hatch_heard"
+	hatch_note.interaction_radius = Grid.tiles(1.25)
+	hatch_note.sprite_frames = load(SPARKLE)
+	place(root, hatch_note, "HatchNote", Vector2i(27, 14))
+	var hatch := DoorInteractable.new()
+	hatch.target_map = QUEST_CELLAR
+	hatch.target_entry = "start"
+	hatch.prompt = "Go down"
+	hatch.interaction_radius = Grid.tiles(1.0)
+	hatch.sprite_frames = load(SPARKLE)
+	place(root, hatch, "Hatch", Vector2i(29, 16))
+	# The board.
+	light_sign(root, "SignBoard", Vector2i(8, 2), "WORK FOR PAY. Notices off the board: rats in the cellar under the ditch, and the sellsword Rook, west along it, who pays more brought in alive. The pay is had here.")
+	var board := WorkBoard.new()
+	board.board = "barracks"
+	board.board_title = "Work at the barracks"
+	place(root, board, "Board", Vector2i(6, 2))
+	var rook := EncounterInteractable.new()
+	rook.encounter = _quest_fight("quests_rook", "Rook and a Friend", terrain, [["sellsword", Vector2i(2, 15)], ["hired_bow", Vector2i(1, 17)]],
+		[Vector2i(6, 14), Vector2i(6, 15), Vector2i(7, 16), Vector2i(7, 17)], "rook_down")
+	rook.trigger_id = "quests_rook"
+	rook.prompt = "Fight Rook"
+	rook.interaction_radius = Grid.tiles(1.25)
+	rook.sprite_frames = load(SPARKLE)
+	place(root, rook, "Rook", Vector2i(2, 15))
+	# The end of it all.
+	light_sign(root, "SignAccount", Vector2i(3, 4), "THE ACCOUNT. The clerk shows what came of it: how each quest marked In The Account ended, what became of the word given, and what nobody ever found out. Try it having taken the captain's gold, and having told Oda.")
+	_quest_talk(root, "Clerk", Vector2i(2, 2), "clerk")
+	_label(root, "The Yard", Vector2i(11, 5), 0)
+	_label(root, "The Stores", Vector2i(28, 6), 0)
+	_label(root, "The Ditch", Vector2i(15, 16), 0)
+	finish_stage(root, QUEST_MAP)
+	# The cellar under the ditch.
+	var under := Carve.new(18, 11)
+	under.room(1, 1, 16, 9)
+	under.room(6, 1, 6, 5, "#")
+	var cellar_ground := make_terrain("quests_cellar", under)
+	var cellar := begin_stage(cellar_ground, "QuestsCellar")
+	entry(cellar, Vector2i(2, 3))
+	_quest_setup(cellar, "The Cellar Under the Ditch")
+	var up := DoorInteractable.new()
+	up.target_map = QUEST_MAP
+	up.target_entry = "hatch"
+	up.prompt = "Climb back up"
+	up.interaction_radius = Grid.tiles(1.0)
+	up.sprite_frames = load(SPARKLE)
+	place(cellar, up, "WayUp", Vector2i(1, 1))
+	var rats := EncounterInteractable.new()
+	rats.encounter = _quest_fight("quests_rats", "Rats in the Cellar", cellar_ground, [["rat", Vector2i(12, 3)], ["rat", Vector2i(13, 5)], ["rat", Vector2i(12, 7)]],
+		[Vector2i(3, 4), Vector2i(3, 6), Vector2i(4, 7), Vector2i(2, 5)], "")
+	rats.trigger_id = "quests_rats"
+	rats.prompt = "Fight the rats"
+	rats.interaction_radius = Grid.tiles(1.25)
+	rats.sprite_frames = load(SPARKLE)
+	place(cellar, rats, "Rats", Vector2i(11, 3))
+	var humming := ExamineInteractable.new()
+	humming.text = "An old pump, still turning over with nothing left to pump. Somebody oils it."
+	humming.prompt = "Look at what hums"
+	humming.sets_flag = "quests_hum_found"
+	humming.interaction_radius = Grid.tiles(1.25)
+	humming.sprite_frames = load(SPARKLE)
+	place(cellar, humming, "Humming", Vector2i(14, 8))
+	finish_stage(cellar, QUEST_CELLAR)
+
+
+func _quest_setup(root: Node, place_name: String):
+	map_setup(root, ["cyrus", "enfina", "alithia", "prometheus"], [], 10)
+	root.get_node("MapSetup").set("empty_handed", false)
+	root.get_node("MapSetup").set("place_name", place_name)
+
+
+func _quest_talk(root: Node, called: String, tile: Vector2i, cue: String, prompt: String = "Talk") -> DialogueInteractable:
+	var node := DialogueInteractable.new()
+	node.dialogue = load(QUEST_TALK)
+	node.dialogue_title = cue
+	node.prompt = prompt
+	node.interaction_radius = Grid.tiles(1.25)
+	node.sprite_frames = load(SPARKLE)
+	place(root, node, called, tile)
+	return node
+
+
+## A small fight on the stage's own ground, saved beside it.
+func _quest_fight(called: String, title: String, terrain: String, foes: Array, ours: Array, after: String) -> EncounterDefinition:
+	var fight := EncounterDefinition.new()
+	fight.display_name = title
+	fight.terrain_scene = load(terrain)
+	fight.skip_deployment = true
+	var spawns: Array[SpawnDefinition] = []
+	var who := ["enfina", "cyrus", "alithia", "prometheus"]
+	for i in who.size():
+		var one := SpawnDefinition.new()
+		one.combatant_key = who[i]
+		one.position = ours[i]
+		one.level = 10
+		spawns.append(one)
+	for foe in foes:
+		var one := SpawnDefinition.new()
+		one.combatant_key = foe[0]
+		one.side = 1
+		one.position = foe[1]
+		one.level = 8
+		spawns.append(one)
+	fight.spawns = spawns
+	fight.fighters.assign(who)
+	if after != "":
+		fight.victory_dialogue = load(QUEST_TALK)
+		fight.victory_dialogue_title = after
+		fight.dialogue_decides_prisoners = true
+	var path := OUT + called + ".tres"
+	ResourceSaver.save(fight, path)
+	return load(path)
 
 
 func stage_dream():

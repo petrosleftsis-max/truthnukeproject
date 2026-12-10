@@ -1,0 +1,50 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestStep.gd" id="1_step"]
+[ext_resource type="Script" path="res://campaign/QuestEnding.gd" id="2_end"]
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+
+[sub_resource type="Resource" id="find"]
+script = ExtResource("1_step")
+called = "find"
+text = "Find a lantern."
+done_text = "A lantern, with a little oil still in it."
+by_item = "lantern"
+place = "the yard"
+map = "res://maps/stealth_stages/quests.tscn"
+tile = Vector2i(19, 11)
+reach_tiles = 4
+
+[sub_resource type="Resource" id="kept"]
+script = ExtResource("2_end")
+called = "kept"
+text = "Ilse had her lantern in time."
+word = 1
+
+[sub_resource type="Resource" id="broken"]
+script = ExtResource("2_end")
+called = "broken"
+outcome = 1
+text = "We told Ilse she would have to do without."
+word = 2
+
+[sub_resource type="Resource" id="late"]
+script = ExtResource("2_end")
+called = "late"
+outcome = 1
+text = "The night came and went. Ilse walked the wall in the dark."
+word = 3
+time_is_up = true
+
+[resource]
+script = ExtResource("3_quest")
+title = "A lantern for the wall"
+kind = 4
+for_or_from = "Ilse"
+text = "Ilse has the wall tonight, and no lantern. We said we would find her one within the day."
+steps = Array[ExtResource("1_step")]([SubResource("find")])
+endings = Array[ExtResource("2_end")]([SubResource("kept"), SubResource("broken"), SubResource("late")])
+in_the_account = true
+part_of = "try_oil"
+promised_to = "ilse"
+days_given = 1.0

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestStep.gd" id="1_step"]
+[ext_resource type="Script" path="res://campaign/QuestEnding.gd" id="2_end"]
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+
+[sub_resource type="Resource" id="down"]
+script = ExtResource("1_step")
+called = "down"
+text = "Go down, and find what hums."
+done_text = "An old pump, still turning over with nothing left to pump. Somebody oils it."
+by_flag = "quests_hum_found"
+place = "the cellar under the ditch"
+map = "res://maps/stealth_stages/quests_cellar.tscn"
+tile = Vector2i(14, 8)
+reach_tiles = 3
+
+[sub_resource type="Resource" id="found"]
+script = ExtResource("2_end")
+called = "found"
+text = "It was only a pump. Whoever oils it uses good lamp oil."
+every_step_done = true
+items = Array[String](["mediocre_cure_potion"])
+
+[resource]
+script = ExtResource("3_quest")
+title = "What hums under the ditch"
+kind = 2
+text = "The hatch at the end of the ditch is warm, and it hums."
+steps = Array[ExtResource("1_step")]([SubResource("down")])
+endings = Array[ExtResource("2_end")]([SubResource("found")])
+in_the_account = true
+grew_from = "try_hum_rumour"
+by_flag = "quests_hatch_heard"

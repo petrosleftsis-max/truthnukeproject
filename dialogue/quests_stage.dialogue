@@ -1,0 +1,124 @@
+~ oda
+if Campaign.quest_over("try_oil", "told")
+	Oda: Ten crates, and I counted every one of them. Thank you for believing the ledger.
+	=> END
+if Campaign.quest_over("try_oil")
+	Oda: The lamps still go out early. I have stopped asking why.
+	=> END
+if Campaign.quest_under_way("try_oil")
+	Oda: Well? Where does it go?
+	- Out by the ditch after the bell, and Vell sends it. [if Campaign.quest_step_done("try_oil", "ditch") /]
+		Oda: Vell. I sign for forty, and he tells everyone it was thirty. Wait until the colonel reads this.
+		do Campaign.end_quest("try_oil", "told")
+	- We are still asking.
+		Oda: My ledger is on the table. Then ask the captain how many he counts.
+	=> END
+Oda: Forty crates of lamp oil a month, and the lamps go out an hour early. I sign for every crate. So where does the oil go?
+- We will find out.
+	do Campaign.begin_quest("try_oil")
+	Oda: Start with my ledger, there on the table. Then ask the captain how many he counts.
+- That is not our concern.
+	Oda: No. It never is anybody's.
+=> END
+
+~ ledger
+The quartermaster's ledger lies open at this month: forty crates of lamp oil, signed for.
+do Campaign.learn_clue("ledger_count")
+=> END
+
+~ letter
+A letter, torn across, trodden into the mud: the rest goes out by the ditch after the bell.
+do Campaign.learn_clue("torn_letter")
+=> END
+
+~ roster
+The night roster: somebody on the gate, somebody on the north wall, and nobody at all on the ditch.
+do Campaign.learn_clue("duty_roster")
+=> END
+
+~ vell
+if Campaign.quest_over("try_oil")
+	Captain Vell: I have nothing to say to you.
+	=> END
+Captain Vell: What do you want?
+- How much lamp oil came in this month?
+	Captain Vell: Thirty crates. The same as every month. The quartermaster is getting old.
+	do Campaign.learn_clue("captain_claim")
+	=> vell
+- Ten crates are missing, captain. [if Campaign.knows_clue("skimming") and Campaign.quest_under_way("try_oil") /]
+	Captain Vell: Then I will tell you what I tell everybody who can count. Sixty gold, and the quartermaster is getting old.
+	- Take the sixty gold
+		do Campaign.end_quest("try_oil", "paid_off")
+		Captain Vell: Sensible. Shut the door after you.
+	- Keep it
+		Captain Vell: Then bring me more than sums.
+	=> END
+- Nothing.
+=> END
+
+~ ilse
+if Campaign.word_kept("ilse")
+	Ilse: The lantern burned until morning. I will not forget it.
+	=> END
+if Campaign.word_broken("ilse")
+	Ilse: You told me to my face, at least.
+	=> END
+if Campaign.word_forgotten("ilse")
+	Ilse: You said a day. I walked the wall in the dark, and I had time to think about it.
+	=> END
+if Campaign.quest_under_way("try_lantern")
+	Ilse: Have you got it?
+	- Here it is. [if Campaign.party_carries("lantern") /]
+		do Campaign.hand_over_item("lantern")
+		do Campaign.keep_word("try_lantern")
+		Ilse: Bless you. I can see my own feet.
+	- We can't help you after all.
+		do Campaign.break_word("try_lantern")
+		Ilse: Right. Thank you for saying so.
+	- Not yet.
+	=> END
+Ilse: No oil, so no lantern, and I have the wall tonight. Could you find me one? I need it within the day.
+- You have our word.
+	do Campaign.give_word("try_lantern")
+	Ilse: Within the day, then. There was one by the far wall of the yard.
+- We can't promise that.
+	Ilse: No. Better to say so.
+=> END
+
+~ well_woman
+Washerwoman: Hush a moment. Listen.
+=> END
+
+~ well_man
+Carter: It's rats. It's always rats.
+=> END
+
+~ clerk
+Clerk: Everything that happens here, I write down. What do you want to see?
+- What came of it all (the chapter's account)
+	do Campaign.show_account()
+- Nothing today.
+=> END
+
+~ sundial
+Sundial: {{Campaign.clock_text()}} on day {{Campaign.day_number()}}. {{Campaign.date_text()}}.
+- Let six hours go by
+	do Campaign.watch_time_pass(6.0, 0, 2.0)
+- Let a day go by
+	do Campaign.watch_time_pass(24.0, 0, 3.0)
+- Leave it
+=> END
+
+~ rook_down
+if Campaign.taken_alive("sellsword") == 0
+	Enfina Moonwish: Rook is past taking anywhere. The board only pays half for that.
+	=> END
+Rook: All right. All right! You have me.
+- Bring him in
+	do Campaign.hand_over("sellsword")
+	Cyrus Rowe: Alive pays better. You're welcome.
+- Let him go
+	do Campaign.let_go("sellsword")
+	do Campaign.set_flag("quests_rook_let_go")
+	Alithia Undersen: Go. And take up something quieter.
+=> END

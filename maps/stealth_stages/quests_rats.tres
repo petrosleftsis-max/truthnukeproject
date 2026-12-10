@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/FloorDefinition.gd" id="1_1tdcf"]
+[ext_resource type="Script" path="res://combat/resources/HazardDefinition.gd" id="2_temkj"]
+[ext_resource type="Script" path="res://combat/resources/EncounterDefinition.gd" id="3_p32nc"]
+[ext_resource type="Script" path="res://combat/resources/SpawnDefinition.gd" id="4_pxxq0"]
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/quests_cellar_terrain.tscn" id="5_g8ef3"]
+
+[sub_resource type="Resource" id="Resource_exoxw"]
+script = ExtResource("4_pxxq0")
+combatant_key = "enfina"
+position = Vector2i(3, 4)
+level = 10
+
+[sub_resource type="Resource" id="Resource_88g7t"]
+script = ExtResource("4_pxxq0")
+combatant_key = "cyrus"
+position = Vector2i(3, 6)
+level = 10
+
+[sub_resource type="Resource" id="Resource_4eeph"]
+script = ExtResource("4_pxxq0")
+combatant_key = "alithia"
+position = Vector2i(4, 7)
+level = 10
+
+[sub_resource type="Resource" id="Resource_pj52c"]
+script = ExtResource("4_pxxq0")
+combatant_key = "prometheus"
+position = Vector2i(2, 5)
+level = 10
+
+[sub_resource type="Resource" id="Resource_1m0d3"]
+script = ExtResource("4_pxxq0")
+combatant_key = "rat"
+side = 1
+position = Vector2i(12, 3)
+level = 8
+
+[sub_resource type="Resource" id="Resource_hj67x"]
+script = ExtResource("4_pxxq0")
+combatant_key = "rat"
+side = 1
+position = Vector2i(13, 5)
+level = 8
+
+[sub_resource type="Resource" id="Resource_a30i1"]
+script = ExtResource("4_pxxq0")
+combatant_key = "rat"
+side = 1
+position = Vector2i(12, 7)
+level = 8
+
+[resource]
+script = ExtResource("3_p32nc")
+display_name = "Rats in the Cellar"
+terrain_scene = ExtResource("5_g8ef3")
+spawns = Array[ExtResource("4_pxxq0")]([SubResource("Resource_exoxw"), SubResource("Resource_88g7t"), SubResource("Resource_4eeph"), SubResource("Resource_pj52c"), SubResource("Resource_1m0d3"), SubResource("Resource_hj67x"), SubResource("Resource_a30i1")])
+fighters = Array[String](["enfina", "cyrus", "alithia", "prometheus"])
+skip_deployment = true

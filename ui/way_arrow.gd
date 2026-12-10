@@ -50,5 +50,5 @@ func _draw_it():
 	var pulse := 1.0 + 0.08 * sin(Time.get_ticks_msec() / 160.0)
 	var back := tip - _way * LENGTH * pulse
 	var shape := PackedVector2Array([tip, back + side * WIDTH, back - side * WIDTH])
-	_drawn.draw_colored_polygon(shape, MapScreen.PIN)
+	_drawn.draw_colored_polygon(shape, MapScreen.QUEST if memory.points_at_a_quest() else MapScreen.PIN)
 	_drawn.draw_polyline(PackedVector2Array([tip, back + side * WIDTH, back - side * WIDTH, tip]), Color(0, 0, 0, 0.6), 2.0, true)

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+
+[resource]
+script = ExtResource("3_quest")
+title = "The hum under the ditch"
+kind = 5
+text = "Something under the ditch hums, and not like rats."
+heard_at = "Overheard by the well."

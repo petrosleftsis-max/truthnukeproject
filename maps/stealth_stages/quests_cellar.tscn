@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/quests_cellar_terrain.tscn" id="1_daai2"]
+[ext_resource type="Script" path="res://exploration/EntryPoint.gd" id="2_r0dsg"]
+[ext_resource type="Script" path="res://exploration/MapSetup.gd" id="3_wyf6a"]
+[ext_resource type="Script" path="res://exploration/DoorInteractable.gd" id="4_ehif6"]
+[ext_resource type="SpriteFrames" path="res://art/interactables/sparkle/sparkle_frames.tres" id="5_qbp5f"]
+[ext_resource type="Script" path="res://exploration/EncounterInteractable.gd" id="6_m1uit"]
+[ext_resource type="Resource" path="res://maps/stealth_stages/quests_rats.tres" id="7_gv0aw"]
+[ext_resource type="Script" path="res://exploration/ExamineInteractable.gd" id="8_hvbtj"]
+
+[node name="QuestsCellar" type="Node2D" unique_id=2145981661]
+
+[node name="Terrain" type="Node2D" parent="." unique_id=1737694304 instance=ExtResource("1_daai2")]
+
+[node name="EntryPoint" type="Marker2D" parent="." unique_id=1801481543]
+position = Vector2(640, 896)
+script = ExtResource("2_r0dsg")
+entry_name = "start"
+
+[node name="MapSetup" type="Node" parent="." unique_id=1646093084]
+script = ExtResource("3_wyf6a")
+members = Array[String](["cyrus", "enfina", "alithia", "prometheus"])
+level = 10
+asks_for_paths = false
+place_name = "The Cellar Under the Ditch"
+
+[node name="WayUp" type="Node2D" parent="." unique_id=458673851]
+position = Vector2(384, 384)
+script = ExtResource("4_ehif6")
+target_map = "res://maps/stealth_stages/quests.tscn"
+target_entry = "hatch"
+prompt = "Climb back up"
+interaction_radius = 256.0
+sprite_frames = ExtResource("5_qbp5f")
+
+[node name="Rats" type="Node2D" parent="." unique_id=523616461]
+position = Vector2(2944, 896)
+script = ExtResource("6_m1uit")
+encounter = ExtResource("7_gv0aw")
+trigger_id = "quests_rats"
+prompt = "Fight the rats"
+interaction_radius = 320.0
+sprite_frames = ExtResource("5_qbp5f")
+
+[node name="Humming" type="Node2D" parent="." unique_id=538766703]
+position = Vector2(3712, 2176)
+script = ExtResource("8_hvbtj")
+text = "An old pump, still turning over with nothing left to pump. Somebody oils it."
+prompt = "Look at what hums"
+interaction_radius = 320.0
+sprite_frames = ExtResource("5_qbp5f")
+sets_flag = "quests_hum_found"

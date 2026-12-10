@@ -42,6 +42,11 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Hacks and the world | `hack_clock_urgent` | yours |
 | Hacks and the world | `quick_time_comes` | stand-in |
 | Hacks and the world | `solved` | yours |
+| Hacks and the world | `quest_begun` | stand-in |
+| Hacks and the world | `quest_moved` | stand-in |
+| Hacks and the world | `quest_settled` | stand-in |
+| Hacks and the world | `quest_lost` | stand-in |
+| Hacks and the world | `quest_warned` | stand-in |
 | Hacks and the world | `mechanism_used` | yours |
 | Hacks and the world | `mechanism_opened` | yours |
 | Hacks and the world | `caught` | yours |

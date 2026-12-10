@@ -26,6 +26,7 @@ extends CanvasLayer
 
 ## The switch for a fight's grid lines (GameSettings.grid_always).
 const GridToggle := preload("res://ui/grid_toggle.gd")
+const QuestMarksButton := preload("res://ui/quest_marks_button.gd")
 
 @onready var _pause_buttons: Array = [
 	$PausePanel/VBox/GlossaryButton,
@@ -162,7 +163,7 @@ func _ready():
 	var switches := HBoxContainer.new()
 	switches.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	switches.add_theme_constant_override("separation", 24)
-	for switch in [FigureShapesToggle.new(), GridToggle.new()]:
+	for switch in [FigureShapesToggle.new(), GridToggle.new(), QuestMarksButton.new()]:
 		switches.add_child(switch)
 		_options_buttons.append(switch)
 	$OptionsPanel/VBox.add_child(switches)

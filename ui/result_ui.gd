@@ -60,6 +60,8 @@ func _on_combat_finished():
 		# A milestone fight, won in the story: the party goes up a level.
 		if won and not Campaign.in_dungeon() and combat.encounter != null and combat.encounter.party_reaches_level > 0:
 			Campaign.reach_level(combat.encounter.party_reaches_level)
+	if won and (Campaign.has_map_to_return_to() or Campaign.in_dungeon()):
+		Campaign.note_fight_won(combat.encounter)
 	# Paid for winning, wherever the party has a purse: the story and dungeons.
 	if won and (Campaign.has_map_to_return_to() or Campaign.in_dungeon()) and combat.encounter != null:
 		Campaign.give_gold(combat.encounter.gold_reward)

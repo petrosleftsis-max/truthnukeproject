@@ -238,7 +238,7 @@ and `CombatantDatabase.combatants["cyrus"]` work from anywhere.
 | --- | --- |
 | `art/` | Every image. `characters/<name>/` holds a character's animations (`idle/`, `walk/`, `attack/`, `skill/`), their frame set (`<name>_frames.tres`) and their menu picture; `enemies/<kind>/` the same for each enemy; `icons/` skill and item icons; `objects/` things on the battlefield; `portraits/` faces for conversations; `terrain/` tile sheets; `ui/` menu and HUD pieces; `app_icon/` the game's icon; `editor_icons/` the icons the editor shows for the game's own node and resource types |
 | `audio/` | Music and sound effects |
-| `data/` | What the game is made of, as resources: `characters/` (the party), `enemies/`, `objects/` (things on the battlefield), `hacks/` (Prometheus's hacks), `skills/`, `items/`, `conditions/`, `passives/`, `subclasses/` (the paths), `factions/`, `equipment/`, `stores/`, `encounters/`, `dungeons/`, `clues/`, the `glossary/`, and the `databases/` scripts that read them |
+| `data/` | What the game is made of, as resources: `characters/` (the party), `enemies/`, `objects/` (things on the battlefield), `hacks/` (Prometheus's hacks), `skills/`, `items/`, `conditions/`, `passives/`, `subclasses/` (the paths), `factions/`, `equipment/`, `stores/`, `encounters/`, `dungeons/`, `clues/`, `quests/` (how to make one: [docs/quests.md](docs/quests.md)), the `glossary/`, and the `databases/` scripts that read them |
 | `dialogue/` | Conversations |
 | `maps/` | Battle maps (`*_terrain`, `*_fight`), maps to walk around (`*_explore`, `church`), the stealth stages (`stealth_stages/`) and the tile set |
 | `pictures/` | Point-and-click pictures, and `feedback.tres` for their sounds and cursors |

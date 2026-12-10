@@ -22,6 +22,8 @@ const NOT_SAVED := ["current_encounter", "return_position", "return_to_position"
 	"time_passing", "_clock_part", "_calendar",
 	# Set again by the map on arriving.
 	"knows_every_spell_here", "map_ground", "map_levers",
+	# Works everything out from the flags, which are saved (QuestLog).
+	"quests",
 	# Where the party stood as a fight on the map's ground ended: taken by the map as it opens, before anything can be saved.
 	"after_fight"]
 ## Saved, but not as they are kept (Campaign.snapshot names them itself).

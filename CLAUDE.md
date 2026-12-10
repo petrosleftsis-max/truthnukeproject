@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 184 suites and takes a while. Each one boots the real game
+A full run is 185 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -1658,7 +1658,7 @@ joins comes up on both (`manage_party_there`).
 port packed into base 32 with a check byte, 8 characters for the usual port and 12 with
 another. `Net.join` takes one for an address; the panel has a Copy Code beside each address
 to give. It does not hide the address, and the host must be reachable as for the address.
-`joincode` covers it. `PROTOCOL` is 10.
+`joincode` covers it. `PROTOCOL` is 11.
 **One player to a machine** (the designer's list of 2026-11-04):
 `Coop.player_here()` is this machine's player over a network, and any device here
 counts as them (`player_of_event`, `pointer_device`, `direction`). On a turn or a
@@ -1951,6 +1951,27 @@ over a network to the host, numbered, and done on both in order: `Net` "The card
 does for this machine's player and for the other's. **Hacks for both**: `CardHack.players`, `Hacking._run_cards` (two local players,
 or `Net.begin_card_game`). Content: `tools/build_card_twists.gd` (adds only what is missing). Suites `cards`, and `net` (a card hack
 played together).
+
+## Quests
+
+`docs/quests.md` is the guide (the designer's picks of 2026-12-10, `docs/proposals_2026-12-10_quests.md`; suite `quests`; every number and word
+PROPOSAL; Q6 and Q11 are not built and wait on a yes). A quest is a `QuestDefinition` in `data/quests/` (`QuestBook`, file name = key), with
+`QuestStep`s and `QuestEnding`s; all three are `QuestPart`s (Comes About By: flag, clue, item, fight, other quest, all of those filled in; and
+The Journal Can Be Wrong). Everything past steps and endings is an option that does nothing left alone.
+**`QuestLog`** (`campaign/QuestLog.gd`, `Campaign.quests`) keeps no state: it reads Campaign's flags and writes flags (`quest:`, `quest_step:`,
+`quest_end:` and the rest at its top), so quests are in a save, cross a network and count what was done before they began. `look()` runs four
+times a second, also while the game is held, on the host alone as to writing; both machines tell (`begun`, `moved`, `over`, `warned`,
+which the Journal's corner shows). After putting flags on by hand call `hush()`, or everything in them is told as news (`restore`, `reset` and
+`restart_stealth` do). A test calls `look()` rather than waiting. The first ending in the list that holds wins; `BUILT_IN` are the ones nobody wrote.
+A fight won leaves `won:<file>` (`Campaign.note_fight_won` from ResultUI): a copy of an encounter carries its file as the meta "file" for that
+(`Campaign.fight_file`; `open_fight_with`, `Net.scene_changing`), and a new place that copies one has to as well. What the player does
+with a quest goes through `QuestLog.ask` (let go, take work, take pay), which sends a joiner's to the host. Only a Story quest's ending gives
+levels. Shown by `QuestPage` (the Journal's third page), `WorkBoard` and `WorkBoardPanel`, `Overheard` (a rumour from two people on a map),
+`ChapterAccount` (`do Campaign.show_account()`), and on the map by `GameSettings.quest_marks()`: A nothing, B the neighbourhood (the default), C the spot
+(`MapMemory.quest_marks`, `quest_elsewhere`, `way_target`; the shading is off its tile's middle on purpose). Each machine follows its own.
+**`tools/quest_check.gd`** reads the project's files as text for what sets a flag: a new property that sets one goes into its `SETTERS`, or a quest
+waiting on it is said to be stuck. The stage is `maps/stealth_stages/quests.tscn` (`MOT_STAGES="quests"`); it and `data/quests/try_*` are left out of
+the public build.
 
 ## Point-and-click pictures
 

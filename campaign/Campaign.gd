@@ -144,6 +144,7 @@ func begin_chapter(which: int):
 	which = clampi(which, 1, CHAPTER_LEVELS.size())
 	if which == chapter:
 		return
+	quests.chapter_ends(chapter)
 	chapter = which
 	announce("[color=lightgreen]Chapter %s begins.[/color]\n" % CHAPTER_NAMES[which - 1])
 	chapter_begun.emit(which)
@@ -1196,6 +1197,22 @@ func has_map_to_return_to() -> bool:
 	return return_to_position and current_map != ""
 
 
+## A fight was won in the story or a dungeon (ResultUI): its flag, "won:" and its encounter's file name, for a quest's step or anything
+## else to wait on, and whoever a bounty was on brought in. A fight built on the spot, a stealth map's, has no file and no flag.
+func note_fight_won(encounter: EncounterDefinition):
+	var file := fight_file(encounter)
+	if file != "":
+		set_flag(QuestPart.fight_flag(file))
+	quests.fight_won()
+
+
+## The file an encounter is from, a copy of it too (an ambush's, a network's, which are told by their "file").
+static func fight_file(encounter: EncounterDefinition) -> String:
+	if encounter == null:
+		return ""
+	return str(encounter.get_meta(&"file", encounter.resource_path))
+
+
 ## Called when a battle launched from exploration ends. A win retires its
 ## trigger; a loss leaves it in place so the fight can be tried again.
 ## `still_coming` is the enemy spawns that had not arrived when it ended (see
@@ -1296,6 +1313,7 @@ func restart_stealth():
 	containers = back.get("containers", {}).duplicate(true)
 	stacks = back.get("stacks", {}).duplicate(true)
 	flags = back.flags.duplicate(true)
+	quests.hush()
 	cleared_triggers = back.cleared_triggers.duplicate()
 	stealth_state.erase(back.map)
 	current_map = back.map
@@ -1355,6 +1373,7 @@ func restore(state: Dictionary):
 			set(key, value.duplicate(true) if value is Dictionary or value is Array else value)
 	_carry_old_paths()
 	_carry_old_keys()
+	quests.hush()
 	var dungeon_path: String = state.get("dungeon", "")
 	dungeon = load(dungeon_path) if dungeon_path != "" else null
 	current_encounter = null
@@ -1437,6 +1456,8 @@ func apply(state: Dictionary, keeping: Array = []):
 		clock_moved.emit()
 	if light_before != [time_of_day, map_ambient, map_no_moon, moon_fixed]:
 		time_of_day_changed.emit()
+	if Net.follows():
+		quests.heard_from_host()
 
 
 func is_trigger_cleared(trigger_id: String) -> bool:
@@ -1833,6 +1854,7 @@ func reset():
 	lost_clues.clear()
 	run_blessing = ""
 	map_elements = {}
+	quests.hush()
 
 
 ## One-line summary of the party's condition for the level select, e.g.
@@ -2003,6 +2025,99 @@ func flag_value(flag_name: String, fallback = null):
 ## its fallback again.
 func clear_flag(flag_name: String):
 	flags.erase(flag_name)
+
+
+## Whether the party has `key`, a piece of gear: in the stash, or worn.
+func has_gear(key: String) -> bool:
+	return gear.has(key) or equipped.values().any(func(worn): return worn is Dictionary and worn.values().has(key))
+
+
+## --- Quests ---
+##
+## Each is a file in data/quests/ (QuestDefinition; docs/quests.md). Campaign.quests says what has become of them, worked out from the flags
+## above; these are for conversations:
+##
+##     do Campaign.begin_quest("oil")
+##     if Campaign.quest_under_way("oil")
+##     if Campaign.quest_step_done("oil", "count")
+##     do Campaign.end_quest("oil", "told_him")
+##     if Campaign.quest_over("oil")                  or ("oil", "told_him")
+##
+##     do Campaign.give_word("ring")                  a promise
+##     do Campaign.keep_word("ring")                  or break_word
+##     if Campaign.word_kept("vell")                  whoever it was given to; word_broken, word_forgotten
+##
+##     do Campaign.hear_rumour("well")
+##     do Campaign.show_account()                     what came of this chapter's, before begin_chapter
+
+var quests := QuestLog.new()
+
+
+func _ready():
+	quests.name = "Quests"
+	add_child(quests)
+
+
+func begin_quest(key: String) -> bool:
+	return quests.begin(key)
+
+
+func end_quest(key: String, ending: String = "") -> bool:
+	return quests.end(key, ending)
+
+
+func quest_under_way(key: String) -> bool:
+	quests.look()
+	return quests.is_under_way(key)
+
+
+func quest_over(key: String, ending: String = "") -> bool:
+	quests.look()
+	return quests.is_over(key, ending)
+
+
+func quest_step_done(key: String, step: String) -> bool:
+	quests.look()
+	return quests.is_step_done(key, step)
+
+
+func hear_rumour(key: String) -> bool:
+	return quests.begin(key)
+
+
+func give_word(key: String) -> bool:
+	return quests.begin(key)
+
+
+func keep_word(key: String) -> bool:
+	return quests.end_by_word(key, QuestEnding.Word.KEPT)
+
+
+func break_word(key: String) -> bool:
+	return quests.end_by_word(key, QuestEnding.Word.BROKEN)
+
+
+func word_kept(who: String) -> bool:
+	quests.look()
+	return quests.word_to(who) == "kept"
+
+
+func word_broken(who: String) -> bool:
+	quests.look()
+	return quests.word_to(who) == "broken"
+
+
+func word_forgotten(who: String) -> bool:
+	quests.look()
+	return quests.word_to(who) == "forgotten"
+
+
+## What came of chapter `which` (this one, with none named), on a page of its own; waits until it is closed.
+func show_account(which: int = 0):
+	quests.look()
+	var shown := which if which > 0 else chapter
+	Net.account_there(shown)
+	await ChapterAccount.show_over(get_tree(), shown)
 
 
 ## --- Story screens ---
@@ -3729,6 +3844,8 @@ func interrogate(key: String) -> Array:
 func release_prisoner(key: String, handed_over: bool = false, how_many: int = 1):
 	var counter := "prisoners_handed_over" if handed_over else "prisoners_released"
 	flags[counter] = int(flags.get(counter, 0)) + how_many
+	if not handed_over:
+		quests.let_off(key, how_many)
 	set_flag(("handed_over:" if handed_over else "released:") + key)
 
 

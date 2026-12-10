@@ -103,6 +103,35 @@ static func set_grid_always(on: bool):
 	config.save(PATH)
 
 
+## --- How much of a quest the map shows ---
+##
+## The designer, 2026-12-10, on the proposals' A, B and C: "I'd frankly like to test all three". Nothing: the Journal's words say where.
+## The neighbourhood, as it comes: the map screen shades the part of the map a step is in, and names the map it is on. The spot: a mark
+## there, and the arrow at the screen's edge. Chosen in Options and on the map screen (QuestMarksButton).
+
+enum QuestMarks {NOTHING, NEIGHBOURHOOD, SPOT}
+const QUEST_MARKS_KEY := "quest_marks"
+const QUEST_MARKS_NAMES := ["nothing", "the neighbourhood", "the spot"]
+static var _quest_marks := -1
+
+
+static func quest_marks() -> int:
+	if _quest_marks < 0:
+		var config := ConfigFile.new()
+		_quest_marks = QuestMarks.NEIGHBOURHOOD
+		if config.load(PATH) == OK:
+			_quest_marks = clampi(int(config.get_value(SECTION, QUEST_MARKS_KEY, QuestMarks.NEIGHBOURHOOD)), 0, QUEST_MARKS_NAMES.size() - 1)
+	return _quest_marks
+
+
+static func set_quest_marks(which: int):
+	_quest_marks = clampi(which, 0, QUEST_MARKS_NAMES.size() - 1)
+	var config := ConfigFile.new()
+	config.load(PATH)
+	config.set_value(SECTION, QUEST_MARKS_KEY, _quest_marks)
+	config.save(PATH)
+
+
 ## --- Figures lit as shapes ---
 ##
 ## On, the light falls on a figure as on a shape worked out from its picture (CombatantSprite FIGURE_SHADER, "normal maps

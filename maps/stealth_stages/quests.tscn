@@ -1,0 +1,240 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/quests_terrain.tscn" id="1_5smum"]
+[ext_resource type="Script" path="res://exploration/EntryPoint.gd" id="2_c6m6f"]
+[ext_resource type="Script" path="res://exploration/MapSetup.gd" id="3_7h2n7"]
+[ext_resource type="Script" path="res://exploration/DialogueInteractable.gd" id="4_qk4im"]
+[ext_resource type="Resource" path="res://dialogue/quests_stage.dialogue" id="5_mqj6y"]
+[ext_resource type="SpriteFrames" path="res://art/interactables/sparkle/sparkle_frames.tres" id="6_4fo5t"]
+[ext_resource type="Script" path="res://exploration/ExamineInteractable.gd" id="7_twimi"]
+[ext_resource type="Script" path="res://exploration/Stash.gd" id="8_jq0g1"]
+[ext_resource type="Script" path="res://exploration/Overheard.gd" id="9_mbvi6"]
+[ext_resource type="Script" path="res://exploration/DoorInteractable.gd" id="10_3uxyq"]
+[ext_resource type="Script" path="res://exploration/WorkBoard.gd" id="11_01qbs"]
+[ext_resource type="Script" path="res://exploration/EncounterInteractable.gd" id="12_x2dp4"]
+[ext_resource type="Resource" path="res://maps/stealth_stages/quests_rook.tres" id="13_kokpd"]
+[ext_resource type="Script" path="res://exploration/MapLabel.gd" id="14_k82bq"]
+
+[node name="StageQuests" type="Node2D" unique_id=408686800]
+
+[node name="Terrain" type="Node2D" parent="." unique_id=655356552 instance=ExtResource("1_5smum")]
+
+[node name="EntryPoint" type="Marker2D" parent="." unique_id=675646530]
+position = Vector2(896, 2688)
+script = ExtResource("2_c6m6f")
+entry_name = "start"
+
+[node name="HatchEntry" type="Marker2D" parent="." unique_id=628835773]
+position = Vector2(6784, 3968)
+script = ExtResource("2_c6m6f")
+entry_name = "hatch"
+
+[node name="MapSetup" type="Node" parent="." unique_id=482271386]
+script = ExtResource("3_7h2n7")
+members = Array[String](["cyrus", "enfina", "alithia", "prometheus"])
+level = 10
+asks_for_paths = false
+place_name = "The Barracks Yard"
+
+[node name="Sundial" type="Node2D" parent="." unique_id=1867937317]
+position = Vector2(4480, 2432)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "sundial"
+prompt = "Look at the sundial"
+interaction_radius = 384.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="SignStart" type="Node2D" parent="." unique_id=1334034077]
+position = Vector2(1152, 2176)
+script = ExtResource("7_twimi")
+text = "QUESTS. The Journal (J) has a page for them: what is under way, rumours, what was settled and what came to nothing. A line in the corner says when one begins, moves on or ends. One is followed, and the map (N) shows as much of it as its button says: nothing, the neighbourhood, or the spot. docs/quests.md says how to make one."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="SignQuestion" type="Node2D" parent="." unique_id=1363198688]
+position = Vector2(4992, 1920)
+script = ExtResource("7_twimi")
+text = "A QUESTION (try_oil). Talk to Oda in the stores. The page shows only what has been found out, with its clues under it to connect. The captain's word is written down as if it were true, until it is found out. It ends by telling Oda, by taking the captain's gold, or by letting it go in the Journal. Telling Oda takes the party to level 11, as a quest of the story may."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="Oda" type="Node2D" parent="." unique_id=2015542780]
+position = Vector2(6528, 1152)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "oda"
+prompt = "Talk"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="Ledger" type="Node2D" parent="." unique_id=1160579013]
+position = Vector2(7296, 896)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "ledger"
+prompt = "Read the ledger"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="CaptainVell" type="Node2D" parent="." unique_id=1067639800]
+position = Vector2(8064, 1920)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "vell"
+prompt = "Talk"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="Roster" type="Node2D" parent="." unique_id=2050843849]
+position = Vector2(6016, 2176)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "roster"
+prompt = "Read the roster"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="TornLetter" type="Node2D" parent="." unique_id=943767157]
+position = Vector2(1408, 4224)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "letter"
+prompt = "Pick up the letter"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="SignWord" type="Node2D" parent="." unique_id=895042331]
+position = Vector2(3456, 640)
+script = ExtResource("7_twimi")
+text = "A WORD GIVEN (try_lantern), with a day to keep it. Promise Ilse a lantern: one lies by the east wall of the yard. The Journal says by when, and the corner says when hours are left. The sundial lets time go by. She remembers whether it was kept, broken to her face, or forgotten."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="Ilse" type="Node2D" parent="." unique_id=1035950587]
+position = Vector2(3968, 896)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "ilse"
+prompt = "Talk"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="LanternStash" type="Node2D" parent="." unique_id=1079166017]
+position = Vector2(4992, 2944)
+script = ExtResource("8_jq0g1")
+items = Array[String](["lantern"])
+prompt = "Search"
+interaction_radius = 320.0
+secret = true
+
+[node name="SignRumour" type="Node2D" parent="." unique_id=1583283724]
+position = Vector2(1920, 1664)
+script = ExtResource("7_twimi")
+text = "A RUMOUR (try_hum_rumour). Stand by the well and listen to the end. It goes under Rumours. Look at the hatch at the far end of the ditch, and it becomes a quest (try_hum), whose last step is on another map."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="WellWoman" type="Node2D" parent="." unique_id=2019739654]
+position = Vector2(2432, 2432)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "well_woman"
+prompt = "Talk"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="WellMan" type="Node2D" parent="." unique_id=1444427546]
+position = Vector2(3200, 2432)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "well_man"
+prompt = "Talk"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="WellTalk" type="Node2D" parent="." unique_id=1326544751]
+position = Vector2(2688, 2176)
+script = ExtResource("9_mbvi6")
+rumour = "try_hum_rumour"
+lines = Array[String](["There's a hum under the ditch. My teeth ache with it.", "That's the rats.", "Rats don't hum in tune.", "Then leave it be, and keep off the hatch."])
+speakers = Array[NodePath]([NodePath("../WellWoman"), NodePath("../WellMan")])
+
+[node name="HatchNote" type="Node2D" parent="." unique_id=28175758]
+position = Vector2(7040, 3712)
+script = ExtResource("7_twimi")
+text = "The hatch is warm, and it hums."
+prompt = "Listen at the hatch"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+sets_flag = "quests_hatch_heard"
+
+[node name="Hatch" type="Node2D" parent="." unique_id=1302749891]
+position = Vector2(7552, 4224)
+script = ExtResource("10_3uxyq")
+target_map = "res://maps/stealth_stages/quests_cellar.tscn"
+target_entry = "start"
+prompt = "Go down"
+interaction_radius = 256.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="SignBoard" type="Node2D" parent="." unique_id=724108886]
+position = Vector2(2176, 640)
+script = ExtResource("7_twimi")
+text = "WORK FOR PAY. Notices off the board: rats in the cellar under the ditch, and the sellsword Rook, west along it, who pays more brought in alive. The pay is had here."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="Board" type="Node2D" parent="." unique_id=1094455399]
+position = Vector2(1664, 640)
+script = ExtResource("11_01qbs")
+board = "barracks"
+board_title = "Work at the barracks"
+prompt = "Read the board"
+interaction_radius = 320.0
+
+[node name="Rook" type="Node2D" parent="." unique_id=1553796224]
+position = Vector2(640, 3968)
+script = ExtResource("12_x2dp4")
+encounter = ExtResource("13_kokpd")
+trigger_id = "quests_rook"
+prompt = "Fight Rook"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="SignAccount" type="Node2D" parent="." unique_id=645514469]
+position = Vector2(896, 1152)
+script = ExtResource("7_twimi")
+text = "THE ACCOUNT. The clerk shows what came of it: how each quest marked In The Account ended, what became of the word given, and what nobody ever found out. Try it having taken the captain's gold, and having told Oda."
+prompt = "Read"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="Clerk" type="Node2D" parent="." unique_id=1192553412]
+position = Vector2(640, 640)
+script = ExtResource("4_qk4im")
+dialogue = ExtResource("5_mqj6y")
+dialogue_title = "clerk"
+prompt = "Talk"
+interaction_radius = 320.0
+sprite_frames = ExtResource("6_4fo5t")
+
+[node name="LabelTheYard" type="Node2D" parent="." unique_id=2137656081]
+position = Vector2(2944, 1408)
+script = ExtResource("14_k82bq")
+text = "The Yard"
+
+[node name="LabelTheStores" type="Node2D" parent="." unique_id=423276729]
+position = Vector2(7296, 1664)
+script = ExtResource("14_k82bq")
+text = "The Stores"
+
+[node name="LabelTheDitch" type="Node2D" parent="." unique_id=620810039]
+position = Vector2(3968, 4224)
+script = ExtResource("14_k82bq")
+text = "The Ditch"

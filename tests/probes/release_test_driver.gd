@@ -152,8 +152,8 @@ func _files_in(folder: String) -> Array[String]:
 	for file in dir.get_files():
 		if file.begins_with(".") or file.ends_with(".import") or file.ends_with(".uid"):
 			continue
-		# What the test harness puts in its copy of the project is not the game's (tests/run.sh).
-		if folder == "res://" and (file.ends_with("_test_driver.gd") or file == "HarnessLog.gd"):
+		# The harness's own: what it puts beside the game, and the conversations it writes for a suite (tests/run.sh).
+		if folder == "res://" and (file.ends_with("_test_driver.gd") or file == "HarnessLog.gd") or file.ends_with("_probe.dialogue"):
 			continue
 		found.append(folder.path_join(file))
 	for sub in dir.get_directories():

@@ -96,6 +96,12 @@ const RECIPES := {
 	# A sluice let go: a long rush of water going down, as long as it is seen to go (SluiceWater). Its lever before it, iron going over,
 	# and a grate's own two: the last of it gurgling, and a drip.
 	"sluice": [[1500, 2200, 0.5, "noise", 0.1], [2200, 1300, 1.6, "noise", 0.15], [1300, 500, 1.5, "noise", 0.11], [500, 260, 0.6, "noise", 0.05]],
+	# A quest, in the corner: begun a rising pair, moved a single tap, settled three up, lost two down, time running out a tick and a tick.
+	"quest_begun": [[392, 392, 0.1, "sine", 0.12], [587, 587, 0.22, "sine", 0.12]],
+	"quest_moved": [[494, 494, 0.14, "sine", 0.1]],
+	"quest_settled": [[392, 392, 0.09, "sine", 0.11], [494, 494, 0.09, "sine", 0.11], [659, 659, 0.3, "sine", 0.12]],
+	"quest_lost": [[392, 392, 0.14, "sine", 0.11], [294, 280, 0.34, "sine", 0.11]],
+	"quest_warned": [[880, 880, 0.04, "square", 0.05], [0, 0, 0.12, "rest", 0.0], [880, 880, 0.04, "square", 0.05]],
 	"lever": [[520, 300, 0.05, "square", 0.07], [0, 0, 0.12, "rest", 0.0], [140, 70, 0.16, "square", 0.1], [900, 300, 0.06, "noise", 0.1]],
 	"gurgle": [[170, 330, 0.13, "sine", 0.12], [0, 0, 0.07, "rest", 0.0], [150, 290, 0.12, "sine", 0.1], [0, 0, 0.1, "rest", 0.0],
 		[130, 260, 0.14, "sine", 0.09], [0, 0, 0.14, "rest", 0.0], [110, 230, 0.2, "sine", 0.08]],

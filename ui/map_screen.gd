@@ -16,11 +16,15 @@ const DOOR := Color("e6c36a")
 const PIN := Color("e8565a")
 const REST := Color("7fe0a2")
 const GOAL := Color("ffd84a")
+## The quest followed: its neighbourhood, or its spot.
+const QUEST := Color("c9a2ff")
+const MarksButton := preload("res://ui/quest_marks_button.gd")
 
 var memory: MapMemory = null
 var _layer: CanvasLayer = null
 var _drawing: _Drawing = null
 var _secrets: Label = null
+var _quest_line: Label = null
 
 
 func _ready():
@@ -141,8 +145,22 @@ func _build():
 	top.add_child(title)
 	_secrets = Label.new()
 	top.add_child(_secrets)
+	# The quest followed, and how much of it the map shows.
+	var quest_row := HBoxContainer.new()
+	quest_row.add_theme_constant_override("separation", 16)
+	column.add_child(quest_row)
+	_quest_line = Label.new()
+	_quest_line.name = "QuestLine"
+	_quest_line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quest_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_quest_line.add_theme_color_override("font_color", QUEST)
+	quest_row.add_child(_quest_line)
+	var marks := MarksButton.new()
+	marks.pressed.connect(_refresh)
+	quest_row.add_child(marks)
 	_drawing = _Drawing.new()
 	_drawing.screen = self
+	_drawing.clip_contents = true
 	_drawing.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_drawing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_drawing.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -159,8 +177,24 @@ func _refresh():
 		var all := memory.secrets()
 		_secrets.text = "Secrets found: %d of %d    Seen: %d%%" % [memory.secrets_found(), all.size(), roundi(memory.share_seen() * 100.0)] \
 				if not all.is_empty() else "Seen: %d%%" % roundi(memory.share_seen() * 100.0)
+	if _quest_line != null:
+		_quest_line.text = quest_line()
+		_quest_line.get_parent().visible = Campaign.quests.followed() != ""
 	if _drawing != null:
 		_drawing.queue_redraw()
+
+
+## What the line over the map says of the quest followed: its name, and where it leads when that is another map.
+func quest_line() -> String:
+	var key := Campaign.quests.followed()
+	if key == "":
+		return ""
+	var said := QuestBook.quest(key).shown_title(key)
+	if memory.quest_marks().is_empty():
+		var places := memory.quest_elsewhere().map(func(other): return other.place)
+		if not places.is_empty():
+			said += "    Elsewhere: %s" % ", ".join(PackedStringArray(places))
+	return said
 
 
 ## A click on the map: a pin down or up at that tile.
@@ -245,7 +279,8 @@ class _Drawing extends Control:
 						var font := get_theme_default_font()
 						draw_string_outline(font, point_of(at), label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 15, 4, Color(0, 0, 0, share))
 						draw_string(font, point_of(at), label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 15, Color(1, 1, 1, share))
-		var goal := memory.way_target()
+		_draw_the_quest(memory, cell)
+		var goal := memory.goal_point()
 		if goal.is_finite() and memory.pins().is_empty():
 			var at := tile_map.local_to_map(tile_map.to_local(goal))
 			_star(point_of(at), maxf(cell * 1.2, 8.0), MapScreen.GOAL)
@@ -259,6 +294,26 @@ class _Drawing extends Control:
 		var r := maxf(cell * 1.1, 8.0)
 		draw_circle(leader, r * 0.9, Color(0, 0, 0, 0.5))
 		draw_circle(leader, r * 0.6, Color.WHITE)
+
+	## The quest followed: the ground about what it has to do, or a star on the spot; and a ring on the door that leads to it.
+	func _draw_the_quest(memory: MapMemory, cell: float):
+		var font := get_theme_default_font()
+		for mark in memory.quest_marks():
+			var at := point_of(mark.tile)
+			if GameSettings.quest_marks() == GameSettings.QuestMarks.SPOT:
+				_star(at, maxf(cell * 1.2, 9.0), MapScreen.QUEST)
+			else:
+				# Somewhere in it, and not in its middle: that would be the spot.
+				var reach: float = (mark.reach + 0.5) * cell
+				at += Vector2.RIGHT.rotated(hash(mark.tile) % 628 / 100.0) * reach * 0.45
+				draw_circle(at, reach, Color(MapScreen.QUEST, 0.22))
+				draw_arc(at, reach, 0.0, TAU, 64, Color(MapScreen.QUEST, 0.6), 1.5, true)
+		for other in memory.quest_elsewhere():
+			if other.has("door") and memory.has_seen(other.door):
+				var at := point_of(other.door)
+				draw_arc(at, maxf(cell * 1.1, 8.0), 0.0, TAU, 32, MapScreen.QUEST, 2.5, true)
+				draw_string_outline(font, at + Vector2(12, 5), other.place, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
+				draw_string(font, at + Vector2(12, 5), other.place, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapScreen.QUEST)
 
 	func _star(at: Vector2, r: float, colour: Color):
 		var points := PackedVector2Array()

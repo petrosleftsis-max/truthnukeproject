@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestEnding.gd" id="2_end"]
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+
+[sub_resource type="Resource" id="let_off"]
+script = ExtResource("2_end")
+called = "let_off"
+outcome = 1
+text = "We let Rook go, and the notice came down unpaid."
+by_flag = "quests_rook_let_go"
+
+[resource]
+script = ExtResource("3_quest")
+title = "Wanted: Rook"
+kind = 3
+for_or_from = "The night watch"
+text = "Took a week's wages to guard the gate, and then the gate. Keeps to the west end of the ditch."
+endings = Array[ExtResource("2_end")]([SubResource("let_off")])
+board = "barracks"
+wanted = "the sellsword Rook"
+where = "the west end of the ditch"
+pay = 40
+bounty_on = "sellsword"
+pay_alive = 80

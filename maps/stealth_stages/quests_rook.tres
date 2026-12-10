@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/FloorDefinition.gd" id="1_sai4a"]
+[ext_resource type="Script" path="res://combat/resources/HazardDefinition.gd" id="2_puspq"]
+[ext_resource type="Script" path="res://combat/resources/EncounterDefinition.gd" id="3_sjx1l"]
+[ext_resource type="Script" path="res://combat/resources/SpawnDefinition.gd" id="4_tu6qm"]
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/quests_terrain.tscn" id="5_qcois"]
+[ext_resource type="Resource" path="res://dialogue/quests_stage.dialogue" id="6_ukl8v"]
+
+[sub_resource type="Resource" id="Resource_l88fw"]
+script = ExtResource("4_tu6qm")
+combatant_key = "enfina"
+position = Vector2i(6, 14)
+level = 10
+
+[sub_resource type="Resource" id="Resource_gh54f"]
+script = ExtResource("4_tu6qm")
+combatant_key = "cyrus"
+position = Vector2i(6, 15)
+level = 10
+
+[sub_resource type="Resource" id="Resource_b7bsn"]
+script = ExtResource("4_tu6qm")
+combatant_key = "alithia"
+position = Vector2i(7, 16)
+level = 10
+
+[sub_resource type="Resource" id="Resource_qn4b6"]
+script = ExtResource("4_tu6qm")
+combatant_key = "prometheus"
+position = Vector2i(7, 17)
+level = 10
+
+[sub_resource type="Resource" id="Resource_isi3p"]
+script = ExtResource("4_tu6qm")
+combatant_key = "sellsword"
+side = 1
+position = Vector2i(2, 15)
+level = 8
+
+[sub_resource type="Resource" id="Resource_520mi"]
+script = ExtResource("4_tu6qm")
+combatant_key = "hired_bow"
+side = 1
+position = Vector2i(1, 17)
+level = 8
+
+[resource]
+script = ExtResource("3_sjx1l")
+display_name = "Rook and a Friend"
+terrain_scene = ExtResource("5_qcois")
+victory_dialogue = ExtResource("6_ukl8v")
+victory_dialogue_title = "rook_down"
+dialogue_decides_prisoners = true
+spawns = Array[ExtResource("4_tu6qm")]([SubResource("Resource_l88fw"), SubResource("Resource_gh54f"), SubResource("Resource_b7bsn"), SubResource("Resource_qn4b6"), SubResource("Resource_isi3p"), SubResource("Resource_520mi")])
+fighters = Array[String](["enfina", "cyrus", "alithia", "prometheus"])
+skip_deployment = true

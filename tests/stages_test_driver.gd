@@ -16,6 +16,7 @@ const STAGES := ["res://maps/stealth_stages/stealth_1.tscn", "res://maps/stealth
 const WANDER := "res://maps/stealth_stages/wander.tscn"
 ## And what the elements do on a map (the designer, 2026-12-10): the mapelements suite plays it.
 const ELEMENTS := "res://maps/stealth_stages/elements.tscn"
+const QUESTS := "res://maps/stealth_stages/quests.tscn"
 
 var _log: FileAccess = null
 var _fail = 0
@@ -50,11 +51,11 @@ func settle(frames: int = 3):
 func run_test():
 	log_line("======== the title screen lists every stage ========")
 	var on_title: Array = MainMenu.STEALTH_STAGES.map(func(s): return s.map)
-	ok(on_title == STAGES + [WANDER, ELEMENTS], "all eleven, in order", "%s" % [on_title])
+	ok(on_title == STAGES + [WANDER, ELEMENTS, QUESTS], "all twelve, in order", "%s" % [on_title])
 	for stage in MainMenu.STEALTH_STAGES:
 		ok(ResourceLoader.exists(stage.map) and stage.name != "" and stage.description != "", "%s is there, and says what it is" % stage.name)
 	var listed: Array = load(MENU.replace(".tscn", ".gd")).stages().map(func(s): return s.map)
-	ok(listed == STAGES + [WANDER, ELEMENTS, "res://demos/stealth_demo.tscn"], "and the editor's own list has them, and the lab demo", "%s" % [listed])
+	ok(listed == STAGES + [WANDER, ELEMENTS, QUESTS, "res://demos/stealth_demo.tscn"], "and the editor's own list has them, and the lab demo", "%s" % [listed])
 	await from_the_title_screen()
 	var talk = load(TALK)
 	var script_text = FileAccess.get_file_as_string(TALK)

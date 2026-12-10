@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestStep.gd" id="1_step"]
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+
+[sub_resource type="Resource" id="rats"]
+script = ExtResource("1_step")
+called = "rats"
+text = "Clear the rats out of the cellar."
+done_text = "The cellar is quiet."
+by_fight = "res://maps/stealth_stages/quests_rats.tres"
+place = "the cellar under the ditch"
+map = "res://maps/stealth_stages/quests_cellar.tscn"
+tile = Vector2i(11, 3)
+reach_tiles = 3
+
+[resource]
+script = ExtResource("3_quest")
+title = "Rats in the cellar"
+kind = 3
+for_or_from = "The barracks cook"
+text = "Three, the size of dogs. They have had the cheese. They are not to have the hams."
+steps = Array[ExtResource("1_step")]([SubResource("rats")])
+board = "barracks"
+where = "the cellar under the ditch"
+pay = 30

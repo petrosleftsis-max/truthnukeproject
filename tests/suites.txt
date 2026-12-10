@@ -182,3 +182,4 @@ wander
 cards
 threads
 sluice
+quests

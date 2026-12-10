@@ -3172,6 +3172,7 @@ func open_fight_with(spot: EncounterInteractable, key: String, move: String) -> 
 	Campaign.begin_battle_from_exploration(spot.encounter, map_path(), party_position(), spot.trigger_id)
 	# On a copy: the encounter is the map's for every fight after this one.
 	var fight: EncounterDefinition = Campaign.current_encounter.duplicate()
+	fight.set_meta(&"file", Campaign.fight_file(Campaign.current_encounter))
 	for meta in Campaign.current_encounter.get_meta_list():
 		fight.set_meta(meta, Campaign.current_encounter.get_meta(meta))
 	fight.set_meta("opener", {"key": key, "move": move, "anywhere": true})

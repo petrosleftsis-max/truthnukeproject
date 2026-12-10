@@ -76,6 +76,13 @@ class_name SoundBank
 @export var quick_time_comes: AudioStream
 ## A hack solved. A picture's puzzle has its own slot in pictures/feedback.tres.
 @export var solved: AudioStream
+## A quest, in the Journal's corner: one begun, something in one done or found out, one settled, one come to nothing, and time running
+## out. Empty: a stand-in for each.
+@export var quest_begun: AudioStream
+@export var quest_moved: AudioStream
+@export var quest_settled: AudioStream
+@export var quest_lost: AudioStream
+@export var quest_warned: AudioStream
 ## Using something on the map: a lever, a Use on a thing in a fight.
 @export var mechanism_used: AudioStream
 ## A door, a strongbox or a mechanism opening, a magic trap going off.

@@ -766,6 +766,76 @@ func joiners_preparing():
 	log_line("")
 
 
+## Quests, across (QuestLog; the designer, 2026-12-10: "The quests are the party's"): the host writes down what comes about, both are
+## told, and what the joiner's player does with one is done on the host.
+func hosts_quests():
+	log_line("======== quests, the party's ========")
+	ok(await hear("ready for quests"), "the joiner is ready")
+	Campaign.begin_quest("try_oil")
+	Campaign.learn_clue("ledger_count")
+	Campaign.learn_clue("captain_claim")
+	say("quest begun")
+	ok(await until(func(): return Campaign.knows_clue("skimming"), 15.0), "two clues the joiner's player connected are connected here")
+	ok(await until(func(): return Campaign.quests.is_over("try_oil", "walked"), 15.0), "and a quest they let go is let go")
+	Net.board_afar(1, "barracks", "Work")
+	ok(await until(func(): return Campaign.quests.is_under_way("try_rats"), 15.0), "a notice they take is taken")
+	ok(await hear("board shut"), "  and their board closes")
+	ok(Campaign.quests.followed() == "try_rats", "this player follows it", Campaign.quests.followed())
+	var done := [false]
+	var shown := func():
+		await Campaign.show_account()
+		done[0] = true
+	shown.call()
+	await settle(3)
+	ok(await hear("account read"), "the account is up there as well as here")
+	var page := get_tree().root.get_node_or_null("ChapterAccount")
+	ok(page != null and not done[0], "each reads it in their own time")
+	if page != null:
+		page.close()
+	await settle(3)
+	ok(done[0], "and goes on from it")
+	log_line("")
+
+
+func joiners_quests():
+	log_line("======== quests, the party's ========")
+	var quests: QuestLog = Campaign.quests
+	var told := []
+	var on_begun := func(key): told.append(key)
+	quests.begun.connect(on_begun)
+	say("ready for quests")
+	await hear("quest begun")
+	ok(await until(func(): return quests.is_under_way("try_oil"), 10.0), "one begun there is begun here")
+	ok(await until(func(): return told == ["try_oil"], 5.0), "and told of once", "%s" % [told])
+	ok(await until(func(): return Campaign.knows_clue("captain_claim"), 10.0), "with its clues")
+	Journal.open()
+	Journal.show_quest("try_oil")
+	Journal.pick("ledger_count")
+	Journal.pick("captain_claim")
+	ok(Journal.connect_picked() == "skimming", "connected here")
+	ok(await until(func(): return quests.is_step_done("try_oil", "missing"), 10.0), "  and the host writes the step down")
+	Journal._press_let_go()
+	Journal._press_let_go()
+	ok(await until(func(): return quests.is_over("try_oil", "walked"), 10.0), "let go here, it is over here once the host says so")
+	Journal.close()
+	ok(await until(func(): return get_tree().root.find_child("WorkBoardPanel", true, false) != null, 10.0), "a board this player reads opens here")
+	var panel = get_tree().root.find_child("WorkBoardPanel", true, false)
+	if panel != null:
+		panel.find_child("try_rats", true, false).find_child("Do", true, false).pressed.emit()
+		ok(await until(func(): return quests.is_under_way("try_rats"), 10.0), "  and a notice is taken off it")
+		panel.close()
+	say("board shut")
+	quests.follow("")
+	ok(quests.followed() == "", "each follows their own")
+	ok(await until(func(): return get_tree().root.get_node_or_null("ChapterAccount") != null, 10.0), "the chapter's account comes up here too")
+	var page = get_tree().root.get_node_or_null("ChapterAccount")
+	if page != null:
+		page.close()
+	say("account read")
+	quests.begun.disconnect(on_begun)
+	log_line("")
+
+
 ## The first spell `key` chooses among when preparing (not one always prepared): the same on both machines.
 func first_chosen(key: String) -> String:
 	var choices: Array = Campaign.prepare_choices(key)
@@ -917,9 +987,9 @@ func cards_together_host():
 	ok(await until(func(): return bool(battle.players[1].ready), 10.0), "  done here too, in the host's order")
 	var mine := _playable(battle, 0)
 	if not mine.is_empty():
-		var hand_was: int = battle.players[0].hand.size()
 		game.act(&"play", 0, mine)
-		ok(battle.players[0].hand.size() == hand_was - 1, "this machine's card, played here at once")
+		# By the card, not by how many are left: Scan draws one as it goes.
+		ok(not battle.players[0].hand.any(func(card): return int(card.id) == mine[0]), "this machine's card, played here at once")
 	game.act(&"ready", 0, [true])
 	ok(await until(func(): return battle.turn == 2, 10.0), "  both Ready: the enemies' turn, and the next", "%d" % battle.turn)
 	say("cards: state " + _card_state(battle))
@@ -2011,6 +2081,7 @@ func hosts_half():
 
 	await hosts_familiar()
 	await hosts_preparing()
+	await hosts_quests()
 	await played_there()
 	await cards_together_host()
 	merge_rules()
@@ -2380,6 +2451,7 @@ func joiners_half():
 
 	await joiners_familiar()
 	await joiners_preparing()
+	await joiners_quests()
 	await played_here()
 	await cards_together_joiner()
 	await pictures_here()

@@ -1,0 +1,83 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestStep.gd" id="1_step"]
+[ext_resource type="Script" path="res://campaign/QuestEnding.gd" id="2_end"]
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+
+[sub_resource type="Resource" id="count"]
+script = ExtResource("1_step")
+called = "count"
+done_text = "The quartermaster's ledger has forty crates in this month, signed for."
+by_clue = "ledger_count"
+text = "Read the quartermaster's ledger."
+place = "the stores"
+map = "res://maps/stealth_stages/quests.tscn"
+tile = Vector2i(28, 3)
+reach_tiles = 4
+
+[sub_resource type="Resource" id="vell"]
+script = ExtResource("1_step")
+called = "vell"
+text = "Ask the captain how many crates came in."
+done_text = "Captain Vell says thirty crates came in, the same as every month, and that the quartermaster is getting old."
+by_clue = "captain_claim"
+found_out_by = "clue:skimming"
+the_truth = "Forty came in. Vell said thirty to our faces."
+never_found_out = "Forty crates came in. Captain Vell only ever owned to thirty, and nobody asked him again."
+place = "the stores"
+map = "res://maps/stealth_stages/quests.tscn"
+tile = Vector2i(31, 7)
+reach_tiles = 4
+
+[sub_resource type="Resource" id="missing"]
+script = ExtResource("1_step")
+called = "missing"
+text = "Set what the ledger says beside what the captain says."
+done_text = "Ten crates a month go missing between the ledger and the captain's count."
+by_clue = "skimming"
+
+[sub_resource type="Resource" id="ditch"]
+script = ExtResource("1_step")
+called = "ditch"
+text = "Find out which way the missing crates go."
+done_text = "They go out by the ditch after the bell, on the nights nobody is set to watch it."
+by_clue = "unwatched_ditch"
+place = "the ditch"
+map = "res://maps/stealth_stages/quests.tscn"
+tile = Vector2i(5, 16)
+
+[sub_resource type="Resource" id="told"]
+script = ExtResource("2_end")
+called = "told"
+text = "We told Oda. The ledger goes to the colonel with Captain Vell's name in it."
+party_reaches_level = 11
+sets_flag = "quests_vell_named"
+account = "Captain Vell answers to the colonel now, and the lamps in the yard burn until morning."
+
+[sub_resource type="Resource" id="paid_off"]
+script = ExtResource("2_end")
+called = "paid_off"
+text = "We took the captain's sixty gold, and told nobody."
+gold = 60
+account = "You took sixty gold from Captain Vell. The lamps went on going out early, and Oda stopped asking."
+
+[sub_resource type="Resource" id="walked"]
+script = ExtResource("2_end")
+called = "walked"
+outcome = 1
+text = "We let it go. Somebody is selling that oil, and it isn't us it is stolen from."
+let_go = true
+
+[resource]
+script = ExtResource("3_quest")
+title = "The quartermaster's oil"
+kind = 0
+for_or_from = "Oda"
+text = "Forty crates of lamp oil a month, and the lamps go out an hour early."
+steps = Array[ExtResource("1_step")]([SubResource("count"), SubResource("vell"), SubResource("missing"), SubResource("ditch")])
+in_order = false
+endings = Array[ExtResource("2_end")]([SubResource("told"), SubResource("paid_off"), SubResource("walked")])
+asks = "Where does the oil go?"
+clues = Array[String](["ledger_count", "captain_claim", "skimming", "torn_letter", "duty_roster", "unwatched_ditch"])
+can_be_let_go = true
+in_the_account = true

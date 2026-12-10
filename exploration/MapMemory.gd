@@ -206,19 +206,68 @@ func secrets_found() -> int:
 ## --- The way ---
 
 
-## Where the arrow at the screen's edge points, in the world: the newest pin, else a stealth map's goal, else nowhere (INF).
+## Where the arrow at the screen's edge points, in the world: the newest pin, else - with the map showing a quest's spot
+## (GameSettings.quest_marks) - what the quest followed has to do here, or the door towards it, else a stealth map's goal, else nowhere
+## (INF).
 func way_target() -> Vector2:
 	var tile_map := _tile_map()
 	var list := pins()
 	if tile_map != null and not list.is_empty():
 		var tile: Vector2i = list[-1]
 		return tile_map.to_global(tile_map.map_to_local(tile))
+	if points_at_a_quest():
+		return tile_map.to_global(tile_map.map_to_local(quest_spots()[0]))
+	return goal_point()
+
+
+## A stealth map's goal, in the world, or INF.
+func goal_point() -> Vector2:
 	var map: Node = scene.get_node_or_null("Map") if scene != null else null
 	if map != null:
 		for goal in map.find_children("*", "StealthGoal", true, false):
 			if goal is Node2D and goal.visible:
 				return (goal as Node2D).global_position
 	return Vector2.INF
+
+
+## --- The quest followed, on the map (the proposals of 2026-12-10, A, B and C) ---
+
+
+## What it has to do on this map (QuestLog.marks_on), with nothing to be shown left out.
+func quest_marks() -> Array:
+	if scene == null or GameSettings.quest_marks() == GameSettings.QuestMarks.NOTHING:
+		return []
+	return Campaign.quests.marks_on(scene.map_path())
+
+
+## And where else it leads (QuestLog.elsewhere), each with the tile of this map's door that goes there as "door", if one does.
+func quest_elsewhere() -> Array:
+	if scene == null or GameSettings.quest_marks() == GameSettings.QuestMarks.NOTHING:
+		return []
+	var found := Campaign.quests.elsewhere(scene.map_path())
+	var map: Node = scene.get_node_or_null("Map")
+	var tile_map := _tile_map()
+	if map == null or tile_map == null:
+		return found
+	for other in found:
+		for node in map.find_children("*", "Node2D", true, false):
+			for leads in [&"leads_to_map", &"target_map"]:
+				if leads in node and str(node.get(leads)) == other.map:
+					other["door"] = tile_map.local_to_map(tile_map.to_local(node.global_position))
+	return found
+
+
+## The tiles the arrow may point at for it: here, else the doors towards it.
+func quest_spots() -> Array:
+	var found := quest_marks().map(func(mark): return mark.tile)
+	if found.is_empty():
+		found = quest_elsewhere().filter(func(other): return other.has("door")).map(func(other): return other.door)
+	return found
+
+
+## Whether the arrow is the quest's: it shows the spot, and nobody has put a pin down.
+func points_at_a_quest() -> bool:
+	return GameSettings.quest_marks() == GameSettings.QuestMarks.SPOT and _tile_map() != null and pins().is_empty() and not quest_spots().is_empty()
 
 
 ## A map's name to show: its MapSetup's Place Name, else its file's own.

@@ -47,6 +47,7 @@ const CARD_EDGE := Color("2b3947")
 
 ## The switch for a fight's grid lines (GameSettings.grid_always), in Options.
 const GridToggle := preload("res://ui/grid_toggle.gd")
+const QuestMarksButton := preload("res://ui/quest_marks_button.gd")
 
 const BATTLE_SELECT := "res://scenes/level_select.tscn"
 ## The point-and-click demo: clues, the journal, locks, a torn letter.
@@ -150,6 +151,11 @@ const STEALTH_STAGES := [
 		"name": "The Elements",
 		"map": "res://maps/stealth_stages/elements.tscn",
 		"description": "Not a puzzle: what fire, water, wind, ice and plasma do to the ground, to walk round and try. Dry ground to set alight, a fire to put out, a pond to freeze, lamps, a sensor, a cistern with its lever, and a fight on the same ground. Signs say what each is and how it is made.",
+	},
+	{
+		"name": "Quests",
+		"map": "res://maps/stealth_stages/quests.tscn",
+		"description": "One quest of every kind, to try: a question with a lie in it and three ways out, a word given with a day to keep it, talk by a well that grows into something, a board with two jobs, and the chapter's account. The Journal (J) keeps them, the map (N) shows as much as you let it, and signs say how each is made.",
 	},
 ]
 ## The panel a stage's way out comes back to - see StealthGoal.ends_at_menu.
@@ -573,6 +579,7 @@ func _build_options() -> Control:
 	switches.add_theme_constant_override("separation", 24)
 	switches.add_child(FigureShapesToggle.new())
 	switches.add_child(GridToggle.new())
+	switches.add_child(QuestMarksButton.new())
 	holder.add_child(switches)
 	holder.add_child(_back_button())
 	return holder

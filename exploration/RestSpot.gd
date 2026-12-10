@@ -205,6 +205,16 @@ func _open_menu():
 		rest.text = "Rested here today"
 		rest.disabled = true
 		rest.tooltip_text = "A rest spot gives one short rest a day."
+	else:
+		# A quest whose time would be up meanwhile is never slept past unsaid (QuestLog).
+		for key in Campaign.quests.due_within(roundi(Campaign.SHORT_REST_HOURS * 60.0)):
+			var late := Label.new()
+			late.name = "TooLongFor"
+			late.text = "An hour is too long for: %s" % QuestBook.quest(key).shown_title(key)
+			late.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			late.add_theme_font_size_override("font_size", 15)
+			late.add_theme_color_override("font_color", Color("e8767a"))
+			column.add_child(late)
 	var places := places_to_go()
 	if not places.is_empty():
 		var heading := Label.new()

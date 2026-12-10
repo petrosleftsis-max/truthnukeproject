@@ -104,7 +104,7 @@ const DISCOVERY_PORT := 24701
 const BEACON := "MOT-HOST"
 ## What the two machines say to each other. Bumped whenever that changes; a
 ## joiner with another is turned away.
-const PROTOCOL := 10
+const PROTOCOL := 11
 const BEACON_SECONDS := 1.0
 ## How long a game goes unheard before the Join list forgets it.
 const FORGET_SECONDS := 4.0
@@ -1074,6 +1074,7 @@ func scene_changing(path: String):
 	var shared := is_host() and not _seated_peers().is_empty()
 	if path == FIGHT_SCENE and Campaign.current_encounter != null and shared:
 		var fight: EncounterDefinition = Campaign.current_encounter.duplicate()
+		fight.set_meta(&"file", Campaign.fight_file(Campaign.current_encounter))
 		for meta in Campaign.current_encounter.get_meta_list():
 			fight.set_meta(meta, Campaign.current_encounter.get_meta(meta))
 		fight.set_meta("seed", randi())
@@ -2063,6 +2064,31 @@ func store_afar(player: int, store: String):
 func _store_here(store):
 	if follows() and typeof(store) == TYPE_STRING and _map() != null:
 		Campaign.open_store(store)
+
+
+## The host: the notices of the board `board`, used by `player`, who plays on the other machine - up there (WorkBoard).
+func board_afar(player: int, board: String, title: String):
+	_board_here.rpc_id(Coop.player(player).peer, board, title)
+
+
+@rpc("authority", "reliable")
+func _board_here(board, title):
+	if follows() and typeof(board) == TYPE_STRING and typeof(title) == TYPE_STRING and _map() != null:
+		WorkBoardPanel.open_over(_map(), board, title.left(80))
+
+
+## The host: what came of chapter `which`, up on the joiner's screen as well as here (Campaign.show_account).
+func account_there(which: int):
+	if is_host():
+		_send_state()
+		for peer in _seated_peers():
+			_account_here.rpc_id(peer, which)
+
+
+@rpc("authority", "reliable")
+func _account_here(which):
+	if follows() and typeof(which) == TYPE_INT:
+		ChapterAccount.show_over(get_tree(), which)
 
 
 ## The joiner: a deal in a store open here (StoreScreen) - "buy" `key`, or
@@ -3212,7 +3238,7 @@ func _use_move(key, move, pointed):
 ## machine's own.
 
 ## What may be done on the host this way.
-const DONE_AFAR := ["throw", "click", "ready", "invisible", "summon_familiar", "dismiss_familiar", "strike", "let_go"]
+const DONE_AFAR := ["throw", "click", "ready", "invisible", "summon_familiar", "dismiss_familiar", "strike", "let_go", "quest", "connect"]
 
 ## The host: the guard each other machine's player last pointed at, by player.
 var _pointing := {}
@@ -3297,6 +3323,15 @@ func _done_afar(id, what, args, pointed):
 			if args.size() == 3 and typeof(args[0]) == TYPE_STRING and typeof(args[1]) == TYPE_STRING and typeof(args[2]) == TYPE_VECTOR2I \
 					and Coop.controller_of(args[0]) == id:
 				OutsideMoves.fire_at(scene, args[0], args[1], args[2])
+		"quest":
+			# What the Journal and a board's notices ask for (QuestLog.ask).
+			if args.size() == 2 and typeof(args[0]) == TYPE_STRING and QuestLog.ASKED.has(args[0]) and typeof(args[1]) == TYPE_STRING:
+				Campaign.quests.ask(args[0], args[1])
+				_send_state()
+		"connect":
+			if args.size() == 2 and typeof(args[0]) == TYPE_STRING and typeof(args[1]) == TYPE_STRING:
+				Campaign.connect_clues(args[0], args[1])
+				_send_state()
 		"summon_familiar":
 			scene.summon_familiar()
 		"dismiss_familiar":

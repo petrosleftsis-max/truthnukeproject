@@ -1,7 +1,29 @@
 # A quest system - proposals, 2026-12-10
 
-The designer: "suggest ways we can have a quest system as well". **Nothing here is built; everything is a PROPOSAL.** The names
-of quests in the examples are made up, to show the shape; the story is the designer's.
+The designer: "suggest ways we can have a quest system as well". The names of quests in the examples are made up, to show the shape; the
+story is the designer's. **Built the same day but for Q6 and Q11**, as the designer picked (below); how to make one is in
+[quests.md](quests.md). Every number is a PROPOSAL.
+
+## The designer's answers, 2026-12-10
+
+| | Answer | Now |
+| --- | --- | --- |
+| Q1 to Q3 | "def do" | Built |
+| Q4, questions | "I'd like to try it out" | Built, an option of each quest (Asks) |
+| Q5, the Journal can be wrong | "I like this but ofc make it optional as it shall depend on the quest" | Built, an option |
+| Q6, written by somebody | "this is moreso dependent on me, what were you planning to build for this?" | Told in chat; waits on a yes |
+| Q7, several ways out | "Yes. Not every quest will be like this, but I would like this option for some" | Built, an option |
+| Q8, a word given | "Also optional but I like it, some quests can have this, it's basically sub quests" | Built, an option |
+| Q9, it goes on without you | "I also like this, again optional depending on the quest" | Built, an option |
+| Q10, rumours | "I like this, although we'll see if I'll actually utilise it" | Built |
+| Q11, one for each of the four | "Elaborate a bit more on this" | Told in chat; waits on a yes |
+| Q12, work for pay | "Yes I'd like to have these kinds of quests as well" | Built |
+| The map | "As for A-C, I'd frankly like to test all three" | All three, a switch in Options and on the map screen; B as it comes |
+| Levels | "Only the main story quests will give levels and it'll be milestone, not exp" | So: an ending's Party Reaches Level, for the Story kind alone |
+| Whose they are | "The quests are the party's" | So; over a network each player follows their own |
+| The name | "I like the classic rpg style of just calling them quests" | Quests |
+
+What follows is the proposal as it was.
 
 ## What is there already
 

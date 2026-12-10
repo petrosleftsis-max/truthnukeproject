@@ -1,0 +1,16 @@
+[remap]
+
+importer="dialogue_manager"
+importer_version=18
+type="Resource"
+uid="uid://bdeb1qnyui48v"
+path="res://.godot/imported/quests_stage.dialogue-b351ca5f8ec381ae5ebd1dec2e8ba6cf.tres"
+
+[deps]
+
+source_file="res://dialogue/quests_stage.dialogue"
+dest_files=["res://.godot/imported/quests_stage.dialogue-b351ca5f8ec381ae5ebd1dec2e8ba6cf.tres"]
+
+[params]
+
+defaults=true
