@@ -234,8 +234,10 @@ func the_cauldron():
 	var far: Vector2i = run[0] + run[1] * 7
 	ok(combat.hem_cost(enfina, near) == 2, "a step near it costs twice")
 	ok(combat.hem_cost(enfina, far) == 1, "not further off")
+	ok(combat.twice_as_dear(enfina).has(near) and not combat.twice_as_dear(enfina).has(far), "and her walk's reach counts it as the walk pays it")
 	enfina["movement_class"] = 1
 	ok(combat.hem_cost(enfina, near) == 1, "not for somebody flying")
+	ok(not combat.twice_as_dear(enfina).has(near), "nor in a flier's reach")
 	enfina["movement_class"] = 0
 	ok(combat.costly_ground().has(near) and not combat.costly_ground().has(far), "and the board has the ground to draw")
 	# A real walk: what it costs.

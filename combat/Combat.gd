@@ -19321,12 +19321,36 @@ func wading_tiles(mover: Dictionary) -> Array:
 	return _water.keys().filter(func(tile): return water_at(tile) == Water.SHALLOW)
 
 
-## The tiles a walk's reach counts twice for `mover` (CController.get_reachable_tiles and the walks by height and by size): those
-## the other side hems them in on, and shallow water. As a Dictionary, tile -> true.
+## The tiles a walk's reach counts twice for `mover` (CController.get_reachable_tiles, the walks by height and by size, and the
+## walking grid's weights), as hem_cost charges each step: those the other side hems them in on, costly zones, ground about a thing
+## that makes it dear (a Tar Cauldron), deep snow and shallow water - but none of their side's blazed path, which is one a step
+## whatever lies there. As a Dictionary, tile -> true. hem_cost and this have to agree (`weather`, `hazards`, `water`).
 func twice_as_dear(mover: Dictionary) -> Dictionary:
 	var tiles := hemmed_tiles(mover)
+	if mover.is_empty():
+		return tiles
+	var flier: bool = mover.get("movement_class", 0) == 1
 	for tile in wading_tiles(mover):
 		tiles[tile] = true
+	if not flier:
+		for tile in _deep_snow:
+			tiles[tile] = true
+	if _zones_laid:
+		for zone in zones:
+			if zone.get("costly", false) and not (zone.get("spares_fliers", false) and flier):
+				for tile in zone.tiles:
+					tiles[tile] = true
+	if _costly_things:
+		for thing in combatants:
+			if thing.get("alive", false) and thing.has("object") and thing.object.costly_radius > 0 \
+					and not (thing.object.costly_spares_fliers and flier):
+				for tile in _tiles_within(thing, thing.object.costly_radius):
+					tiles[tile] = true
+	if _zones_laid:
+		for zone in zones:
+			if zone.has("blazed_by") and zone.get("side", -1) == mover.get("side", -2):
+				for tile in zone.tiles:
+					tiles.erase(tile)
 	return tiles
 
 

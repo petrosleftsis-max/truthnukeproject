@@ -988,7 +988,7 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 		Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN,
 		Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)
 	]
-	# Twice as dear near anybody hemming them in (Combat "Hemmed In and Exposed"), and wading (Combat "Water").
+	# Twice as dear wherever the walk pays twice: near anybody hemming them in, wading, deep snow, a costly zone or thing.
 	var hemmed: Dictionary = combat.twice_as_dear(mover) if combat != null else {}
 	var refused: Dictionary = combat.false_ground_for(mover) if combat != null else {}
 	# Walked through, not stopped on (Combat "Seen through, one by one").
@@ -2049,20 +2049,16 @@ func update_points_weight():
 	_weigh_hemmed_tiles(current_comb)
 
 
-## Routes around the tiles hemming the current combatant in where that is
-## cheaper (Combat "Hemmed In and Exposed"): weighed twice on the pathfinding
-## grid, as they are paid for.
+## Routes around the ground that costs the current combatant twice where that is
+## cheaper - hemmed in (Combat "Hemmed In and Exposed"), costly zones and things,
+## deep snow, shallow water (Combat.twice_as_dear) - weighed twice on the
+## pathfinding grid, as they are paid for.
 func _weigh_hemmed_tiles(current_comb: Dictionary):
 	for tile in _hem_weighted:
 		if not _astargrid.is_point_solid(tile):
 			_astargrid.set_point_weight_scale(tile, 1)
 	_hem_weighted.clear()
-	for tile in combat.hemmed_tiles(current_comb):
-		if is_in_bounds(tile) and not _astargrid.is_point_solid(tile):
-			_astargrid.set_point_weight_scale(tile, 2)
-			_hem_weighted.append(tile)
-	# Shallow water is waded at twice the movement, so a walk goes round it where that is no dearer (Combat "Water").
-	for tile in combat.wading_tiles(current_comb):
+	for tile in combat.twice_as_dear(current_comb):
 		if is_in_bounds(tile) and not _astargrid.is_point_solid(tile):
 			_astargrid.set_point_weight_scale(tile, 2)
 			_hem_weighted.append(tile)

@@ -204,6 +204,17 @@ func deep_snow():
 	var flier := enfina.duplicate()
 	flier["movement_class"] = 1
 	ok(combat.hem_cost(flier, deep) == 1, "but not a flier's")
+	# The reach shown and planned with pays it as the walk does.
+	combat.current_combatant = combat.combatants.find(enfina)
+	controller.set_controlled_combatant(enfina)
+	var reach: Dictionary = controller.get_reachable_tiles(enfina.position, 0, 12, enfina)
+	var next_deep := NO_TILE
+	for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if reach.has(enfina.position + way) and combat._deep_snow.has(enfina.position + way) and controller.get_tile_cost_for_class(enfina.position + way, 0) == 1:
+			next_deep = enfina.position + way
+			break
+	ok(next_deep != NO_TILE and int(reach[next_deep]) == 2, "and her walk's reach pays it too", "%s" % [reach.get(next_deep, "none beside her")])
+	ok(combat.twice_as_dear(enfina).has(deep) and not combat.twice_as_dear(flier).has(deep), "the walk goes round it where that is no dearer, but not a flier's")
 	Campaign.set_weather("clear", 3)
 	combat._begin_weather()
 	ok(combat._deep_snow.is_empty() and combat.hem_cost(enfina, deep) == 1, "none lying, the step as it was")

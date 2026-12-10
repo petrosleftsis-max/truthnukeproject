@@ -814,7 +814,7 @@ never putting the map up); `_thick_now` cutting `_seen` past `dim_sight_tiles`.
 every number PROPOSAL). The TileSet's custom data **Water** (layer 8, `Combat.Water`: 1 shallow, 2 deep; `water_on`), read once a fight
 by `_begin_water` (from `_begin_light`, `_water_read`), with any `WaterPatch` in the terrain (shallow, or `deep`, shut by
 `CController.shut_to_walkers`, `_patch_deep`; `WaterPatch.frozen_now` iced for the fight, `ICE_FOREVER`). The old water tiles are deep;
-the water tile's alternative 1 is a shallow placeholder. Shallow is waded at twice a step (`_wading_costs_double` in `hem_cost`, `twice_as_dear` in the reaches,
+the water tile's alternative 1 is a shallow placeholder. Shallow is waded at twice a step (`_wading_costs_double` in `hem_cost`, `twice_as_dear` for every reach and the walking grid: with hemmed tiles, deep snow, costly zones and things, less a blazed path - it and `hem_cost` have to agree;
 `wading_tiles` weighing the walk's route), not by a flier; deep shuts walkers out and is seen over. Whoever stands in it (`in_water`,
 `_wet_tiles`: not flying, riding or inside anybody) is Soaked at once (`_soak_whoever_wades` from `sync_zones`; `_soak_in_water` at a
 turn's start and end). A lightning blow (`conducts`, `_lightning_of`) on anybody in water reaches everybody else in that body
