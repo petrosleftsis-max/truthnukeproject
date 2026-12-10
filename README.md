@@ -446,7 +446,7 @@ Skills** instead, name and description written out in full.
 The Mimic's `data/passives/mimicry.tres` is the example: always active, and it is
 what lets the Mimic cast a copied spell without opening a gate. Cyrus has two
 more: `light_footed.tres` lets him use Stealth, Slip Past, Run and Steal as a secondary
-action too, and `quick_hands.tres` does the same for items and Interact. Those skills still
+action too, and `quick_hands.tres` does the same for items and Use. Those skills still
 show on his Secondary tab, and their previews say which passive allows it. With
 both of his actions still there, using an item asks which one to spend.
 Quick Hands also lets him throw any Gate Nade, and as a secondary action (below).
