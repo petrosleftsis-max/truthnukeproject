@@ -7,6 +7,15 @@ signal deployment_finished()
 @export var combat: Combat
 @export var controller: CController
 
+@export_group("Put Away For Now")
+## The day and the time, by the top of the screen, in a fight and on a map (ClockFace). Off for now (the designer, 2026-12-10: "we might
+## choose to reveal it at another point"); tick it on the UI node of ui/ui.tscn and it is back. The clock goes on either way.
+@export var shows_the_clock := false
+## The Grid button beside it, which keeps the grid's lines up. Off for now, as the clock is; while it is, the lines fade as they do for
+## anybody who never pressed it.
+@export var shows_the_grid_button := false
+@export_group("")
+
 const TQIcon = preload("res://ui/tq_icon.tscn")
 const StatusIcon = preload("res://ui/status_icon.tscn")
 const FloorBar = preload("res://ui/floor_bar.gd")
@@ -70,7 +79,8 @@ const PORTRAIT_ASIDE := Color(0.62, 0.62, 0.62)
 
 
 func _ready():
-	_put_up_the_clock()
+	if shows_the_clock:
+		_put_up_the_clock()
 	_build_talk_tab()
 	for panel in PANEL_TABS:
 		var tab := _tab(panel)
@@ -100,7 +110,8 @@ func _ready():
 	_build_flight_button()
 	_build_turn_block()
 	_style_turn_buttons()
-	_build_grid_button()
+	if shows_the_grid_button:
+		_build_grid_button()
 	_pips = ActionPips.new()
 	$Actions.add_child(_pips)
 	_pips.position = PIPS_AT
@@ -166,9 +177,14 @@ func _build_turn_block():
 ## --- The grid, for anybody who likes to count ---
 ##
 ## A small button beside the clock in a fight: the lines stay up, faintly, rather than fading away (CController "The board without its
-## squares"). Kept between runs.
+## squares"). Kept between runs. Put away for now (shows_the_grid_button).
 
 var _grid_button: Button = null
+
+
+## Whether the lines are to stay up: chosen, and with the button there to choose otherwise.
+func keeps_the_grid_up() -> bool:
+	return shows_the_grid_button and GameSettings.grid_always()
 
 
 func _build_grid_button():
@@ -308,9 +324,9 @@ func apply_ui_scale():
 	if _clock_face != null:
 		_clock_face.pivot_offset = Vector2(ClockFace.SIZE.x / 2.0, 0.0)
 		_clock_face.scale = Vector2(scale_now, scale_now)
-		if _grid_button != null:
-			_grid_button.offset_left = ClockFace.SIZE.x * scale_now / 2.0 + 6.0
-			_grid_button.offset_right = _grid_button.offset_left + 42.0
+	if _grid_button != null:
+		_grid_button.offset_left = ClockFace.SIZE.x * scale_now / 2.0 + 6.0
+		_grid_button.offset_right = _grid_button.offset_left + 42.0
 	if _hit_preview != null:
 		_hit_preview.scale = Vector2(scale_now, scale_now)
 	if _unit_card != null:

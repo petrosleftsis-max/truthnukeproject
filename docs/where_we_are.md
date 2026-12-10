@@ -16,6 +16,15 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## The day and time and the Grid button are put away (2026-12-10)
+
+"We might choose to reveal it at another point but not for now": neither is on the screen, in a fight or on a map. Both are tick boxes on the UI
+node of `ui/ui.tscn`, under "Put Away For Now". The clock itself goes on (light, weather, rests), and a conversation that shows time passing
+or opens the calendar still does.
+
+The Elements stage's Keeper no longer has the party 1.4 seconds in: there is a wall to come in behind, cover by the pond and the lamps, and he
+has his back to the yard but for a look round every ten seconds or so (PROPOSAL).
+
 ## Pushed, and seen going; a turn seen out (2026-12-10)
 
 The designer asked for it: whoever Windswept, Buffeted, a wind zone (Wind Swoon) or a strong wind moves between turns is gone to by the view

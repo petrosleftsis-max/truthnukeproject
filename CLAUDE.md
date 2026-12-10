@@ -731,7 +731,9 @@ drawing: a mask with a pixel a tile, read by a linear filter, so what shows cove
 (`SoftAreas.Pattern`: stripes for danger and a blast, crosses for help) so colour isn't alone. `_walk_reach_now` is one outline of how far
 they can walk, `_draw_walk_path` a curve of dots (solid while there is movement for it, hollow past that), `_walk_the_step` walks on
 `_walk_curve` through the tiles, arriving on each. Headless or catching up: the straight line. `_fade_the_grid`: the lines show near the
-pointer while moving or aiming, and not at all otherwise, unless `GameSettings.grid_always` (`combat_ui._grid_button`). `_draw_health`: a
+pointer while moving or aiming, and not at all otherwise, unless `GameSettings.grid_always` (`combat_ui._grid_button`). **Put away for
+now** (the designer, 2026-12-10): the day and time (`ClockFace`) and that Grid button are not made unless `shows_the_clock` and
+`shows_the_grid_button` are ticked on the UI node of `ui/ui.tscn`; without its button `grid_always` keeps no lines up (`keeps_the_grid_up`). `_draw_health`: a
 bar under anybody hurt or pointed at, or all while the danger key is held. None of the soft board is made headless without `LightView.plays_headless`.
 
 **The fight's interface, the picks of 2026-11-07** (`ui/combat_ui.gd`, `hudlook`; section 11). `GateTag`: a shape per gate (`shape_of`), `compact`

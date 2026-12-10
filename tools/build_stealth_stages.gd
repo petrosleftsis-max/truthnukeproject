@@ -288,6 +288,10 @@ func stage_elements():
 	c.room(8, 4, 14, 5, "d")        # dry ground
 	c.room(2, 9, 8, 12, "W")        # a deep pond
 	c.room(2, 8, 8, 8, "w")         # its shallow edge
+	# Cover from the Keeper's eyes: where they come in, by the pond and by the lamps. With none he had them 1.4 seconds in.
+	c.room(6, 2, 6, 6, "#")
+	c.room(11, 8, 11, 10, "#")
+	c.put(15, 9, "#")
 	c.put(21, 7, ".")
 	c.room(22, 1, 40, 11)           # the hall
 	c.put(24, 12, ".")
@@ -320,8 +324,12 @@ func stage_elements():
 	gone_out.starts_lit = false
 	lamp(root, Vector2i(16, 10), "LampLit", 5.0)
 	light_sign(root, "SignPond", Vector2i(10, 8), "WATER AND ICE. The pond's near edge is shallow: it is waded, and whoever comes out of it leaves wet prints for a while, which guards follow. The rest is deep. A move of ice, such as the Frost Bottle everybody has, freezes it for a minute to walk over. In a fight, shallow water costs twice the steps and soaks whoever is in it, plasma runs through it to everybody else there, and ice holds three rounds.")
-	light_sign(root, "SignKeeper", Vector2i(18, 9), "THE KEEPER sees to what is out of place: a lamp gone out, a fire (he beats it out, unless it is one that feeds itself), wet prints on dry ground. He will see you as well: caught, the fight is on this same ground, with whatever is burning or frozen.")
-	var keeper = guard(root, "Keeper", "barbarian", Vector2i(19, 12), 180.0)
+	light_sign(root, "SignKeeper", Vector2i(18, 9), "THE KEEPER has his back to the yard, and looks round it every ten seconds or so; the walls hide you from him. He sees to what is out of place: a lamp gone out, a fire (he beats it out, unless it is one that feeds itself), wet prints on dry ground. He will see you as well: caught, the fight is on this same ground, with whatever is burning or frozen.")
+	var keeper = guard(root, "Keeper", "barbarian", Vector2i(19, 12), 0.0)
+	# At the hall door's wall, his back to the yard, and only now and then a look round it (PROPOSAL): time to try things in.
+	keeper.glance_every = 10.0
+	keeper.glance_degrees = 150.0
+	keeper.glance_seconds = 2.5
 	keeper.display_name = "The Keeper"
 	door(root, Vector2i(21, 7), "HallDoor")
 	# The hall: a sensor to still, and the fight.

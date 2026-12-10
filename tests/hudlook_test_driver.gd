@@ -140,14 +140,26 @@ func the_grid():
 	controller._skill_selected = false
 	controller.player_turn = false
 	GameSettings.set_grid_always(true)
+	ok(hud._grid_button == null and hud.get_node_or_null("GridButton") == null and hud._clock_face == null and hud.get_node_or_null("ClockFace") == null,
+		"the day, the time and the grid's button are put away for now")
 	controller._fade_the_grid(10.0)
-	ok(grid.whole > 0.2, "and for whoever likes to count, always", "%.2f" % grid.whole)
+	ok(grid.whole < 0.01, "and with no button to undo it, the lines don't stay up", "%.2f" % grid.whole)
+	hud.shows_the_grid_button = true
+	controller._fade_the_grid(10.0)
+	ok(grid.whole > 0.2, "with it, for whoever likes to count, always", "%.2f" % grid.whole)
 	GameSettings.set_grid_always(false)
 	ok(not GameSettings.grid_always(), "kept in the settings")
 	hud._build_grid_button() if hud._grid_button == null else null
 	hud._grid_button.button_pressed = true
 	ok(GameSettings.grid_always(), "the button beside the clock sets it")
 	hud._grid_button.button_pressed = false
+	hud._put_up_the_clock()
+	ok(hud.get_node_or_null("ClockFace") != null and hud._clock_face._label.text.begins_with("Day "), "and the clock is there to be put back")
+	hud._clock_face.queue_free()
+	hud._clock_face = null
+	hud._grid_button.queue_free()
+	hud._grid_button = null
+	hud.shows_the_grid_button = false
 	log_line("")
 
 
