@@ -392,6 +392,22 @@ func run_test():
 	# every enemy to every tile on the map.
 	ok(spent < 500, "worked out quickly enough to do on a turn", "%d ms" % spent)
 
+	# A thing of the other side's looks at nothing (the designer, 2026-12-10: a sacred tree had the whole room purple).
+	var as_it_was: Array = watched.duplicate()
+	var tree: Dictionary = combat.create_combatant(load("res://data/objects/sacred_tree.tres"), "", "", null, 1)
+	combat.add_combatant(tree, 1, combat.controller.nearest_free_tile(hero.position, 0))
+	combat.controller.refresh_watched_tiles(hero)
+	ok(combat.controller._watched_tiles.all(func(tile): return as_it_was.has(tile)), "a tree of theirs beside the hidden one sees nothing",
+		"%d tiles, %d before" % [combat.controller._watched_tiles.size(), as_it_was.size()])
+	combat._object_gone(tree, "is gone")
+	# Somebody invisible is not found by being looked at, in the dark or out of it.
+	hero["invisible"] = true
+	combat.controller.refresh_watched_tiles(hero)
+	ok(combat.controller._watched_tiles.is_empty(), "and nothing is drawn for somebody invisible, whom no look finds")
+	hero["invisible"] = false
+	combat.controller.refresh_watched_tiles(hero)
+	watched = combat.controller._watched_tiles
+
 	var wrong := []
 	for tile in watched.slice(0, 200):
 		var seen := false

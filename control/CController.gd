@@ -1944,17 +1944,22 @@ func change_flight(landing: bool) -> bool:
 ##
 ## Only for those two: it is expensive, and it is only worth drawing for
 ## somebody who has something to lose by stepping into it. Anybody else gets an
-## empty list and nothing drawn.
+## empty list and nothing drawn - somebody invisible too, whom being looked at
+## does not find: lost in the dark they are out of sight whatever looks, and seen
+## on any tile once they step out of it (the designer, 2026-12-10).
+##
+## Whoever watches is whoever the rules say can spot them (Combat.is_seen_by_opponents):
+## creatures, and never a thing of the other side's - a sacred tree, a keg.
 func refresh_watched_tiles(combatant: Dictionary):
 	_watched_tiles = []
 	if combatant.is_empty() or combatant.side != 0:
 		return
-	if not combat.is_hidden(combatant) and not _previewing_hide:
+	if not _previewing_hide and (not combat.is_hidden(combatant) or combat.is_invisible(combatant)):
 		return
 	var watchers := []
-	for other in combat.combatants:
-		if other.alive and other.side != combatant.side:
-			watchers.append(other)
+	for index in combat.groups[Combat.Group.ENEMIES]:
+		if combat.combatants[index].alive:
+			watchers.append(combat.combatants[index])
 	if watchers.is_empty():
 		return
 	var region: Rect2i = _astargrid.region

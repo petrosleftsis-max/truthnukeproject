@@ -84,6 +84,12 @@ func run_test():
 		for e in item.all_effects():
 			if e.type == EffectDefinition.EffectType.CONDITION and e.condition != null:
 				bottled[e.condition.resource_path.get_file().get_basename()] = key
+	# An upgraded one (the designer, 2026-12-10) comes of the bottle of what it is the upgrade of, after an Element Up Potion.
+	ok(ItemDatabase.items.has("element_up_potion"), "there is an Element Up Potion")
+	for condition in conditions:
+		var raised: ConditionDefinition = load("res://data/conditions/%s.tres" % condition).raised_form
+		if raised != null and bottled.has(condition):
+			bottled[raised.resource_path.get_file().get_basename()] = "%s, after an element_up_potion" % bottled[condition]
 	# Caught off guard comes from an ambush on a stealth map, not from a bottle.
 	# Confused comes from a spell, Alithia's Bewilder, not a bottle.
 	# Staggered and Deafened come from bosses and their arenas.
