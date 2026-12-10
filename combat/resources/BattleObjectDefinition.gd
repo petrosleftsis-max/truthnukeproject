@@ -71,6 +71,16 @@ class_name BattleObjectDefinition
 ## "Devouring"). It needs Breakable, for the blow to take anything. Demeter's sacred trees, for Erysichthon.
 @export var fed_on: bool = false
 
+@export_group("Broken")
+## What it leaves where it stood once it is broken, whoever breaks it and however: another thing on the map, by key - a Sacred
+## Tree's Rotten Fruit (Combat "Thrown to be eaten"). Empty: nothing.
+@export var drops: String = ""
+
+@export_group("Coming late")
+## Into the log as it comes into a fight under way (SpawnDefinition's Arrives On Cue and the rest), said once however many come
+## together. Empty: that it joins the fight.
+@export var arrives_line: String = ""
+
 @export_group("Hack")
 ## Has to be hacked to be Used (Hacking) - by somebody who can hack. Failing,
 ## with Sets Off, it goes off on the party instead (Backfire Hits).
@@ -80,6 +90,21 @@ class_name BattleObjectDefinition
 @export_group("Thrown")
 ## Whether somebody who throws things can pick it up and hurl it (PassiveDefinition.throws_things).
 @export var can_be_thrown: bool = false
+
+@export_subgroup("Thrown To Be Eaten")
+## Used, it is picked up and thrown, all for the one action Use costs, at somebody of the other side who Eats What Is Thrown
+## (CombatantDefinition) - Erysichthon, who swallows it whole. This says how far it goes (Max Range), over what (Respects
+## Blocking), and how it looks and sounds on the way; what it does to whoever eats it is below, whatever the thrower. It never
+## misses, is no spell and no item, and is gone once it is eaten (Combat "Thrown to be eaten"). Empty: it is not thrown.
+@export var thrown_as: SkillDefinition
+## Off their health, before resistance. Their Defense is no help: it is inside them.
+@export_range(0, 999, 1, "or_greater") var swallowed_damage: int = 0
+@export var swallowed_damage_type: Damage.Type = Damage.Type.POISON
+## Straight off the health of their belly, if it is holding anything (Combat "Devouring"), and none of it off theirs. Nothing
+## softens it or adds to it.
+@export_range(0, 999, 1, "or_greater") var swallowed_belly_damage: int = 0
+## Added to their stagger bar, if they have one - with what a belly it tears open adds.
+@export_range(0.0, 500.0, 1.0, "or_greater") var swallowed_stagger: float = 0.0
 
 @export_group("Set off")
 ## Into the log: "The bell tolls."

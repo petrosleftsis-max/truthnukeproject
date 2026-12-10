@@ -37,6 +37,10 @@ func _enter_tree():
 	# DungeonDefinition.logs_metrics).
 	if Campaign.in_dungeon() and Campaign.dungeon.logs_metrics:
 		combat.add_child(LabMetrics.new())
+	elif encounter.logs_metrics and not Campaign.in_dungeon() and not Release.on():
+		# A fight of its own, in a file of its own (EncounterDefinition.logs_metrics).
+		LabMetrics.begin_run("arena-%s" % encounter.display_name.to_snake_case().replace("_", "-"))
+		combat.add_child(LabMetrics.new())
 	_build_terrain(encounter)
 	# Named rather than a stream so it matches what dialogue writes, and so
 	# Music can tell "already playing" from "start this" by name.

@@ -649,11 +649,13 @@ func the_public_build():
 	log_line("======== my pictures in the public build ========")
 	var door: CombatantDefinition = CombatantDatabase.combatants.get("door")
 	var tree: CombatantDefinition = CombatantDatabase.combatants.get("sacred_tree")
-	ok(door.portrait().resource_path.ends_with("door_icon.png") and tree.map_still().resource_path.ends_with("sacred_tree_sheet.png"),
+	ok(door.portrait().resource_path.ends_with("door_icon.png") and door.map_still().resource_path.ends_with("door_sheet.png"),
 		"here, my placeholder pictures")
 	Release.pretend = true
-	ok(door.portrait().resource_path == Release.STAND_IN_PICTURE and tree.map_still().resource_path == Release.STAND_IN_PICTURE,
+	ok(door.portrait().resource_path == Release.STAND_IN_PICTURE and door.map_still().resource_path == Release.STAND_IN_PICTURE,
 		"in the public build, the plain stand-in in their place")
 	var cyrus: CombatantDefinition = CombatantDatabase.combatants.get("cyrus")
 	ok(cyrus.portrait() == null or cyrus.portrait().resource_path != Release.STAND_IN_PICTURE, "the designer's own pictures as they are")
+	ok(tree.map_still().resource_path.ends_with("sacred_tree_sheet.png") and CombatantDatabase.combatants["rotten_fruit"].portrait().resource_path.ends_with("rotten_fruit_icon.png"),
+		"  the Sacred Tree and the Rotten Fruit among them (the designer's, 2026-12-11)")
 	Release.pretend = false

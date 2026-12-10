@@ -121,6 +121,8 @@ func run_test():
 	await the_trees()
 	await the_grove()
 	await his_turn()
+	await readings()
+	await feast_fells()
 	await not_the_wall()
 	await last_lunge()
 	await his_looks()
@@ -246,6 +248,8 @@ func swallowing():
 	var most_hp: int = combat.get_effective_stat(boss, "max_hp")
 	boss.hp = roundi(most_hp * 0.55)
 	combat.lose_hp(boss, roundi(most_hp * 0.06))
+	# Under a quarter, and with more left than the blow would take: what it would finish, it finishes (feast_fells).
+	alithia.max_hp = maxi(alithia.max_hp, 400)
 	alithia.hp = maxi(int(combat.get_effective_stat(alithia, "max_hp") * 0.2), 1)
 	enfina.max_hp = maxi(enfina.max_hp, 400)
 	enfina.hp = enfina.max_hp
@@ -684,7 +688,8 @@ func the_stage():
 	ok(bar != null and bar.harder_until == StaggerDefinition.HarderUntil.THE_STAGGERERS_NEXT_TURN and is_equal_approx(bar.max_value, 150.0),
 		"a stagger bar of 150 that costs him no turn")
 	var trees := all_of("sacred_tree")
-	ok(trees.size() == 4, "four sacred trees", "%d" % trees.size())
+	# Two since 2026-12-11, and four more at half his health: the rottenfruit suite has the rest of that.
+	ok(trees.size() == 2, "two sacred trees as it begins", "%d" % trees.size())
 	# Where the encounter editor lets a spawn stand (tools/encounter_editor.gd, placement_problem): on the map's painted area,
 	# on a painted tile, on ground a walker can enter.
 	var tile_map: TileMap = combat.controller.tile_map
@@ -706,7 +711,8 @@ func the_stage():
 		"%s" % [trees.map(func(tree): return tree.max_hp)])
 	ok(combat.items_of(cyrus).size() > 0 and combat.items_of(cyrus)[0] == "rotten_meal", "Cyrus has a Rotten Meal ready, first",
 		"%s" % [combat.items_of(cyrus)])
-	ok(combat.arriving().is_empty(), "nobody waiting to come: the Gnawers come out of the trees now", "%d" % combat.arriving().size())
+	var waiting: Array = combat.arriving().map(func(spawn): return spawn.combatant_key)
+	ok(waiting.size() == 4 and waiting.all(func(key): return key == "sacred_tree"), "only trees are waiting to come: the Gnawers come out of them now", "%s" % [waiting])
 	# What the party can do to him at the stage's level, for docs/erysichthon.md (the designer, 2026-12-06: "recalculate the damages
 	# and numbers for that level"): each one's best blow at will (no gate) and through a gate, after his Defense and resistances and
 	# times its chance to land, and how many rounds of one blow each at will his health is.
@@ -1316,6 +1322,229 @@ func his_turn():
 	ok(cyrus.hp < cyrus_hp and enfina.hp < enfina_hp, "a set at each of two", "%d -> %d, %d -> %d" % [cyrus_hp, cyrus.hp, enfina_hp, enfina.hp])
 	ok(heard("lunges at") or boss.position == from, "springing at the far one when there is room", "%s -> %s" % [from, boss.position])
 	ok(not boss.has("set_reach") or int(boss.set_reach) == 0, "and the long reach gone again with the turn")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## Plays his turn after `player`'s.
+func play_his_turn(boss: Dictionary, player: Dictionary):
+	var p: int = combat.combatants.find(player)
+	combat.turn_queue = [p, combat.combatants.find(boss), p]
+	combat.turn = 0
+	combat.current_combatant = p
+	await combat.advance_turn()
+	await settle(4)
+
+
+## A fresh fight with nobody able to react and the party sturdy, none of it near him.
+func ready_to_read() -> Array:
+	var game = await open_fresh()
+	var boss := who("glutton")
+	for comb in combat.combatants:
+		comb.reaction_used = true
+		if comb.side == 0:
+			comb.max_hp = maxi(comb.max_hp, 400)
+			comb.hp = comb.max_hp
+	return [game, boss, who("cyrus"), who("enfina"), who("alithia"), who("prometheus")]
+
+
+## Reading him (Combat "A turn of several blows, read"; the designer's recordings of 2026-12-10): what Alithia reads is the turn he
+## will play, all his blows of it or a Feast on everybody; he is held to it while somebody stands where it lands, and goes for whoever
+## he can reach once nobody does - never again at empty ground with two of them beside him.
+func readings():
+	log_line("======== reading him ========")
+	var set_up := await ready_to_read()
+	var game = set_up[0]
+	var boss: Dictionary = set_up[1]
+	var cyrus: Dictionary = set_up[2]
+	var enfina: Dictionary = set_up[3]
+	var alithia: Dictionary = set_up[4]
+	var prometheus: Dictionary = set_up[5]
+	var most: int = combat.get_effective_stat(boss, "max_hp")
+	# One of them beside him, and it happens as read.
+	for other in [cyrus, enfina, prometheus]:
+		put(other, far_from(boss, other))
+	put(alithia, near(boss, alithia, 1))
+	combat.read_intent(alithia, boss)
+	var text: String = combat.intent_text(boss)
+	log_line("    read: %s" % text)
+	ok(text.begins_with("Claw and Chomp on Alithia"), "both his blows are read, and whom they go at", text)
+	var alithia_hp: int = alithia.hp
+	said.clear()
+	await play_his_turn(boss, cyrus)
+	ok(blows_at("Claw", "Alithia") == 1 and blows_at("Chomp", "Alithia") == 1 and alithia.hp < alithia_hp, "and both land on her", "%s" % [his_lines()])
+	ok(not heard("change the future") and not heard("hit nothing"), "  nothing changed", "%s" % [his_lines()])
+	ok(not boss.has("intent") and not boss.has("reading") and not boss.has("acting_foreseen"), "  and the reading is spent")
+	# She steps away, and Cyrus and Enfina are beside him: he goes for them, not for where she was.
+	put(alithia, near(boss, alithia, 1))
+	combat.read_intent(alithia, boss)
+	var marks: Array = boss.intent.tiles.duplicate()
+	put(cyrus, near(boss, cyrus, 1))
+	put(enfina, near(boss, enfina, 1))
+	var left: Vector2i = alithia.position
+	put(alithia, far_from(boss, alithia))
+	ok(marks.has(left) and combat.foreseen_victims(boss).is_empty(), "she steps off the marks, with Cyrus and Enfina beside him")
+	var from: Vector2i = boss.position
+	var hp := [cyrus.hp, enfina.hp, alithia.hp]
+	said.clear()
+	await play_his_turn(boss, prometheus)
+	ok(heard("change the future") and heard("and [color=red]Erysichthon[/color] is forced"), "the future is changed, and he is named alone",
+		"%s" % [said.filter(func(line): return "future" in line)])
+	ok(cyrus.hp < hp[0] or enfina.hp < hp[1] or alithia.hp < hp[2], "and he hits somebody he can reach", "%s" % [his_lines()])
+	ok(not heard("hit nothing") and not heard("too far"), "  not the ground where she was", "%s" % [his_lines()])
+	log_line("    stood at %s, now %s: %s" % [from, boss.position, his_lines()])
+	# Read as walking somewhere, and by then that tile is one he would be standing over.
+	game.queue_free()
+	await settle()
+	set_up = await ready_to_read()
+	game = set_up[0]
+	boss = set_up[1]
+	cyrus = set_up[2]
+	enfina = set_up[3]
+	alithia = set_up[4]
+	prometheus = set_up[5]
+	put(enfina, near(boss, enfina, 1))
+	put(cyrus, far_from(boss, cyrus))
+	boss["intent"] = {"skill": "claw", "tile": boss.position, "aim": boss.position + Vector2i(1, 1), "tiles": [boss.position + Vector2i(1, 1)],
+		"target": alithia.id, "read_by": "Alithia", "reader_id": alithia.id,
+		"blows": [{"key": "claw", "aim": boss.position + Vector2i(1, 1), "target": alithia.id, "set": 0},
+			{"key": "chomp", "aim": boss.position + Vector2i(1, 1), "target": alithia.id, "set": 0}]}
+	put(alithia, far_from(boss, alithia))
+	said.clear()
+	var enfina_hp: int = enfina.hp
+	var others := [cyrus.hp, alithia.hp, prometheus.hp]
+	await play_his_turn(boss, cyrus)
+	ok(not heard("too far") and not heard("hit nothing") and (enfina.hp < enfina_hp or cyrus.hp < others[0] or alithia.hp < others[1] or prometheus.hp < others[2]),
+		"a mark he is standing over by then is no blow at nothing either", "%s" % [his_lines()])
+	# Nobody in reach when read, and somebody beside him by his turn: he does not walk away from them.
+	for comb in [cyrus, enfina, alithia, prometheus]:
+		put(comb, far_from(boss, comb))
+	boss.status_effects.clear()
+	var intent := {"skill": "", "tile": boss.position, "aim": boss.position, "tiles": [], "target": cyrus.id, "read_by": "Alithia", "reader_id": alithia.id}
+	boss["intent"] = intent
+	put(enfina, near(boss, enfina, 1))
+	enfina_hp = enfina.hp
+	said.clear()
+	await play_his_turn(boss, cyrus)
+	ok(said.any(func(line): return "Claw" in line) and heard("change the future"), "read as closing in, with somebody beside him by then: he hits them",
+		"%s" % [his_lines()])
+	# Famished: Feast, and everybody it will catch said and marked.
+	most = combat.get_effective_stat(boss, "max_hp")
+	boss.hp = roundi(most * 0.55)
+	combat.lose_hp(boss, roundi(most * 0.06))
+	ok(boss.phase_name == "Famished", "Famished")
+	combat.read_intent(alithia, boss)
+	text = combat.intent_text(boss)
+	log_line("    read: %s" % text)
+	ok(text.begins_with("Feast on") and ["Cyrus", "Enfina", "Alithia", "Prometheus"].all(func(name): return name in text) and text.ends_with("from where they stand"),
+		"a Feast is read on all four of them, from where he stands", text)
+	ok(combat.foreseen_victims(boss).size() == 4 and combat.intent_marks()[0].tiles.size() == 4, "  all four marked",
+		"%d, %s" % [combat.foreseen_victims(boss).size(), combat.intent_marks()[0].tiles])
+	put(cyrus, far_from(boss, cyrus, 12))
+	ok(combat.intent_marks()[0].tiles.has(cyrus.position), "  wherever they have gone since", "%s" % [cyrus.position])
+	var before := [cyrus.hp, enfina.hp, alithia.hp, prometheus.hp]
+	said.clear()
+	await play_his_turn(boss, cyrus)
+	ok(cyrus.hp < before[0] and enfina.hp < before[1] and alithia.hp < before[2] and prometheus.hp < before[3], "and it lands on all four", "%s" % [his_lines()])
+	ok(not heard("change the future"), "  as it was read")
+	# Feast spent: two sets, and whom each goes at.
+	put(cyrus, near(boss, cyrus, 2))
+	put(enfina, near(boss, enfina, 5))
+	for tree in all_of("sacred_tree"):
+		tree.alive = false
+	combat.read_intent(alithia, boss)
+	text = combat.intent_text(boss)
+	log_line("    read: %s" % text)
+	ok(text.count("Claw and Chomp on") == 2 and ", then " in text, "past it, both his sets and whom each goes at", text)
+	# Read as blows, and by his turn there is Feast to be had.
+	boss.erase("intent")
+	boss["uses"] = {}
+	var reading := {"skill": "claw", "tile": boss.position, "aim": cyrus.position, "tiles": [cyrus.position], "target": cyrus.id, "read_by": "Alithia",
+		"reader_id": alithia.id, "blows": [{"key": "claw", "aim": cyrus.position, "target": cyrus.id, "set": 0}]}
+	boss["intent"] = reading
+	said.clear()
+	await play_his_turn(boss, cyrus)
+	ok(heard("change the future") and said.any(func(line): return "Feast" in line), "read as blows, and Famished by his turn: the future changed, and he Feasts",
+		"%s" % [his_lines()])
+	# His turn on the HUD is his: the face beside his moves.
+	combat.game_ui.show_combatant_status_main(boss)
+	ok(combat.game_ui.get_node("Actions/StatusIcon/Layout/Name").text == boss.name, "on his turn the face beside his moves is his",
+		combat.game_ui.get_node("Actions/StatusIcon/Layout/Name").text)
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+func his_lines() -> Array:
+	return said.filter(func(line): return "Erysichthon" in line)
+
+
+func blows_at(move: String, whom: String) -> int:
+	return said.filter(func(line): return "used %s on" % move in line and whom in line).size()
+
+
+## Open ground at least `gap` tiles from `boss` with room for `comb`, as far as there is.
+func far_from(boss: Dictionary, comb: Dictionary, gap: int = 14) -> Vector2i:
+	var rect: Rect2i = combat.rect_of(boss)
+	var best := comb.position as Vector2i
+	var most := -1
+	for y in range(rect.position.y - 25, rect.end.y + 25):
+		for x in range(rect.position.x - 25, rect.end.x + 25):
+			var tile := Vector2i(x, y)
+			var away: int = combat.rect_gap(rect, Rect2i(tile, Vector2i.ONE))
+			if away <= most or away > gap + 10 or not combat.room_for(comb, tile) or not combat.get_combatant_at(tile).is_empty():
+				continue
+			most = away
+			best = tile
+	return best
+
+
+## Feast on somebody badly hurt (the designer, 2026-12-10: "She had 14 hp, feast reduced it to 7 only and just consumed her"): a blow
+## that would fell them fells them; only whoever it would leave standing is swallowed. Chomp as it was. And it breaks no barrel.
+func feast_fells():
+	log_line("======== Feast on somebody badly hurt ========")
+	var set_up := await ready_to_read()
+	var game = set_up[0]
+	var boss: Dictionary = set_up[1]
+	var enfina: Dictionary = set_up[3]
+	var alithia: Dictionary = set_up[4]
+	var feast_skill: SkillDefinition = SkillDatabase.skills["feast"]
+	var chomp: SkillDefinition = SkillDatabase.skills["chomp"]
+	enfina.max_hp = 146
+	enfina.hp = 14
+	ok(combat._swallowing_effect(boss, enfina, feast_skill) == null, "Enfina at 14 of 146: Feast would finish her, so it does not swallow her",
+		"%d damage" % int(combat.predict_hit(boss, enfina, feast_skill).damage))
+	ok(combat._swallowing_effect(boss, enfina, chomp) != null, "  a Chomp still does")
+	alithia.max_hp = 1000
+	alithia.hp = 200
+	ok(combat._swallowing_effect(boss, alithia, feast_skill) != null, "somebody under a quarter it would leave standing is swallowed")
+	# Over barrels, if the map has any he can stand over.
+	var barrels: Array = combat.breakable_tiles().keys()
+	var over := Vector2i(-99999, -99999)
+	for barrel in barrels:
+		over = barrel
+		break
+	var health: int = combat.tile_health_of(over) if over.x != -99999 else 0
+	if over.x != -99999:
+		put(boss, over)
+	boss.skill_list.append("feast")
+	combat.current_combatant = combat.combatants.find(boss)
+	combat.controller.set_controlled_combatant(boss)
+	boss.skill_used_this_turn = false
+	said.clear()
+	await combat.use_skill("feast", boss, boss.position, false)
+	await settle(4)
+	ok(not enfina.alive and not combat.is_inside(enfina) and not heard("opens wide for [color=yellow]Enfina"), "and she falls, where she stood",
+		"%d, %s" % [enfina.hp, said.filter(func(line): return "Enfina" in line)])
+	ok(combat.is_inside(alithia) and alithia.alive, "Alithia swallowed, alive")
+	ok(over.x == -99999 or (combat.is_breakable_tile(over) and combat.tile_health_of(over) == health), "the barrel under him untouched",
+		"%s %d" % [over, health])
+	ok(not heard("on [color=red]Barrel"), "  and not in the log")
+	# Immune to fire: no line each turn about 0 damage from it.
+	said.clear()
+	combat.tick_condition_damage(boss, load("res://data/conditions/burn.tres"), 20.0)
+	ok(not heard("took"), "a Burn that does him nothing is not in the log every turn", "%s" % [said])
 	game.queue_free()
 	await settle()
 	log_line("")

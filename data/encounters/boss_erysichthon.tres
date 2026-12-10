@@ -56,29 +56,48 @@ level = 18
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(53, -5)
+position = Vector2i(49, -15)
 level = 18
 
 [sub_resource type="Resource" id="Spawn_tree_c"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(49, -15)
+position = Vector2i(43, -23)
 level = 18
+arrives_on_cue = "phase:Famished"
 
 [sub_resource type="Resource" id="Spawn_tree_d"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(49, -18)
+position = Vector2i(51, -24)
 level = 18
+arrives_on_cue = "phase:Famished"
+
+[sub_resource type="Resource" id="Spawn_tree_e"]
+script = ExtResource("2_spawn")
+combatant_key = "sacred_tree"
+side = 1
+position = Vector2i(43, -5)
+level = 18
+arrives_on_cue = "phase:Famished"
+
+[sub_resource type="Resource" id="Spawn_tree_f"]
+script = ExtResource("2_spawn")
+combatant_key = "sacred_tree"
+side = 1
+position = Vector2i(53, -5)
+level = 18
+arrives_on_cue = "phase:Famished"
 
 [resource]
 script = ExtResource("1_enc")
 boss_reveal = true
 display_name = "Erysichthon"
-description = "A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - your main attribute, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns."
+description = "A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - your main attribute, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily, and each one destroyed drops a Rotten Fruit to throw at it, which poisons it, tears at its belly and staggers it. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns; at half, four more trees come up."
 terrain_scene = ExtResource("3_map")
-spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d")])
+spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d"), SubResource("Spawn_tree_e"), SubResource("Spawn_tree_f")])
 music = "Mehul ShaRma - CURSE"
 belly_prize = Array[String](["big_bomb"])
+logs_metrics = true

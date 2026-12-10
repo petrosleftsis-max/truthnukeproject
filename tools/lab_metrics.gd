@@ -18,8 +18,13 @@ class_name LabMetrics
 ##   other side stood in the marked tiles when it was called and when it landed,
 ##   who got out, and what it did to them
 ## - stagger gained, by source; staggers (the round, the phase, the health left); damage dealt while staggered
+## - for a fight with things that drop something to throw (Sacred Trees and their Rotten Fruit): every one that came and was
+##   destroyed, when and by whom; every fruit dropped and thrown - by whom, with which action, the damage, what it put on the
+##   stagger bar, the belly before and after - and what was left lying; every stagger, and whether the belly was whole
 ## - for a boss that devours: the spells it devoured, and each time its belly was torn open - its most health, what it put on the
 ##   stagger bar, and how long after the last Feast
+##
+## Also added to a fight whose own Logs Metrics is on (EncounterDefinition), each in a file of its own: Arena Mode's Erysichthon.
 ##
 ## Run by demos/lab_sequence_*.tscn, which set the run's label. From the editor
 ## the files go to docs/lab_runs/; in a build, to user://lab_runs/.
@@ -94,6 +99,14 @@ var _events: PackedStringArray = []
 var _ruptures := {}
 var _spells_eaten := {}
 var _feasted := {}
+## Things that drop something to throw, and what they drop: [line], as each came, was destroyed, was dropped, was thrown; and how
+## many of each.
+var _grove := []
+var _grove_counts := {"came": 0, "destroyed": 0, "dropped": 0, "thrown": 0, "damage": 0, "belly": 0, "stagger": 0.0}
+var _grove_by := {}
+## Each stagger, and the belly as it came: [line]; how many came with it whole.
+var _staggered_as := []
+var _belly_whole := 0
 
 
 func _boss(comb: Dictionary) -> Dictionary:
@@ -258,6 +271,11 @@ func _on_metric(event: String, data: Dictionary):
 			_staggers[_name(who)] = _staggers.get(_name(who), 0) + 1
 			var when := "round %d, %s, %d / %d health" % [_round, data.phase if str(data.get("phase", "")) != "" else "its first phase",
 				int(data.get("hp", 0)), int(data.get("max_hp", 0))]
+			if who.has("belly"):
+				var whole := int(data.get("belly_most", 0)) > 0
+				_belly_whole += 1 if whole else 0
+				when += ", its belly %s" % ("whole (%d / %d)" % [int(data.belly), int(data.belly_most)] if whole else "empty or just torn open")
+				_staggered_as.append("Round %d: %s" % [_round, when.trim_prefix("round %d, " % _round)])
 			_event("staggered", _name(who), _side(who), "", data.turns_lost, "turns lost; %s" % when)
 			if who.has("boss"):
 				_boss(who).story.append("Round %d: staggered (%s) - %s" % [_round, when,
@@ -283,6 +301,33 @@ func _on_metric(event: String, data: Dictionary):
 				_ruptures[_name(who)] = []
 			_ruptures[_name(who)].append(said)
 			_event("belly torn open", _name(data.by), _side(data.by) if not data.by.is_empty() else "", _name(who), snappedf(float(data.stagger), 0.1), said)
+		# Sacred Trees and their Rotten Fruit (Combat "Thrown to be eaten").
+		"thing_came":
+			if str(data.who.object.drops) != "":
+				_grove_counts.came += 1
+				_grove_says("%s comes up at %s" % [_name(data.who), data.who.position])
+			_event("thing came", _name(data.who), "", "", "", str(data.who.position))
+		"thing_broken":
+			if str(data.who.object.drops) != "":
+				_grove_counts.destroyed += 1
+				_grove_says("%s destroyed, by %s" % [_name(data.who), _name(data.by)])
+			_event("thing destroyed", _name(data.by), _side(data.by) if not data.by.is_empty() else "", _name(data.who))
+		"thing_dropped":
+			_grove_counts.dropped += 1
+			_grove_says("%s drops a %s at %s" % [_name(data.from), data.who.object.name, data.who.position])
+			_event("thing dropped", _name(data.from), "", _name(data.who), "", str(data.who.position))
+		"thrown_eaten":
+			_grove_counts.thrown += 1
+			_grove_counts.damage += int(data.damage)
+			_grove_counts.belly += int(data.belly_damage)
+			_grove_counts.stagger += float(data.stagger)
+			var thrower := _name(data.by)
+			_add(_grove_by, thrower, "secondary action" if data.secondary else "main action")
+			var said := "%s throws a %s at %s (%s action): %d damage; %d to its belly (%d before, %d after)%s; %s stagger%s" % [thrower, data.thing.object.name,
+				_name(data.who), "secondary" if data.secondary else "main", int(data.damage), int(data.belly_damage), int(data.belly_before), int(data.belly_after),
+				", tearing it open" if data.tore else "", _number(data.stagger), ", staggering it" if data.staggered else ""]
+			_grove_says(said)
+			_event("thrown and eaten", thrower, _side(data.by), _name(data.who), int(data.damage), said)
 		"condition":
 			var target: Dictionary = data.target
 			var condition: ConditionDefinition = data.condition
@@ -329,8 +374,30 @@ func _on_metric(event: String, data: Dictionary):
 					_event("cue", "", "", "", "", what)
 					var boss := _any_boss()
 					if not boss.is_empty():
-						var said := {"ate:": "eats %s", "used:": "the party uses %s", "broke:": "its %s breaks", "phase:": "phase: %s"}
+						var said := {"ate:": "eats %s", "used:": "%s used or broken", "broke:": "its %s breaks", "phase:": "phase: %s"}
 						_boss(boss).story.append("Round %d: %s" % [_round, said[kind] % what.trim_prefix(kind)])
+
+
+## A line of what became of the trees and their fruit, with the round and the seconds.
+func _grove_says(said: String):
+	_grove.append("Round %d, %d s: %s" % [_round, roundi((Time.get_ticks_msec() - _began_msec) / 1000.0), said])
+
+
+## The trees and their fruit, for the summary: nothing where there were none.
+func _grove_section() -> Array:
+	if _grove.is_empty() and _grove_counts.dropped == 0:
+		return []
+	var lying: int = combat.combatants.filter(func(comb): return comb.get("alive", false) and comb.has("dropped_by")).size()
+	var standing: int = combat.combatants.filter(func(comb): return comb.get("alive", false) and comb.has("object") and comb.object.drops != "").size()
+	var lines := ["", "**Things that drop something to throw, and what they dropped**", "",
+		"- Came during the fight: %d. Destroyed: %d. Still standing: %d" % [_grove_counts.came, _grove_counts.destroyed, standing],
+		"- Dropped: %d. Thrown and eaten: %d. Left lying: %d" % [_grove_counts.dropped, _grove_counts.thrown, lying],
+		"- From those thrown: %d damage, %d to the belly, %s stagger" % [_grove_counts.damage, _grove_counts.belly, _number(_grove_counts.stagger)],
+		"- Thrown by: %s" % ("; ".join(_grove_by.keys().map(func(who): return "%s (%s)" % [who, ", ".join(_grove_by[who].keys().map(func(how): return "%s %d" % [how, int(_grove_by[who][how])]))]))
+			if not _grove_by.is_empty() else "nobody")]
+	for said in _grove:
+		lines.append("  - %s" % said)
+	return lines
 
 
 ## A number as it reads best: whole, or to a tenth.
@@ -483,6 +550,7 @@ func _on_finished():
 		lines.append("- %s: %d damage (%d of it lingering); conditions put on them: %s" % [_name(comb), _dealt_by.get(_name(comb), 0),
 			_lingering_by.get(_name(comb), 0),
 			", ".join(put.keys().map(func(k): return "%s x%d" % [k, int(put[k])])) if not put.is_empty() else "none"])
+	lines.append_array(_grove_section())
 	for name in _bosses:
 		lines.append_array(_boss_section(name, _bosses[name]))
 	lines.append("")
@@ -530,6 +598,10 @@ func _boss_section(name: String, record: Dictionary) -> Array:
 		lines.append("- Spells devoured: %d. Staggered: %d time(s). Belly torn open: %d time(s)%s" % [_spells_eaten.get(name, 0),
 			_staggers.get(name, 0), _ruptures.get(name, []).size(), ":" if _ruptures.has(name) else ""])
 		for said in _ruptures.get(name, []):
+			lines.append("  - %s" % said)
+	if not _staggered_as.is_empty() and _any_boss().has("belly"):
+		lines.append("- Staggered with its belly whole: %d of %d" % [_belly_whole, _staggered_as.size()])
+		for said in _staggered_as:
 			lines.append("  - %s" % said)
 	lines.append("- What happened around it:")
 	if record.story.is_empty():

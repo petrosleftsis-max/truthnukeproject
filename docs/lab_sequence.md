@@ -27,7 +27,7 @@ The labels are `erysichthon-conservation` and `erysichthon-free-spending`. The c
 | Spells | Every spell of theirs (`knows_every_spell`), as in the Dungeon Demo. Which spells Prometheus would really have by 18 is OPEN, since nothing in the story teaches him any (audit, rows 4 and 6). |
 | Stage A | `data/encounters/lab/lab_a_city.tres` - the City Fight's ten enemies, at **16** |
 | Stage B | `data/encounters/lab/lab_b_hired_blades.tres` - the Hired Blades, at **17** |
-| Stage C | `data/encounters/lab/lab_c_erysichthon.tres` - Erysichthon at **18** (started over 2026-11-27, `docs/erysichthon.md`), a copy of the arena stage `boss_erysichthon.tres`: four of Demeter's sacred trees, and his six Gnawers - two at round 3, two when his belly first breaks, two after three deaths. The Gnawers are at 18; the trees keep their own 22. |
+| Stage C | `data/encounters/lab/lab_c_erysichthon.tres` - Erysichthon at **18** (started over 2026-11-27, `docs/erysichthon.md`), a copy of the arena stage `boss_erysichthon.tres`: two of Demeter's sacred trees, four more as he reaches half his health (2026-12-11), a Gnawer out of each one standing at each of his turns from three quarters of his health, and a Rotten Fruit to throw at him out of each one destroyed. |
 | Between the fights | **A short rest** (`short_rests`, `Campaign.short_rest`): everybody standing gets back half of what they lost (a PROPOSAL test value), the uses spent until a rest, and one of Alithia's two Devotion castings. No gates come back - but Prometheus may Meditate, once in the run (there is no long rest in it) - and there is no store. **The fallen stay down** - unless somebody standing who knows Resuscitate (Alithia) spends a casting of it on them at the rest, through Pandora or deeper: up with half their health, a tenth weaker until a long rest, as in a fight, and then rested like the others. If Alithia is the one down, nobody can. |
 | Logging | `logs_metrics`, through `tools/lab_metrics.gd` |
 
@@ -39,10 +39,10 @@ The levels (16, 17, 18, and the party at 18) are the harness's own choice inside
 
 | | Erysichthon (since 2026-11-27) |
 |---|---|
-| Turns a round | 1: two Claws and a Chomp at one target; from half health the same again at another, lunging from 6 tiles |
+| Turns a round | 1: a Claw and a Chomp at one target; from half health the same again at another, lunging from 6 tiles |
 | Immune to | Boss Immunities: Prone, Stunned, Hesitating, Confused, Deceived, Compelled, Fear, Blind, Deafened, Off Guard; being broken, taken alive, thrown |
 | Phases | Famished (50%: Feast, once; the second set), Insatiable (25%: Feast every turn) |
-| Stagger bar | 150; 0.6 per damage, 15 per condition it shrugs off; full, it is Reeling and keeps its turn |
+| Stagger bar | 150; 0.75 of the most health its belly had, as that is torn open, and 30 from a Rotten Fruit; full, it is Reeling, cannot react and keeps its turn |
 | Its own | Vitality Devour, Chomp, Gate Devour (three reactions, a contest), Feast, Starving; the belly; swallowing whoever is badly hurt; eating from Demeter's sacred trees |
 
 So Erysichthon tests what is drained, devoured and given back, and turns that cannot be taken from it.
@@ -66,7 +66,11 @@ Per fight:
   - who of the other side stood in the marked tiles when it was called, and when it landed;
   - who got out;
   - who it hit, for how much.
-- **Stagger** gained by source (damage, blocked condition, a thing on the map, a hack, a hit, the arena, eating, a broken part), the times staggered, and the damage dealt while staggered.
+- **Stagger** gained by source (damage, blocked condition, a thing on the map, a hack, a hit, the arena, eating, a broken part, something thrown and swallowed), the times staggered, and the damage dealt while staggered.
+
+- **Things that drop something to throw, and what they dropped** (a Sacred Tree's Rotten Fruit): how many came, were destroyed (by whom, in which round, and how long after they came), what they dropped, what was thrown (by whom, with which action, its damage, its share off the belly, its stagger) and what was left lying.
+
+The same is written for Arena Mode's own Erysichthon fight, each time it is played, as `arena-erysichthon` (an encounter's **Logs Metrics**, 2026-12-11; not in the public build).
 
 And a section per boss, **"The boss: <name>"**:
 

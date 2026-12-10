@@ -413,6 +413,9 @@ enum DispelScope {
 ## Condition on them, digested in Duration of the user's turns) - into the user's belly, and out when it is torn open. 0: never.
 ## Chomp's and Feast's 0.25 (the designer, 2026-11-27).
 @export_range(0.0, 1.0, 0.05) var devour_swallows_under: float = 0.0
+## A blow that would fell them fells them, and only whoever would be left standing is swallowed (Feast; the designer, 2026-12-10:
+## "Feast would not kill Enfina, even though it should have"). Off, somebody that badly hurt is always swallowed (Chomp).
+@export var devour_fells_first: bool = false
 
 
 ## Which fields each effect type actually reads. Everything not listed for a
@@ -481,7 +484,7 @@ const FIELDS_BY_TYPE := {
 	# Nothing to configure: what it turns is the lever's.
 	EffectType.PULL_LEVER: [],
 	EffectType.DEVOUR: ["devour_stat", "devour_stat_floor", "devour_stat_floor_share", "devour_health", "devour_health_floor_share",
-		"devour_item", "devour_spell", "devour_spell_contested", "devour_swallows_under", "condition", "duration"],
+		"devour_item", "devour_spell", "devour_spell_contested", "devour_swallows_under", "devour_fells_first", "condition", "duration"],
 }
 
 

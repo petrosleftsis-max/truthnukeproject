@@ -1265,6 +1265,18 @@ static func spell_devoured(combat: Combat, devourer: Dictionary, caster: Diction
 	sound(combat, null, "impact_shatter", caster, -4.0)
 
 
+## `eater` snapping something thrown out of the air and swallowing it (a Rotten Fruit, Combat "Thrown to be eaten"): it
+## squashes down on it, and gulps.
+static func snapped_up(combat: Combat, eater: Dictionary):
+	if not shown() or eater.is_empty():
+		return
+	felt[&"snapped_up"] = int(felt.get(&"snapped_up", 0)) + 1
+	var big = eater.get("sprite")
+	if big != null and is_instance_valid(big) and big is CombatantSprite:
+		big.squash(Vector2.DOWN)
+	sound(combat, null, "impact_earth", eater, -3.0)
+
+
 ## `swallowed` taken into `swallower`: their picture shrinks into its belly and is gone, and it gulps.
 static func gulped(combat: Combat, swallower: Dictionary, swallowed: Dictionary):
 	if not shown() or swallowed.is_empty() or not swallowed.has("position") or swallower.is_empty():

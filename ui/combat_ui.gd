@@ -100,6 +100,7 @@ func _ready():
 	var toggle = $Actions.get_node_or_null("LogToggle")
 	if toggle != null:
 		toggle.pressed.connect(toggle_log)
+		_keep_the_log_clear_of(toggle)
 	_apply_log_state()
 	_build_undo_button()
 	_build_ready_button()
@@ -1138,6 +1139,17 @@ func toggle_log():
 	_apply_log_state()
 
 
+## The log's lines end short of its own button, which stood over the ends of the top ones.
+func _keep_the_log_clear_of(toggle: Control):
+	var text: RichTextLabel = $Actions.get_node_or_null("Information/Text")
+	if text == null:
+		return
+	var now := text.get_theme_stylebox("normal")
+	var clear: StyleBox = now.duplicate() if now != null else StyleBoxEmpty.new()
+	clear.content_margin_right = maxf(clear.content_margin_right, 0.0) + toggle.offset_right - toggle.offset_left + 4.0
+	text.add_theme_stylebox_override("normal", clear)
+
+
 func log_minimised() -> bool:
 	return _log_minimised
 
@@ -1651,7 +1663,7 @@ func _show_whoever_is_shown():
 	var comb = shown_combatant()
 	if comb.is_empty():
 		return
-	if comb.side == 0:
+	if _has_the_big_portrait(comb):
 		$Actions/StatusIcon.set_icon(comb.icon)
 		$Actions/StatusIcon.set_name_text(comb.name)
 		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
@@ -1698,6 +1710,13 @@ func _input(event):
 		stop_viewing()
 
 
+## Whether the big portrait beside the moves is `comb`'s when the moves are: anybody's whose turn it is, the other side's too. It was
+## left on whoever of the party went before, so Erysichthon's moves stood beside Alithia's face (the designer's recordings,
+## 2026-12-10). Not somebody the party cannot see.
+func _has_the_big_portrait(comb: Dictionary) -> bool:
+	return comb.side == 0 or combat == null or not combat.unseen_by_party(comb)
+
+
 func show_combatant_status_main(comb: Dictionary):
 	# The floor buttons, on a map with more than one floor - put up by the first
 	# turn, once the battle knows its floors (Combat "Heights").
@@ -1715,7 +1734,7 @@ func show_combatant_status_main(comb: Dictionary):
 	hide_unit_card()
 	_announce_turn(comb)
 	_hold_end_turn(comb)
-	if comb.side == 0:
+	if _has_the_big_portrait(comb):
 		$Actions/StatusIcon.set_icon(comb.icon)
 		$Actions/StatusIcon.set_name_text(comb.name)
 		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
@@ -1881,7 +1900,8 @@ func _near_death_beats(delta: float):
 func _process(delta):
 	_tuck_moves_panel(delta)
 	if _turn_block != null:
-		_turn_block.visible = not exploration_mode and not _deployment_mode and not ui_hidden
+		# With the buttons it is behind, so not while a move is aimed: an empty dark box stood over the board meanwhile.
+		_turn_block.visible = not exploration_mode and not _deployment_mode and not ui_hidden and $Actions/EndTurnButton.visible
 	_refresh_round_mark()
 	_play_early()
 	_near_death_beats(delta)
@@ -2972,7 +2992,7 @@ func update_combatants(combatants: Array):
 				var held: Dictionary = comb.get("tether", {})
 				status.set_tether(held.get("bar", 0.0), held.get("max", 0.0))
 				_refresh_conditions(status, comb)
-		if comb.side == 0 and not exploration_mode and shown_combatant() == comb:
+		if not exploration_mode and shown_combatant() == comb and _has_the_big_portrait(comb):
 			# The big portrait beside the skill panel belongs to whoever is
 			# acting, and used to be written only on a turn change - so healing
 			# or being hurt during your own turn left it showing the health you
@@ -3499,6 +3519,41 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	# What the weather does to it, each in the weather's own colour (Combat "The weather, said").
 	for note in combat.weather_notes(caster, skill, aim, targets):
 		_hit_rows.add_child(_hit_label(note.text, 12, WEATHER_COLOURS.get(note.weather, HIT_PREVIEW_WINS)))
+	_ground_said_at = NOT_SAID
+	_hit_preview.visible = true
+	_hit_preview.reset_size()
+	_place_hit_preview()
+
+
+## What throwing `thing` (a Rotten Fruit, Combat "Thrown to be eaten") at `eater` comes to, beside the pointer: the poison, the
+## belly, the stagger, as they would land now (Combat.eaten_lines). `refusal`: why it cannot go there. `holding`: it is in their
+## hand, and who it is for is being chosen.
+func show_thrown_preview(thing: Dictionary, thrower: Dictionary, eater: Dictionary, refusal: String, holding: bool):
+	if combat == null or exploration_mode:
+		hide_hit_preview()
+		return
+	if _hit_preview == null:
+		_build_hit_preview()
+	for row in _hit_rows.get_children():
+		_hit_rows.remove_child(row)
+		row.queue_free()
+	_clear_ghosts()
+	_hit_rows.add_child(_hit_label(thing.object.name, 15, HIT_PREVIEW_THING))
+	if _looking_only():
+		_hit_rows.add_child(_hit_label("%s's - just looking, can't be used now" % thrower.name, 12, TAB_OFF))
+	if refusal != "":
+		_hit_rows.add_child(_hit_label(refusal, 12, HIT_PREVIEW_LOSES))
+	if not eater.is_empty():
+		_hit_rows.add_child(_hit_label(("Thrown at %s:" if holding else "Pick it up and throw it at %s:") % eater.name, 12, HIT_PREVIEW_ENEMY))
+		var colours := {"damage": Damage.type_colour(thing.object.swallowed_damage_type).lightened(0.2), "lethal": HIT_PREVIEW_WINS,
+			"belly": CController.PART_COLOURS[BodyPartDefinition.Broken.GIVES_BACK], "stagger": CController.PART_COLOURS[BodyPartDefinition.Broken.STAGGERED],
+			"staggers": HIT_PREVIEW_WINS}
+		for line in combat.eaten_lines(eater, thing):
+			var label := _hit_label(line.text, 13, colours.get(line.kind, HIT_PREVIEW_WINS))
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = GROUND_PREVIEW_WIDTH
+			_hit_rows.add_child(label)
+		_show_ghost(eater, -int(combat.eaten_outcome(eater, thing).damage))
 	_ground_said_at = NOT_SAID
 	_hit_preview.visible = true
 	_hit_preview.reset_size()

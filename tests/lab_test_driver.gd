@@ -104,12 +104,13 @@ func the_data():
 			var a: SpawnDefinition = copy.spawns[s]
 			var b: SpawnDefinition = source.spawns[s]
 			same = same and a.combatant_key == b.combatant_key and a.side == b.side and a.position == b.position \
-				and a.starting_items == b.starting_items and a.equipment == b.equipment and a.defense == b.defense and a.weapon_base == b.weapon_base
+				and a.starting_items == b.starting_items and a.equipment == b.equipment and a.defense == b.defense and a.weapon_base == b.weapon_base \
+				and a.arrives_on_cue == b.arrives_on_cue and a.arrives_on_round == b.arrives_on_round
 			if is_object(a.combatant_key):
 				levels_right = levels_right and a.level == b.level
 			else:
 				levels_right = levels_right and a.level == (18 if a.side == 0 else LEVELS[i])
-		ok(same, "%s: the same spawns as %s - who, where, what they carry, their weapon and Defense" % [copy.display_name, source.display_name])
+		ok(same, "%s: the same spawns as %s - who, where, when, what they carry, their weapon and Defense" % [copy.display_name, source.display_name])
 		ok(levels_right, "  every enemy at %d, the party's tiles at 18, the objects as they were" % LEVELS[i])
 		ok(copy.terrain_scene == source.terrain_scene and copy.hazards == source.hazards and copy.escape_points == source.escape_points
 			and copy.gold_reward == source.gold_reward, "  the same map, hazards, ways out and pay")

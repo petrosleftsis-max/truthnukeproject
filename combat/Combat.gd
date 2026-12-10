@@ -2184,6 +2184,10 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			if ai_plays(attacker) and end_turn_after:
 				await advance_turn()
 			return
+	# Something picked up and thrown to be eaten, for what Use costs - see "Thrown to be eaten".
+	if valid and not thrown_to_eat_at(skill, impact_position).is_empty():
+		await _throw_to_be_eaten(attacker, thrown_to_eat_at(skill, impact_position), destination, end_turn_after, as_secondary)
+		return
 	# A throw (Hurl) is its own business: who is grabbed, and where they land
 	# - see "Grappling".
 	if valid and skill.throws:
@@ -2349,9 +2353,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			targets = fallen_in_tiles(tiles, attacker)
 		if skill.whole_field:
 			# Everybody it is for, wherever they are (Feast): no thing on the map, no image.
-			targets = combatants.filter(func(each): return each.get("alive", false) and not each.has("object") \
-				and not each.get("illusion", false) and (each.get("side", -1) == attacker.get("side", -2)) == skill.targets_ally \
-				and not is_same(each, attacker) and not is_inside(each))
+			targets = _whole_field_targets(attacker, skill)
 		# One target, on a tile with more than one thing on it - small ones sharing it, somebody over a barrel - only the one picked
 		# (aim_choice: the player chooses as they let it go, CController.confirm_skill_target), or else the first of them; the
 		# barrel only when it is the one picked ("Several on one tile").
@@ -2559,7 +2561,9 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 				struck.append(target)
 			landed_on.append([target, CONDUCTED_SHARE * (0.5 if grazed else 1.0) * warded * (quick if quick_time_governs(skill, target) else 1.0)])
 		# A barrel, a crate - whatever the map has that breaks - under the blow or in the blast (see "Things that break").
-		_hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
+		# Not under a move over the whole field, which goes at people and at no tile: a Feast broke the barrels Erysichthon stood on.
+		if not skill.whole_field:
+			_hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
 		# The water (see "Water"): plasma runs on through it to everybody else in it, ice freezes it where the move came down - all
 		# of an area, a blow at one only where it did not miss - and fire melts the ice.
 		_conduct_through_water(attacker, skill, landed_on)
@@ -2742,7 +2746,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 				controller.settle_undo_point()
 			game_ui.refresh_action_buttons()
 	else:
-		update_information.emit("Target too far to attack.\n")
+		update_information.emit("%s hit nothing.\n" % attacker.name if ai_plays(attacker) else "Target too far to attack.\n")
 		#advance turn if its currently the enemy turn
 		if ai_plays(attacker) and end_turn_after:
 			await advance_turn()
@@ -6047,6 +6051,9 @@ func tick_condition_damage(comb: Dictionary, condition: ConditionDefinition, dot
 	lose_hp(comb, amount, condition.dot_type, by, condition.display_name)
 	show_damage(comb, amount, condition.dot_type, true)
 	update_combatants.emit(combatants)
+	# Nothing to somebody immune to it: the number over them says so, and the log has better to say every turn (Burn on Erysichthon).
+	if amount <= 0:
+		return
 	update_information.emit("[color=red]%s[/color] took [color=%s]%d %s damage%s[/color] from %s.\n" % [
 		comb.name, damage_colour(condition.dot_type), amount,
 		Damage.type_name(condition.dot_type).to_lower(),
@@ -6211,14 +6218,16 @@ func _arrival_due(spawn: SpawnDefinition) -> bool:
 
 ## Whoever is due, brought in - at the top of a round, or `mid_round` at the end
 ## of the turn that brought them.
-func _bring_in_arrivals(mid_round: bool = false):
+## of the turn that brought them. `things_only`: only things on the map, the rest left to the end of the turn.
+func _bring_in_arrivals(mid_round: bool = false, things_only: bool = false):
 	var still_coming: Array = []
 	var came := false
+	var said := {}
 	for spawn in _arriving:
-		if not _arrival_due(spawn):
+		var definition: CombatantDefinition = CombatantDatabase.combatants.get(spawn.combatant_key)
+		if not _arrival_due(spawn) or (things_only and not definition is BattleObjectDefinition):
 			still_coming.append(spawn)
 			continue
-		var definition: CombatantDefinition = CombatantDatabase.combatants[spawn.combatant_key]
 		var arrival = create_combatant(definition, spawn.combatant_key, spawn.display_name, spawn)
 		arrival["side"] = 1
 		var tile = _free_tile_for(arrival, spawn.position)
@@ -6231,7 +6240,15 @@ func _bring_in_arrivals(mid_round: bool = false):
 		else:
 			add_combatant(arrival, 1, tile)
 		var joined: Dictionary = combatants.back()
-		update_information.emit("[color=red]%s[/color] joins the fight.\n" % joined.name)
+		if definition is BattleObjectDefinition and definition.arrives_line != "":
+			if not said.has(definition.arrives_line):
+				said[definition.arrives_line] = true
+				update_information.emit("[color=orange]%s[/color]\n" % definition.arrives_line)
+			_metric("thing_came", {"who": joined})
+		else:
+			update_information.emit("[color=red]%s[/color] joins the fight.\n" % joined.name)
+		if joined.has("object"):
+			MoveFeel.puff(self, MoveFeel.middle_of(self, joined))
 		if spawn.invisible:
 			make_invisible(joined)
 		elif not joined.has("object"):
@@ -6358,10 +6375,14 @@ func _show_arrivals():
 func _free_tile_for(arrival: Dictionary, wanted: Vector2i) -> Vector2i:
 	var frontier := [wanted]
 	var visited := {wanted: true}
+	# Not in the way of whoever is walking, or charging, as it comes.
+	var on_the_way := _kept_clear.duplicate()
+	if controller != null and controller.has_method("path_ahead"):
+		on_the_way.append_array(controller.path_ahead())
 	while not frontier.is_empty() and visited.size() < 200:
 		var tile: Vector2i = frontier.pop_front()
 		# Room for all of them, for somebody bigger or smaller than a tile.
-		if room_for(arrival, tile):
+		if room_for(arrival, tile) and not on_the_way.has(tile):
 			return tile
 		for step in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
 			var next: Vector2i = tile + step
@@ -8364,6 +8385,8 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 			and not target.get("illusion", false) and studies_on_hit(attacker):
 		study(attacker, target, true)
 	if target.hp <= 0:
+		if target.has("object"):
+			target["broken_by"] = attacker
 		combatant_die(target)
 		# A kill that spurs them on (Rampage).
 		_after_felling(attacker, target)
@@ -8465,6 +8488,8 @@ func combatant_die(combatant: Dictionary):
 		if combatant.alive:
 			set_off(combatant)
 			_object_gone(combatant, "breaks")
+			_metric("thing_broken", {"who": combatant, "by": combatant.get("broken_by", {})})
+			_drops_from(combatant)
 		return
 	# An image does not fall: it shatters (see summon_decoy).
 	if combatant.get("illusion", false):
@@ -10180,6 +10205,9 @@ func _begin_phase(comb: Dictionary, phase: BossPhase):
 	if phase.message != "":
 		update_information.emit("[color=red]%s[/color]: %s\n" % [comb.name, phase.message])
 	cue("phase:%s" % phase.name)
+	# What comes up out of the ground on that cue is there at once, whoever's turn it is: the four more Sacred Trees before his
+	# first Feast, even when what brought him to half his health was burning as his own turn began (the designer, 2026-12-10).
+	_bring_in_arrivals(true, true)
 	# What it grows, whole - over whatever part was there before (part_index_at
 	# asks the newest first).
 	for part in phase.parts_added:
@@ -10339,7 +10367,8 @@ func stagger(comb: Dictionary):
 	comb.stagger = 0.0
 	comb.staggers += 1
 	_metric("staggered", {"who": comb, "turns_lost": 0 if bar.harder_until == StaggerDefinition.HarderUntil.THE_STAGGERERS_NEXT_TURN else bar.turns_lost,
-		"phase": comb.get("phase_name", ""), "hp": comb.hp, "max_hp": get_effective_stat(comb, "max_hp")})
+		"phase": comb.get("phase_name", ""), "hp": comb.hp, "max_hp": get_effective_stat(comb, "max_hp"),
+		"belly": int(comb.parts_hp[comb.belly.index]) if belly_open(comb) else 0, "belly_most": int(comb.belly.most) if belly_open(comb) else 0})
 	comb.stagger_max = bar.max_value * pow(1.0 + bar.grows_by, comb.staggers)
 	comb["stagger_hit_bonus"] = bar.damage_taken
 	# Keeping its turn (the designer, 2026-11-27, Erysichthon's): Reeling, hit harder until the next turn of whoever's turn this
@@ -11250,14 +11279,15 @@ func tile_hurt_line(tile: Vector2i, amount: int, by: Dictionary = {}, skill: Ski
 
 
 ## Breaks the tile `tile`: what stood there is floor now, the floor most of its neighbours are, and everything that reads the map
-## reads it again.
-func break_tile(tile: Vector2i, by: Dictionary = {}):
+## reads it again. `told`: the log has said how it went already.
+func break_tile(tile: Vector2i, by: Dictionary = {}, told: bool = false):
 	if not is_breakable_tile(tile) or controller == null:
 		return
 	var tile_map: TileMap = controller.tile_map
 	var ground := _floor_around(tile)
 	if ground.is_empty():
 		return
+	var what := breakable_name(tile)
 	tile_map.set_cell(0, tile, ground.source, ground.atlas, ground.alternative)
 	tile_health.erase(tile)
 	_breakables.erase(tile)
@@ -11274,7 +11304,9 @@ func break_tile(tile: Vector2i, by: Dictionary = {}):
 	MoveFeel.sound(self, GameSounds.stream(&"thing_breaks"), "thing_breaks", {}, 0.0, at)
 	shake_camera(4.0)
 	_metric("tile_broken", {"tile": tile, "by": by})
-	update_information.emit("%s\n" % ("[color=yellow]%s[/color] smashes it to pieces." % by.name if not by.is_empty() else "It breaks apart."))
+	if not told:
+		update_information.emit("%s\n" % ("[color=yellow]%s[/color] smashes the [color=orange]%s[/color] to pieces." % [by.name, what] if not by.is_empty() \
+			else "The [color=orange]%s[/color] breaks apart." % what))
 	update_combatants.emit(combatants)
 
 
@@ -11370,11 +11402,12 @@ func burst_through(mover: Dictionary, tile: Vector2i, heading: Vector2i = Vector
 	if not thing.is_empty():
 		update_information.emit("[color=yellow]%s[/color] bursts through the [color=orange]%s[/color]!\n" % [mover.name, thing.name])
 		thing.hp = 0
+		thing["broken_by"] = mover
 		combatant_die(thing)
 		return
 	if is_breakable_tile(tile):
-		update_information.emit("[color=yellow]%s[/color] bursts straight through!\n" % mover.name)
-		break_tile(tile, mover)
+		update_information.emit("[color=yellow]%s[/color] bursts straight through the [color=orange]%s[/color]!\n" % [mover.name, breakable_name(tile)])
+		break_tile(tile, mover, true)
 
 
 ## Firebrand (the Vanguard's, PassiveDefinition.firebrand): `target` of the other side, driven aside by `comb`'s charge, catches
@@ -11629,7 +11662,9 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 	var stopper := {}
 	var held := {}
 	var tile := from
-	for step in mini(maxi(absi(aimed.x - from.x), absi(aimed.y - from.y)), charge_reach(charger)):
+	var steps_of_it := mini(maxi(absi(aimed.x - from.x), absi(aimed.y - from.y)), charge_reach(charger))
+	var charge_line := range(steps_of_it + 1).map(func(step): return from + heading * step)
+	for step in steps_of_it:
 		tile += heading
 		if not controller.is_on_map(tile):
 			break
@@ -11671,7 +11706,11 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 		if not thing.is_empty():
 			update_information.emit("[color=yellow]%s[/color] smashes through the [color=orange]%s[/color]!\n" % [charger.name, thing.name])
 			thing.hp = 0
+			thing["broken_by"] = charger
+			# What it leaves goes off the line she is charging along.
+			_kept_clear = charge_line
 			combatant_die(thing)
+			_kept_clear = []
 		elif is_breakable_tile(tile):
 			break_tile(tile, charger)
 		if not charger.get("alive", false):
@@ -13182,6 +13221,14 @@ func ai_plan_attack(comb: Dictionary, skill_keys: Array, budget: int, tile_bonus
 	var uses_shoves := _ai_knows(comb, CombatantDefinition.AiKnows.SHOVES)
 	# The walls and bodies as they stand, for every clear line asked below.
 	var sight := _SightGrid.new(controller, combatants)
+	# Somebody who folds to fit (Squeezing) reaches from each tile in the shape they would have there: planned in the one they had, a
+	# folded Erysichthon walked up to somebody, opened out and was over the tile he had meant to bite (2026-12-10).
+	var folds := can_squeeze(comb)
+	var fold_was = comb.get("fold")
+	var shapes := {}
+	if folds:
+		for tile in standing:
+			shapes[tile] = shape_at(comb, tile)
 	# Those it saw go into the dark, where it saw them go ("Hunting in the dark").
 	var assumed_before := _ai_assumed
 	_ai_assumed = _ai_dark_guesses(comb)
@@ -13202,6 +13249,8 @@ func ai_plan_attack(comb: Dictionary, skill_keys: Array, budget: int, tile_bonus
 				gate_price *= AI_KIT_COUNTER_COST
 		var shoves := uses_shoves and _ai_skill_shoves(skill)
 		for tile in standing:
+			if folds:
+				_as_if_folded(comb, shapes[tile])
 			var found = _ai_best_aim_from(comb, skill, tile, worth, aims, sight)
 			if found.score <= 0.0:
 				continue
@@ -13218,6 +13267,8 @@ func ai_plan_attack(comb: Dictionary, skill_keys: Array, budget: int, tile_bonus
 			if total > best:
 				best = total
 				plan = {"skill": key, "tile": tile, "aim": found.aim, "score": total}
+		if folds:
+			_as_if_folded(comb, fold_was)
 	_ai_assumed = assumed_before
 	return plan
 
@@ -14698,6 +14749,9 @@ func plan_intent(comb: Dictionary) -> Dictionary:
 
 
 func _plan_intent(comb: Dictionary) -> Dictionary:
+	# Several blows a turn, or a move that takes all of it (Erysichthon): that turn, as they would play it.
+	if comb.get("ai_function", "") == "ai_attack_sets":
+		return _plan_attack_sets(comb)
 	var keys := _ai_main_keys(comb)
 	var hurts := false
 	for key in keys:
@@ -14718,10 +14772,38 @@ func _plan_intent(comb: Dictionary) -> Dictionary:
 		wanted = find_nearest_enemy_of(comb)
 	if wanted.is_empty() or budget <= 0:
 		return {"skill": "", "tile": comb.position, "aim": comb.position, "tiles": [], "target": -1}
+	return _plan_closing_in(comb, wanted, budget)
+
+
+## A read turn with nobody to reach: as near to `wanted` as `budget` takes them.
+func _plan_closing_in(comb: Dictionary, wanted: Dictionary, budget: int) -> Dictionary:
 	var goal: Vector2i = wanted.position
 	var closer := find_best_reachable_tile(comb, budget, func(tile):
 		return -float(get_position_distance(tile, goal)))
 	return {"skill": "", "tile": closer, "aim": closer, "tiles": [], "target": wanted.id}
+
+
+## The tiles `comb`'s read turn will land on as things stand: those marked when it was read - or, for a move that reaches
+## everybody wherever they are (Whole Field, Feast), everybody's of the side it is for.
+func intent_tiles(comb: Dictionary) -> Array:
+	var intent: Dictionary = comb.get("intent", {})
+	var skill: SkillDefinition = SkillDatabase.skills.get(intent.get("skill", ""))
+	if skill == null or not skill.whole_field:
+		return intent.get("tiles", [])
+	var tiles := []
+	for other in _whole_field_targets(comb, skill):
+		for tile in tiles_of(other):
+			if not tiles.has(tile):
+				tiles.append(tile)
+	return tiles
+
+
+## Everybody `skill` of `attacker`'s lands on when it is over the whole field (Feast): everybody it is for, wherever they are - no
+## thing on the map, no image, nobody inside somebody.
+func _whole_field_targets(attacker: Dictionary, skill: SkillDefinition) -> Array:
+	return combatants.filter(func(each): return each.get("alive", false) and not each.has("object") \
+		and not each.get("illusion", false) and (each.get("side", -1) == attacker.get("side", -2)) == skill.targets_ally \
+		and not is_same(each, attacker) and not is_inside(each))
 
 
 ## `reader` reads `target`'s next turn (Intuition).
@@ -14761,11 +14843,11 @@ func read_intent(reader: Dictionary, target: Dictionary):
 ## Whoever stands where `comb`'s read blow will land (its intent's tiles), of the
 ## side it means to hurt.
 func foreseen_victims(comb: Dictionary) -> Array:
-	var tiles: Array = comb.get("intent", {}).get("tiles", [])
+	var tiles: Array = intent_tiles(comb)
 	if tiles.is_empty():
 		return []
 	return combatants.filter(func(other): return other.get("alive", false) and other.side != comb.side \
-		and not other.has("object") and tiles_of(other).any(func(tile): return tile in tiles))
+		and not other.has("object") and not is_inside(other) and tiles_of(other).any(func(tile): return tile in tiles))
 
 
 ## Everybody `comb`'s read move would land on, as things stand, for the words of a reading (intent_text): the side a blow means
@@ -14776,7 +14858,7 @@ func foreseen_caught(comb: Dictionary) -> Array:
 	var skill: SkillDefinition = SkillDatabase.skills.get(intent.get("skill", ""))
 	if skill == null:
 		return []
-	var tiles: Array = intent.get("tiles", [])
+	var tiles: Array = intent_tiles(comb)
 	var caught := []
 	if skill.targets_ally:
 		for other in combatants:
@@ -14806,7 +14888,24 @@ func foreseen_doom(comb: Dictionary) -> Array:
 	var skill: SkillDefinition = SkillDatabase.skills.get(comb.get("intent", {}).get("skill", ""))
 	if skill == null or not skill.deals_damage:
 		return []
-	return foreseen_victims(comb).filter(func(victim): return predict_hit(comb, victim, skill).lethal)
+	return foreseen_victims(comb).filter(func(victim): return _foreseen_end(comb, victim) == "finished")
+
+
+## What `comb`'s read turn would come to for `victim`, every blow of it that lands where they stand one after the other:
+## "finished", "swallowed" (a Chomp, a Feast on somebody badly hurt - "Devouring") or "".
+func _foreseen_end(comb: Dictionary, victim: Dictionary) -> String:
+	var intent: Dictionary = comb.get("intent", {})
+	var left: int = victim.hp
+	for blow in intent.get("blows", [{"key": intent.get("skill", ""), "aim": null}]):
+		var skill: SkillDefinition = SkillDatabase.skills.get(blow.key)
+		if skill == null or not skill.deals_damage or (blow.aim != null and not covers(victim, blow.aim)):
+			continue
+		if _swallowing_effect(comb, victim, skill, left) != null:
+			return "swallowed"
+		left -= int(predict_hit(comb, victim, skill).damage)
+		if left <= 0:
+			return "finished"
+	return ""
 
 
 ## What `comb` means to do, in words: "Greatsword Attack on Enfina, from where
@@ -14828,12 +14927,38 @@ func intent_text(comb: Dictionary) -> String:
 		on = " on %s" % names_together(caught.map(func(other): return other.name))
 	elif not target.is_empty():
 		on = " on %s" % target.name
-	var said := "%s%s%s" % [skill.name, on, ", after moving to the marked tile" if moving else ", from where they stand"]
-	# A death in the vision is said too, as well as marked red.
+	var what := _blows_said(comb, intent.blows) if intent.has("blows") else skill.name + on
+	var said := "%s%s" % [what, ", after moving to the marked tile" if moving else ", from where they stand"]
+	# A death in the vision is said too, as well as marked red - and somebody swallowed.
 	var doomed := foreseen_doom(comb)
+	var ends := []
 	if not doomed.is_empty():
-		said += " - and it would finish %s" % " and ".join(doomed.map(func(victim): return victim.name))
+		ends.append("finish %s" % " and ".join(doomed.map(func(victim): return victim.name)))
+	var swallowed := foreseen_victims(comb).filter(func(victim): return _foreseen_end(comb, victim) == "swallowed")
+	if not swallowed.is_empty():
+		ends.append("swallow %s whole" % names_together(swallowed.map(func(victim): return victim.name)))
+	if not ends.is_empty():
+		said += " - and it would %s" % " and ".join(ends)
 	return said
+
+
+## The blows of a read turn of several, in words: "Claw and Chomp on Enfina, then Claw and Chomp on Cyrus". Each at whoever stands
+## where it will land now, or whoever it was read for.
+func _blows_said(comb: Dictionary, blows: Array) -> String:
+	var groups := []
+	for blow in blows:
+		var there := {}
+		for other in combatants_at(blow.aim):
+			if other.get("id", -1) == blow.target or (not other.has("object") and other.get("side", -1) != comb.get("side", -1)):
+				there = other
+				break
+		if there.is_empty() or unseen_by_party(there):
+			there = _combatant_by_id(blow.target)
+		var whom: String = there.get("name", "")
+		if groups.is_empty() or groups[-1].whom != whom:
+			groups.append({"whom": whom, "moves": []})
+		groups[-1].moves.append(SkillDatabase.skills[blow.key].name)
+	return ", then ".join(groups.map(func(group): return "%s%s" % [names_together(group.moves), (" on %s" % group.whom) if group.whom != "" else ""]))
 
 
 func _combatant_by_id(id: int) -> Dictionary:
@@ -14858,7 +14983,7 @@ func intent_marks() -> Array:
 			var doomed := []
 			for victim in foreseen_doom(comb):
 				doomed.append(tiles_of(victim))
-			marks.append({"tiles": comb.intent.tiles, "stand": comb.intent.tile, "from": comb.position, "shape": footprint(comb),
+			marks.append({"tiles": intent_tiles(comb), "stand": comb.intent.tile, "from": comb.position, "shape": shape_at(comb, comb.intent.tile),
 				"doomed": doomed})
 	return marks
 
@@ -14871,9 +14996,14 @@ func _ai_follow_intent(comb: Dictionary) -> bool:
 	comb.erase("intent")
 	if controller != null:
 		controller.queue_redraw()
+	# Several blows a turn: the whole of it is played as it always is, held to what was read while it can be (ai_attack_sets).
+	if comb.get("ai_function", "") == "ai_attack_sets":
+		comb["reading"] = intent
+		await ai_attack_sets(comb)
+		return true
 	if intent.tile != comb.position:
 		var reach = controller.get_reachable_tiles(comb.position, comb.movement_class, movement_budget_of(comb), comb)
-		if not reach.has(intent.tile) or not room_for(comb, intent.tile):
+		if not reach.has(intent.tile) or not fits_as_shape(comb, intent.tile, shape_at(comb, intent.tile)):
 			# The tile it meant to stand on is taken, or out of its reach now.
 			_future_changed(comb, intent)
 			return false
@@ -14910,13 +15040,15 @@ func _ai_follow_intent(comb: Dictionary) -> bool:
 ## anybody whose path rewards it land harder (PassiveDefinition
 ## thwarted_damage_bonus).
 func _future_changed(comb: Dictionary, intent: Dictionary):
-	update_information.emit("The party managed to change the future that %s foresaw and the [color=red]%s[/color] is forced to adapt.\n" % [
-		intent.get("read_by", "Alithia"), comb.name])
+	# "the Sellsword", and a boss by name alone.
+	update_information.emit("The party managed to change the future that %s foresaw and %s[color=red]%s[/color] is forced to adapt.\n" % [
+		intent.get("read_by", "Alithia"), "" if comb.has("boss") else "the ", comb.name])
 	comb["thwarted"] = true
 	if controller != null and controller.has_method("shatter_future"):
 		var broken: Array = intent.get("tiles", []).duplicate()
-		for dx in footprint(comb).x:
-			for dy in footprint(comb).y:
+		var stands_as := shape_at(comb, intent.get("tile", comb.position))
+		for dx in stands_as.x:
+			for dy in stands_as.y:
 				var stand: Vector2i = intent.get("tile", comb.position) + Vector2i(dx, dy)
 				if not broken.has(stand):
 					broken.append(stand)
@@ -16477,6 +16609,10 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 			return "%s's %s can't be hacked" % [winding.name, declared.name]
 	if _bribes(skill):
 		return _bribe_refusal(target)
+	# Thrown to be eaten: somebody who would eat it, in its reach from here ("Thrown to be eaten").
+	var to_throw := thrown_to_eat_at(skill, impact)
+	if not to_throw.is_empty() and eaters_in_reach(attacker, to_throw).is_empty():
+		return "Nobody who would eat the %s is within %d tiles" % [to_throw.object.name, effective_max_range(attacker, to_throw.object.thrown_as)]
 	return _invisibility_refusal(skill, target)
 
 
@@ -20919,6 +21055,8 @@ func ground_said(tile: Vector2i) -> Array:
 		said.append_array(sluices.said(tile))
 	# Ground that burns, or has burned ("Fire on the ground").
 	said.append_array(burning_said(tile))
+	# A thing that drops something to throw, and what it drops ("Thrown to be eaten").
+	said.append_array(thrown_said(tile))
 	# The parts of somebody big under the pointer.
 	var big := get_combatant_at(tile)
 	if not big.is_empty() and not unseen_by_party(big):
@@ -22727,6 +22865,25 @@ func fits_as_shape(comb: Dictionary, anchor: Vector2i, shape: Vector2i) -> bool:
 	return fits
 
 
+## The shape `comb` would take standing at `anchor` (fit_to_room): their square if it fits there, else the first fold that does - and
+## the one they have for anywhere none does. Everybody who does not squeeze keeps the one they have.
+func shape_at(comb: Dictionary, anchor: Vector2i) -> Vector2i:
+	if not can_squeeze(comb):
+		return footprint(comb)
+	for shape in fold_shapes(comb):
+		if fits_as_shape(comb, anchor, shape):
+			return shape
+	return footprint(comb)
+
+
+## `comb` in `shape` for a moment, for working out what they would reach from somewhere - put back with the fold they had (null for none).
+func _as_if_folded(comb: Dictionary, shape) -> void:
+	if shape == null or (can_squeeze(comb) and shape == fold_shapes(comb)[0]):
+		comb.erase("fold")
+	else:
+		comb.fold = shape
+
+
 ## A squeezer fitted to where they stand: their square if it fits at their
 ## anchor, or else the first fold that does (fold_shapes) - said in the log, and
 ## drawn so, when it changes. True if they are folded now.
@@ -24312,9 +24469,14 @@ func parts_said(comb: Dictionary, tile: Vector2i) -> Array:
 func _hit_part(target: Dictionary, damage: int, by: Dictionary = {}):
 	if _aimed_tile == null or damage <= 0 or not target.has("parts") or not target.get("alive", false):
 		return
-	var index := part_index_at(target, _aimed_tile)
-	if index == -1 or part_broken(target, index):
-		return
+	_hurt_part(target, part_index_at(target, _aimed_tile), damage, by)
+
+
+## `damage` off the health of `target`'s part `index`, and none off theirs: the part's share of a blow aimed at it (_hit_part), or
+## what got at it some other way (a Rotten Fruit, "Thrown to be eaten"). At nothing it breaks. What it took.
+func _hurt_part(target: Dictionary, index: int, damage: int, by: Dictionary = {}) -> int:
+	if index < 0 or damage <= 0 or not target.has("parts") or part_broken(target, index) or _part_absent(target, index):
+		return 0
 	var had: int = target.parts_hp[index]
 	target.parts_hp[index] = maxi(had - damage, 0)
 	# The struck part's outline flashing (MoveFeel).
@@ -24324,6 +24486,7 @@ func _hit_part(target: Dictionary, damage: int, by: Dictionary = {}):
 			break
 	if target.parts_hp[index] == 0:
 		_break_part(target, index, by, had)
+	return mini(had, damage)
 
 
 ## `target`'s part `index` breaks. `by`: whoever struck it; `left`: the health it had before that blow, for the laboratory.
@@ -24571,6 +24734,247 @@ func _starving_turn_begins(comb: Dictionary):
 			update_information.emit("[color=red]%s[/color] is starving: its blows have +%d%% Output Efficiency.\n" % [comb.name, roundi(starving_bonus(comb) * 100.0)])
 			float_number(comb, "Starving +%d%%" % roundi(starving_bonus(comb) * 100.0), DEVOUR_COLOUR)
 	comb["devoured_since_turn"] = false
+
+
+## --- Thrown to be eaten ---
+##
+## The designer, 2026-12-10, the approved trial "Rotten Fruit and Environmental Counterplay": whenever a Sacred Tree is destroyed,
+## whoever does it and however - him too, eating it down - it drops a Rotten Fruit where it stood (BattleObjectDefinition.drops,
+## _drops_from). It is a thing on the map like any other: nothing hurts it, nobody picks it up, and it lies there until it is
+## used or the fight ends. Use (the Interact skill, so Cyrus's secondary action through his Quick Hands, anybody else's main one)
+## on one beside you picks it up and throws it, all in that one action: the first click is the fruit, the second him
+## (CController.throwing_to_eat), up to its own reach (thrown_as: 8 tiles, over whatever is in the way - PROPOSAL). It is
+## no spell, so Gate Devour has nothing to answer, and nothing else does either; it never misses.
+##
+## Whoever Eats What Is Thrown swallows it (_eats_what_is_thrown). What that comes to is the same whoever threw it
+## (eaten_outcome, the prompt's numbers too), in this order:
+##   1. the poison: Swallowed Damage past their Defense, by their resistance to it, and more while they are hit harder (Reeling).
+##      Felled by it, that is all.
+##   2. the belly, if it is holding anything: Swallowed Belly Damage straight off its health and none off theirs. At nothing it
+##      tears, as under any blow: whoever is inside falls out, everything devoured comes back, and it staggers by its share of
+##      what the belly held (belly_stagger).
+##   3. the fruit's own stagger on top. Both go on the one bar, so together they count for exactly their sum; whichever fills it
+##      staggers them once, and nothing is added while they are staggered or Reeling, as ever - the fruit can no more carry over
+##      than the belly's can.
+## It grows no belly, mends nothing and is not among what they devoured. Staggered with a belly still whole, they keep it and all
+## it holds: only what was swallowed alive is heaved up.
+
+## Tiles nothing is put down on just now (_free_tile_for): the line of a charge that has broken something on its way.
+var _kept_clear: Array = []
+
+
+## What `thing`, broken, leaves where it stood (BattleObjectDefinition.drops) - or as near as there is room.
+func _drops_from(thing: Dictionary):
+	var key: String = thing.object.drops
+	if key == "" or not still_running():
+		return
+	var definition = CombatantDatabase.combatants.get(key)
+	if not definition is BattleObjectDefinition:
+		push_warning("%s drops '%s', which is not a thing on the map." % [thing.name, key])
+		return
+	var left: Dictionary = create_combatant(definition, key, "", null, thing.get("level", 1))
+	left["side"] = thing.side
+	var tile := _free_tile_for(left, thing.position)
+	if tile.x == -99999:
+		return
+	add_mid_round(left, thing.side, tile)
+	var lies: Dictionary = combatants.back()
+	lies["dropped_by"] = thing.name
+	update_information.emit("The [color=orange]%s[/color] drops a [color=orange]%s[/color].\n" % [thing.name, definition.name])
+	_metric("thing_dropped", {"who": lies, "from": thing})
+
+
+## What there is to say of a thing on `tile` that is thrown to be eaten, or drops one: as ground_said says the rest.
+func thrown_said(tile: Vector2i) -> Array:
+	for thing in combatants_at(tile):
+		if not thing.get("alive", false) or not thing.has("object") or thing.get("illusion", false):
+			continue
+		var object: BattleObjectDefinition = thing.object
+		if object.thrown_as != null and object.interactable:
+			var lines := ["Use it from beside it to throw it, for the one action: up to %d tiles, and it never misses." % object.thrown_as.max_range]
+			var eaters := combatants.filter(func(comb): return comb.get("side", -1) == Group.ENEMIES and would_eat_from(comb, {"side": Group.PLAYERS}) and not unseen_by_party(comb))
+			if eaters.is_empty():
+				lines.append("Nobody here would eat it.")
+			for eater in eaters:
+				lines.append("%s swallows it whole before it knows:" % eater.name)
+				lines.append_array(eaten_lines(eater, thing).map(func(line): return line.text))
+			return [{"title": thing.name, "lines": lines, "hostile": false, "thing": true}]
+		var dropped = CombatantDatabase.combatants.get(object.drops) if object.drops != "" else null
+		if dropped is BattleObjectDefinition:
+			var lines := ["Destroyed, it drops a %s." % dropped.name]
+			for eater in combatants.filter(func(comb): return comb.get("side", -1) == Group.ENEMIES and would_eat_from(comb, {"side": Group.PLAYERS}) and not unseen_by_party(comb)):
+				lines.append("Thrown at %s, that poisons it, tears at its belly and staggers it." % eater.name)
+			return [{"title": thing.name, "lines": lines, "hostile": false, "thing": true}]
+	return []
+
+
+## `eater` swallowing `thing`, line by line, for the prompt and the pointer: [{text, kind ("damage", "belly", "stagger", "staggers",
+## "lethal")}]. The numbers are eaten_outcome's.
+func eaten_lines(eater: Dictionary, thing: Dictionary) -> Array:
+	var comes_to := eaten_outcome(eater, thing)
+	var lines := [{"kind": "lethal" if comes_to.lethal else "damage", "text": "%d %s damage%s%s" % [comes_to.damage, Damage.type_name(comes_to.type).to_lower(),
+		Damage.describe_resistance(resistance_of(eater, comes_to.type)), " - this fells it" if comes_to.lethal else ""]}]
+	if comes_to.lethal:
+		return lines
+	if comes_to.belly:
+		lines.append({"kind": "belly", "text": "%d to its belly, and none of that to its health: %s" % [comes_to.belly_damage,
+			"this tears it open" if comes_to.tears else "%d of %d left" % [comes_to.belly_left - comes_to.belly_damage, int(eater.belly.most)]]})
+	elif eater.has("belly"):
+		lines.append({"kind": "belly", "text": "Its belly is empty: nothing there to tear"})
+	if comes_to.stagger > 0.0 and eater.get("stagger_def") != null:
+		if not comes_to.bar:
+			lines.append({"kind": "stagger", "text": "No stagger: it is staggered already"})
+		else:
+			lines.append({"kind": "staggers" if comes_to.staggers else "stagger", "text": "%d stagger%s: %s" % [roundi(comes_to.stagger),
+				", and %d from its belly" % roundi(comes_to.belly_stagger) if comes_to.belly_stagger > 0.0 else "",
+				"this staggers it" if comes_to.staggers else "%d of %d" % [roundi(comes_to.bar_after), roundi(comes_to.bar_most)]]})
+	return lines
+
+
+## The thing on `tile` that `skill` (Use) would pick up and throw, or {}.
+func thrown_to_eat_at(skill: SkillDefinition, tile: Vector2i) -> Dictionary:
+	if skill == null or not _interacts(skill):
+		return {}
+	for comb in combatants_at(tile):
+		if comb.get("alive", false) and comb.has("object") and comb.object.interactable and comb.object.thrown_as != null:
+			return comb
+	return {}
+
+
+## Whether `comb` would swallow something `thrower` throws them to eat.
+func would_eat_from(comb: Dictionary, thrower: Dictionary) -> bool:
+	if comb.is_empty() or not comb.get("alive", false) or comb.get("illusion", false) or comb.get("side", -1) == thrower.get("side", -2):
+		return false
+	var definition = CombatantDatabase.combatants.get(comb.get("combatant_key", ""))
+	return definition is CombatantDefinition and definition.eats_what_is_thrown
+
+
+## Everybody `thrower` could throw `thing` at from where they stand, the nearest first.
+func eaters_in_reach(thrower: Dictionary, thing: Dictionary) -> Array:
+	var eaters := combatants.filter(func(comb): return would_eat_from(comb, thrower) and not hidden_from(thrower, comb))
+	if eaters.is_empty():
+		return []
+	var reach := get_range_tiles(thing.object.thrown_as, thrower.position, thrower.get("movement_class", 0), thrower)
+	eaters = eaters.filter(func(comb): return tiles_of(comb).any(func(tile): return tile in reach))
+	eaters.sort_custom(func(a, b): return [distance_to(thrower, nearest_tile_of(a, thrower.position)), a.id] < [distance_to(thrower, nearest_tile_of(b, thrower.position)), b.id])
+	return eaters
+
+
+## What `eater` swallowing `thing` would come to as they are now: {damage, type, lethal, belly (it is holding something), belly_left,
+## belly_damage (what it would take), tears, stagger (the fruit's), belly_stagger (what tearing it adds), bar (a stagger bar that
+## would take it), bar_now, bar_after, bar_most, staggers}.
+func eaten_outcome(eater: Dictionary, thing: Dictionary) -> Dictionary:
+	var object: BattleObjectDefinition = thing.object
+	var type: int = object.swallowed_damage_type
+	var damage := 0
+	if object.swallowed_damage > 0:
+		damage = maxi(resisted_damage(eater, type, roundi(float(object.swallowed_damage) * damage_taken_multiplier(eater, type))), 0)
+	var said := {"damage": damage, "type": type, "lethal": damage >= int(eater.get("hp", 0)) + int(eater.get("temp_hp", 0)),
+		"belly": belly_open(eater), "belly_left": 0, "belly_damage": 0, "tears": false,
+		"stagger": object.swallowed_stagger, "belly_stagger": 0.0, "bar": eater.get("stagger_def") != null and not is_staggered(eater),
+		"bar_now": float(eater.get("stagger", 0.0)), "bar_after": float(eater.get("stagger", 0.0)), "bar_most": float(eater.get("stagger_max", 0.0)),
+		"staggers": false}
+	if said.belly:
+		said.belly_left = int(eater.parts_hp[eater.belly.index])
+		said.belly_damage = mini(object.swallowed_belly_damage, said.belly_left)
+		said.tears = object.swallowed_belly_damage >= said.belly_left
+		if said.tears:
+			said.belly_stagger = belly_stagger(eater, belly_fed(eater))
+	if said.bar:
+		var readying: float = eater.stagger_def.while_readying if eater.has("declared") else 1.0
+		said.bar_after = minf(said.bar_now + (said.stagger + said.belly_stagger) * readying, said.bar_most)
+		said.staggers = said.bar_after >= said.bar_most
+	return said
+
+
+## `thrower` picks `thing` up and throws it at whoever on `at` would eat it - or, nowhere said, at the nearest who would.
+func _throw_to_be_eaten(thrower: Dictionary, thing: Dictionary, at: Vector2i, end_turn_after: bool, as_secondary: bool):
+	var throw: SkillDefinition = thing.object.thrown_as
+	var eaters := eaters_in_reach(thrower, thing)
+	if at != NO_AREA:
+		eaters = eaters.filter(func(comb): return covers(comb, at))
+	if eaters.is_empty():
+		update_information.emit("There is nobody there to eat the [color=orange]%s[/color].\n" % thing.object.name)
+		if ai_plays(thrower) and end_turn_after:
+			await advance_turn()
+		return
+	var eater: Dictionary = eaters[0]
+	var aim := at if at != NO_AREA else nearest_tile_of(eater, thrower.position)
+	controller.action_locked = true
+	game_ui.lock_action_buttons()
+	await _frame_the_blow(thrower, throw, aim)
+	if not still_running():
+		return
+	await _play_the_move(thrower, throw, aim)
+	if not still_running():
+		return
+	# Out of the grass and into their hand: it leaves the ground as it is thrown.
+	var lay = thing.get("sprite")
+	if lay != null and is_instance_valid(lay):
+		lay.visible = false
+	play_skill_sound(throw, thrower)
+	MoveFeel.hand(self, thrower, throw, aim)
+	update_information.emit("[color=yellow]%s[/color] throws the [color=orange]%s[/color] at [color=red]%s[/color].\n" % [thrower.name, thing.object.name, eater.name])
+	await Projectile.fly(self, thrower, throw, aim, [aim], eater)
+	if not still_running():
+		return
+	Projectile.verdict(eater, Projectile.Verdict.HIT)
+	Projectile.settle()
+	controller.action_locked = false
+	game_ui.refresh_action_buttons()
+	_eats_what_is_thrown(eater, thing, thrower, as_secondary)
+	_metric("action", {"who": thrower, "skill": throw, "secondary": as_secondary, "landing": false, "aim": aim, "from": thrower.get("position", NO_AREA)})
+	# Throwing something at somebody gives a hidden thrower away, as any blow does.
+	if is_invisible(thrower):
+		_invisibility_ends(thrower)
+	reveal_anyone_now_seen()
+	sync_zones()
+	if still_running():
+		await _hack_spends_action(thrower, as_secondary, end_turn_after)
+
+
+## `eater` swallows `thing`, thrown by `thrower`: the poison, the belly, the stagger, in that order (above).
+func _eats_what_is_thrown(eater: Dictionary, thing: Dictionary, thrower: Dictionary, as_secondary: bool = false):
+	var object: BattleObjectDefinition = thing.object
+	var comes_to := eaten_outcome(eater, thing)
+	var staggers_before := int(eater.get("staggers", 0))
+	thing.alive = false
+	thing["eaten_by"] = eater.get("id", -1)
+	combatant_died.emit(thing)
+	cue("thrown:%s" % object.name)
+	update_information.emit("[color=red]%s[/color] snaps the [color=orange]%s[/color] out of the air and swallows it whole.\n" % [eater.name, object.name])
+	MoveFeel.snapped_up(self, eater)
+	if comes_to.damage > 0:
+		flash_target(thrower, eater, Damage.type_colour(comes_to.type), thrower.position)
+		lose_hp(eater, comes_to.damage, comes_to.type, thrower)
+		show_damage(eater, comes_to.damage, comes_to.type, false, {"vulnerable": resistance_of(eater, comes_to.type) < 0, "resisted": resistance_of(eater, comes_to.type) > 0})
+		update_information.emit("The [color=orange]%s[/color] deals [color=%s]%d %s damage%s[/color] to [color=red]%s[/color].\n" % [object.name,
+			damage_colour(comes_to.type), comes_to.damage, Damage.type_name(comes_to.type).to_lower(), Damage.describe_resistance(resistance_of(eater, comes_to.type)), eater.name])
+	var felled: bool = eater.hp <= 0
+	var tore := false
+	var took := 0
+	if not felled and comes_to.belly and belly_open(eater):
+		# What a torn belly puts on the bar is added in there (_break_part), and the fruit's own after it.
+		var index: int = eater.belly.index
+		update_information.emit("It burns [color=red]%s[/color]'s %s from the inside: %d damage to it (%d of %d left).\n" % [eater.name,
+			eater.parts[index].name.to_lower(), comes_to.belly_damage, maxi(int(eater.parts_hp[index]) - comes_to.belly_damage, 0), int(eater.belly.most)])
+		took = _hurt_part(eater, index, object.swallowed_belly_damage, thrower)
+		tore = not belly_open(eater)
+	var had_a_bar: bool = eater.get("stagger_def") != null
+	var steady: bool = had_a_bar and not is_staggered(eater)
+	if not felled and object.swallowed_stagger > 0.0 and had_a_bar:
+		if steady:
+			update_information.emit("The [color=orange]%s[/color] staggers [color=red]%s[/color] by %d (%d of %d).\n" % [object.name, eater.name, roundi(object.swallowed_stagger),
+				roundi(minf(float(eater.stagger) + object.swallowed_stagger, float(eater.stagger_max))), roundi(eater.stagger_max)])
+			add_stagger(eater, object.swallowed_stagger, object.name)
+		else:
+			update_information.emit("[color=red]%s[/color] is staggered already: the [color=orange]%s[/color] cannot stagger it further.\n" % [eater.name, object.name])
+	_metric("thrown_eaten", {"who": eater, "by": thrower, "thing": thing, "secondary": as_secondary, "damage": comes_to.damage,
+		"stagger": object.swallowed_stagger if steady and not felled else 0.0, "belly_before": comes_to.belly_left, "belly_after": int(eater.parts_hp[eater.belly.index]) if belly_open(eater) else 0,
+		"belly_damage": took, "tore": tore, "staggered": int(eater.get("staggers", 0)) > staggers_before})
+	update_combatants.emit(combatants)
+	if felled and eater.alive:
+		combatant_die(eater)
 
 
 ## --- Called out of the grove ---
@@ -25236,17 +25640,23 @@ func _vitality_devour(attacker: Dictionary, target: Dictionary, skill: SkillDefi
 
 
 ## The DEVOUR effect of `skill` that swallows `target` whole instead of hitting them (Devour Swallows Under - Chomp's, Feast's),
-## if they are badly hurt enough, smaller than `attacker`, of the other side and not inside already; else null.
-func _swallowing_effect(attacker: Dictionary, target: Dictionary, skill: SkillDefinition) -> EffectDefinition:
+## if they are badly hurt enough, smaller than `attacker`, of the other side and not inside already; else null. Not when the blow
+## itself would fell them, for an effect that Fells First (Feast). `health`, given, is what they would have left by then, for
+## foreseeing it.
+func _swallowing_effect(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, health: int = -1) -> EffectDefinition:
 	if skill == null or not _devourable(target) or is_inside(target) or target.get("side", -1) == attacker.get("side", -1):
 		return null
+	var left: int = health if health >= 0 else int(target.hp)
 	if target.get("size", Sizes.Size.HUMAN) >= attacker.get("size", Sizes.Size.HUMAN):
 		return null
 	for effect in skill.all_effects():
 		if effect == null or effect.type != EffectDefinition.EffectType.DEVOUR or effect.devour_swallows_under <= 0.0:
 			continue
-		if float(target.hp) < effect.devour_swallows_under * float(get_effective_stat(target, "max_hp")):
-			return effect
+		if float(left) >= effect.devour_swallows_under * float(get_effective_stat(target, "max_hp")):
+			continue
+		if effect.devour_fells_first and int(predict_hit(attacker, target, skill).damage) >= left:
+			continue
+		return effect
 	return null
 
 
@@ -25323,12 +25733,16 @@ func _set_reach(caster: Dictionary) -> int:
 
 func ai_attack_sets(comb: Dictionary):
 	# A move that takes the whole turn - Feast - first, whenever it can be had.
-	for key in comb.skill_list:
-		var skill: SkillDefinition = SkillDatabase.skills.get(key)
-		if skill == null or not skill.whole_turn or not can_afford_skill(comb, skill) or not meets_level_for(comb, skill) \
-				or uses_left(comb, skill) == 0 or wasted_on(comb, skill) != "":
-			continue
-		await use_skill(key, comb, comb.position, false)
+	var whole := _ai_whole_turn_move(comb)
+	# Read as one turn and about to play another: a phase begun since, say, and Feast to be had with it.
+	if comb.has("reading") and whole != _whole_turn_read(comb.reading):
+		_reading_undone(comb)
+	if whole != "":
+		if comb.has("reading"):
+			comb["acting_foreseen"] = comb.reading
+		await use_skill(whole, comb, comb.position, false)
+		comb.erase("acting_foreseen")
+		comb.erase("reading")
 		if still_running() and comb.alive and not combat_over and current_combatant == combatants.find(comb):
 			await advance_turn()
 		return
@@ -25337,23 +25751,211 @@ func ai_attack_sets(comb: Dictionary):
 	for i in sets.size():
 		if not still_running() or not comb.alive or combat_over:
 			return
-		await _ai_attack_set(comb, sets[i], gone_for, i == 0)
+		await _ai_attack_set(comb, sets[i], gone_for, i)
 	comb.erase("set_reach")
+	comb.erase("reading")
 	if still_running() and comb.alive and not combat_over and current_combatant == combatants.find(comb):
 		await advance_turn()
 
 
+## The move of `comb`'s that takes the whole turn (SkillDefinition.whole_turn - Feast) they can have now, or "".
+func _ai_whole_turn_move(comb: Dictionary) -> String:
+	for key in comb.skill_list:
+		var skill: SkillDefinition = SkillDatabase.skills.get(key)
+		if skill != null and skill.whole_turn and can_afford_skill(comb, skill) and meets_level_for(comb, skill) \
+				and uses_left(comb, skill) != 0 and wasted_on(comb, skill) == "":
+			return key
+	return ""
+
+
+## --- A turn of several blows, read ---
+##
+## What Intuition reads of somebody driven by ai_attack_sets is the turn they would play: a move that takes all of it (Feast, and
+## everybody it will catch), or every blow of their sets, whom each goes at and where they will be standing. Before 2026-12-10 it was
+## one blow, planned as anybody's is, and all they then did with their turn: Erysichthon swung at nothing with two of the party
+## beside him, walked off from everybody to a tile nobody was near, and his Feast was read as a blow at one (the designer's
+## recordings of that day). Now they play their whole turn, held to what was read for as long as somebody stands where it will land;
+## once nobody does - or it is another turn altogether by then - the future is changed (_future_changed) and they go on as they find
+## things. PROPOSAL: everybody else is still held to a read blow with nobody left under it.
+
+## The read turn of `comb`, as _plan_intent gives one, with "blows": [{key, aim, target, set}] for each blow of their sets.
+func _plan_attack_sets(comb: Dictionary) -> Dictionary:
+	# As their turn will find them: what they did in the last one is behind them (wasted_on, of a move that takes a whole turn).
+	var acted := [comb.get("skill_used_this_turn", false), comb.get("secondary_used_this_turn", false)]
+	comb.skill_used_this_turn = false
+	comb.secondary_used_this_turn = false
+	var whole := _ai_whole_turn_move(comb)
+	comb.skill_used_this_turn = acted[0]
+	comb.secondary_used_this_turn = acted[1]
+	if whole != "":
+		return {"skill": whole, "tile": comb.position, "aim": comb.position, "tiles": [], "target": -1}
+	var stood: Vector2i = comb.position
+	var fold_was = comb.get("fold")
+	var stands := stood
+	var blows := []
+	var gone_for: Array = []
+	var closing := {}
+	var sets: Array = comb.get("attack_sets", [])
+	for i in sets.size():
+		var attack_set: AttackSet = sets[i]
+		var keys := _ai_set_keys(comb, attack_set)
+		if keys.is_empty():
+			continue
+		comb["set_reach"] = attack_set.reach
+		var opener: SkillDefinition = SkillDatabase.skills[keys[0]]
+		var target := {}
+		if i == 0:
+			var plan := ai_plan_attack(comb, [keys[0]], movement_budget_of(comb))
+			if plan.skill != "":
+				stands = plan.tile
+				# As if they stood there, for who the blows after it would reach.
+				_as_if_folded(comb, shape_at(comb, stands))
+				comb.position = stands
+				target = _ai_primary(comb, plan.skill, stands, plan.aim)
+			elif _ai_tree_in_reach(comb, opener).is_empty():
+				closing = _ai_most_wanted(comb, keys)
+		else:
+			target = _ai_set_target(comb, opener, gone_for, attack_set.another_target)
+			if target.is_empty():
+				continue
+		if not target.is_empty():
+			gone_for.append(target.get("id", -1))
+			if attack_set.lunges and reach_gap(comb, target, opener) > opener.max_range:
+				var spot := _lunge_spot(comb, target, opener, maxi(opener.max_range, 1))
+				if spot != NO_AREA:
+					_as_if_folded(comb, shape_at(comb, spot))
+					comb.position = spot
+		var fed := false
+		for key in keys:
+			var goes := _ai_set_blow(comb, key, target, fed)
+			target = goes.target
+			fed = goes.fed
+			if goes.at.is_empty():
+				continue
+			blows.append({"key": key, "aim": nearest_tile_of(goes.at, comb.position), "target": goes.at.get("id", -1), "set": i})
+	comb.position = stood
+	_as_if_folded(comb, fold_was)
+	comb.erase("set_reach")
+	if blows.is_empty():
+		if closing.is_empty() or movement_budget_of(comb) <= 0:
+			return {"skill": "", "tile": stood, "aim": stood, "tiles": [], "target": -1}
+		return _plan_closing_in(comb, closing, movement_budget_of(comb))
+	var tiles := []
+	for blow in blows:
+		if not tiles.has(blow.aim):
+			tiles.append(blow.aim)
+	return {"skill": blows[0].key, "tile": stands, "aim": blows[0].aim, "tiles": tiles, "target": blows[0].target, "blows": blows}
+
+
+## The whole-turn move `intent` was read as, or "" for a turn of sets.
+func _whole_turn_read(intent: Dictionary) -> String:
+	var skill: SkillDefinition = SkillDatabase.skills.get(intent.get("skill", ""))
+	return intent.skill if skill != null and skill.whole_turn else ""
+
+
+## `comb` can no longer do what was read of it: the future is changed, and the rest of its turn is its own.
+func _reading_undone(comb: Dictionary):
+	if not comb.has("reading"):
+		return
+	var intent: Dictionary = comb.reading
+	comb.erase("reading")
+	_future_changed(comb, intent)
+
+
+## The blows of set `number` in what was read of `comb`, or [] with no reading to keep to.
+func _read_blows(comb: Dictionary, number: int) -> Array:
+	return comb.get("reading", {}).get("blows", []).filter(func(blow): return blow.set == number)
+
+
+## Whoever of the other side now stands where the read `blow` of `comb`'s will land and is within its reach, with `comb` standing at
+## `at` - or {}. Whoever was read, or anybody who has stepped onto their tile since.
+func _under_the_read_blow(comb: Dictionary, blow: Dictionary, at: Vector2i) -> Dictionary:
+	var stood: Vector2i = comb.position
+	var fold_was = comb.get("fold")
+	if at != stood:
+		_as_if_folded(comb, shape_at(comb, at))
+		comb.position = at
+	var found := {}
+	for other in combatants_at(blow.aim):
+		if not other.get("alive", false) or other.get("side", -1) == comb.get("side", -1) or other.has("object") or is_inside(other) \
+				or hidden_from(comb, other) or (other.get("illusion", false) and not_fooled_by(comb, other)):
+			continue
+		if _ai_in_reach(comb, other, SkillDatabase.skills[blow.key]):
+			found = other
+			break
+	comb.position = stood
+	_as_if_folded(comb, fold_was)
+	return found
+
+
+## The first set of a read turn, kept to: walks to where they were to stand and gives whoever stands under the first blow there.
+## {} when it cannot be - nobody under it, the tile taken or out of reach, stopped on the way - and the future changed with it.
+func _ai_keep_to_the_reading(comb: Dictionary, blows: Array) -> Dictionary:
+	var intent: Dictionary = comb.reading
+	var stands: Vector2i = intent.tile
+	# A set that opened on a tree and nobody else: nothing to walk to.
+	var at_somebody := blows.filter(func(blow): return not _combatant_by_id(blow.target).has("object"))
+	if at_somebody.is_empty():
+		return {}
+	if _under_the_read_blow(comb, at_somebody[0], stands).is_empty():
+		_reading_undone(comb)
+		return {}
+	if stands != comb.position:
+		var reach = controller.get_reachable_tiles(comb.position, comb.movement_class, mini(movement_budget_of(comb), controller.movement), comb)
+		if not reach.has(stands) or not fits_as_shape(comb, stands, shape_at(comb, stands)):
+			_reading_undone(comb)
+			return {}
+		await controller.ai_move(stands)
+		if not still_running() or not comb.alive:
+			return {}
+	var there := _under_the_read_blow(comb, at_somebody[0], comb.position)
+	if comb.position != stands or there.is_empty():
+		_reading_undone(comb)
+		return {}
+	return there
+
+
+## The skills of `attack_set` that `comb` has.
+func _ai_set_keys(comb: Dictionary, attack_set: AttackSet) -> Array:
+	return attack_set.skills.filter(func(key): return SkillDatabase.skills.has(key) and comb.skill_list.has(key))
+
+
+## Where the next blow of a set, `key`, goes, with the set at `target` and something of it already `fed` on: {at: whoever or the
+## tree it goes at ({} for nobody), target: whom the set is at now, fed}. A read turn and a played one both ask it.
+func _ai_set_blow(comb: Dictionary, key: String, target: Dictionary, fed: bool) -> Dictionary:
+	var skill: SkillDefinition = SkillDatabase.skills[key]
+	var feeds: bool = comb.get("feeds_with", []).has(key)
+	# Gone, or out of reach: whoever else this blow reaches.
+	if target.is_empty() or not target.get("alive", false) or is_inside(target) or not _ai_in_reach(comb, target, skill):
+		target = _ai_set_target(comb, skill, [], false)
+	var hungry := feeds and not fed and float(comb.hp) < float(get_effective_stat(comb, "max_hp")) * AI_FEEDS_BELOW
+	if feeds and (target.is_empty() or hungry):
+		var tree := _ai_tree_in_reach(comb, skill)
+		if not tree.is_empty():
+			return {"at": tree, "target": target, "fed": true}
+	return {"at": target, "target": target, "fed": fed}
+
+
 ## One set of `comb`'s blows: whom it goes at (not anybody in `gone_for`, for a set at another target), a spring at them if it
 ## lunges, then each blow. The first set may walk to reach them; with nobody to reach, it closes on whoever is most wanted.
-func _ai_attack_set(comb: Dictionary, attack_set: AttackSet, gone_for: Array, first: bool):
-	var keys: Array = attack_set.skills.filter(func(key): return SkillDatabase.skills.has(key) and comb.skill_list.has(key))
+func _ai_attack_set(comb: Dictionary, attack_set: AttackSet, gone_for: Array, number: int):
+	var keys := _ai_set_keys(comb, attack_set)
 	if keys.is_empty():
 		return
 	comb["set_reach"] = attack_set.reach
 	var opener: SkillDefinition = SkillDatabase.skills[keys[0]]
 	var target := {}
-	if first:
+	var read := _read_blows(comb, number)
+	if number == 0 and not read.is_empty():
+		target = await _ai_keep_to_the_reading(comb, read)
+		if not still_running() or not comb.alive:
+			return
+		read = _read_blows(comb, number)
+	if number == 0 and target.is_empty() and read.is_empty():
 		var plan := ai_plan_attack(comb, [keys[0]], mini(movement_budget_of(comb), controller.movement))
+		if comb.has("reading") and plan.skill != "":
+			# Read as closing in on somebody, and now there is somebody to reach.
+			_reading_undone(comb)
 		if plan.skill != "":
 			if plan.tile != comb.position:
 				await controller.ai_move(plan.tile)
@@ -25361,14 +25963,30 @@ func _ai_attack_set(comb: Dictionary, attack_set: AttackSet, gone_for: Array, fi
 					return
 			target = _ai_primary(comb, plan.skill, comb.position, plan.aim)
 		elif _ai_tree_in_reach(comb, opener).is_empty():
-			# Nobody to reach, nothing to eat: closer, for next turn.
-			await approach_with_remaining_movement(comb, _ai_most_wanted(comb, keys))
+			# Nobody to reach, nothing to eat: closer, for next turn - onto the tile that was read, if it was.
+			var marked: Vector2i = comb.get("reading", {}).get("tile", comb.position)
+			if marked != comb.position and controller.get_reachable_tiles(comb.position, comb.movement_class, controller.movement, comb).has(marked) \
+					and fits_as_shape(comb, marked, shape_at(comb, marked)):
+				await controller.ai_move(marked)
+			else:
+				await approach_with_remaining_movement(comb, _ai_most_wanted(comb, keys))
 			if not still_running() or not comb.alive:
 				return
-	else:
-		target = _ai_set_target(comb, opener, gone_for, attack_set.another_target)
+	elif number > 0:
+		# Whoever was read for it, while they are where it was read to land.
+		var at_somebody := read.filter(func(blow): return not _combatant_by_id(blow.target).has("object"))
+		if not at_somebody.is_empty():
+			target = _under_the_read_blow(comb, {"key": keys[0], "aim": at_somebody[-1].aim}, comb.position)
+			var was_for := _combatant_by_id(at_somebody[-1].target)
+			if target.is_empty() and was_for.get("alive", false) and not is_inside(was_for):
+				_reading_undone(comb)
+		if target.is_empty():
+			target = _ai_set_target(comb, opener, gone_for, attack_set.another_target)
 		if target.is_empty():
 			return
+		if read.is_empty():
+			# Nobody was read for this one, and there is somebody now.
+			_reading_undone(comb)
 	if not target.is_empty():
 		gone_for.append(target.get("id", -1))
 		if attack_set.lunges and reach_gap(comb, target, opener) > opener.max_range:
@@ -25379,23 +25997,19 @@ func _ai_attack_set(comb: Dictionary, attack_set: AttackSet, gone_for: Array, fi
 	for key in keys:
 		if not still_running() or not comb.alive or combat_over:
 			return
-		var skill: SkillDefinition = SkillDatabase.skills[key]
-		var feeds: bool = comb.get("feeds_with", []).has(key)
-		# Gone, or out of reach: whoever else this blow reaches.
-		if target.is_empty() or not target.get("alive", false) or not _ai_in_reach(comb, target, skill):
-			target = _ai_set_target(comb, skill, [], false)
-		var hungry := feeds and not fed and float(comb.hp) < float(get_effective_stat(comb, "max_hp")) * AI_FEEDS_BELOW
-		if feeds and (target.is_empty() or hungry):
-			var tree := _ai_tree_in_reach(comb, skill)
-			if not tree.is_empty():
-				fed = true
-				_ai_shooting_thing = tree.get("id", -1)
-				await use_skill(key, comb, nearest_tile_of(tree, comb.position), false)
-				_ai_shooting_thing = -1
-				continue
-		if target.is_empty():
+		var goes := _ai_set_blow(comb, key, target, fed)
+		target = goes.target
+		fed = goes.fed
+		if goes.at.is_empty():
 			continue
-		await use_skill(key, comb, nearest_tile_of(target, comb.position), false)
+		# Coming as foreseen: whoever was ready for it can answer it (Foreseen Blow).
+		if _read_blows(comb, number).any(func(blow): return blow.key == key and covers(goes.at, blow.aim)):
+			comb["acting_foreseen"] = {"skill": key, "reader_id": comb.reading.get("reader_id", -1)}
+		if goes.at.has("object"):
+			_ai_shooting_thing = goes.at.get("id", -1)
+		await use_skill(key, comb, nearest_tile_of(goes.at, comb.position), false)
+		_ai_shooting_thing = -1
+		comb.erase("acting_foreseen")
 
 
 ## Whether `skill` in `comb`'s hands reaches `target` from where they stand, with a clear line if it needs one.
@@ -25447,23 +26061,8 @@ func _ai_tree_in_reach(comb: Dictionary, skill: SkillDefinition) -> Dictionary:
 func lunge_at(comb: Dictionary, target: Dictionary, skill: SkillDefinition, reach: int = 0) -> bool:
 	if reach <= 0:
 		reach = maxi(skill.max_range, 1)
-	var span: int = comb.get("span", 1)
-	var best := Vector2i(-99999, -99999)
-	var best_gap := INF
-	var around := Rect2i(target.position - Vector2i(span + reach, span + reach), Vector2i(span + reach, span + reach) * 2 + footprint(target))
-	for y in range(around.position.y, around.end.y + 1):
-		for x in range(around.position.x, around.end.x + 1):
-			var anchor := Vector2i(x, y)
-			if not room_for(comb, anchor):
-				continue
-			var gap := rect_gap(Rect2i(anchor, footprint(comb)), rect_of(target))
-			if gap < skill.min_range or gap > reach:
-				continue
-			var from_here := float((anchor - comb.position).length_squared())
-			if from_here < best_gap:
-				best_gap = from_here
-				best = anchor
-	if best.x == -99999:
+	var best := _lunge_spot(comb, target, skill, reach)
+	if best == NO_AREA:
 		return false
 	var from: Vector2i = comb.position
 	var sprite = comb.get("sprite")
@@ -25484,6 +26083,27 @@ func lunge_at(comb: Dictionary, target: Dictionary, skill: SkillDefinition, reac
 	sync_zones()
 	update_combatants.emit(combatants)
 	return true
+
+
+## Where `comb` lands, springing at `target` to within `reach` with `skill` (lunge_at), or NO_AREA for nowhere.
+func _lunge_spot(comb: Dictionary, target: Dictionary, skill: SkillDefinition, reach: int) -> Vector2i:
+	var span: int = comb.get("span", 1)
+	var best := NO_AREA
+	var best_gap := INF
+	var around := Rect2i(target.position - Vector2i(span + reach, span + reach), Vector2i(span + reach, span + reach) * 2 + footprint(target))
+	for y in range(around.position.y, around.end.y + 1):
+		for x in range(around.position.x, around.end.x + 1):
+			var anchor := Vector2i(x, y)
+			if not room_for(comb, anchor):
+				continue
+			var gap := rect_gap(Rect2i(anchor, footprint(comb)), rect_of(target))
+			if gap < skill.min_range or gap > reach:
+				continue
+			var from_here := float((anchor - comb.position).length_squared())
+			if from_here < best_gap:
+				best_gap = from_here
+				best = anchor
+	return best
 
 
 ## --- Rebinding ---

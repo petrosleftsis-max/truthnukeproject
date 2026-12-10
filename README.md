@@ -979,23 +979,28 @@ of whoever's turn it was staggered in, its bar not filling until then.
 
 In Arena Mode (the Ash Warden and the Bellkeeper left the game on 2026-11-27;
 the `bosses` suite still tries these systems on them, in `tests/fixtures/`):
-- **Erysichthon** (`glutton.tres`, the "Erysichthon" fight, level 22), the first
+- **Erysichthon** (`glutton.tres`, the "Erysichthon" fight, level 18), the first
   boss, started over by the designer on 2026-11-27 (`docs/erysichthon.md`): an
   Enormous undead wolf, four tiles a side, that devours.
-  - Each turn two **Claws** and a **Chomp** at one target; from half health the
+  - Each turn a **Claw** and a **Chomp** at one target; from half health the
     same again at somebody else, lunging from 6 tiles. A Claw can eat from one of
-    **Demeter's sacred trees** instead (they burn easily).
+    **Demeter's sacred trees** instead (they burn easily): two at first, four
+    more at half his health.
+  - Every tree destroyed drops a **Rotten Fruit**. Use one from beside it to throw
+    it at him, in the one action: it poisons him, tears at his belly and
+    staggers him, belly or no belly.
   - **Vitality Devour** drains maximum health with every hit, **Chomp** a main
     stat, **Gate Devour** (three reactions a round) the spells of casters weaker
     than him, **Feast** (once at half health, every turn under a quarter) all of
-    that from the whole party and the first item each has ready. A Chomp or a
-    Feast on somebody badly hurt **swallows** them instead.
+    that from the whole party and the first item each has ready. A Chomp on
+    somebody badly hurt **swallows** them instead, and so does a Feast that would
+    not have felled them.
   - All of it goes into his **belly**, which grows with it; torn open, it gives
     everything back and lets out whoever is inside.
   - **Starving**: rounds devouring nothing make his blows harder. His stagger bar
     costs him no turn (Reeling). **Boss Immunities**, a passive for bosses.
-  - **Gnawers** arrive on round 3, when his belly first breaks, and once three of
-    his side have fallen.
+  - From three quarters of his health a **Gnawer** crawls out of every sacred tree
+    still standing, at each of his turns.
   - **Hollow Frame**: he folds himself to fit gaps too small for him (see
     Squeezing).
 
@@ -1035,6 +1040,14 @@ sight like a body its size.
 
 - **Used Becomes** turns it into another object when Used, instead of setting it
   off - a carcass tainted.
+- **Drops** names another object it leaves where it stood once it is broken,
+  whoever breaks it (a Sacred Tree's Rotten Fruit). **Arrives Line** is what the
+  log says when it comes up in the middle of a fight.
+- **Thrown As** makes Use pick it up and throw it, for the one action, at
+  somebody who **Eats What Is Thrown** (on a CombatantDefinition): the skill named
+  there says how far and over what, and the **Swallowed** numbers what it does -
+  damage by resistance, damage straight off the belly, stagger. It never misses
+  and is gone once eaten.
 - **Food**: an **Edible** one is eaten by anybody who eats food on the map (see
   below), doing **Eaten Damage**/**Condition**/**Stagger** to them and breaking
   the part named in **Eaten Breaks**; a **Nourishing** one is a real meal.
@@ -1094,7 +1107,9 @@ character sheet; a blow just says so in the log.
 from the planner its turn would use - where it will stand, what it will use,
 where it lands - and marks it on the map in teal. The enemy is then **held to
 it**: step off the marked tiles and the blow lands on nothing; take the tile it
-meant to stand on, or stop it on the way, and it has to think again. When it
+meant to stand on, or stop it on the way, and it has to think again. Somebody who
+strikes several times a turn (Erysichthon) is read for the whole turn, every blow
+named, and thinks again once nobody is on the marks. When it
 does anything other than what was read, the log says "The party managed to
 change the future that Alithia foresaw and the [enemy] is forced to adapt",
 naming whoever read it.

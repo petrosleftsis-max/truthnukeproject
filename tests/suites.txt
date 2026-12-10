@@ -124,6 +124,7 @@ invisibility
 triggers
 glutton
 erysichthon
+rottenfruit
 growth
 heights
 summons

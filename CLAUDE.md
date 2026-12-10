@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 185 suites and takes a while. Each one boots the real game
+A full run is 186 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -2350,6 +2350,13 @@ catches (Gale Urn; `_blast_throw`), `costly_radius` makes the ground dear (Tar C
 `_thing_costs_double`, `costly_ground`, drawn by the board); Max Hp, Blast Radius and Blast
 Damage are the designer's to set per object. `hazards` covers them. A spawn of one is never a party tile, whatever its
 side. `_offer_interact` gives the party the `use` skill.
+**Thrown to be eaten** (Combat section of that name; `rottenfruit`; the designer, 2026-12-11, an approved trial): a thing's `drops` is put down where it
+broke (`_drops_from`, from `combatant_die`; `broken_by`), and one with `thrown_as` is picked up and thrown by Use in the one action, at
+whoever `eats_what_is_thrown` (CombatantDefinition): aimed twice, the thing, then them (`CController.throwing_to_eat`; the first click spends
+nothing), `_throw_to_be_eaten` in place of Use's own effects, `eaten_outcome` the numbers for the prompt (`combat_ui.show_thrown_preview`),
+the pointer (`thrown_said`) and the blow (`_eats_what_is_thrown`): poison, then the belly by `_hurt_part`, then its stagger on the same bar.
+Things with `arrives_on_cue` come at once as a phase begins (`_bring_in_arrivals(true, true)` from `_begin_phase`), not at the turn's end,
+never on a tile somebody is walking or charging over (`CController.path_ahead`, `_kept_clear`); `arrives_line` is what the log says.
 
 **The turn order is `_base_queue` (everybody once, as it always was) spread into
 `turn_queue`** by `_spread_turn_queue` for anybody with `turns_per_round` above
@@ -2429,6 +2436,10 @@ one section each, and every rule is a per-creature switch:
     `names_together`), the one it is aimed at first (the designer, 2026-12-06).
   - Path hooks live on PassiveDefinition (Intuition group), applied in
     `read_intent` and `damage_dealt_multiplier`.
+  - Somebody of several blows a turn (`ai_attack_sets`) is read for all of it (`_plan_attack_sets`, the intent's `blows`) and plays it through
+    `ai_attack_sets` with `comb.reading`, thinking again when nobody is on the marks or the turn has become another. Ask `intent_tiles`, never
+    `intent.tiles`: a Whole Field move's are wherever everybody stands now. `_foreseen_end` is "finished", "swallowed" or "". One who squeezes
+    is planned in the shape it would have at each tile (`shape_at`, `_as_if_folded`) (2026-12-11).
 - **"Nerve".** `comb.taken` ("fled", "surrendered", "knocked_out", "bought")
   is out of the fight without dying: `alive = false`, off its group, never
   found by `fallen_at`. `prisoners()` are the surrendered and knocked out.
@@ -2773,7 +2784,10 @@ one section each, and every rule is a per-creature switch:
   **Out of the grove** (the designer, 2026-12-06): `CombatantDefinition` "Called out of things" (`calls_creature`, `calls_out_of`,
   `calls_below_health`, `calls_each`, `calls_weapon_base`): from three quarters of his health one Gnawer out of each standing sacred
   tree as each of his turns begins (Combat "Called out of the grove", `_called_out_of_things` after `_starving_turn_begins`;
-  `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone. What is devoured of maximum health shows on
+  `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone, and since 2026-12-11 two trees stand at first and four
+  more come on the cue `phase:Famished`, the same in the laboratory's Stage C (`lab` checks). A Feast fells whoever it would fell and swallows
+  only who is left standing (`EffectDefinition.devour_fells_first`). `EncounterDefinition.logs_metrics` writes Arena Mode's fight to `docs/lab_runs/`.
+  What is devoured of maximum health shows on
   the portraits' bars and the turn queue's faces too (`HealthBarMarks.show_devoured`, `status_icon.set_health` and
   `tq_icon.set_max_hp` taking `devoured`; `show_preview`'s `cap` keeps a heal off it).
   **A last lunge** (Combat section of that name; the designer, 2026-12-07; `docs/erysichthon.md`): `CombatantDefinition`
@@ -2851,7 +2865,8 @@ feature is what `Release.on()` asks - never Godot's own `release` feature, which
 hid Arena Mode and the rest from the playtest build until 2026-11-27). In the public build (the designer, 2026-11-27: "only the
 Play section and the first stages of arena") the title screen has Play, the saves, Arena Mode with `Release.arena_stages` (its
 first `PUBLIC_ARENA_STAGES`), Options and Exit; `PlaceholderSounds.make` is silent (`STAND_INS_KEPT` empty); and
-`CombatantDefinition.portrait`/`map_still` pass my stand-in picture files (`Release.GENERATED_PICTURES` - add each new one)
+`CombatantDefinition.portrait`/`map_still` pass my stand-in picture files (`Release.GENERATED_PICTURES` - add each new one, take it out once the designer's own replaces it; every slot and
+placeholder picture is listed for them in `docs/art_slots.md`: a new one goes there too)
 through `Release.picture`, the plain stand-in there. No minigame but the stealth and the quick times is in it (the designer,
 2026-12-07: the point-and-click "since no art for them yet", then "don't include any of the minigames (except stealth)", then
 "The quick time event one should be fine actually"): `Release.plays_minigames` is false; `Release.take_minigames_off`, beside `OnlyWithFlag.apply_in` in `ExplorationScene._build_map`, takes every

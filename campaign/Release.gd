@@ -22,10 +22,9 @@ const STAND_INS_KEPT: Array[String] = []
 
 ## Picture files I made as stand-ins (the designer, 2026-11-27: "No art or sound you have generated (except for the simple
 ## placeholder for the slots that are unfilled)"): in the public build each shows the plain stand-in picture in its place
-## (picture). Add one here whenever a stand-in is a file rather than drawn in code.
+## (picture). Add one here whenever a stand-in is a file rather than drawn in code. The Sacred Tree's and the Rotten Fruit's are
+## the designer's own (2026-12-11), so they are not here.
 const GENERATED_PICTURES: Array[String] = [
-	"res://art/objects/sacred_tree_icon.png",
-	"res://art/objects/sacred_tree_sheet.png",
 	"res://art/objects/door_icon.png",
 	"res://art/objects/door_sheet.png",
 ]

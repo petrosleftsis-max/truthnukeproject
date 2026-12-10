@@ -295,6 +295,15 @@ func the_buttons():
 	# A click on it between them is the block's, not the board's under it (the designer, 2026-11-21: "there are times i click
 	# through and a character moves").
 	ok(hud._turn_block.mouse_filter == Control.MOUSE_FILTER_STOP, "and a click on it between them stays off the board")
+	# Gone with its buttons while a move is aimed (2026-12-11: it stayed, an empty dark box over the board).
+	hud._set_aiming(true)
+	hud._process(0.0)
+	ok(not hud._turn_block.visible, "  and it goes with them while a move is aimed")
+	hud._set_aiming(false)
+	hud._process(0.0)
+	ok(hud._turn_block.visible, "  and comes back with them")
+	var log_text: RichTextLabel = hud.get_node("Actions/Information/Text")
+	ok(log_text.get_theme_stylebox("normal").content_margin_right >= 26.0, "the log's lines end short of its button")
 	var spells: Control = hud.get_node("Actions/SpellsToggle")
 	var tabs: Control = hud.get_node("Actions/SkillPanelTabs")
 	ok(is_equal_approx(spells.offset_top, tabs.offset_top), "Spells is on the tabs' line")

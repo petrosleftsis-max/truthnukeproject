@@ -8,6 +8,9 @@ finds him. Suite: `erysichthon`.
 "approved for playtesting, not necessarily final values", are in below, each marked 2026-12-10; "The balance of 2026-12-10" at the end has
 them side by side with what was, and the two ideas kept for later.
 
+**Experimental too, 2026-12-11: the trees and the Rotten Fruit** ("The trees, and the fruit they drop"): the designer's specification
+"Rotten Fruit and Environmental Counterplay", approved for trying out. Its numbers are theirs; mine are marked PROPOSAL.
+
 **Approved for now** (2026-12-05). After playing him, the designer changed a handful of numbers (below, each marked 2026-12-05) and
 approved the rest: "Every other pick seems good for now, but of course everything is always subject to change with playtesting etc.
 but the values of Erysichton.md with the changes i just mentioned are approved for now". So every value on this page is an approved
@@ -106,6 +109,12 @@ able only to strike at him - at his belly - and digested in two of his turns unl
 belly is torn open, when he is staggered, or when he falls. A Feast passes over whoever is inside. Rules:
 `EffectDefinition.devour_swallows_under`, `Combat._swallowing_effect`, `swallow_whole`, `_take_inside`.
 
+**A Feast that would fell them fells them** (2026-12-11; the designer, with a recording: "Feast would not kill Enfina, even though it
+should have. She had 14 hp, feast reduced it to 7 only and jiust consumed her"). She was under a quarter, so she was swallowed in place
+of the blow, and the 7 was the acid inside him. Now Feast swallows only somebody it would leave standing (`devour_fells_first`, on
+Feast alone). At 18 it does 38 to 50, and a quarter of their health is 9 to 36, so a Feast hardly ever swallows anybody there: it
+fells them, and they lie where they stood, to be Resuscitated. Chomp swallows as it did.
+
 **Who dies inside him stays inside** (2026-12-05; the designer: "When someone gets swallowed and dies, they disappear from the
 fight. I'd like it if when the belly tore, their body still fell on the field, so that the player can still resuciate them").
 Digested or worn down in there, the body stays inside him, out of reach - no body to aim a Resuscitate at - until he lets out what
@@ -159,6 +168,8 @@ His bar: 150, and **only his belly torn open fills it** (2026-12-10; it was 0.6 
 off): by **0.75 of the most health the belly had** right before it was torn, whatever was left of it and however hard the last blow was -
 20 gives 15, 40 gives 30, 100 gives 75, 140 gives 105, 200 gives 150. Once each time it is torn; nothing when he falls, when the blow that
 tears it fells him, or when he heaves somebody up. So the belly is torn early for what is in it, or left to grow for the stagger.
+Since 2026-12-11 a **Rotten Fruit** fills it too, by 30, belly or no belly (below) - so he can be staggered with his belly whole, and
+then he keeps it and all it holds: only whoever he swallowed alive is heaved up. The +50% is on a blow at his belly as at the rest of him.
 +50% Output Efficiency against him while it lasts, and **he cannot react** (2026-12-10): no Claw at whoever walks off, no Gate Devour. The
 reactions he has left that round are his again once it is over. Full, he is **Reeling** and keeps his turn: hit harder until the start of the next turn of whoever's
 turn he was staggered in, and his bar cannot fill until then (the designer: "keep the damage vulnerability until the start of the
@@ -185,18 +196,67 @@ much: 5 of their main stat and 15 of their maximum health. Anybody else, carryin
 arithmetic knows it too. Rules: `ItemDefinition.halves_its_devouring`, `Combat.meal_share` (`MEAL_SPARES`, 0.5), read in
 `damage_dealt_multiplier` (`_devouring_halved`) and in `_devour` before the item goes.
 
+## The trees, and the fruit they drop (2026-12-11, experimental)
+
+The designer, after playing him: when things went as they should, "the party would lose very easily and there wouldn't be many ways to
+interact with mechanics". Their specification makes the trees both a danger (he eats from them, Gnawers crawl out of them) and
+something to use. Suite: `rottenfruit`.
+
+**How many trees.** Two as the fight begins, at (56, -20) and (49, -15) (it was four). Four more the moment he reaches half his health,
+before his first Feast, once: (43, -23), (51, -24), (43, -5) and (53, -5). No one Wildfire reaches two of those four. A tile somebody is
+standing on, or walking over just then, is passed over for the nearest free one. The log says so. The places are mine (PROPOSAL).
+The trees themselves are as they were, below, and so are the Gnawers' rules: with all six standing he calls six a turn.
+
+**Rotten Fruit** (`data/objects/rotten_fruit.tres`). Every tree destroyed drops one where it stood, whoever destroys it and however: a
+blow, a fire, a fall of anything, him eating it down. It lies there until it is thrown or the fight is over. It is no item: it goes in
+no bag, and none is left after the fight.
+
+- **Throwing it** is Use, from beside it: Cyrus's secondary action, through his Quick Hands, and a main action for the other three.
+  Picking it up and throwing it is the one action. The first click is the fruit and spends nothing, the second is him; Escape or a
+  right click puts it back. It goes 8 tiles, over whatever is in the way (PROPOSAL), and never misses. It is no spell, so Gate Devour
+  does not answer it, nor does any other reaction of his.
+- **What it does**, whoever throws it:
+
+| | | |
+|---|---|---|
+| Poison | 25, by his resistance | **38** (he is weak to poison); 57 while he is Reeling |
+| To his belly, if he has one | 30, straight off it | none of it comes off his health |
+| Stagger | 30 | belly or no belly |
+
+  It grows no belly, heals him nothing and is not kept inside him.
+- **A fruit that tears his belly open**, in order:
+  1. The poison. If it fells him, nothing more happens.
+  2. The belly. It tears as under any blow: whoever is inside falls out, everything comes back, and his bar takes 0.75 of the most
+     the belly had.
+  3. The fruit's own 30, on the same bar.
+
+  Both count in full, so a belly of 100 torn by a fruit gives 75 + 30 = 105. Whichever of the two fills the bar staggers him, once.
+  Nothing is added while he is already Reeling, and what is past a full bar is lost, as it always was.
+- **What says so**: pointing at a tree says it drops a fruit; pointing at a fruit, or aiming it, gives its numbers on him as he is at
+  that moment, and whether it tears the belly or staggers him; the log says each step; the hint under his bar names both ways to
+  stagger him; the glossary has a page for each.
+
+Anything on a map can do the same: **Drops** on what breaks, and **Thrown As** with the **Swallowed** numbers on what is thrown
+(`BattleObjectDefinition`), at anybody with **Eats What Is Thrown** (`CombatantDefinition`). Rules: Combat "Thrown to be eaten".
+
+**What to watch while playing it.** The fight writes a file of its own into `docs/lab_runs/` each time it is played in Arena Mode (not in
+the public build): trees that came, were destroyed and by whom; fruit dropped, thrown and left lying; what each did; how often he was
+staggered, and how often with his belly whole.
+
+Pictures: the tree and the fruit are the designer's own (2026-12-11).
+
 ## Demeter's grove (`data/objects/sacred_tree.tres`)
 
 Sacred trees on the field. A Claw can go at one in reach instead of anybody: what it tears off the tree, he eats - healed by as
 much, and into the belly. He does that when nobody is in that Claw's reach, or once a set when he is under half health. The trees
 burn: weak to fire, -50. Health 100 at every level (2026-12-05: "Make the trees have 100 hp"; it was 40 at 1 to 400 at 64),
-Defense 0. Picture: a placeholder in `art/objects/sacred_tree_*.png`.
+Defense 0. A character bursting through one needs 39 Physical, so Enfina cannot at 18.
 
 ## The Gnawers, out of the grove (2026-12-06)
 
 The designer: "change the gnawers' damage modifier to 0.4, have 1 appear every erysichton's turn from each sacred tree when
 erysichton reaches 75% of its hp". From the turn he begins at three quarters of his health or under, a Gnawer crawls out of every
-sacred tree still standing as each of his turns begins - four a turn while all four stand, none out of a tree felled or burnt. They
+sacred tree still standing as each of his turns begins - one a tree (two trees at first, six once he is at half), none out of a tree felled or burnt. They
 come at his level (18), weapon base 8 as the waves had, on the free tile nearest their tree, seen coming as anybody arriving late
 is, and the log says "Gnawer crawls out of the Sacred Tree". Their Ravenous Bite is x0.4 (it was x1.2); nobody else has it. A bite on Enfina in her stage armour: 5 (about 15 before). The
 waves that came before are gone from both stages (I took them out, reading "from each tree" as how they come now; they are three
@@ -270,6 +330,23 @@ seconds since his last Feast - the round, phase and health of every stagger, how
 - **A Wildfire Gate Nade for certain**, before or during the fight - perhaps what falls out of his belly the first time - so there is an
   answer to the sacred trees whatever spells are prepared.
 
+## A reading of him is his whole turn (2026-12-11)
+
+The designer, with recordings: "There were times that although he could hit someone, he would hit nothing"; "At one point he moved to try
+hit alithia but still was too far and didn't hit anything"; "in one of the foresights, it said it would only feast enfina, but it actually
+feasted everyone".
+
+The first two were one mistake, and not a plan to kill Alithia a turn later. Once Alithia read him, his whole turn became a single blow
+at the marked tile: he left out the rest of his blows, swung at a tile nobody stood on any more, or stopped too far away. Now:
+- what is read is his turn as he would play it - "Claw and Chomp on Enfina, then Claw and Chomp on Cyrus" - and all of it is played;
+- if nobody stands on the marks any more, or the turn has become another (Feast come in between), he plans afresh and the future is
+  changed, as with anybody;
+- Feast is shown on everybody it will land on, where they stand now, with whoever it would finish or swallow.
+
+Every other enemy is still held to the blow that was read. So the fight is harder than the recorded ones whenever Alithia reads him.
+Rules: `Combat._plan_attack_sets`, `intent_tiles`, `_foreseen_end`, `_blows_said`. He also judges what he would reach from a tile in the shape
+he would fold to there (`shape_at`); before, folded, he could walk up to somebody and open out past them.
+
 ## What Study does not show
 
 Study's sheet reads only what he has now. The boss health bar has no marks where a phase begins (`ui/boss_bars.gd`), and a boss's
@@ -293,11 +370,12 @@ was).
 ## The stages
 
 - **Arena Mode: Erysichthon** (`data/encounters/boss_erysichthon.tres`, in place of `boss_glutton.tres`): the party and he at 18,
-  the end of Chapter I (the designer, 2026-12-06; it was 22), four sacred trees (two where the carrion and the keg stood), the
+  the end of Chapter I (the designer, 2026-12-06; it was 22), two sacred trees and four more at half his health (above), the
   Rotten Meal first in Cyrus's belt, and the Gnawers out of the trees (below). The six that came in waves - two on round 3, two
   when his belly first broke, two once three of his side had fallen - are gone from the stage (the designer, 2026-12-07:
   "nope, gnawers work as anticipated"). The supporting enemy is still the designer's to choose.
-- **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): the same, as a copy of the arena stage, all of it at 18.
+- **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): the same, as a copy of the arena stage, all of it at 18 - its trees
+  too, so what is tried in one is tried in the other.
 
 ## How he looks, until he is drawn (2026-12-05)
 

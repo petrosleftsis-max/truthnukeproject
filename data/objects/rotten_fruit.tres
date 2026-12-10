@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BattleObjectDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://art/objects/rotten_fruit_icon.png" id="1_icon"]
+[ext_resource type="Texture2D" path="res://art/objects/rotten_fruit_sheet.png" id="2_sheet"]
+[ext_resource type="Script" path="res://combat/resources/BattleObjectDefinition.gd" id="3_object"]
+[ext_resource type="Script" path="res://combat/resources/SkillDefinition.gd" id="4_skill"]
+
+[sub_resource type="Resource" id="Throw"]
+script = ExtResource("4_skill")
+name = "Rotten Fruit"
+description = "Thrown to be eaten."
+max_range = 8
+icon = ExtResource("1_icon")
+can_be_copied = false
+damage_type = 5
+projectile_style = 3
+projectile_look = 15
+hand_look = 4
+projectile_texture = ExtResource("1_icon")
+
+[resource]
+script = ExtResource("3_object")
+thrown_as = SubResource("Throw")
+swallowed_damage = 25
+swallowed_belly_damage = 30
+swallowed_stagger = 30.0
+name = "Rotten Fruit"
+glossary_text = "What is left of one of Demeter's trees once it is brought down. Use it from beside it and it is thrown, for the one action, at Erysichthon, who swallows whatever is thrown to him before he knows what it is: it poisons him, eats at his belly from the inside if he is holding anything in it, and staggers him whether he is or not. It lies where it fell until somebody throws it, or the fight is over."
+max_hp = 1
+size = 0
+movement = 1
+icon = ExtResource("1_icon")
+map_sprite = ExtResource("2_sheet")

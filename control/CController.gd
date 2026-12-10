@@ -721,6 +721,18 @@ func _preview_hits(tile: Vector2i):
 		return
 	var comb = get_combatant_at_position(tile)
 	var refusal := refusal_at(tile, comb if comb != null else {})
+	# Something thrown to be eaten: what it would do to whoever it is thrown at - the one pointed at, or, still choosing it or
+	# pointing elsewhere, the nearest who would eat it (Combat.eaten_lines).
+	var thrown := throwing_to_eat()
+	var holding := not thrown.is_empty()
+	if not holding:
+		thrown = combat.thrown_to_eat_at(skill, tile)
+	if not thrown.is_empty() and hud.has_method("show_thrown_preview"):
+		var thrower := aiming_caster()
+		var in_reach: Array = combat.eaters_in_reach(thrower, thrown)
+		var at: Dictionary = comb if holding and comb != null and combat.would_eat_from(comb, thrower) else (in_reach[0] if not in_reach.is_empty() else {})
+		hud.show_thrown_preview(thrown, thrower, at, "" if holding and comb == null else refusal, holding)
+		return
 	if refusal != "":
 		# Aiming a Steal, anybody on the other side can be looked over for what
 		# they carry - out of reach or empty-handed too, saying why it cannot
@@ -2919,6 +2931,21 @@ func wall_end_at(tile: Vector2i) -> Vector2i:
 	return end
 
 
+## The thing being thrown to be eaten (Combat "Thrown to be eaten"), once Use has been let go at it and whoever it is thrown at
+## is what is being aimed at - or {}.
+func throwing_to_eat() -> Dictionary:
+	if not _skill_selected or not waiting_for_destination() or combat == null or not SkillDatabase.skills.has(_selected_skill):
+		return {}
+	return combat.thrown_to_eat_at(SkillDatabase.skills[_selected_skill], _teleport_subject)
+
+
+## The tiles still to come of a walk under way: nothing is put down on them meanwhile (Combat._free_tile_for).
+func path_ahead() -> Array:
+	if _arrived or tile_map == null:
+		return []
+	return Array(_path).slice(maxi(_position_id, 0)).map(func(point): return tile_map.local_to_map(point))
+
+
 ## Whoever the aimed teleport would move - or whoever an image is to be of - so
 ## we can ask whether they fit.
 func travelling_combatant() -> Dictionary:
@@ -2994,6 +3021,18 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 		return
 	aim_was_called_off = false
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
+	# Use, at something thrown to be eaten: it is in their hand now, and the next click is who at - nothing spent until then.
+	var throwing := not throwing_to_eat().is_empty()
+	if not throwing:
+		var picked_up: Dictionary = combat.thrown_to_eat_at(skill, position)
+		if not picked_up.is_empty():
+			var thrower := aiming_caster()
+			_teleport_subject = position
+			_range_preview_positions = combat.get_range_tiles(picked_up.object.thrown_as, thrower.position, thrower.get("movement_class", 0), thrower)
+			_clear_aim_marks()
+			_preview_hits(position)
+			queue_redraw()
+			return
 	if aimed_twice(skill) and not waiting_for_destination():
 		# First click chose who travels - or whose image it is. Stay in aiming
 		# mode: the next one says where to, and until then nothing has been spent.
@@ -3021,7 +3060,7 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 		return
 	# More than one thing on the tile for a blow at one - small ones sharing it, somebody over a barrel: the player picks which
 	# (Combat "Several on one tile"). Put away, or the aim changed meanwhile, and nothing is spent: aiming goes on.
-	if chosen == NOBODY_CHOSEN and not aimed_twice(skill):
+	if chosen == NOBODY_CHOSEN and not aimed_twice(skill) and not throwing:
 		var choices: Array = combat.choices_at(aiming_caster(), skill, position)
 		if choices.size() > 1 and combat.game_ui != null and combat.game_ui.has_method("pick_target"):
 			var key := _selected_skill
@@ -3050,7 +3089,7 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 	refresh_watched_tiles(combat.get_current_combatant())
 	queue_redraw()
 	# Over a network the other machine uses it too, at the same tiles (Net).
-	if aimed_twice(skill):
+	if aimed_twice(skill) or throwing:
 		Net.fight_move(combat, "skill", [_selected_skill, subject, _selected_skill_is_secondary, position, combat.aim_choice])
 		await combat.use_skill(_selected_skill, combat.get_current_combatant(), subject, true, _selected_skill_is_secondary, position)
 	else:
@@ -3083,6 +3122,13 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 	# The far end of a wall: anywhere along a straight line from where it starts.
 	if aiming_a_walls_end():
 		return "" if tile in _range_preview_positions else "%s goes in a straight line, up to %d tiles" % [skill.name, Combat.wall_length(Combat.wall_effect_of(skill))]
+	# Something picked up and thrown to be eaten: at whoever would eat it, in its reach (Combat "Thrown to be eaten").
+	if not throwing_to_eat().is_empty():
+		if comb.is_empty():
+			return "Nobody there"
+		if not combat.would_eat_from(comb, caster):
+			return "%s would not eat that" % comb.get("name", "That")
+		return "" if tile in _range_preview_positions else OUT_OF_REACH
 	if picking_a_landing_tile():
 		if tile in _range_preview_positions and is_valid_landing_tile(tile):
 			return ""

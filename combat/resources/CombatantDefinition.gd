@@ -320,6 +320,9 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## Skills, by key, whose blow can go at something on the map that can be fed on (BattleObjectDefinition.fed_on) instead of
 ## anybody: what it takes off it, they eat - healed by as much, and into their belly. Erysichthon's Claw, at a sacred tree.
 @export var feeds_with: Array[String] = []
+## Whatever is thrown at them to be eaten (BattleObjectDefinition.thrown_as: a Rotten Fruit) they swallow whole before they
+## know it. Erysichthon.
+@export var eats_what_is_thrown: bool = false
 ## What falls out of their belly the first time it breaks, besides what it gives back: one of these items, at random - something
 ## an earlier victim carried - for whoever broke it. A stage can name its own (EncounterDefinition.belly_prize), which
 ## comes first: Erysichthon's are his stages'.

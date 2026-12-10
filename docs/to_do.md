@@ -1,11 +1,14 @@
 # Your to-do list
 
-Everything that waits on you, as of 2026-12-10, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)
+Everything that waits on you, as of 2026-12-11, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)
 when it is done, or tell me and I will. The long version, with the reasons, is `docs/where_we_are.md` "Waiting on the designer";
 this is the short one. Nothing here is urgent: the game builds and every suite passes without any of it.
 
 ## Start here (my suggestion of what unblocks the most)
 
+- [ ] Play Erysichthon with the Rotten Fruit (Arena Mode), and say how it went: is he staggered about as often as you want, are six trees too
+      many, is eight tiles the right throw? Each fight writes its numbers into `docs/lab_runs/`, so there is no need to record it.
+      (`docs/erysichthon.md` "The trees, and the fruit they drop".)
 - [x] Play Erysichthon at 18 once more and feel the new quick time, then say whether his lunge's quick time stays as it is, and
       whether Alithia and Prometheus answer it: half as long, and they don't, they just take no damage (2026-12-07; below).
 - [x] Say where Lappy's three tracks came from and on what terms: Lappy says on their YouTube channel that anybody may use their
@@ -98,6 +101,7 @@ not exist yet, so there is nothing to find until you save one there.)
 - [ ] `docs/wording_interface_2026-12-05.md`: M1.1 to M1.19 answered and in the game (2026-12-10); from M1.20 on it is yours. M3.47 and
       M3.48 (the Arena's party box) are gone from the game.
 - [ ] `docs/wording_everything_2026-12-05.md`.
+- [ ] `docs/wording_2026-12-10.md`: the new conditions, the moves, the quests, and (section 8) the trees and the Rotten Fruit.
 - [ ] Does "her" read right on the Sacred Tree's page (your 16.3), where the line before it speaks of Demeter?
 - [ ] Walls: still only a spell, an item or Enfina's blows hurt one, and everything else is told "Only a blow powerful enough can
       damage this." Should any blow hurt a wall instead?
