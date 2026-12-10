@@ -19,6 +19,10 @@ which are new picks of mine: **PROPOSAL**.
 - Enormous, 4 x 4. Health 285 at level 1, 2010 at 64, so **750 at 18** (the designer, 2026-12-10: "approximately 750 HP at level 18";
   it was 225 and 1575, 589 at 18, from 2026-12-06, and 300 and 2100, 786 at 18, before). Movement 8, initiative 7 (6 in the turn order, as
   every enemy is one lower so the party goes first on a tie; it was 6 until 2026-12-05).
+- Built around **Self** (the designer, 2026-12-10: "let's have Erysichton's main stat be Self, instead of Physical"), Physical second
+  (PROPOSAL; it was Mindfulness): 30 and 15 at 18. Claw, Chomp and Feast answer to his Self, so they hit exactly as hard as they did.
+  What changes is the contests he is weighed in: a move that weighs the target's Physical meets 15 where it met 30, and one that
+  weighs their Self meets 30 where it met the least there is.
 - Immune to fire and earth (resistance 100), weak to poison (-50; it was -25 until 2026-12-05).
 - Passives: **Hollow Frame** (kept: he folds to fit gaps), **Vitality Devour**, **Boss Immunities**, **Starving**.
 - Skills: **Claw**, **Chomp**, **Gate Devour**; **Feast** from half health.
@@ -74,7 +78,7 @@ tooltip. He holds two; a third pushes the first back out to its caster. Not a sp
 no gate (he has none); the caster keeps the gate and loses the action, as with InstaHack.
 
 **The contest** (a trial: "Let's try contest for now"): he only swallows a spell from a caster whose casting stat is below his
-Physical. At the same level they are equal (30 each at 18, 35 each at 22), so spells get through until Chomp and Feast wear the caster down;
+Self (his main stat, whichever it is; it was Physical until 2026-12-10). At the same level they are equal (30 each at 18, 35 each at 22), so spells get through until Chomp and Feast wear the caster down;
 breaking the belly gives the stat back. Otherwise he does not react at all, so no reaction is spent (`Combat.out_devours`,
 `EffectDefinition.devour_spell_contested`).
 
@@ -253,6 +257,7 @@ How it is built (Combat "A last lunge"; suite `erysichthon`):
 | Stagger, the belly torn open | 0 | **0.75 of the most health it had** |
 | Stagger bar | 150 | 150 |
 | Reeling | +50% against him, heaves up whoever is inside | the same, and **no reactions** |
+| Main stat / second | Physical / Mindfulness | **Self** / Physical |
 
 His phases are where they were (half and a quarter: 375 and 187 of 750), and so are Feast, Claw, Chomp, Starving, Gate Devour's contest, the
 trees, the Gnawers, the Rotten Meal and his last lunge. The laboratory's summary (`tools/lab_metrics.gd`) has, for him: each time his belly

@@ -29,6 +29,7 @@ max_range = 0
 icon = ExtResource("1_icon")
 animation = "attack"
 ability_modifier = 2.4
+scaling_stat = 3
 uses_per_short_rest = 1
 whole_turn = true
 whole_field = true

@@ -16,6 +16,17 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Wording answers taken in, and what they changed (2026-12-10)
+
+The designer's answers in `docs/wording_2026-12-04.md` and `docs/wording_interface_2026-12-05.md` are in the game, plain slips of spelling
+put right. Rules that changed with them: **Breakthrough** smashes objects whether she burns or not, if she has the Physical, and
+somebody bigger takes half and ends the charge (`_smashes`, `_charge_wins`); **Erysichthon** is built around Self, Physical second
+(PROPOSAL), his blows as hard as before; **Arena Mode** carries nothing between stages (`Campaign.begin_arena_stage`), its party box and
+Reset button gone, and a run left for it comes back with its own party, wounds and bags (`ARENA_LEAVES_ALONE`).
+**Still to do:** every suite run again on this (26 of those it touches pass), the ledger rows, CLAUDE.md's lines on Breakthrough
+(it still says burning, and that somebody bigger takes the whole blow). **To tell the designer:** only a spell, an item or Enfina's blows
+still hurt a wall, so 16.7's line is in; the picker's lines 10.2 and 10.5 explained.
+
 ## How the designer works with Claude
 
 - Only what the designer approves is built. Anything else is a PROPOSAL,

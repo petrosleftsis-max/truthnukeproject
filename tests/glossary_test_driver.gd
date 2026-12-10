@@ -293,6 +293,7 @@ func run_test():
 
 	log_line("======== the terms ========")
 	ok(book.terms.size() >= 15, "the book has its terms", "%d" % book.terms.size())
+	ok(book.terms.has("Turn and Round") and book.terms.has("Character Resources"), "Turn and Round and Character Resources among them")
 	press(panel, "Terms")
 	await get_tree().process_frame
 	var words: Array = book.terms.keys()

@@ -988,7 +988,7 @@ func _show_health(entry: Dictionary):
 	aside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(aside)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.tooltip_text = TooltipText.wrap("Health %d / %d\n%d usually: %d of it devoured, which no heal reaches. It comes back when whatever devoured it gives it up - its belly torn open, or it falls - and when the fight ends." % [
+	row.tooltip_text = TooltipText.wrap("Health %d / %d\n%d usually: %d of it devoured by the hunger. It only comes back when it is taken back." % [
 		now, most, most + devoured, devoured])
 	_stat_rows.add_child(row)
 

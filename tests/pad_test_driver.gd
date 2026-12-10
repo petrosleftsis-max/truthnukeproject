@@ -1028,7 +1028,7 @@ func battle_select():
 	ok(get_viewport().gui_get_focus_owner() == way_out, "and up from it, round to the way out - it is in the loop",
 		"%s" % get_viewport().gui_get_focus_owner())
 	await tap(JOY_BUTTON_DPAD_UP)
-	ok(get_viewport().gui_get_focus_owner() == arena._reset_button, "with Reset above it")
+	ok(get_viewport().gui_get_focus_owner() == arena._list.get_child(arena._list.get_child_count() - 1), "with the last battle above it")
 	# Counted rather than followed: the real thing leaves the scene.
 	for connection in way_out.pressed.get_connections():
 		way_out.pressed.disconnect(connection.callable)

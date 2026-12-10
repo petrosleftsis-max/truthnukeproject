@@ -332,8 +332,8 @@ func _seat_status():
 ## Only there once they have walked; greyed out, saying why, once something on
 ## the way has made it too late.
 
-const UNDO_TIP := "Walk back to where this turn began - or to just after the last skill, item or reaction - with the movement you had there. Takes back lying down or getting up too"
-const UNDO_TOO_LATE := "Too late to walk back: something happened on the way - a reaction, a skill or item, or somebody's state changed"
+const UNDO_TIP := "Walk back to where this turn began - or to just after the last skill, item or reaction - with the movement you had there."
+const UNDO_TOO_LATE := "Can only undo movement until the last time an action was used, or somebody's state changed."
 
 var _undo_button: Button = null
 
@@ -356,7 +356,7 @@ func _build_undo_button():
 ## A button over Ready, and Ctrl: the one acting lies down, for nothing, or gets up,
 ## for half their movement. Undo Move takes either back.
 
-const PRONE_TIP := "Lie flat, for nothing: 50% Damage Mitigation against ranged moves and areas, but melee against you has +100% Output Efficiency, and no walking until you get up"
+const PRONE_TIP := "It costs no movement to go Prone, but half your total movement to get back up."
 const GET_UP_TIP := "Get up, for %d of your movement, and walk again"
 
 var _prone_button: Button = null
@@ -373,8 +373,8 @@ func _build_prone_button():
 	_prone_button.pressed.connect(_on_prone_pressed)
 
 
-const LAND_TIP := "Land, for nothing, and walk: out of the wind's way, which blows whoever flies a tile as their turn starts"
-const TAKE_OFF_TIP := "Take to the air again, for nothing"
+const LAND_TIP := "It costs no movement to start walking or flying."
+const TAKE_OFF_TIP := LAND_TIP
 
 var _flight_button: Button = null
 
@@ -460,7 +460,7 @@ func _build_ready_button():
 	_ready_button = end_turn.duplicate(0)
 	_ready_button.name = "ReadyButton"
 	_ready_button.text = "Ready"
-	_ready_button.tooltip_text = "Hold a move back for the right moment: it goes off as your reaction when what you choose happens, before your next turn. It costs your main action now."
+	_ready_button.tooltip_text = "Turn a Main Action move into a Reaction."
 	_ready_button.visible = false
 	$Actions.add_child(_ready_button)
 	_ready_button.position = end_turn.position - Vector2(0, (end_turn.size.y + 5) * 2)
@@ -3454,7 +3454,7 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	# A blow at one with more than one thing there: it lands on one, asked as it is let go (Combat "Several on one tile").
 	var choosing: Array = combat.choices_at(caster, skill, aim) if cannot_get_there == "" and charge.is_empty() else []
 	if not choosing.is_empty():
-		_hit_rows.add_child(_hit_label("%d here: it lands on one, chosen as you let it go" % choosing.size(), 12, HIT_PREVIEW_WINS))
+		_hit_rows.add_child(_hit_label("%d here: you choose on who it lands" % choosing.size(), 12, HIT_PREVIEW_WINS))
 	_clear_ghosts()
 	# What it would shove, and what running into something would cost (Combat "Shoves,
 	# foreseen"), however it comes about.
@@ -3469,6 +3469,11 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		if driven_aside:
 			hit.damage = roundi(float(hit.damage) * skill.charge_aside_share)
 			hit.lethal = hit.deals_damage and hit.damage >= int(target.get("hp", 0))
+		# Somebody bigger holds whatever the contest would come to: half the blow.
+		elif not charge.is_empty() and is_same(charge.held, target) and hit.wins:
+			hit.damage = maxi(roundi(float(hit.damage) * 0.5), 1) if hit.damage > 0 else 0
+			hit.lethal = hit.deals_damage and hit.damage >= int(target.get("hp", 0))
+			hit.contested = false
 		var shove := _shove_of(shoves, target)
 		var row := _hit_row(caster, target, skill, hit, not shove.is_empty())
 		_hit_rows.add_child(row)
@@ -3575,12 +3580,12 @@ func _choice_row(caster: Dictionary, skill: SkillDefinition, choice: Dictionary)
 	if choice.has("thing"):
 		var thing: Dictionary = choice.thing
 		return {"id": choice.id, "colour": HIT_PREVIEW_THING, "text": "%s   %d / %d   -   %d damage%s" % [thing.name, int(thing.health),
-			int(thing.most), int(thing.blow), " - breaks it" if int(thing.blow) >= int(thing.health) else ""]}
+			int(thing.most), int(thing.blow), THING_BREAKS if int(thing.blow) >= int(thing.health) else ""]}
 	var target: Dictionary = choice.comb
 	var hit = combat.predict_hit(caster, target, skill)
 	var does := _what_it_does(hit)
 	if target.has("object") and hit.deals_damage:
-		does = "does not break" if hit.damage <= 0 else "%d damage%s" % [hit.damage, " - breaks it" if hit.damage >= int(target.get("hp", 0)) else ""]
+		does = _harm_to_a_thing(hit, target)
 	var colour := HIT_PREVIEW_ALLY if target.get("side", -1) == caster.get("side", -2) else HIT_PREVIEW_ENEMY
 	if target.has("object"):
 		colour = HIT_PREVIEW_THING
@@ -3730,9 +3735,9 @@ func _hit_row(caster: Dictionary, target: Dictionary, skill: SkillDefinition, hi
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_hit_label(target.name, 15, side_colour))
 	var does := _what_it_does(hit)
-	# A thing: broken, not killed; and one that does not break says so (Combat.predict_hit gives it no damage).
+	# A thing: broken, not killed; and one that takes no harm says so (Combat.predict_hit gives it no damage).
 	if target.has("object") and hit.deals_damage:
-		does = "does not break" if hit.damage <= 0 else "%d damage%s" % [hit.damage, " - breaks it" if hit.damage >= int(target.get("hp", 0)) else ""]
+		does = _harm_to_a_thing(hit, target)
 	if not (shoved and does == "no damage"):
 		line.add_child(_hit_label(does, 15, HIT_PREVIEW_WINS))
 	row.add_child(line)
@@ -3775,10 +3780,21 @@ func _thing_row(name: String, health: int, most: int, blow: int) -> Control:
 	line.add_theme_constant_override("separation", 10)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_hit_label(name, 15, HIT_PREVIEW_THING))
-	line.add_child(_hit_label("%d damage%s" % [blow, " - breaks it" if blow >= health else ""], 15, HIT_PREVIEW_WINS))
+	line.add_child(_hit_label("%d damage%s" % [blow, THING_BREAKS if blow >= health else ""], 15, HIT_PREVIEW_WINS))
 	row.add_child(line)
 	row.add_child(_hit_label(_health_after(health, most, blow), 12, HIT_PREVIEW_WINS))
 	return row
+
+
+## After the damage to a thing, when it is enough to break it (the designer's words, 2026-12-10).
+const THING_BREAKS := ". It breaks!"
+
+
+## What a blow does to a thing on the map: the damage, and whether it breaks; or that it takes none.
+func _harm_to_a_thing(hit: Dictionary, thing: Dictionary) -> String:
+	if hit.damage <= 0:
+		return "is immune to damage"
+	return "%d damage%s" % [hit.damage, THING_BREAKS if hit.damage >= int(thing.get("hp", 0)) else ""]
 
 
 ## "Health 150 / 150: 102 left after", or "...: breaks".
@@ -3791,11 +3807,10 @@ func _health_after(health: int, most: int, damage: int) -> String:
 ## What a charge (Breakthrough) does to one in its way (Combat.charge_outcome).
 func _charge_line(charge: Dictionary, target: Dictionary, caster: Dictionary, driven_aside: bool) -> Label:
 	if driven_aside:
-		return _hit_label("Driven aside, guard broken - the charge goes on", 12, HIT_PREVIEW_WINS)
-	if is_same(charge.held, target):
-		return _hit_label("Holds against it: %s stops on the tile before them, and nobody past them is touched" % caster.get("name", "?"), 12, HIT_PREVIEW_LOSES)
-	if is_same(charge.stopper, target):
-		return _hit_label("Too big to drive aside, or nowhere to go: stops the charge, guard broken, takes all of it", 12, HIT_PREVIEW_LOSES)
+		return _hit_label("%s pushes through %s, setting them aside." % [caster.get("name", "?"), target.get("name", "?")], 12, HIT_PREVIEW_WINS)
+	# Whoever holds against it, is bigger, or has nowhere to be pushed to.
+	if is_same(charge.held, target) or is_same(charge.stopper, target):
+		return _hit_label("%s is too strong to be pushed aside, %s's charge ends here." % [target.get("name", "?"), caster.get("name", "?")], 12, HIT_PREVIEW_LOSES)
 	return _hit_label("", 12, HIT_PREVIEW_WINS)
 
 

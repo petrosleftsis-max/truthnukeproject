@@ -1836,17 +1836,6 @@ func describe_party() -> String:
 	return ", ".join(parts)
 
 
-## Whether every party member recorded so far is dead - the point at which no
-## encounter can be started without resetting first.
-func is_party_wiped() -> bool:
-	if party_state.is_empty():
-		return false
-	for key in party_state:
-		if party_state[key].alive:
-			return false
-	return true
-
-
 ## --- Flags ---
 ##
 ## Named facts about this playthrough: what has been read, pulled, opened,
@@ -2059,7 +2048,29 @@ func enter_arena_from(scene_path: String, standing_at = null):
 		# Only a map remembers where you were standing. A battle is re-entered
 		# from its encounter, and the title screen from nothing at all.
 		"to_position": standing_at != null,
+		"party_order": party_order.duplicate(),
+		"run": {},
 	}
+	for key in ARENA_LEAVES_ALONE:
+		_arena_return.run[key] = get(key).duplicate(true)
+
+
+## What an arena stage would write over, put back as a run left it (leave_arena): what state its party is in, and its bags.
+const ARENA_LEAVES_ALONE := ["party_state", "gates_spent_outside", "outside_spent", "inventories", "containers", "stacks"]
+
+
+## An arena stage picked: its own party, whole. Nothing of the stage before is carried into it - no wounds, nobody fallen, no
+## weakening, no castings spent (the designer, 2026-12-10: "No longer have their hp and states carried between stages of the arena
+## mode") - and the roster is the stage's own spawns', which Combat seeds when there is none: without that, trying the lab fight
+## after walking the crossroads as Cyrus fielded Cyrus alone.
+func begin_arena_stage(encounter: EncounterDefinition):
+	party_order.clear()
+	party_state.clear()
+	gates_spent_outside.clear()
+	outside_spent.clear()
+	current_map = ""
+	return_to_position = false
+	current_encounter = encounter
 
 
 func can_leave_arena() -> bool:
@@ -2077,6 +2088,9 @@ func leave_arena():
 	current_encounter = back.encounter
 	return_position = back.position
 	return_to_position = back.to_position
+	party_order.assign(back.party_order)
+	for key in back.run:
+		set(key, back.run[key])
 	SceneTransition.change_scene(back.scene)
 
 

@@ -220,7 +220,6 @@ func run_test():
 		if comb.get("combatant_key", "") == wounded_key:
 			found_dead = true
 	ok(not found_dead, "dead party member is left out of the next battle")
-	ok(Campaign.is_party_wiped() == false, "party not reported wiped while others live")
 
 	Campaign.reset()
 	var game4 = await load_battle(load(ENCOUNTERS[2]))
@@ -247,26 +246,26 @@ func run_test():
 	ok(list.get_child(0).text == first_encounter.display_name,
 		"first button carries the encounter's own name",
 		"'%s' vs '%s'" % [list.get_child(0).text, first_encounter.display_name])
-	var reset_button = menu.get_node("Center/VBox/ResetButton")
 	ok(list.get_child(0).get_node(list.get_child(0).focus_neighbor_bottom) == list.get_child(1),
 		"focus cycles between encounter buttons")
 	var way_out = menu.get_node("Center/VBox/MainMenuButton")
-	ok(reset_button.get_node(reset_button.focus_neighbor_bottom) == way_out,
-		"focus goes on from Reset to the way back to the menu")
+	var last_card = list.get_child(list.get_child_count() - 1)
+	ok(last_card.get_node(last_card.focus_neighbor_bottom) == way_out,
+		"focus goes on from the last of them to the way back to the menu")
 	ok(way_out.get_node(way_out.focus_neighbor_bottom) == list.get_child(0),
 		"and wraps from there to the first encounter")
-	# A wiped party leaves nothing playable, so entries must be disabled.
-	Campaign.party_state = {"steve": {"hp": 0, "alive": false}}
-	menu._rebuild()
-	await get_tree().process_frame
-	ok(Campaign.is_party_wiped(), "wiped party detected")
-	ok(menu.get_node("Center/VBox/EncounterScroll/EncounterList").get_child(0).disabled,
-		"encounters disabled while the party is wiped")
-	Campaign.reset()
-	menu._rebuild()
-	await get_tree().process_frame
-	ok(not menu.get_node("Center/VBox/EncounterScroll/EncounterList").get_child(0).disabled,
-		"reset re-enables them")
+	ok(menu.get_node_or_null("Center/VBox/PartyPanel") == null and menu.get_node_or_null("Center/VBox/ResetButton") == null,
+		"no party to look at and nothing to reset: nothing is carried from one to the next")
+	# A stage picked after one they barely came out of (the designer, 2026-12-10): everybody whole.
+	Campaign.party_state = {"steve": {"hp": 0, "max_hp": 10, "alive": false}, "enfina": {"hp": 3, "max_hp": 20, "alive": true, "frailty": 0.5}}
+	Campaign.gates_spent_outside = {"prometheus": [1]}
+	Campaign.begin_arena_stage(load(ENCOUNTERS[2]))
+	ok(Campaign.party_state.is_empty() and Campaign.gates_spent_outside.is_empty() and Campaign.party_order.is_empty(),
+		"a stage picked forgets the one before it: wounds, the fallen, weakening and castings")
+	var game5 = await load_battle(Campaign.current_encounter)
+	var ours: Array = game5.get_node("VisualCombat").combatants.filter(func(comb): return comb.side == 0)
+	ok(not ours.is_empty() and ours.all(func(comb): return comb.alive and comb.hp == comb.max_hp), "and all of its party come to it whole", "%d of them" % ours.size())
+	menu.queue_free()
 	log_line("")
 
 	log_line("FAILURES: %d" % _fail)

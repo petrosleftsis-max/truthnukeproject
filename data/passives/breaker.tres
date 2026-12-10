@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1_passive")
 name = "Breaker"
-description = "Her blows do twice the damage to anything that can be broken: a barrel, a crate, a keg, a brazier, a Cracked Wall."
+description = "Anything that opposes her shall inevitably be met with destruction. She deals double damage to objects."
 required_level = 1
 structure_damage_bonus = 1.0

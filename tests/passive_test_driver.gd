@@ -271,7 +271,7 @@ func run_test():
 	ok(cyrus_def.secondary_skills.is_empty() and not cyrus_def.items_as_secondary,
 		"and nothing unseen on his definition does the same")
 	var light_footed: PassiveDefinition = cyrus_def.passives[0]
-	ok(" ".join(light_footed.describe_effects()).contains("Stealth, Slip Past and Run"), "the glossary names the skills it frees",
+	ok(" ".join(light_footed.describe_effects()).contains("Stealth, Slip Past, Run and Steal"), "the glossary names the skills it frees",
 		" ".join(light_footed.describe_effects()))
 	var cyrus = {}
 	var other = {}

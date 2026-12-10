@@ -12,8 +12,8 @@ main menu.
 
 * **Play** — four ways in: an introduction and tutorial, an intermediate
   fight, a hard one, and a narrative scene from later in the story.
-* **Arena Mode** — every encounter, playable directly, with the party you
-  have left from the last one. *Reset party* puts everyone back on their feet.
+* **Arena Mode** — every encounter, playable directly. Each is fought by its
+  own party, whole: nothing is carried from one to the next.
 * **Dungeon Demo** — the sewer, the lab and the city fight one after another,
   everyone at level 14 (Enfina joins in the sewer, as in the story), resting
   between each, with a store at the rests (see Making a dungeon).

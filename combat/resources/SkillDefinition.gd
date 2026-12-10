@@ -380,8 +380,8 @@ enum TeleportWho { NOBODY, CASTER, TARGET }
 @export var steps_in: bool = false
 ## A charge in a straight line, as far as their movement, at the tile aimed at (Breakthrough, Combat "Breakthrough"): anybody of
 ## the other side their size or smaller in the way is shoved aside to a tile off the line, hit for Charge Aside of the blow and
-## their Guard broken; somebody bigger stops the charge and takes the whole blow. What breaks in the way breaks if they burn
-## through it, else stops them. Burning, the way becomes Blazed Path, a tile wider on each side.
+## their Guard broken; somebody bigger stops the charge and takes half the blow. What breaks in the way breaks if they have the
+## Physical for it, else stops them. Burning, the way becomes Blazed Path, a tile wider on each side.
 @export var charges_through: bool = false
 ## The share of the blow whoever is shoved aside by the charge takes.
 @export_range(0.0, 2.0, 0.05) var charge_aside_share: float = 0.5

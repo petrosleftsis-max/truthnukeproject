@@ -172,14 +172,14 @@ func what_lies_about(combat: Combat, ui, controller, caster: Dictionary, mark: D
 	var gun: SkillDefinition = SkillDatabase.skills["gun"]
 	combat.wind = Vector2i.RIGHT
 	var notes: Array = combat.weather_notes(caster, gun, caster.position + Vector2i(4, 0), [])
-	ok(notes.any(func(note): return note.weather == "wind" and note.text.contains("twice")), "a shot down the wind: twice the reach, said", "%s" % [notes])
+	ok(notes.any(func(note): return note.weather == "wind" and note.text == "The wind allows it to travel further!"), "a shot down the wind: twice the reach, said", "%s" % [notes])
 	notes = combat.weather_notes(caster, gun, caster.position + Vector2i(0, 4), [])
-	ok(notes.any(func(note): return note.weather == "wind" and note.text.contains("half")), "across it: half", "%s" % [notes])
+	ok(notes.any(func(note): return note.weather == "wind" and note.text == "The wind flows against the attack"), "across it, where half the reach is left", "%s" % [notes])
 	ok(combat.weather_notes(caster, SkillDatabase.skills["frost_edge"], caster.position + Vector2i(1, 0), []).is_empty(), "a blow the wind does not carry: nothing")
 	var way: Vector2i = mark.position - caster.position
 	combat.wind = way.sign() if absi(way.x) == absi(way.y) else (Vector2i(signi(way.x), 0) if absi(way.x) > absi(way.y) else Vector2i(0, signi(way.y)))
 	ui.show_hit_preview("gun", mark.position)
-	var windy = prompt_label(ui, "With the wind")
+	var windy = prompt_label(ui, "The wind allows it")
 	ok(windy != null and windy.get_theme_color("font_color") == ui.WEATHER_COLOURS.wind, "the prompt says it, in the wind's colour", prompt_text(ui))
 	combat.wind = Vector2i.ZERO
 	ok(combat.weather_notes(caster, gun, caster.position + Vector2i(4, 0), []).is_empty(), "no wind, nothing said")
@@ -213,11 +213,11 @@ func what_lies_about(combat: Combat, ui, controller, caster: Dictionary, mark: D
 		if effect != null and effect.type == EffectDefinition.EffectType.ZONE:
 			combat.lay_zone(caster, effect, [greasy], grease)
 	var said: Array = combat.ground_said(greasy)
-	ok(said.size() == 1 and said[0].title == grease.name and said[0].lines.any(func(line): return line.contains("Goes up in flames"))
+	ok(said.size() == 1 and said[0].title == grease.name and said[0].lines.any(func(line): return line == "Flammable")
 		and said[0].lines.any(func(line): return line.contains("Prone")), "Grease on the ground, said: who, how long, what it does", "%s" % [said])
 	controller._say_the_ground(greasy)
 	text = prompt_text(ui)
-	ok(text.contains(grease.name) and text.contains("Goes up in flames"), "pointed at with no move chosen, the prompt says it", text)
+	ok(text.contains(grease.name) and text.contains("Flammable"), "pointed at with no move chosen, the prompt says it", text)
 	controller._say_the_ground(barrel)
 	text = prompt_text(ui)
 	ok(text.contains("Barrel") and text.contains("Health 1 / 150"), "a barrel says its health", text)
@@ -304,7 +304,7 @@ func several_on_one_tile(combat: Combat, ui, controller, shooter: Dictionary):
 	controller.set_selected_skill("gun")
 	controller.begin_target_selection()
 	controller._preview_hits(spot)
-	ok(prompt_text(ui).contains("2 here") and prompt_text(ui).contains(first.name), "the prompt says there are two, and that it lands on one",
+	ok(prompt_text(ui).contains("2 here") and prompt_text(ui).contains(first.name), "the prompt says there are two, and that they choose which it lands on",
 		prompt_text(ui))
 
 	# Let go there, it asks; put away, nothing is spent and aiming goes on.

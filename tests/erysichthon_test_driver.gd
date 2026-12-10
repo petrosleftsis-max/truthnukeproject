@@ -653,6 +653,12 @@ func the_stage():
 	ok(combat.resistance_of(boss, Damage.Type.FIRE) == 100 and combat.resistance_of(boss, Damage.Type.EARTH) == 100
 		and combat.resistance_of(boss, Damage.Type.POISON) == -50, "immune to fire and earth, weak to poison (-50)",
 		"%d %d %d" % [combat.resistance_of(boss, Damage.Type.FIRE), combat.resistance_of(boss, Damage.Type.EARTH), combat.resistance_of(boss, Damage.Type.POISON)])
+	# Built around Self (the designer, 2026-12-10), and as hard a hitter for it.
+	ok(boss.main_stat == Stats.Type.SELF and combat.stat_of(boss, Stats.Type.SELF) == Stats.main_stat_at(18)
+		and combat.stat_of(boss, Stats.Type.PHYSICAL) == Stats.secondary_stat_at(18), "his main stat is Self, Physical second",
+		"Self %d, Physical %d" % [combat.stat_of(boss, Stats.Type.SELF), combat.stat_of(boss, Stats.Type.PHYSICAL)])
+	ok(["claw", "chomp", "feast"].all(func(key): return combat.scaling_stat_of(boss, SkillDatabase.skills[key]) == Stats.Type.SELF),
+		"Claw, Chomp and Feast answer to it")
 	var names: Array = boss.passives.map(func(passive): return passive.name)
 	ok(names.has("Hollow Frame") and names.has("Vitality Devour") and names.has("Boss Immunities") and names.has("Starving"), "his passives",
 		"%s" % [names])
@@ -927,12 +933,12 @@ func gate_devour():
 		return
 	put(caster, near(boss, caster, 3))
 	var first: SkillDefinition = SkillDatabase.skills[spells[0]]
-	# The contest (a trial, 2026-11-27): the caster's casting stat under his Physical. At the same level they are equal.
+	# The contest (a trial, 2026-11-27): the caster's casting stat under his Self. At the same level they are equal.
 	var casting_stat: int = combat.scaling_stat_of(caster, first)
 	var theirs_now: int = combat.stat_of(caster, casting_stat)
 	var his_now: int = combat.stat_of(boss, boss.main_stat)
 	ok(not await combat._react_to_casting(caster, spells[0], first) and not boss.reaction_used and combat.devoured_by(caster, first).is_empty(),
-		"%s's %s %d against his Physical %d: not swallowed, and no reaction spent" % [caster.name, Stats.stat_name(casting_stat), theirs_now, his_now])
+		"%s's %s %d against his Self %d: not swallowed, and no reaction spent" % [caster.name, Stats.stat_name(casting_stat), theirs_now, his_now])
 	combat.drain_stat(boss, caster, 5, 10, 0.25)
 	ok(combat.stat_of(caster, casting_stat) < his_now, "a Chomp's worth taken off it", "%d" % combat.stat_of(caster, casting_stat))
 	boss.belly.inside.clear()
@@ -1041,8 +1047,8 @@ func feast():
 	for comb in combat.combatants:
 		comb.reaction_used = true
 	var most_hp: int = combat.get_effective_stat(boss, "max_hp")
-	log_line("    Erysichthon at %d: health %d, Physical %d, Defense %d, weapon base %d, stagger bar %d" % [boss.level, most_hp,
-		combat.stat_of(boss, Stats.Type.PHYSICAL), combat.stat_of(boss, Stats.Type.DEFENSE), boss.weapon_base, int(boss.get("stagger_max", 0))])
+	log_line("    Erysichthon at %d: health %d, Self %d, Defense %d, weapon base %d, stagger bar %d" % [boss.level, most_hp,
+		combat.stat_of(boss, Stats.Type.SELF), combat.stat_of(boss, Stats.Type.DEFENSE), boss.weapon_base, int(boss.get("stagger_max", 0))])
 	boss.hp = roundi(most_hp * 0.55)
 	combat.lose_hp(boss, roundi(most_hp * 0.06))
 	ok(boss.phase_name == "Famished" and boss.skill_list.has("feast") and boss.attack_sets.size() == 2, "below half: Feast, and a second set",
@@ -1346,7 +1352,7 @@ func last_lunge():
 	ok(combat.rect_gap(combat.rect_of(boss), combat.rect_of(alithia)) == 1 and not lunge.has("sprang_back"), "  he springs right beside her",
 		"%s, %s" % [boss.position, alithia.position])
 	var bites: Array = lunge.get("blows", []).filter(func(blow): return blow.skill == "chomp" and blow.by == boss.id and blow.on == alithia.id)
-	ok(bites.size() == 2 and lunge.get("blows", []).size() == 2 and alithia.hp < alithia_hp and heard("jaws close"),
+	ok(bites.size() == 2 and lunge.get("blows", []).size() == 2 and alithia.hp < alithia_hp and heard("The hunger is unavoidable"),
 		"  two Chomps, and they land", "%d -> %d, %s" % [alithia_hp, alithia.hp, lunge.get("blows", [])])
 	boss.hp = 2000
 	combat.lose_hp(boss, 1700)
@@ -1417,6 +1423,7 @@ func last_lunge():
 	ok(lunge.get("on", -1) == cyrus.id and lunge.get("dodged", false) and cyrus.hp == cyrus_hp and thrusts.size() == 1
 		and lunge.get("blows", []).size() == 1, "onto Cyrus, the quick time done: nothing lands, one Rapier back", "%s" % lunge)
 	var gap: int = combat.rect_gap(combat.rect_of(boss), combat.rect_of(cyrus))
+	ok(heard("manages to riposte and leap out of danger!"), "  and the log says so")
 	ok(lunge.has("leapt_to") and cyrus.position == lunge.get("leapt_to") and gap > 1 and gap <= 1 + 5 * 2, "  and he leaps clear",
 		"%s, %d tiles from him" % [cyrus.position, gap])
 	# The leap's own rules, on ground painted for it.

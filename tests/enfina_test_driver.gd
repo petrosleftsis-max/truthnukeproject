@@ -806,13 +806,53 @@ func breakthrough():
 	if combat.can_land_on(big, start + Vector2i(-2, 0)):
 		combat.teleport_to(big, start + Vector2i(-2, 0))
 		enfina.skill_used_this_turn = false
+		big.hp = maxi(big.hp, 400)
+		big.max_hp = maxi(big.max_hp, 400)
+		big.status_effects = []
 		var big_hp: int = big.hp
+		big["size"] = Sizes.Size.HUMAN
+		var whole: int = combat.predict_hit(enfina, big, charge).damage
+		big["size"] = Sizes.Size.LARGE
+		combat.game_ui.show_hit_preview("breakthrough", start + Vector2i(-4, 0))
+		var prompt := prompt_said(combat.game_ui)
+		combat.game_ui.hide_hit_preview()
 		await combat.use_skill("breakthrough", enfina, start + Vector2i(-4, 0), false)
 		await settle(5)
 		ok(enfina.position == start + Vector2i(-1, 0) and big.hp < big_hp, "somebody bigger stops her beside them, and takes the blow", "%s" % enfina.position)
+		# Weak as they are at Physical: bigger is enough, and it is half of the blow (the designer, 2026-12-10).
+		ok(big_hp - big.hp < whole and absi((big_hp - big.hp) * 2 - whole) <= 2, "  half of it", "%d of %d" % [big_hp - big.hp, whole])
+		ok(prompt.contains("is too strong to be pushed aside") and prompt.contains("%d damage" % (big_hp - big.hp)), "  as the prompt said", prompt)
 	big["size"] = Sizes.Size.HUMAN
+	await charge_unburnt()
 	await contested_down_the_line()
 	log_line("")
+
+
+## Not burning, her charge smashes what is in the way all the same, if she has the Physical for it (the designer, 2026-12-10:
+## "instantly destroying any object on her path. She must meet the Physical requirement of the object"); walking, she does not.
+func charge_unburnt():
+	var enfina := who("enfina")
+	var charge: SkillDefinition = SkillDatabase.skills.breakthrough
+	var there := open_row(enfina, 5)
+	ok(there != Combat.NO_AREA, "room for a charge unburnt", "%s" % there)
+	combat.teleport_to(enfina, there)
+	enfina.status_effects = []
+	put_barrel(there + Vector2i(2, 0))
+	controller.update_points_weight()
+	ok(combat.burn_turns_of(enfina) == 0 and not combat.bursts_for(enfina).has(there + Vector2i(2, 0)), "not burning, she does not walk through a barrel")
+	var physical := Stats.stat_key(Stats.Type.PHYSICAL)
+	var hers: int = enfina.stats[physical]
+	set_physical(enfina, 9)
+	ok(combat.charge_outcome(enfina, charge, there + Vector2i(4, 0)).ends == there + Vector2i(1, 0), "a charge at Physical 9 stops at it")
+	enfina.stats[physical] = hers
+	var foreseen: Dictionary = combat.charge_outcome(enfina, charge, there + Vector2i(4, 0))
+	ok(foreseen.smashed == [there + Vector2i(2, 0)] and foreseen.ends == there + Vector2i(4, 0), "with the Physical for it, the charge goes through", "%s" % foreseen)
+	var zones: int = combat.zones.size()
+	await their_turn(enfina)
+	await combat.use_skill("breakthrough", enfina, there + Vector2i(4, 0), false)
+	await settle(5)
+	ok(enfina.position == there + Vector2i(4, 0) and combat.broken_tiles.has(there + Vector2i(2, 0)), "and the barrel is broken", "%s" % enfina.position)
+	ok(combat.zones.size() == zones, "with nothing left burning behind her")
 
 
 ## Weak enough at Physical that Enfina's charge beats them, or strong enough that it does not.
@@ -853,8 +893,9 @@ func contested_down_the_line():
 	var ui = combat.game_ui
 	ui.show_hit_preview("breakthrough", there + Vector2i(6, 0))
 	var said := prompt_said(ui)
-	ok(said.contains(first.name) and said.contains("Driven aside") and said.contains(second.name) and said.contains("Holds against it") \
-		and not said.contains(third.name), "  the prompt: driven aside, holds against it, and nobody past them", said)
+	ok(said.contains(first.name) and said.contains("Enfina pushes through %s, setting them aside." % first.name) \
+		and said.contains("%s is too strong to be pushed aside, Enfina's charge ends here." % second.name) \
+		and not said.contains(third.name), "  the prompt: pushed aside, too strong to be, and nobody past them", said)
 	ui.hide_hit_preview()
 	var full: int = combat.predict_hit(enfina, first, charge).damage
 	await combat.use_skill("breakthrough", enfina, there + Vector2i(6, 0), false)

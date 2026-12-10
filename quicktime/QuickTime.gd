@@ -619,7 +619,7 @@ func _default_prompt() -> String:
 func _how_text() -> String:
 	match _def.kind:
 		QuickTimeDefinition.Kind.SEQUENCE:
-			return "Press these in order - a wrong one costs time"
+			return "Press quickly"
 		QuickTimeDefinition.Kind.MASH:
 			return "Press it %d times" % _def.count
 		QuickTimeDefinition.Kind.TIMING:

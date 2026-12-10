@@ -251,7 +251,7 @@ func _ready():
 	for enemy in bought:
 		switch_sides(enemy, 0, "[color=yellow]%s[/color] has been paid to fight for the party.\n" % enemy.name)
 	for enemy in with_the_party:
-		switch_sides(enemy, 0, "[color=yellow]%s[/color] fights for the party.\n" % enemy.name)
+		switch_sides(enemy, 0, "[color=yellow]%s[/color] fights alongside the party.\n" % enemy.name)
 	# Something on the map to use, and the party can use it.
 	_offer_interact()
 	# Somebody with a price, and the party can pay it.
@@ -6222,7 +6222,7 @@ func _bring_in_arrivals(mid_round: bool = false):
 			_offer_interact()
 		# Come to fight for the party, a flag says (sides_with_party).
 		if sides_with_party(spawn) and not joined.has("object"):
-			switch_sides(joined, 0, "[color=yellow]%s[/color] has come to fight for the party.\n" % joined.name)
+			switch_sides(joined, 0, "[color=yellow]%s[/color] is now fighting for the party.\n" % joined.name)
 		came = true
 	_arriving = still_coming
 	if came:
@@ -8240,7 +8240,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 		return
 	# A wall only to a spell, an item, or the strong (breaks_wall).
 	if target.has("object") and target.object.wall and not breaks_wall(attacker, skill):
-		update_information.emit("The [color=orange]%s[/color] holds: only a spell, a bomb or Enfina's blows bring it down.\n" % target.name)
+		update_information.emit("The [color=orange]%s[/color] holds. %s\n" % [target.name, WALL_HOLDS])
 		return
 	# The raised element while an upgrade is being spent on this cast, and the
 	# written one otherwise - read once, so what is resisted, what is shown and
@@ -10972,7 +10972,7 @@ static func health_on(tile_map: TileMap, tile: Vector2i) -> int:
 ## used in the game (the designer, the same day: "I meant physical instead of strength, dont use strength as a term in game"). Each
 ## thing that breaks says the Physical it takes to walk straight through it: a barrel of the map its TileSet Physical (10), a
 ## thing its BattleObjectDefinition.physical_to_burst (a Sacred Tree 39, her Physical at 25). bursts_for leaves out what the walker has not the Physical for, so the reach, the walk drawn and the
-## AI's plans go round it; a burning Breakthrough stops at it as at a wall (_smashes). Blows still break anything, as before.
+## AI's plans go round it; a Breakthrough stops at it as at a wall (_smashes). Blows still break anything, as before.
 
 ## What the TileSet calls the Physical it takes to burst through a tile by walking into it (its custom data Physical).
 const TILE_PHYSICAL := "Physical"
@@ -11002,10 +11002,11 @@ func has_the_physical_to_burst(mover: Dictionary, tile: Vector2i) -> bool:
 	return stat_of(mover, Stats.Type.PHYSICAL) >= physical_to_burst(tile)
 
 
-## Whether a charge of `charger`'s smashes through what breaks on `tile` rather than stopping at it: burning with the Physical for
-## it, or breaking things whatever they are.
+## Whether a charge of `charger`'s smashes through what breaks on `tile` rather than stopping at it: having the Physical for it,
+## burning or not (the designer, 2026-12-10: "instantly destroying any object on her path. She must meet the Physical requirement"),
+## or breaking things whatever they are.
 func _smashes(charger: Dictionary, tile: Vector2i) -> bool:
-	return breaks_things(charger) or (burns_through(charger) and has_the_physical_to_burst(charger, tile))
+	return breaks_things(charger) or has_the_physical_to_burst(charger, tile)
 
 
 ## Whether something on `tile` breaks: read off the map once a fight (breakable_tiles), so asking is cheap - aiming asks it of every
@@ -11231,7 +11232,7 @@ func breakable_name(tile: Vector2i) -> String:
 		var data = controller.tile_map.get_cell_tile_data(0, tile)
 		if data != null and str(data.get_custom_data(TILE_NAME)) != "":
 			return str(data.get_custom_data(TILE_NAME))
-	return "Something that breaks"
+	return "Unknown object"
 
 
 ## Every breakable tile of the map `skill`, aimed at `aim` by `caster`, would hurt, found as targets_if_aimed finds whoever it
@@ -11493,9 +11494,11 @@ static func _goes_off(thing: Dictionary) -> bool:
 ##   it stops her on the tile before them and is grazed - half the blow, nothing else of it - and nobody past them is touched;
 ## - anybody of the other side her size or smaller in the way is shoved off the line, hit for Charge Aside of the blow, and their
 ##   Guard is broken (a defence of theirs that lasts until their next turn); one of her own side is only stepped round;
-## - somebody bigger, or with nowhere to be shoved, stops her: she ends beside them, and they take the whole blow, Guard broken too;
+## - somebody bigger holds against it whatever their Physical, and is grazed the same (the designer, 2026-12-10: "If she attempts to
+##   push aside someone that is bigger than her or with more Physical, it takes half the damage and her charge ends there");
+## - somebody she beats with nowhere to be shoved stops her: she ends beside them, and they take the whole blow, Guard broken too;
 ## - charge_outcome is the same walk with nobody moved, for the aim preview;
-## - what breaks in the way breaks if she can burn through it (or breaks things anyway), throwing splinters; anything else that
+## - what breaks in the way breaks if she has the Physical for it, burning or not, throwing splinters; anything else that
 ##   stands in the way - a wall, rock, something that does not break - stops her before it;
 ## - burning, every tile she charged over and one each side of it stays alight as Blazed Path.
 
@@ -11576,10 +11579,6 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 				held = there
 				blocked = true
 				break
-			if there.get("size", Sizes.Size.HUMAN) > charger.get("size", Sizes.Size.HUMAN) or footprint(there) != Vector2i.ONE:
-				stopper = there
-				blocked = true
-				break
 			var away := _aside_tile(there, tile, heading, charger)
 			if away.x == -99999:
 				stopper = there
@@ -11619,8 +11618,7 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 		_break_guard(stopper)
 		_charge_blow(charger, stopper, skill, 1.0)
 	if not held.is_empty() and held.get("alive", false) and charger.get("alive", false):
-		update_information.emit("[color=red]%s[/color] holds against the charge: [color=yellow]%s[/color] stops short, and it takes half of it.\n" % [
-			held.name, charger.name])
+		# Nothing said of it in the log: the prompt said so (the designer, 2026-12-10).
 		_charge_blow(charger, held, skill, 0.5, true)
 	# Burning, the way stays alight, a tile wider each side (Blazed Path).
 	if burning and charger.get("alive", false):
@@ -11668,9 +11666,11 @@ func _charge_blow(charger: Dictionary, target: Dictionary, skill: SkillDefinitio
 		apply_effect(charger, target, effect, skill, false, share if effect.type == EffectDefinition.EffectType.DAMAGE else 1.0)
 
 
-## Whether `charger`'s charge gets past `there`: always, for a charge that is not contested; else the contest (Physical against
-## Physical, Breakthrough's), nothing rolled.
+## Whether `charger`'s charge gets past `there`: never past somebody bigger; past anybody else always, for a charge that is not
+## contested, and by the contest (Physical against Physical, Breakthrough's) for one that is, nothing rolled.
 func _charge_wins(charger: Dictionary, there: Dictionary, skill: SkillDefinition) -> bool:
+	if there.get("size", Sizes.Size.HUMAN) > charger.get("size", Sizes.Size.HUMAN) or footprint(there) != Vector2i.ONE:
+		return false
 	return not skill.uses_stat_contest or wins_contest(charger, there, skill)
 
 
@@ -11706,8 +11706,7 @@ func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i
 				outcome.held = there
 				blocked = true
 				break
-			if there.get("size", Sizes.Size.HUMAN) > charger.get("size", Sizes.Size.HUMAN) or footprint(there) != Vector2i.ONE \
-					or _aside_tile(there, tile, heading, charger).x == -99999:
+			if _aside_tile(there, tile, heading, charger).x == -99999:
 				outcome.stopper = there
 				blocked = true
 				break
@@ -14325,7 +14324,7 @@ static func is_wall(comb: Dictionary) -> bool:
 
 
 ## Why a move does nothing to a breakable wall (refusal_for, the map's own).
-const WALL_HOLDS := "Only a spell, an item or Enfina's blows knock a wall down"
+const WALL_HOLDS := "Only a blow powerful enough can damage this."
 
 
 ## The co-op player (Coop) who plays `comb`'s turn: whoever steers them, or
@@ -20370,7 +20369,7 @@ func fire_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i) -> Ar
 			if dry.size() < tiles.size():
 				notes.append({"weather": "rain", "text": "The fire stays off the water"})
 			if dry.any(raining_on):
-				notes.append({"weather": "rain", "text": "The rain: the fire on the ground burns out twice as fast"})
+				notes.append({"weather": "rain", "text": "The rain: fire on the ground will have half the usual duration."})
 			if dry.filter(wet_underfoot).size() * 2 > dry.size():
 				notes.append({"weather": "rain", "text": "Wet ground: the fire on it lasts half as long"})
 			if dry.filter(damp_at).size() * 2 > dry.size() and lays.zone_turns > 1:
@@ -20448,9 +20447,9 @@ func weather_notes(caster: Dictionary, skill: SkillDefinition, aim: Vector2i, ta
 		var reach := effective_max_range(caster, skill)
 		if share > 1.0:
 			var only_so := distance_to(caster, aim) > reach
-			notes.append({"weather": "wind", "text": "With the wind: twice the reach along it%s" % (" - in reach only for the wind" if only_so else "")})
+			notes.append({"weather": "wind", "text": "The wind allows it to travel further!%s" % (" - a shot allowed by the wind" if only_so else "")})
 		elif share < 1.0:
-			notes.append({"weather": "wind", "text": "Across the wind: half the reach (%d)" % _wind_reach(caster, skill, reach, from, aim)})
+			notes.append({"weather": "wind", "text": "The wind flows against the attack"})
 	var elements := []
 	var raising := would_raise(caster, skill)
 	for element in elements_of(skill):
@@ -20557,13 +20556,13 @@ func ground_said(tile: Vector2i) -> Array:
 			said.append({"title": "%s's parts" % big.name, "lines": parts.map(func(one): return ("Here: " if one.at else "") + one.text),
 				"hostile": big.get("side", -1) != Group.PLAYERS, "thing": false})
 	if is_breakable_tile(tile):
-		var lines := ["Health %d / %d" % [tile_health_of(tile), breakable_health(tile)], "Any blow on it or blast over it wears it down"]
+		var lines := ["Health %d / %d" % [tile_health_of(tile), breakable_health(tile)]]
 		# Whether whoever of the party bursts through things has the Physical for this one (The Physical to burst through).
 		for index in groups[Group.PLAYERS]:
 			var comb: Dictionary = combatants[index]
 			if comb.get("alive", false) and _has_passive_switch(comb, &"burns_through"):
-				lines.append("Burning, %s bursts through it with Physical %d or more (has %d)" % [comb.name, physical_to_burst(tile),
-					stat_of(comb, Stats.Type.PHYSICAL)])
+				lines.append("%s will not be stopped by it." % comb.name if has_the_physical_to_burst(comb, tile) \
+					else "Burning, %s bursts through it with Physical %d or more (has %d)" % [comb.name, physical_to_burst(tile), stat_of(comb, Stats.Type.PHYSICAL)])
 		said.append({"title": breakable_name(tile), "hostile": false, "thing": true, "lines": lines})
 	return said
 
@@ -20578,11 +20577,11 @@ func zone_lines(zone: Dictionary) -> Array:
 	# The other side's false ground looks like what it pretends to be: nothing is said of it.
 	if effect != null and effect.zone_false_ground:
 		if theirs:
-			lines.append("The other side takes it for deadly ground. It does nothing at all, and is gone once one of them ends up on it")
+			lines.append("The other side are made to believe this is now a deadly zone, until anyone touches it")
 		return lines
 	var whose := "%s's" % owner.get("name", "Somebody") if not owner.is_empty() else "Left behind"
 	if zone.has("tether_of"):
-		lines.append("%s - held on a tether, as long as it holds" % whose)
+		lines.append("%s - held on a tether" % whose)
 	elif zone.has("until"):
 		if zone.until.values().any(func(round): return int(round) >= PLACE_FIRE_FOREVER):
 			lines.append("It feeds itself, and burns all through the fight")
@@ -20603,28 +20602,31 @@ func zone_lines(zone: Dictionary) -> Array:
 	var when := "Starting a turn in it%s, %s" % [" or stepping onto it" if effect.zone_hurts_each_step else "",
 		"anybody" if effect.zone_hurts_everybody else "the other side"]
 	var does := []
+	var harm := ""
 	if zone.get("of_the_place", false):
-		does.append("fire damage by their own level, and Burn")
+		harm = "take fire damage by their own level"
+		does.append((load(BURN_CONDITION) as ConditionDefinition).display_name)
 	elif effect.zone_turn_damage > 0.0 and skill != null and not owner.is_empty():
-		does.append("about %d %s damage before Defense" % [roundi(power_behind(owner, skill) * effect.zone_turn_damage),
+		harm = ("take %d %s damage before Defense" % [roundi(power_behind(owner, skill) * effect.zone_turn_damage),
 			Damage.type_name(Damage.upgraded_form(effect.damage_type) if zone.get("raised", false) else effect.damage_type).to_lower()])
 	if effect.zone_leaves_conditions and skill != null:
 		for leaving in skill.effects:
 			if leaving != null and leaving.type == EffectDefinition.EffectType.CONDITION and not leaving.applies_to_caster and leaving.condition != null:
 				does.append((leaving.condition.raised_form if zone.get("raised", false) and leaving.condition.raised_form != null else leaving.condition).display_name)
-	if not does.is_empty():
+	if not does.is_empty() or harm != "":
 		var contest := ""
 		if effect.zone_turn_damage <= 0.0 and skill != null and skill.uses_stat_contest:
-			contest = " - unless their %s beats it" % Stats.stat_name(skill.contest_stat)
-		lines.append("%s: %s%s" % [when, ", ".join(does), contest])
+			contest = " - unless their %s wins the contest" % Stats.stat_name(skill.contest_stat)
+		var leaves := "get inflicted with %s" % names_together(does) if not does.is_empty() else ""
+		lines.append("%s: %s%s" % [when, ", and ".join([harm, leaves].filter(func(part): return part != "")), contest])
 	if effect.zone_heals:
-		lines.append("Mends their own side who start a turn in it")
+		lines.append("Mends an ally who starts their turn in it")
 	if effect.zone_costly:
-		lines.append("Every step onto it costs twice%s" % (", but not for fliers" if effect.zone_cost_spares_fliers else ""))
+		lines.append("Walking onto it costs twice the movement%s" % (", but not for fliers" if effect.zone_cost_spares_fliers else ""))
 	if effect.zone_catches_fire:
-		lines.append("Goes up in flames the first time fire touches it")
+		lines.append("Flammable")
 	if _zone_burns(zone) and zone.tiles.any(func(tile): return raining_on(tile)):
-		lines.append("The rain puts it out twice as fast")
+		lines.append("Half duration during rain")
 	if is_fire(zone):
 		if wind != Vector2i.ZERO and zone.tiles.any(func(tile): return light.under_the_sky(tile)):
 			lines.append("The wind carries it a tile on each round")
@@ -20632,13 +20634,13 @@ func zone_lines(zone: Dictionary) -> Array:
 	if effect.zone_blows_out:
 		lines.append("Whoever starts or ends a turn in it is blown out of it")
 	if effect.zone_melee_sweeps:
-		lines.append("A melee blow on somebody in it carries them to its edge")
+		lines.append("Anyone who gets hit by a melee attack is pushed to the edge of the zone")
 	if effect.zone_follows_caster:
-		lines.append("Goes where its caster goes")
+		lines.append("Follows the caster")
 	elif effect.zone_moves:
-		lines.append("Its caster can move it")
+		lines.append("Can be moved")
 	if effect.zone_beats_darkness:
-		lines.append("Its light wins over darkness where it lies")
+		lines.append("Its light overpowers any weaker darkness")
 	return lines
 
 
@@ -24462,7 +24464,7 @@ func _lunge_lands(comb: Dictionary, target: Dictionary, definition: CombatantDef
 		return
 	last_lunge["dodged"] = dodged
 	if not dodged:
-		update_information.emit("[color=red]The jaws close on %s![/color]\n" % target.name)
+		update_information.emit("[color=red]The hunger is unavoidable.[/color]\n")
 		var bite_key := definition.last_lunge_skill
 		for i in definition.last_lunge_bites:
 			if not comb.get("alive", false) or not target.get("alive", false) or is_inside(target) or not still_running():
@@ -24540,7 +24542,7 @@ func leap_clear(comb: Dictionary, away_from: Dictionary, tiles: int) -> Vector2i
 	controller.reposition_combatant(start, to)
 	_break_holds_on(comb)
 	last_lunge["leapt_to"] = to
-	update_information.emit("[color=yellow]%s[/color] leaps clear.\n" % comb.name)
+	update_information.emit("[color=yellow]%s[/color] manages to riposte and leap out of danger!\n" % comb.name)
 	if sprite != null and is_instance_valid(sprite):
 		sprite.position = sprite_point(comb)
 		if MoveFeel.shown() and sprite.has_method("fly_in"):

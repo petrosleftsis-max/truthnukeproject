@@ -10,7 +10,7 @@ script = ExtResource("1_effect")
 [resource]
 script = ExtResource("2_skill")
 name = "Breakthrough"
-description = "A charge in a straight line, as far as she can walk, weighing her Physical against each of the other side in the way. Whoever she beats is driven aside, takes the whole blow, and their guard is broken; somebody bigger, or with nowhere to go, stops her and takes the whole of it. Whoever holds against her stops her short and takes half. Burning, she smashes through what breaks on the way, and leaves the way alight a tile wider each side."
+description = "She charges in a straight line, pushing anyone with less Physical than her aside and instantly destroying any object on her path. She must meet the Physical requirement of the object to instantly destroy it. If she attempts to push aside someone that is bigger than her or with more Physical, it takes half the damage and her charge ends there."
 required_level = 20
 icon = ExtResource("3_icon")
 min_range = 1

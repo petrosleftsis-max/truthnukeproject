@@ -11,6 +11,7 @@ func time_limit() -> float:
 	return 240.0
 
 
+const WALL := preload("res://data/objects/wall_of_stone.tres")
 const NEW := ["shrink", "transposition", "grease", "wall_of_stone", "false_life", "withering_touch", "blight"]
 
 var game = null
@@ -235,6 +236,9 @@ func grease():
 
 func wall_of_stone():
 	log_line("======== Wall of Stone ========")
+	# Its page says its health and what it takes to burst through it (the designer's words, 2026-12-10): the numbers it has.
+	ok(WALL.glossary_text.contains("%d hit points" % WALL.max_hp) and WALL.glossary_text.contains("%d Physical" % WALL.physical_to_burst),
+		"its page says the health and the Physical it has", WALL.glossary_text)
 	var caster := who("prometheus")
 	var foe: Dictionary = foes()[0]
 	var there := open_ground(caster, 3)

@@ -7,7 +7,7 @@
 script = ExtResource("1_cond")
 display_name = "Soaked"
 tag = "Sk"
-description = "Wet through from the rain or the water: ice and plasma have +25% Output Efficiency against them, and Frozen and Glaciated last twice as long. It dries off two turns out of the rain and the water, a turn later in a damp place."
+description = "Wet through from the rain or the water: ice and plasma have +25% Output Efficiency against them, and Frozen and Glaciated hold double their normal duration. It dries off two turns out of the rain and the water."
 duration = 2
 damage_taken_of = Array[int]([7, 8])
 damage_taken_of_change = 0.25

@@ -338,15 +338,21 @@ func run_test():
 	var sewer = "res://maps/crossroads_explore.tscn"
 	var stood_at = Vector2(1234, 567)
 	Campaign.current_map = sewer
+	Campaign.party_order.assign(["enfina"])
+	Campaign.party_state = {"enfina": {"hp": 7, "max_hp": 20, "alive": true}}
+	Campaign.set_inventory("enfina", ["small_bomb"])
 	Campaign.enter_arena_from("res://scenes/exploration.tscn", stood_at)
 	ok(Campaign.can_leave_arena(), "opened from a map, there is")
 
 	# An arena fight overwrites the live fields, which is why the way back is
 	# held as a copy rather than read off them when the button is pressed.
-	Campaign.current_map = ""
-	Campaign.current_encounter = load("res://data/encounters/encounter_01_ambush.tres")
-	Campaign.return_to_position = false
+	Campaign.begin_arena_stage(load("res://data/encounters/encounter_01_ambush.tres"))
+	ok(Campaign.party_state.is_empty() and Campaign.party_order.is_empty(), "a stage is begun with nobody's wounds")
+	Campaign.party_state = {"cyrus": {"hp": 1, "max_hp": 10, "alive": true}}
+	Campaign.set_inventory("enfina", [])
 	Campaign.leave_arena()
+	ok(Campaign.party_state.get("enfina", {}).get("hp", 0) == 7 and not Campaign.party_state.has("cyrus"), "the run's party is as hurt as it was, not as the stage left it")
+	ok(Campaign.party_order == ["enfina"] and Campaign.inventory_of("enfina").has("small_bomb"), "and the same people, with the bags they had")
 	await get_tree().process_frame
 	ok(Campaign.current_map == sewer, "the map is the one they left", Campaign.current_map)
 	ok(Campaign.return_to_position, "and they are put back where they stood")

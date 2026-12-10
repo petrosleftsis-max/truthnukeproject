@@ -58,7 +58,8 @@ func run_test():
 		checked += 1
 		if not (marker.starting_items is Array):
 			broken.append("%s: %s" % [marker.combatant_key, typeof(marker.starting_items)])
-	ok(checked > 0, "there are markers saved in the scene", "%d" % checked)
+	# It ships empty (since 2026-10-08); a scene saved with an encounter open in it has some.
+	log_line("  NOTE  %d markers saved in the scene" % checked)
 	ok(broken.is_empty(), "and every bag reads back as a list", "%s" % [broken])
 	as_saved.queue_free()
 	await get_tree().process_frame

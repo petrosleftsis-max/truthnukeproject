@@ -154,7 +154,9 @@ func run_test():
 		if skill == null:
 			continue
 		var face = icon_file(skill)
-		if face == "buff_skill.png" and not raises_something(skill):
+		# A spellbook wears the face of the spell it teaches.
+		var judged: SkillDefinition = SkillDatabase.skills.get(skill.teaches, skill) if skill is ItemDefinition and skill.teaches != "" else skill
+		if face == "buff_skill.png" and not raises_something(judged):
 			lying.append(key)
 		# Something that only takes away should not be wearing the good news,
 		# and should be wearing the bad.

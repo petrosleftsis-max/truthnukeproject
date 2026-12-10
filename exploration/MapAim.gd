@@ -14,7 +14,7 @@ const REACH_COLOUR := Color(1.0, 0.86, 0.5, 0.2)
 const AREA_COLOUR := Color(1.0, 0.42, 0.18, 0.42)
 const REFUSED_COLOUR := Color(0.85, 0.2, 0.2, 0.55)
 const RING_COLOUR := Color(1.0, 0.28, 0.16, 0.95)
-const SAID_SIZE := 34
+const SAID_SIZE := 20
 
 ## The map (ExplorationScene), who uses it, and which of their moves.
 var scene: Node = null
@@ -94,9 +94,12 @@ func _draw():
 		var font := ThemeDB.fallback_font
 		var text := _would.left(1).to_upper() + _would.substr(1)
 		var long := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE).x
-		var at := middle + Vector2(-long / 2.0, -size * 0.75)
-		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE, 10, Color(0.05, 0.05, 0.08, 0.9))
+		# As big on the screen however far out the view is.
+		draw_set_transform(middle + Vector2(0, -size * 0.6), 0.0, Vector2.ONE / maxf(get_global_transform_with_canvas().get_scale().x, 0.05))
+		var at := Vector2(-long / 2.0, 0.0)
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE, 6, Color(0.05, 0.05, 0.08, 0.9))
 		draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, SAID_SIZE, Color(1.0, 0.95, 0.82))
+		draw_set_transform(Vector2.ZERO)
 
 
 func _mark(tile: Vector2i, colour: Color):

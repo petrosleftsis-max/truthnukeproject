@@ -366,25 +366,25 @@ Sorted by where on the screen they are, then by file and line.
 | M1.315 | `Enemy turns: <…>` | ui/battle_speed_picker.gd:50 |
 
 Yours:
-- M1.1:
-- M1.2:
-- M1.3:
-- M1.4:
-- M1.5:
-- M1.6:
-- M1.7:
-- M1.8:
-- M1.9:
-- M1.10:
-- M1.11:
-- M1.12:
-- M1.13:
-- M1.14:
-- M1.15:
-- M1.16:
-- M1.17:
-- M1.18:
-- M1.19:
+- M1.1: As is
+- M1.2: As is
+- M1.3: As is
+- M1.4: As is
+- M1.5: `Walk back to where this turn began - or to just after the last skill, item or reaction - with the movement you had there.`
+- M1.6: `Can only undo movement until the last time an action was used, or somebody's state changed.`
+- M1.7: As is
+- M1.8: `It costs no movement to go Prone, but half your total movement to get back up.`
+- M1.9: As is
+- M1.10: As is
+- M1.11: `It costs no movement to start walking or flying.`
+- M1.12: Same as 1.11
+- M1.13: As is
+- M1.14: As is
+- M1.15: As is
+- M1.16: As is
+- M1.17: As is
+- M1.18: As is
+- M1.19: `Turn a Main Action move into a Reaction.`
 - M1.20:
 - M1.21:
 - M1.22:

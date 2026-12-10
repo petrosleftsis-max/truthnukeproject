@@ -54,15 +54,8 @@ theme_override_font_sizes/font_size = 34
 text = "Arena Mode"
 horizontal_alignment = 1
 
-[node name="PartyPanel" type="PanelContainer" parent="Center/VBox"]
-layout_mode = 2
-
-[node name="PartyBox" type="VBoxContainer" parent="Center/VBox/PartyPanel"]
-layout_mode = 2
-theme_override_constants/separation = 5
-
 [node name="EncounterScroll" type="ScrollContainer" parent="Center/VBox"]
-custom_minimum_size = Vector2(440, 376)
+custom_minimum_size = Vector2(440, 472)
 layout_mode = 2
 follow_focus = true
 horizontal_scroll_mode = 0
@@ -71,10 +64,6 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 8
-
-[node name="ResetButton" type="Button" parent="Center/VBox"]
-layout_mode = 2
-text = "Reset party"
 
 [node name="MainMenuButton" type="Button" parent="Center/VBox"]
 layout_mode = 2

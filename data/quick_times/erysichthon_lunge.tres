@@ -5,6 +5,6 @@
 [resource]
 script = ExtResource("1_qt")
 kind = 1
-prompt = "Dodge the jaws!"
+prompt = "Avoid the hunger's jaws!"
 time = 1.0
 count = 4

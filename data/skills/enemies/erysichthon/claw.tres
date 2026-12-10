@@ -15,6 +15,7 @@ is_reactive = true
 icon = ExtResource("1_icon")
 animation = "attack"
 ability_modifier = 0.8
+scaling_stat = 3
 sound = ExtResource("90_sfx")
 sound_volume_db = -8.0
 can_be_copied = false
