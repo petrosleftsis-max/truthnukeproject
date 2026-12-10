@@ -27,7 +27,7 @@ charge_tiles = 3
 [sub_resource type="Resource" id="Passive_firebrand"]
 script = ExtResource("1_passive")
 name = "Firebrand"
-description = "Whoever her Breakthrough drives aside catches fire, and so does anybody of the other side her splinters hit."
+description = "Whoever her Breakthrough drives aside catches fire."
 required_level = 41
 firebrand = true
 

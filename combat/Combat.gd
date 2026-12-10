@@ -10956,15 +10956,16 @@ func _object_gone(thing: Dictionary, how: String):
 ## Enfina's (PassiveDefinition "Through, not around"): Breaker is twice the damage to either (structure_factor, in do_damage,
 ## tile_blow and predict_hit; until 2026-12-04 it broke either outright, breaks_things, which nobody has now). Burn
 ## Through: burning, she walks straight through either, breaking it as she comes to it (bursts_for, burst_through) - a keg goes
-## off with her beside it. Splinters: what she bursts through throws splinters at everybody beside it. Shoulder Through: burning,
-## she walks through anybody of the other side smaller than her, shoving them aside (shoulder_through), each hurt once a turn.
+## off with her beside it - but not where somebody stands on it, or over it, big as they are: nobody walks through them (the
+## designer, 2026-12-10). Shoulder Through: burning, she walks through anybody of the other side smaller than her, shoving them
+## aside (shoulder_through), each hurt once a turn. (Splinters, which hurt and Exposed whoever was beside what she burst through,
+## is out of the game: the designer, 2026-12-10.)
 
 const TILE_HEALTH := "Health"
 ## What the TileSet calls a tile that breaks (its custom data Name): "Barrel" (2026-12-04).
 const TILE_NAME := "Name"
-const EXPOSED_CONDITION := "res://data/conditions/exposed.tres"
-## Whose blow splinters and a shoulder are a share of: the attack every fighter of the party has, else this.
-const SPLINTER_SKILL := "greatsword_attack"
+## Whose blow a shoulder is a share of: the attack every fighter of the party has, else this.
+const SHOULDER_SKILL := "greatsword_attack"
 
 ## Breakable tiles hurt but still standing: tile -> health left.
 var tile_health := {}
@@ -11113,20 +11114,29 @@ func shouldered_at(mover: Dictionary, tile: Vector2i) -> Dictionary:
 
 ## The tiles `mover` walks onto as if they were floor, breaking or shoving what is there as they come (Burn Through, Shoulder
 ## Through): {} for anybody else, or anybody bigger than a tile. Only what they have the Physical to burst through (The Physical
-## to burst through, below), so their reach, the walk drawn and the AI's plans go round the rest.
+## to burst through, below), so their reach, the walk drawn and the AI's plans go round the rest - and nothing somebody else
+## stands on or over, since nobody walks through them (the designer, 2026-12-10: barrels under Erysichthon).
 func bursts_for(mover: Dictionary) -> Dictionary:
 	var found := {}
 	if mover.is_empty() or footprint(mover) != Vector2i.ONE:
 		return found
+	var taken := {}
+	if burns_through(mover) or shoulders_through(mover):
+		for comb in combatants:
+			if not comb.alive or is_same(comb, mover) or comb.has("object") or comb.get("illusion", false):
+				continue
+			for tile in tiles_of(comb):
+				if shouldered_at(mover, tile).is_empty():
+					taken[tile] = true
 	if burns_through(mover):
 		var physical := stat_of(mover, Stats.Type.PHYSICAL)
 		var tile_map: TileMap = controller.tile_map if controller != null else null
 		for tile in breakable_tiles():
-			if physical >= physical_on(tile_map, tile):
+			if physical >= physical_on(tile_map, tile) and not taken.has(tile):
 				found[tile] = true
 		for comb in combatants:
 			if comb.alive and comb.has("object") and comb.object.breakable and not comb.get("illusion", false) and footprint(comb) == Vector2i.ONE \
-					and physical >= int(comb.object.physical_to_burst):
+					and physical >= int(comb.object.physical_to_burst) and not taken.has(comb.position):
 				found[comb.position] = true
 	if shoulders_through(mover):
 		for comb in combatants:
@@ -11283,8 +11293,8 @@ func breakables_if_aimed(caster: Dictionary, skill: SkillDefinition, aim: Vector
 	return found
 
 
-## `mover` has come to `tile`, burning through: what is there breaks - a keg going off as it does, on them too - and throws
-## splinters; or whoever smaller of the other side stood there is shouldered aside.
+## `mover` has come to `tile`, burning through: what is there breaks - a keg going off as it does, on them too; or whoever
+## smaller of the other side stood there is shouldered aside.
 func burst_through(mover: Dictionary, tile: Vector2i, heading: Vector2i = Vector2i.ZERO):
 	var shoved := shouldered_at(mover, tile)
 	if not shoved.is_empty():
@@ -11297,41 +11307,14 @@ func burst_through(mover: Dictionary, tile: Vector2i, heading: Vector2i = Vector
 		update_information.emit("[color=yellow]%s[/color] bursts through the [color=orange]%s[/color]!\n" % [mover.name, thing.name])
 		thing.hp = 0
 		combatant_die(thing)
-		_splinters(mover, tile)
 		return
 	if is_breakable_tile(tile):
 		update_information.emit("[color=yellow]%s[/color] bursts straight through!\n" % mover.name)
 		break_tile(tile, mover)
-		_splinters(mover, tile)
 
 
-## What `mover` burst through at `tile` showers everybody beside it with splinters: a share of their own blow, and Exposed a turn.
-func _splinters(mover: Dictionary, tile: Vector2i):
-	var share := 0.0
-	for passive in active_passives(mover):
-		share = maxf(share, passive.splinters)
-	if share <= 0.0:
-		return
-	var blow: SkillDefinition = _own_blow(mover)
-	var exposed: ConditionDefinition = load(EXPOSED_CONDITION) if ResourceLoader.exists(EXPOSED_CONDITION) else null
-	for way in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN, Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
-		for near in combatants_at(tile + way):
-			if is_same(near, mover) or not near.alive or near.has("object") or near.get("illusion", false):
-				continue
-			if blow != null:
-				do_damage(mover, near, _splinter_effect(), blow, false, share)
-			if exposed != null and near.alive:
-				var effect := EffectDefinition.new()
-				effect.type = EffectDefinition.EffectType.CONDITION
-				effect.condition = exposed
-				effect.condition_duration = 1
-				apply_effect(mover, near, effect, blow)
-			_firebrand(mover, near)
-	update_information.emit("Splinters fly from where [color=yellow]%s[/color] burst through.\n" % mover.name)
-
-
-## Firebrand (the Vanguard's, PassiveDefinition.firebrand): `target` of the other side, driven aside by `comb`'s charge or caught
-## by their splinters, catches fire - Burn as it comes, as Adrenaline sets whoever it hits alight.
+## Firebrand (the Vanguard's, PassiveDefinition.firebrand): `target` of the other side, driven aside by `comb`'s charge, catches
+## fire - Burn as it comes, as Adrenaline sets whoever it hits alight.
 func _firebrand(comb: Dictionary, target: Dictionary):
 	if not target.get("alive", false) or target.has("object") or target.get("illusion", false):
 		return
@@ -11346,24 +11329,24 @@ func _firebrand(comb: Dictionary, target: Dictionary):
 	apply_effect(comb, target, effect, _own_blow(comb), false)
 
 
-## The blow a share of which splinters and shoulders deal: their own first attack, else Enfina's greatsword.
+## The blow a share of which a shoulder deals: their own first attack, else Enfina's greatsword.
 func _own_blow(comb: Dictionary) -> SkillDefinition:
 	for key in comb.get("skill_list", []):
 		var skill: SkillDefinition = SkillDatabase.skills.get(key)
 		if skill != null and skill.deals_damage and skill.melee and not skill.is_secondary and skill.spell_slot_level <= 0:
 			return skill
-	return SkillDatabase.skills.get(SPLINTER_SKILL)
+	return SkillDatabase.skills.get(SHOULDER_SKILL)
 
 
-static var _splinter_damage: EffectDefinition = null
+static var _shoulder_damage: EffectDefinition = null
 
 
-static func _splinter_effect() -> EffectDefinition:
-	if _splinter_damage == null:
-		_splinter_damage = EffectDefinition.new()
-		_splinter_damage.type = EffectDefinition.EffectType.DAMAGE
-		_splinter_damage.damage_type = Damage.Type.PHYSICAL
-	return _splinter_damage
+static func _shoulder_effect() -> EffectDefinition:
+	if _shoulder_damage == null:
+		_shoulder_damage = EffectDefinition.new()
+		_shoulder_damage.type = EffectDefinition.EffectType.DAMAGE
+		_shoulder_damage.damage_type = Damage.Type.PHYSICAL
+	return _shoulder_damage
 
 
 ## `mover` shoulders `shoved` aside as they come through (Shoulder Through): onto a free tile beside, off their way if it can be,
@@ -11388,7 +11371,7 @@ func shoulder_aside(mover: Dictionary, shoved: Dictionary, heading: Vector2i = V
 		_shouldered[id] = true
 		var blow := _own_blow(mover)
 		if blow != null:
-			do_damage(mover, shoved, _splinter_effect(), blow, false, share)
+			do_damage(mover, shoved, _shoulder_effect(), blow, false, share)
 
 
 ## A free tile beside `from` for `who`, to the side of `heading` if it can be (off the way), else any; Vector2i(-99999) for none.
@@ -11528,7 +11511,7 @@ static func _goes_off(thing: Dictionary) -> bool:
 ##   push aside someone that is bigger than her or with more Physical, it takes half the damage and her charge ends there");
 ## - somebody she beats with nowhere to be shoved stops her: she ends beside them, and they take the whole blow, Guard broken too;
 ## - charge_outcome is the same walk with nobody moved, for the aim preview;
-## - what breaks in the way breaks if she has the Physical for it, burning or not, throwing splinters; anything else that
+## - what breaks in the way breaks if she has the Physical for it, burning or not; anything else that
 ##   stands in the way - a wall, rock, something that does not break - stops her before it;
 ## - burning, every tile she charged over and one each side of it stays alight as Blazed Path.
 
@@ -11625,10 +11608,8 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 			update_information.emit("[color=yellow]%s[/color] smashes through the [color=orange]%s[/color]!\n" % [charger.name, thing.name])
 			thing.hp = 0
 			combatant_die(thing)
-			_splinters(charger, tile)
 		elif is_breakable_tile(tile):
 			break_tile(tile, charger)
-			_splinters(charger, tile)
 		if not charger.get("alive", false):
 			break
 		walked.append(tile)

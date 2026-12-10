@@ -400,8 +400,7 @@ Short sentences, often one line. Little or no decoration, and no explaining hers
 
 - **Breaker** (1): any blow of hers breaks whatever can be broken at once, a barrel, a keg, a cracked wall.
 - **Weak Points** (1): on her turn the board marks what breaks, and what goes off.
-- **Burn Through** (4): while burning, she walks straight through anything breakable; it breaks as she comes to it, and a keg goes off on her.
-- **Splinters** (16): what she bursts through hits everybody beside it a little and leaves them exposed for a turn.
+- **Burn Through** (4): while burning, she walks straight through anything breakable; it breaks as she comes to it, and a keg goes off on her. Not where an enemy stands on it or over it.
 - **Breakthrough** (16): a charge in a straight line as far as she walks. Anybody her size or smaller is driven aside and hurt; somebody bigger stops her and takes the whole blow. Burning, the way stays alight three tiles wide.
 - **Shoulder Through** (24): while burning, she walks through smaller enemies, shoving each aside with a little hurt.
 - **Intercept** (24): while burning, Step In reaches an ally two tiles away. She runs to them and takes the blow.
@@ -409,7 +408,7 @@ Short sentences, often one line. Little or no decoration, and no explaining hers
 
 ### Paths (level 24)
 
-- **Vanguard.** "The charge. Enfina burns, runs at them and does not stop: harder after a charge, setting alight whoever she drives aside, through everything that would hold her, and on from one fallen to the next." Adrenaline (while burning, her hits deal 30% more and spread the fire), Leading Charge, **Firebrand** (41: whoever her Breakthrough drives aside catches fire, and so do the foes her splinters hit), Unstoppable, and at 64 Rampage.
+- **Vanguard.** "The charge. Enfina burns, runs at them and does not stop: harder after a charge, setting alight whoever she drives aside, through everything that would hold her, and on from one fallen to the next." Adrenaline (while burning, her hits deal 30% more and spread the fire), Leading Charge, **Firebrand** (41: whoever her Breakthrough drives aside catches fire), Unstoppable, and at 64 Rampage.
 - **Juggernaut.** "The immovable. Enfina drags them in, cuts their legs from under them and pins them where they stand - and nothing moves her." Chain Hook, Hamstring, Pin Down, Immovable, and at 64 Tremor. **Open:** the designer does not want the Juggernaut to be about her being immovable, and is rethinking what it is.
 - **Warden of Cover.** "The protector. Enfina stands between her friends and harm - frightening it back, running to them when it comes, guarding them as she guards herself, and taking what gets through." Shield Bash, Covering Stance, Hold the Line, **Daunting Roar** (41: a roar that hurts those in front of her and stops them coming closer), **Interceptor** (54: her Step In reaches an ally 3 tiles away, burning or not, for free), and at 64 Last Wall: while she stands, no blow fells an ally within two tiles. It stops at 1 health, and the rest lands on her.
 

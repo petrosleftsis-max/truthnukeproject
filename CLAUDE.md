@@ -454,8 +454,10 @@ at nothing `break_tile` sets the cell to `floor_around`'s floor and reads the ma
 twice on a thing that breaks (`is_structure`) in `do_damage` and `predict_hit`, and on a tile (`tile_blow`, what the prompt shows too);
 `breaks_things`, any blow breaking anything at once, is nobody's now. A Cracked Wall has 150, a Wall of Stone 400 a piece (the designer, 2026-12-04; kegs and doors keep theirs; on a map nothing has health, and what breaks breaks at one blow). Burn Through and Shoulder
 Through (`burns_through`, `shoulders_through`): `bursts_for` is ground to the walker in `get_reachable_tiles`, `update_points_weight`,
-`_fits_as`/`_add_step` (`_bursts`), and `_handle_step_arrival` calls `burst_through` (a thing broken or set off, `_splinters`; or
-`shoulder_aside`, hurt once a turn by `_shouldered`). Only what the walker has the Physical for (Combat "The Physical to burst through"; the designer, 2026-12-07: barrels 10, a Sacred
+`_fits_as`/`_add_step` (`_bursts`), and `_handle_step_arrival` calls `burst_through` (a thing broken or set off; or
+`shoulder_aside`, hurt once a turn by `_shouldered`). Never a tile somebody stands on or over, a big one's square too (`taken` in
+`bursts_for`: barrels under Erysichthon), and nothing is hurt or Exposed by it: Splinters is out of the game (the designer, 2026-12-10;
+its file set aside). Only what the walker has the Physical for (Combat "The Physical to burst through"; the designer, 2026-12-07: barrels 10, a Sacred
 Tree reachable at level 25): Physical (`stat_of`) at least the thing's `BattleObjectDefinition.physical_to_burst` or a barrel's TileSet
 **Physical** (layer 7; `physical_on`, `physical_to_burst`, `has_the_physical_to_burst`), so the walk and the AI go round the rest;
 a Breakthrough, burning or not (the designer, 2026-12-10), smashes what she has the Physical for and stops at the rest as at a wall (`_smashes`, in `charge_tiles`, `_charge_through`, `charge_outcome`), and a barrel
@@ -472,7 +474,7 @@ valid target (CController.is_valid_skill_target), costs no `drag_cost` unless st
 she smashes what breaks (`OutsideMoves.smashes_things`, `struck_at`'s `things`, `ExplorationScene.break_thing`, flag
 `BROKEN_THING_FLAG`, `_apply_broken_things` before `_build_blocking`, `StealthSight.retile`). Momentum (Planted) is out of her kit
 (its files set aside in `docs/set_aside/passives/`). Her paths (2026-11-27): the Vanguard's Firebrand (`firebrand`, `_firebrand`,
-called from `_charge_through` for whoever is driven aside and from `_splinters`); the Warden of Cover's Daunting Roar and reworked
+called from `_charge_through` for whoever is driven aside); the Warden of Cover's Daunting Roar and reworked
 Interceptor (`intercept_unburnt` lets `intercept_reach` hold unburnt, `intercept_free` skips `walk_owed`); the Juggernaut is the
 designer's to rethink. The other side's Grab is secondary too (2026-11-27): the Barbarian's through `ai_secondary_attack`, the
 old Erysichthon's in `ai_glutton` before its bite (kept for anybody else; Erysichthon himself was started over the same day).

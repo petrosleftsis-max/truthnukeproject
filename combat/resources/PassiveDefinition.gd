@@ -423,9 +423,6 @@ var scales_every_skill_with: int = -1
 ## keg goes off, on them too (Burn Through). Enough: at least its Physical To Burst, or the TileSet's Physical for a barrel of the
 ## map (Combat "The Physical to burst through").
 @export var burns_through: bool = false
-## What they burst through throws splinters at everybody beside it: this share of their own blow, and Exposed for a turn
-## (Splinters). 0 for none.
-@export_range(0.0, 2.0, 0.05) var splinters: float = 0.0
 ## Burning, they walk through anybody of the other side smaller than them, shoving each a tile aside, hurt for Shoulder Damage of
 ## their own blow - each only once a turn (Shoulder Through).
 @export var shoulders_through: bool = false
@@ -437,8 +434,7 @@ var scales_every_skill_with: int = -1
 @export var intercept_unburnt: bool = false
 ## Running to an ally to take the blow costs them nothing of their next walk (the Warden of Cover's Interceptor).
 @export var intercept_free: bool = false
-## Whoever their charge drives aside (Breakthrough) catches fire, and so does anybody of the other side their splinters hit (the
-## Vanguard's Firebrand, 2026-11-27).
+## Whoever their charge drives aside (Breakthrough) catches fire (the Vanguard's Firebrand, 2026-11-27).
 @export var firebrand: bool = false
 ## They see what breaks and what goes off, marked on the board on their turn; on a map, a hidden Cracked Wall from further (Weak
 ## Points).
@@ -693,8 +689,6 @@ func _describe_paths() -> Array:
 		lines.append("Their blows do %s the damage to whatever can be broken." % ("twice" if is_equal_approx(structure_damage_bonus, 1.0) else "+%d%%" % roundi(structure_damage_bonus * 100)))
 	if burns_through:
 		lines.append("Burning, they walk straight through whatever can be broken that their Physical is enough for, and it breaks as they come to it.")
-	if splinters > 0.0:
-		lines.append("What they burst through hits everybody beside it for %d%% of their blow, and Exposes them for a turn." % roundi(splinters * 100))
 	if shoulders_through:
 		lines.append("Burning, they walk through anybody smaller of the other side, shoving each aside for %d%% of their blow, each once a turn."
 			% roundi(shoulder_damage * 100))
@@ -704,7 +698,7 @@ func _describe_paths() -> Array:
 	elif intercept_free:
 		lines.append("Running to an ally to take a blow costs them none of their next walk.")
 	if firebrand:
-		lines.append("Whoever their charge drives aside catches fire, and so does anybody of the other side their splinters hit.")
+		lines.append("Whoever their charge drives aside catches fire.")
 	if sees_weak_points:
 		lines.append("They see what breaks, and what goes off, marked on the board on their turn.")
 	return lines

@@ -25,7 +25,6 @@
 [ext_resource type="Resource" path="res://data/passives/iron_hide_ii.tres" id="p_iron_hide_ii"]
 [ext_resource type="Resource" path="res://data/passives/reads_the_form.tres" id="p_reads_the_form"]
 [ext_resource type="Resource" path="res://data/passives/shoulder_through.tres" id="p_shoulder_through"]
-[ext_resource type="Resource" path="res://data/passives/splinters.tres" id="p_splinters"]
 [ext_resource type="Resource" path="res://data/passives/through_the_fire.tres" id="p_through_the_fire"]
 [ext_resource type="Resource" path="res://data/passives/throw_a_friend.tres" id="p_throw_a_friend"]
 [ext_resource type="Resource" path="res://data/passives/weak_points.tres" id="p_weak_points"]
@@ -58,7 +57,7 @@ icon = ExtResource("1_8oq43")
 map_sprite = ExtResource("1_8oq43")
 sprite_frames = ExtResource("4_yrjjv")
 skills = Array[String](["study", "greatsword_attack", "breakthrough", "fire_burst", "light_swing", "shoving_strike", "sweep_strike", "blink_strike", "guard", "slip_past", "run", "trailblaze", "follow_up_attack", "intimidate", "hurl", "grab", "climb", "battle_cry", "disarm", "stunning_blow", "flashover", "cauterise", "share_the_fire", "arrest"])
-passives = Array[ExtResource("2_1e8p3")]([ExtResource("5_eye"), ExtResource("p_iron_hide"), ExtResource("p_bulwark"), ExtResource("p_iron_hide_ii"), ExtResource("p_bulwark_iii"), ExtResource("p_blazed_path"), ExtResource("p_through_the_fire"), ExtResource("p_burning_titanfall"), ExtResource("p_reads_the_form"), ExtResource("p_drills"), ExtResource("p_drills_ii"), ExtResource("p_drills_iii"), ExtResource("p_throw_a_friend"), ExtResource("p_anything_is_a_weapon"), ExtResource("p_carries_them"), ExtResource("p_breaker"), ExtResource("p_burn_through"), ExtResource("p_splinters"), ExtResource("p_shoulder_through"), ExtResource("p_intercept"), ExtResource("p_weak_points")])
+passives = Array[ExtResource("2_1e8p3")]([ExtResource("5_eye"), ExtResource("p_iron_hide"), ExtResource("p_bulwark"), ExtResource("p_iron_hide_ii"), ExtResource("p_bulwark_iii"), ExtResource("p_blazed_path"), ExtResource("p_through_the_fire"), ExtResource("p_burning_titanfall"), ExtResource("p_reads_the_form"), ExtResource("p_drills"), ExtResource("p_drills_ii"), ExtResource("p_drills_iii"), ExtResource("p_throw_a_friend"), ExtResource("p_anything_is_a_weapon"), ExtResource("p_carries_them"), ExtResource("p_breaker"), ExtResource("p_burn_through"), ExtResource("p_shoulder_through"), ExtResource("p_intercept"), ExtResource("p_weak_points")])
 subclasses = Array[String](["vanguard", "juggernaut", "warden_of_cover"])
 keeps_codex = true
 breaks_walls = true

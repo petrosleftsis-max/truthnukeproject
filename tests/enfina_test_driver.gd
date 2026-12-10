@@ -611,7 +611,7 @@ func things_that_break():
 	var bare := enfina.duplicate()
 	bare.passives = enfina.passives.filter(func(passive): return passive.structure_damage_bonus <= 0.0)
 	ok(foreseen == combat.predict_hit(bare, keg, blow).damage * 2, "a Powder Keg too, and the aim preview says so", "%d" % foreseen)
-	combat.do_damage(enfina, keg, Combat._splinter_effect(), blow, false, 1.0)
+	combat.do_damage(enfina, keg, Combat._shoulder_effect(), blow, false, 1.0)
 	await settle()
 	ok(keg.hp == 999 - foreseen, "  and the blow agrees with the preview", "%d left" % keg.hp)
 	keg.hp = 0
@@ -621,7 +621,7 @@ func things_that_break():
 
 
 func burn_through():
-	log_line("======== Burn Through and Splinters ========")
+	log_line("======== Burn Through ========")
 	var enfina := who("enfina")
 	var there := open_ground(enfina, 3)
 	combat.teleport_to(enfina, there)
@@ -639,6 +639,24 @@ func burn_through():
 	ok(_path_has(barrel), "  her walk goes through it now, with no step taken since she lit herself", str(_path_tiles()))
 	ok(controller.get_reachable_tiles(enfina.position, 0, 6, enfina).has(barrel), "  somewhere she can walk to")
 	var foe: Dictionary = foes()[0]
+	# Somebody standing over it - Erysichthon among the barrels - is in the way as anywhere (the designer, 2026-12-10).
+	var was_at: Vector2i = foe.position
+	foe.position = barrel - Vector2i(0, 1)
+	foe["span"] = 3
+	foe["size"] = Sizes.Size.ENORMOUS
+	controller.refresh_occupancy()
+	ok(combat.covers(foe, barrel) and not combat.bursts_for(enfina).has(barrel), "but not while somebody stands over it",
+		"%s" % [combat.rect_of(foe)])
+	controller.update_points_weight()
+	controller.find_path(beyond)
+	ok(not _path_has(barrel) and not controller.get_reachable_tiles(enfina.position, 0, 6, enfina).has(barrel), "  her walk and her reach stop short of it",
+		str(_path_tiles()))
+	foe.position = was_at
+	foe["span"] = 1
+	foe["size"] = Sizes.Size.HUMAN
+	controller.refresh_occupancy()
+	controller.update_points_weight()
+	ok(combat.bursts_for(enfina).has(barrel), "  and once they are off it she can again")
 	combat.teleport_to(foe, barrel + Vector2i(0, 1))
 	var foe_hp: int = foe.hp
 	enfina.position = barrel
@@ -646,7 +664,8 @@ func burn_through():
 	controller.refresh_occupancy()
 	await settle()
 	ok(combat.broken_tiles.has(barrel), "she bursts through it")
-	ok(foe.hp < foe_hp and has_condition(foe, Combat.EXPOSED_CONDITION), "splinters: the one beside it hurt and Exposed", "%d to %d" % [foe_hp, foe.hp])
+	ok(foe.hp == foe_hp and not has_condition(foe, "res://data/conditions/exposed.tres"), "and nobody beside it is hurt or Exposed by it (the designer, 2026-12-10)",
+		"%d to %d" % [foe_hp, foe.hp])
 	# A keg in her way goes off, on her too.
 	var keg := add_keg(enfina.position + Vector2i(1, 0))
 	await settle()
@@ -941,8 +960,7 @@ func intercept():
 	log_line("")
 
 
-## The Vanguard's Firebrand (2026-11-27): whoever Breakthrough drives aside catches fire, and so does anybody of the other side
-## her splinters hit. Not burning herself, so Adrenaline (which sets alight only while she burns) cannot be what lit them.
+## The Vanguard's Firebrand (2026-11-27): whoever Breakthrough drives aside catches fire. Not burning herself, so Adrenaline (which sets alight only while she burns) cannot be what lit them.
 func firebrand():
 	log_line("======== Firebrand (Vanguard) ========")
 	const BURN := "res://data/conditions/burn.tres"
@@ -966,11 +984,7 @@ func firebrand():
 	await combat.use_skill("breakthrough", enfina, there + Vector2i(4, 0), false)
 	await settle(5)
 	ok(driven.position.y != there.y and has_condition(driven, BURN), "the one she drove aside is burning", "%s" % driven.position)
-	# Splinters come only from bursting through, which takes her burning now that Breaker no longer breaks things outright
-	# (2026-12-04): thrown straight from a barrel's tile, so it is Firebrand and not her own fire that lights them.
-	combat._splinters(enfina, there + Vector2i(3, 0))
-	await settle()
-	ok(has_condition(beside_it, BURN), "and so is the one her splinters hit beside a barrel")
+	ok(not has_condition(beside_it, BURN), "and nobody she only passed")
 	log_line("")
 
 

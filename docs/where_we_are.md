@@ -16,6 +16,12 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Enfina bursts through less (2026-12-10)
+
+The designer: Burn Through no longer works on something an enemy stands on or over (Erysichthon among the barrels), since she cannot
+walk through them, and what she breaks hurts and Exposes nobody: **Splinters** is out of her kit (`docs/set_aside/passives/`), and
+Firebrand lights only whoever Breakthrough drives aside.
+
 ## Who has what, shown while a Steal is aimed (2026-12-10)
 
 The designer asked for it, as Hide shows the lines of sight: choosing Steal puts what each enemy in sight carries over their head
