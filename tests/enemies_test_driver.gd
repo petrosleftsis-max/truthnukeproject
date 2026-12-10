@@ -1536,7 +1536,7 @@ func play(kind: String, right: bool) -> bool:
 				await settle(1)
 		"timing":
 			await until(func(): return QuickTime.in_zone() == right, 6.0)
-			QuickTime.press(&"qte_south")
+			QuickTime.press(QuickTime.wanted())
 	await until(func(): return not result.is_empty())
 	return result[0] if not result.is_empty() else false
 

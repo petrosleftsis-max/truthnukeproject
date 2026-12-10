@@ -7,13 +7,12 @@
 [sub_resource type="Resource" id="Resource_w7hvu"]
 script = ExtResource("1_e072t")
 type = 1
-heal_modifier = 0.7
-heal_share_of_health = 0.4
+heal_modifier = 1.0
 metadata/_custom_type_script = "uid://dehsr7dduivu1"
 
 [resource]
 script = ExtResource("2_dblnd")
-item_power = 0
+item_power = 50
 name = "Mediocre Cure Potion"
 description = "In the same ammount of sips, you restore more vitality."
 max_range = 2

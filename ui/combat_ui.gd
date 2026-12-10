@@ -3476,10 +3476,20 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		_show_ghost(target, int(hit.heal) - int(hit.damage) - collided)
 		if not shove.is_empty():
 			row.add_child(_shove_line(shove, int(hit.damage), target))
-		# Aimed at a part of somebody big: which, and what breaking it does.
-		var part: String = combat.part_note(target, aim) if combat.aims_at_parts(caster, skill) else ""
-		if part != "" and hit.deals_damage:
-			_hit_rows.add_child(_hit_label("Aimed at the %s" % part, 12, HIT_PREVIEW_WINS))
+		# The parts of somebody big, each in its colour on the board: the one aimed at, and what breaking it does (the designer,
+		# 2026-12-10: here, not written on the map).
+		if hit.deals_damage:
+			var aims_at_one: bool = combat.aims_at_parts(caster, skill)
+			for part in combat.parts_said(target, aim):
+				var aimed: bool = part.at and aims_at_one
+				var said: String = ("Aimed at the " if aimed else "") + part.text
+				if aimed and not part.broken and int(hit.damage) >= part.left:
+					said += " - this breaks it"
+				var colour: Color = CController.PART_BROKEN_COLOUR if part.broken else CController.PART_COLOURS.get(part.kind, Color.WHITE)
+				var label := _hit_label(said, 12, colour.lightened(0.35) if aimed else colour.darkened(0.15))
+				label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				label.custom_minimum_size.x = GROUND_PREVIEW_WIDTH
+				_hit_rows.add_child(label)
 	# Whoever else it would move, or who would be run into, not being aimed at.
 	for shove in shoves:
 		if not targets.has(shove.who):

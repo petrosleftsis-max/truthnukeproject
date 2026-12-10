@@ -7,14 +7,11 @@
 [sub_resource type="Resource" id="Effect_cure"]
 script = ExtResource("1_eff")
 type = 1
-heal_modifier = 0.7
-heal_share_of_health = 0.25
-min_amount = 25
-max_amount = 25
+heal_modifier = 1.0
 
 [resource]
 script = ExtResource("2_item")
-item_power = 0
+item_power = 30
 name = "Cure Potion"
 description = "A quick drink to help you restore minor vitality."
 max_range = 2

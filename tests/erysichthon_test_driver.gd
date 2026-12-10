@@ -853,16 +853,28 @@ func draining():
 	ok(combat.belly_open(boss) and int(boss.belly.most) == 10 and boss.parts_hp[boss.belly.index] == 10,
 		"his belly swells into being: 10 for 10 drained", "%d" % int(boss.belly.most))
 	ok(combat.part_index_at(boss, boss.position + Vector2i(0, 2)) == boss.belly.index, "and can be aimed at")
-	# Names of parts written on the board, none over another (the designer, 2026-12-05: "it still shows one window over the
-	# other"): the one under the pointer where it is, the other lifted clear.
-	var spot_mark := {"tiles": [boss.position], "name": "One", "id": boss.id}
-	var names := [{"mark": spot_mark, "text": "A long note of what breaking it does, under the pointer", "colour": Color.WHITE, "under": true},
-		{"mark": spot_mark.duplicate(), "text": "Another part", "colour": Color.WHITE, "under": false}]
-	var written: Array = combat.controller.part_names_placed(names)
-	var middle_x: float = combat.controller.tile_map.map_to_local(boss.position).x
-	ok(written.size() == 2 and not written[0].rect.intersects(written[1].rect) and written[0].under
-		and absf(written[0].rect.get_center().x - middle_x) < 1.0, "two parts' names on one tile: apart, the one pointed at in its place",
-		"%s / %s" % [written[0].rect, written[1].rect])
+	# What the belly is, in the previews and not on the map (the designer, 2026-12-10): pointed at with no move chosen, and aimed at.
+	var on_it: Vector2i = boss.position + Vector2i(0, 2)
+	var told: Array = combat.ground_said(on_it).filter(func(one): return one.title == "Erysichthon's parts")
+	ok(told.size() == 1 and told[0].lines.size() == 1 and told[0].lines[0].begins_with("Here: Belly - 10 / 10 to break") and "staggers it by 8" in told[0].lines[0],
+		"pointed at, the preview says what the belly is", "%s" % [told])
+	ok(combat.parts_said(boss, boss.position)[0].at == false and not combat.ground_said(boss.position).is_empty(), "  and pointed at elsewhere, that he has one")
+	ui.combat = combat
+	combat.controller.set_controlled_combatant(cyrus)
+	var aimed_at := on_it
+	for mark in combat.part_marks().filter(func(one): return one.id == boss.id):
+		for tile in mark.tiles:
+			for way in [Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP]:
+				if combat.get_combatant_at(tile + way).is_empty() and combat.room_for(cyrus, tile + way):
+					put(cyrus, tile + way)
+					aimed_at = tile
+	ui.show_hit_preview("rapier", aimed_at)
+	var prompt := ""
+	for label in ui._hit_rows.find_children("*", "Label", true, false):
+		prompt += label.text + " | "
+	ok("Aimed at the Belly - 10 / 10 to break" in prompt and "this breaks it" in prompt, "  aimed at, the aim prompt does, and that this blow breaks it", prompt)
+	ui.hide_hit_preview()
+	put(cyrus, near(boss, cyrus, 2))
 	var main: int = cyrus.main_stat
 	var had: int = combat.stat_of(cyrus, main)
 	await combat.use_skill("chomp", boss, cyrus.position, false)

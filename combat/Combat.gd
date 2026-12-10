@@ -19717,6 +19717,13 @@ func ground_said(tile: Vector2i) -> Array:
 		said.append({"title": zone.name, "lines": zone_lines(zone), "hostile": zone.side != Group.PLAYERS, "thing": false})
 	# Water, and ice on it ("Water").
 	said.append_array(water_said(tile))
+	# The parts of somebody big under the pointer.
+	var big := get_combatant_at(tile)
+	if not big.is_empty() and not unseen_by_party(big):
+		var parts := parts_said(big, tile)
+		if not parts.is_empty():
+			said.append({"title": "%s's parts" % big.name, "lines": parts.map(func(one): return ("Here: " if one.at else "") + one.text),
+				"hostile": big.get("side", -1) != Group.PLAYERS, "thing": false})
 	if is_breakable_tile(tile):
 		var lines := ["Health %d / %d" % [tile_health_of(tile), breakable_health(tile)], "Any blow on it or blast over it wears it down"]
 		# Whether whoever of the party bursts through things has the Physical for this one (The Physical to burst through).
@@ -23048,15 +23055,40 @@ func part_broken(comb: Dictionary, index: int) -> bool:
 ## cannot move", or "" for no part there.
 func part_note(comb: Dictionary, tile: Vector2i) -> String:
 	var index := part_index_at(comb, tile)
-	if index == -1:
-		return ""
+	return "" if index == -1 else part_text(comb, index)
+
+
+## What is said of `comb`'s part `index`, in the previews (the designer, 2026-12-10: "The information for the body parts on the
+## previews, not on the map"): how much is left to break it and what breaking it does, or that it is broken.
+func part_text(comb: Dictionary, index: int) -> String:
 	var part: BodyPartDefinition = comb.parts[index]
 	if part_broken(comb, index):
 		return "%s - broken" % part.name
-	# A belly says what it holds, out of how much ("Devouring").
+	# A belly says what it holds, out of how much ("Devouring"), and what tearing it puts on the stagger bar.
 	if comb.has("belly") and comb.belly.index == index:
-		return "%s - %d / %d to break: %s" % [part.name, comb.parts_hp[index], int(comb.belly.most), part.describe_broken()]
+		var staggers_by := belly_stagger(comb, belly_fed(comb))
+		return "%s - %d / %d to break: %s%s" % [part.name, comb.parts_hp[index], int(comb.belly.most), part.describe_broken(),
+			", and staggers it by %d" % roundi(staggers_by) if staggers_by > 0.0 else ""]
 	return "%s - %d to break: %s" % [part.name, comb.parts_hp[index], part.describe_broken()]
+
+
+## Every part of `comb`'s there is to see, the one on `tile` first: [{index, text, at (on that tile), broken, kind (what breaking it
+## does, for its colour), left (the health it has)}].
+func parts_said(comb: Dictionary, tile: Vector2i) -> Array:
+	if not comb.get("alive", false) or not comb.has("parts") or not comb.has("parts_hp"):
+		return []
+	var on := part_index_at(comb, tile)
+	var said := []
+	for i in comb.parts.size():
+		if _part_absent(comb, i):
+			continue
+		var one := {"index": i, "text": part_text(comb, i), "at": i == on, "broken": part_broken(comb, i), "kind": comb.parts[i].when_broken,
+			"left": int(comb.parts_hp[i])}
+		if i == on:
+			said.push_front(one)
+		else:
+			said.append(one)
+	return said
 
 
 ## A hit of `damage` on `target`, aimed at one of their parts: the part takes

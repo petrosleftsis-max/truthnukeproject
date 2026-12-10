@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1_passive")
 name = "Light Footed"
-description = "Stealth, Slip Past and Run can be used as his secondary action as well as his main one - so he can Run twice in a turn, or slip away after striking."
-secondary_skills = Array[String](["stealth", "slip_past", "run"])
+description = "Stealth, Slip Past, Run and Steal can be used as his secondary action as well as his main one - so he can Run twice in a turn, or slip away after striking."
+secondary_skills = Array[String](["stealth", "slip_past", "run", "steal"])

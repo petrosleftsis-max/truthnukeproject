@@ -337,6 +337,6 @@ func the_flat_heal_trial(combat):
 		str(combat.predict_hit(cyrus, enfina, ItemDatabase.items["communion_gate_nade"]).heal))
 	ok(combat.predict_hit(cyrus, enfina, ItemDatabase.items["medicine"]).heal == 24, "  Medicine 24",
 		str(combat.predict_hit(cyrus, enfina, ItemDatabase.items["medicine"]).heal))
-	ok(combat.predict_hit(cyrus, enfina, ItemDatabase.items["cure_potion"]).heal == roundi(0.25 * most), "  a Cure Potion a quarter of her health",
+	ok(combat.predict_hit(cyrus, enfina, ItemDatabase.items["cure_potion"]).heal == 30, "  a Cure Potion 30",
 		str(combat.predict_hit(cyrus, enfina, ItemDatabase.items["cure_potion"]).heal))
 	log_line("")

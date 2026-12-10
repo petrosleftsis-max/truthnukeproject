@@ -282,8 +282,8 @@ is ringed on it, `light_choice`); a face clicked says who and asks nothing. The 
 move; `_use_skill` lands on that one alone, the barrel only when it is chosen (`spares_the_tile`), and with no choice (the AI) on the
 first creature there. The prompt says how many are there. With no move chosen, the prompt keeps clear of the unit card
 (`combat_ui._place_hit_preview`: `unit_card_rect`, `clear_of_the_card` - above or below it, away from the pointer, else beside it;
-the designer, 2026-12-05), and a big one's part names on the board are laid apart as the bars are (`CController.part_names_placed`,
-through `_unstacked`). `hitpreview` covers it.
+the designer, 2026-12-05), and what the parts of somebody big are is said there and in the aim prompt, never written on the board (`Combat.parts_said`,
+`part_text`; the designer, 2026-12-10; `CController._draw_parts` only outlines them). `hitpreview` covers it.
 
 **Prone** (Combat "Prone", `data/conditions/prone.tres`; the designer, 2026-11-05).
 Free to lie down on one's own turn (`lie_down`, `lie_down_refusal`); getting up takes

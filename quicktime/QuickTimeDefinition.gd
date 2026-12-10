@@ -13,7 +13,8 @@ class_name QuickTimeDefinition
 ##     if QuickTime.passed
 ##
 ## The four buttons are the actions qte_north, qte_south, qte_east and qte_west:
-## the arrow keys, and the pad's four face buttons.
+## the arrow keys, and the pad's four face buttons. Which are asked for is rolled
+## each time it comes up; how many, and how long there is, are Count and Time here.
 
 enum Kind {
 	PRESS,     ## One button, shown, pressed before the time runs out. Any other is a miss.

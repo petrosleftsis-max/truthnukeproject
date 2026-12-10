@@ -3376,8 +3376,6 @@ const PART_COLOURS := {
 	BodyPartDefinition.Broken.GIVES_BACK: Color("c8e06a"),
 }
 const PART_BROKEN_COLOUR := Color(0.55, 0.5, 0.45)
-## How big a part's name is written on it, against a tile.
-const PART_NAME_SIZE := 0.16
 ## The arena's (Combat "The arena"): what comes down next round, and bad ground.
 const HAZARD_WARNING_FILL := Color(0.85, 0.25, 0.85, 0.22)
 const HAZARD_WARNING_EDGE := Color(0.95, 0.4, 0.95, 0.9)
@@ -3515,10 +3513,6 @@ func _note_hover(tile: Vector2i):
 		queue_redraw()
 
 
-## Each part tinted in its colour (PART_COLOURS) and named on the board; the
-## one under the pointer brighter and thicker-edged, a broken one grey and
-## crossed out. All of them while aiming; otherwise only those of whoever the
-## pointer is on.
 ## Under anybody holding a spell on a tether (Combat "Tethers"), what is left
 ## of it: a thin violet bar along the bottom of their square - for the
 ## other side's casters too, whose portraits are not on the HUD.
@@ -3659,7 +3653,7 @@ func _bar_rect_of(comb: Dictionary) -> Rect2:
 	return Rect2(Vector2(left + (right - left) * 0.14, bottom - 7.0 - HEALTH_BAR_HEIGHT - 2.0), Vector2((right - left) * 0.72, HEALTH_BAR_HEIGHT))
 
 
-## `bars` (anything with a `rect`: health bars, part names) with none on another: each, in order, raised by its own height and
+## `bars` (anything with a `rect`) with none on another: each, in order, raised by its own height and
 ## HEALTH_BAR_GAP until it touches none placed before.
 static func _unstacked(bars: Array) -> Array:
 	var placed: Array[Rect2] = []
@@ -3766,12 +3760,14 @@ func _draw_bellies():
 			at.x += side + gap
 
 
+## Each part tinted in its colour (PART_COLOURS), the one under the pointer brighter and thicker-edged, a broken one grey and crossed
+## out. All of them while aiming; otherwise only those of whoever the pointer is on. What each is and what breaking it does is said in
+## the previews, not written here (Combat.parts_said; the designer, 2026-12-10).
 func _draw_parts():
 	var pointed = get_combatant_at_position(_hover_tile)
 	# Aiming something with an area, no part is aimed at (Combat.aims_at_parts):
 	# they are all shown, none lit.
 	var aims_at_one: bool = not _skill_selected or combat.aims_at_parts(aiming_caster(), SkillDatabase.skills.get(_selected_skill))
-	var names := []
 	for mark in combat.part_marks():
 		if not _skill_selected and (pointed == null or pointed.get("id", -1) != mark.id):
 			continue
@@ -3785,42 +3781,6 @@ func _draw_parts():
 				var r := _tile_rect(tile).grow(-Grid.TILE_SIZE * 0.2)
 				draw_line(r.position, r.end, edge, EDGE_WIDTH)
 				draw_line(Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), edge, EDGE_WIDTH)
-		var text: String = mark.name + (" (broken)" if mark.broken else "")
-		if under:
-			# Under the pointer, what is left to break it and what that does.
-			var note: String = combat.part_note(combat.combatant_with_id(mark.id), _hover_tile)
-			if note != "":
-				text = note
-		names.append({"mark": mark, "text": text, "colour": colour, "under": under})
-	var font := ThemeDB.fallback_font
-	for named in part_names_placed(names):
-		draw_string_outline(font, named.at, named.text, HORIZONTAL_ALIGNMENT_LEFT, -1, named.size, int(named.size * 0.25), Color(0, 0, 0, 0.85))
-		draw_string(font, named.at, named.text, HORIZONTAL_ALIGNMENT_LEFT, -1, named.size, named.colour.lightened(0.35))
-
-
-## Where each of `names` ({mark, text, colour, under}) is written: across the middle of its part's tiles, and none over another
-## (the designer, 2026-12-05: a part's note under the pointer ran over the name beside it) - the one under the pointer where it is,
-## any other lifted clear of those placed before it (_unstacked). Each comes back with `size` (its font size), `rect` and `at` (where
-## its line of text sits).
-func part_names_placed(names: Array) -> Array:
-	var font := ThemeDB.fallback_font
-	var placed: Array = names.filter(func(named): return named.under) + names.filter(func(named): return not named.under)
-	for named in placed:
-		var size := int(Grid.TILE_SIZE * PART_NAME_SIZE * (1.15 if named.under else 1.0))
-		var middle := Vector2.ZERO
-		for tile in named.mark.tiles:
-			middle += tile_map.map_to_local(tile)
-		middle /= maxf(named.mark.tiles.size(), 1.0)
-		var width := font.get_string_size(named.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-		var at := middle + Vector2(-width / 2.0, size * 0.35)
-		named["size"] = size
-		named["ascent"] = font.get_ascent(size)
-		named["rect"] = Rect2(Vector2(at.x, at.y - named.ascent), Vector2(width, font.get_height(size)))
-	_unstacked(placed)
-	for named in placed:
-		named["at"] = named.rect.position + Vector2(0.0, named.ascent)
-	return placed
-
 
 ## --- The danger view ---
 ##

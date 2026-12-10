@@ -214,6 +214,18 @@ func in_a_fight():
 	ok(said.contains("no room"), "and the log says why", said.strip_edges())
 
 	log_line("")
+	log_line("======== with his secondary action ========")
+	# The designer, 2026-12-10: from level 1, through Light Footed.
+	var beginner: Dictionary = combat.create_combatant(CombatantDatabase.combatants["cyrus"], "cyrus", "", null, 1)
+	ok(int(beginner.level) == 1 and combat.secondary_grants(beginner).has("steal") and combat.main_skills_of(beginner).has("steal"),
+		"Cyrus has Steal as a secondary action from level 1, and as a main one still", "%s" % [combat.secondary_grants(beginner)])
+	Campaign.set_inventory("cyrus", [])
+	give_turn(combat, cyrus)
+	await combat.use_skill("steal", cyrus, mark.position, false, true)
+	ok(mark.pocket.is_empty() and Campaign.count_of("cyrus", "medium_bomb") == 1 and cyrus.secondary_used_this_turn and not cyrus.skill_used_this_turn,
+		"it spends the secondary and leaves the main", "main %s, secondary %s" % [cyrus.skill_used_this_turn, cyrus.secondary_used_this_turn])
+
+	log_line("")
 	log_line("======== a Steal that takes one ========")
 	var just_one := EffectDefinition.new()
 	just_one.type = EffectDefinition.EffectType.STEAL

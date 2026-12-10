@@ -45,12 +45,18 @@ func run_test():
 	log_line("======== the three named ones do what they say ========")
 	var potion: ItemDefinition = ItemDatabase.item("cure_potion")
 	var cure: EffectDefinition = potion.effects[0]
-	ok(potion.targets_ally and is_equal_approx(cure.heal_share_of_health, 0.25) and not potion.deals_damage,
-		"Cure Potion heals an ally a quarter of their health", "%s" % cure.heal_share_of_health)
-	var shares := []
+	# A set amount, whoever drinks it, and no share of their health (the designer, 2026-12-10).
+	ok(potion.targets_ally and is_zero_approx(cure.heal_share_of_health) and not potion.deals_damage, "Cure Potion heals an ally a set amount")
+	var amounts := []
+	var drinker := {"name": "Somebody", "passives": [], "stats": {}, "hp": 1, "max_hp": 900, "level": 1}
+	var small := {"name": "Somebody small", "passives": [], "stats": {}, "hp": 1, "max_hp": 90, "level": 1}
+	var fight := Combat.new()
 	for key in ["cure_potion", "mediocre_cure_potion", "potent_cure_potion"]:
-		shares.append(roundi(ItemDatabase.item(key).effects[0].heal_share_of_health * 100))
-	ok(shares == [25, 40, 55], "the three cures: a quarter, two fifths, more than half", "%s" % [shares])
+		var item: ItemDefinition = ItemDatabase.item(key)
+		amounts.append(fight.heal_amount(drinker, item) + fight.heal_share_on(drinker, item.effects[0]))
+		ok(amounts[-1] == fight.heal_amount(small, item) + fight.heal_share_on(small, item.effects[0]), "  %s: the same for anybody" % item.name)
+	fight.free()
+	ok(amounts == [30, 50, 70], "the three cures: 30, 50 and 70", "%s" % [amounts])
 	var medicine: ItemDefinition = ItemDatabase.item("medicine")
 	var heals = false
 	var cures_one = false

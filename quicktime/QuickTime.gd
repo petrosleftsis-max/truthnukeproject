@@ -127,13 +127,13 @@ func run(definition: QuickTimeDefinition, focus: Array = [], slows: Callable = C
 	match _def.kind:
 		QuickTimeDefinition.Kind.SEQUENCE:
 			for i in maxi(_def.count, 1):
-				_wanted.append(BUTTONS[_rng.randi() % BUTTONS.size()])
+				_wanted.append(_any_button())
 		QuickTimeDefinition.Kind.TIMING:
-			_wanted.append(&"qte_south")
+			_wanted.append(_any_button())
 			var half := _def.zone * 0.5
 			_zone_centre = _rng.randf_range(0.15 + half, 0.85 - half)
 		_:
-			_wanted.append(BUTTONS[_rng.randi() % BUTTONS.size()])
+			_wanted.append(_any_button())
 	var net = get_node_or_null("/root/Net")
 	var as_a_menu: bool = net != null and net.with_another()
 	_make_layer()
@@ -157,6 +157,12 @@ func run(definition: QuickTimeDefinition, focus: Array = [], slows: Callable = C
 	_lean_back()
 	_running = false
 	return done_in_time
+
+
+## One of the four, never the same order twice: which are asked for is rolled each time, whatever the kind (the designer, 2026-12-10:
+## "quick time event inputs should be randomised. I still get to choose the amount and duration" - the definition's Count and Time).
+func _any_button() -> StringName:
+	return BUTTONS[_rng.randi() % BUTTONS.size()]
 
 
 ## Seconds left on the clock of the one up now - for a test.
@@ -210,7 +216,7 @@ func press(action: StringName):
 			if _presses >= _def.count:
 				_end(true)
 		QuickTimeDefinition.Kind.TIMING:
-			_end(in_zone())
+			_end(action == _wanted[0] and in_zone())
 
 
 ## --- A wrong key ---
@@ -617,5 +623,5 @@ func _how_text() -> String:
 		QuickTimeDefinition.Kind.MASH:
 			return "Press it %d times" % _def.count
 		QuickTimeDefinition.Kind.TIMING:
-			return "Press %s as the marker crosses the green" % _button_name(&"qte_south")
+			return "Press %s as the marker crosses the green" % _button_name(wanted())
 	return "Press it"
