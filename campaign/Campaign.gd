@@ -194,19 +194,24 @@ func learnable_spells(key: String) -> Array:
 	var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
 	if definition == null:
 		return []
-	var keys: Array = Array(definition.skills)
+	# A copy: Array() of an array is that same array, and what is added here would be theirs for good.
+	var keys: Array = definition.skills.duplicate()
 	var path := SubclassDefinition.named(subclass_of(key))
 	if path != null:
 		for skill_key in path.skills:
 			if not keys.has(skill_key):
 				keys.append(skill_key)
+	for skill_key in given_moves(key):
+		if not keys.has(skill_key):
+			keys.append(skill_key)
 	return keys.filter(func(skill_key): return Combat.is_spell(SkillDatabase.skills.get(skill_key)))
 
 
 ## Whether `key` knows `spell`: always, for somebody who does not learn spells;
-## their Starting Spells and what they have learned, for somebody who does.
+## their Starting Spells, what they have learned and what they were given
+## (given_moves), for somebody who does.
 func knows_spell(key: String, spell: String) -> bool:
-	if not learns_spells(key):
+	if not learns_spells(key) or given_moves(key).has(spell):
 		return true
 	# A dungeon can hand them the lot (DungeonDefinition.knows_every_spell), and a stage (MapSetup).
 	if knows_every_spell_here or (dungeon != null and dungeon.knows_every_spell):
@@ -638,10 +643,11 @@ func prepare_choices(key: String) -> Array:
 
 
 ## The spells `key` always has prepared, over and above those chosen and never counted among them: every spell a passive of
-## theirs gives castings of its own for (spares_prepared), and their path's own spells (path_spells_prepared).
+## theirs gives castings of its own for (spares_prepared), their path's own spells (path_spells_prepared), and what a quest or a
+## conversation gave them (given_moves). PROPOSAL as to the last.
 func always_prepared(key: String) -> Array:
 	var found := spares_prepared(key)
-	for spell in path_spells_prepared(key):
+	for spell in path_spells_prepared(key) + given_spells_prepared(key):
 		if not found.has(spell):
 			found.append(spell)
 	return found
@@ -663,11 +669,19 @@ func path_spells_prepared(key: String) -> Array:
 	return found
 
 
+## The spells given to `key` (given_moves) and reached.
+func given_spells_prepared(key: String) -> Array:
+	return given_moves(key).filter(func(spell):
+		var skill: SkillDefinition = SkillDatabase.skills[spell]
+		return Combat.is_spell(skill) and CharacterSheet.comes_in(skill) <= party_level)
+
+
 ## What is always prepared, in a few words for a window or a sheet: Devotion's by name, a path's by name while few, else
 ## counted. "" with none.
 func always_prepared_said(key: String) -> String:
 	var spares := spares_prepared(key)
 	var of_path: Array = path_spells_prepared(key).filter(func(spell): return not spares.has(spell))
+	spares.append_array(given_spells_prepared(key).filter(func(spell): return not spares.has(spell) and not of_path.has(spell)))
 	var said := []
 	if not spares.is_empty():
 		said.append(", ".join(spares.map(func(spell): return SkillDatabase.skills[spell].name)))
@@ -688,7 +702,7 @@ func spares_prepared(key: String) -> Array:
 	var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
 	if definition == null:
 		return []
-	var passives: Array = Array(definition.passives)
+	var passives: Array = definition.passives.duplicate()
 	var path := SubclassDefinition.named(subclass_of(key))
 	if path != null:
 		passives.append_array(path.passives)
@@ -1137,7 +1151,7 @@ func party_members() -> Array:
 			"map_sprite": definition.map_still(),
 			# The animation set travels with the still: the party walks the map
 			# with the same SpriteFrames it fights with.
-			"sprite_frames": definition.sprite_frames,
+			"sprite_frames": definition.frames(),
 			"hp": hp,
 			"max_hp": max_hp,
 			"is_leader": is_leading(key),
@@ -1347,7 +1361,7 @@ const SAVED := ["party_level", "party_state", "subclasses", "path_change_open", 
 ## no map before it). On a stealth map, how things stood on walking onto it
 ## (stealth_checkpoint) - a stealth map is never saved partway through.
 func snapshot(map: String, at: Vector2) -> Dictionary:
-	var state := {"map": map, "at": at, "party_order": Array(party_order),
+	var state := {"map": map, "at": at, "party_order": party_order.duplicate(),
 		"dungeon": dungeon.resource_path if dungeon != null else ""}
 	for key in SAVED:
 		var value = get(key)
@@ -1355,7 +1369,7 @@ func snapshot(map: String, at: Vector2) -> Dictionary:
 	if not stealth_checkpoint.is_empty() and stealth_checkpoint.map == map:
 		var back: Dictionary = stealth_checkpoint
 		state.at = back.at
-		state.party_order = Array(back.party_order)
+		state.party_order = back.party_order.duplicate()
 		for key in ["party_level", "party_state", "inventories", "flags", "cleared_triggers"]:
 			state[key] = back[key].duplicate(true) if back[key] is Dictionary else back[key]
 		state.stealth_state.erase(map)
@@ -1423,6 +1437,7 @@ func apply(state: Dictionary, keeping: Array = []):
 	var sky_before := [map_sky_tint, weather_fixed, moon_fixed]
 	# A copy: Array() of an array is that same array, and would change with it.
 	var party_before := party_order.duplicate()
+	var looks_before := party_before.map(func(key): return look_of(key))
 	var standing_before := living_party()
 	if state.get("party_order") is Array:
 		party_order.assign(state.party_order)
@@ -1449,6 +1464,9 @@ func apply(state: Dictionary, keeping: Array = []):
 	# Somebody joined, left, fell or was brought back: whoever draws the party draws it again.
 	if Array(party_order) != party_before or living_party() != standing_before:
 		party_changed.emit()
+	for i in party_before.size():
+		if look_of(party_before[i]) != looks_before[i]:
+			look_changed.emit(party_before[i])
 	# Saved before there was a clock: the first day, at that part of it.
 	if not state.has("calendar_minutes") and state.has("time_of_day") and not keeping.has("time_of_day"):
 		calendar_minutes = Light.HOUR_STARTS[clampi(time_of_day, 0, Light.HOUR_STARTS.size() - 1)]
@@ -1653,6 +1671,7 @@ func outside_spells(key: String) -> Array:
 	var path := SubclassDefinition.named(subclass_of(key))
 	if path != null:
 		known.append_array(path.skills)
+	known.append_array(given_moves(key))
 	var opened := Stats.outside_gates_for_level(party_level)
 	var found := []
 	for skill_key in known:
@@ -2049,11 +2068,18 @@ func has_gear(key: String) -> bool:
 ##
 ##     do Campaign.hear_rumour("well")
 ##     do Campaign.show_account()                     what came of this chapter's, before begin_chapter
+##
+##     if Campaign.leads("enfina")                    who leads, of those having this conversation
+##     if Campaign.is_here("enfina")                  whether they are there to hear it
+##     if Campaign.has_something_to_say("cyrus")      at a rest (QuestDefinition "At A Rest")
+##     do Campaign.give_move("cyrus", "loose_knot")   theirs for good, as an ending's Moves are
+##     do Campaign.wear_look("cyrus", "mended_scarf") and ("cyrus", "") for how they always looked
 
 var quests := QuestLog.new()
 
 
 func _ready():
+	CombatantDefinition.look_worn = look_of
 	quests.name = "Quests"
 	add_child(quests)
 
@@ -2110,6 +2136,100 @@ func word_broken(who: String) -> bool:
 func word_forgotten(who: String) -> bool:
 	quests.look()
 	return quests.word_to(who) == "forgotten"
+
+
+## Whether `who` has a quest of their own to bring up at a rest now.
+func has_something_to_say(who: String) -> bool:
+	quests.look()
+	return quests.said_at_a_rest().any(func(key): return QuestBook.quest(key).for_or_from.to_lower() == who.to_lower())
+
+
+## Whether `who` leads: with two players, for whoever began this conversation.
+func leads(who: String) -> bool:
+	return who_leads() == who.to_lower()
+
+
+func who_leads() -> String:
+	if Coop.on() and Coop.talking():
+		var theirs := Coop.keys_of(Coop.conversation_starter)
+		if not theirs.is_empty():
+			return theirs[0]
+	return leader()
+
+
+## How near whoever leads somebody has to stand to be there, in tiles. PROPOSAL.
+const HERE_TILES := 8.0
+
+
+## Whether `who` is there to say something: in the party, standing, and not left behind somewhere else on the map (Stay Here). With two
+## players, whoever each of them leads with always is, wherever they have walked to.
+func is_here(who: String) -> bool:
+	var key := who.to_lower()
+	if not party_order.has(key) or not is_alive(key):
+		return false
+	if Coop.on() and Coop.keys_of(Coop.controller_of(key)).front() == key:
+		return true
+	# The map last opened: one being left is still there for a moment.
+	var map := get_tree().get_nodes_in_group(&"pad_walk").back() as ExplorationScene
+	return map == null or map.is_near_the_lead(key, who_leads(), HERE_TILES)
+
+
+## --- Theirs alone ---
+##
+## What a quest's ending, or a conversation, gives one of the four for good: moves and spells nobody has otherwise, and another look
+## (CharacterLook). Kept as flags, so in every save and over a network; Arena Mode, opened from a run, has none of it.
+
+const GIVEN_MOVES := "given_moves:"
+const LOOK := "look:"
+
+## `who` looks otherwise than they did (wear_look).
+signal look_changed(who: String)
+
+
+## Every move and spell given to `who`, by key.
+func given_moves(who: String) -> Array:
+	var given = flags.get(GIVEN_MOVES + who) if _arena_return.is_empty() else null
+	return given.filter(func(move): return SkillDatabase.skills.has(move)) if given is Array else []
+
+
+## `who` has `move` (a skill's file's name) from now on.
+func give_move(who: String, move: String):
+	var key := who.to_lower()
+	if not CombatantDatabase.combatants.has(key) or not SkillDatabase.skills.has(move):
+		push_warning("Campaign.give_move: there is no '%s', or no move '%s'." % [who, move])
+		return
+	var given: Array = flags.get(GIVEN_MOVES + key, []).duplicate()
+	if given.has(move):
+		return
+	given.append(move)
+	flags[GIVEN_MOVES + key] = given
+	announce("[color=lightgreen]%s learns %s.[/color]\n" % [display_name_of(key), SkillDatabase.skills[move].name])
+
+
+## The look `who` has on, or null for their own.
+func look_of(who: String) -> CharacterLook:
+	return CharacterLook.named(str(flags.get(LOOK + who, ""))) if _arena_return.is_empty() else null
+
+
+## `who` looks like `look` (a file's name in data/looks) from now on; "" for how they always looked.
+func wear_look(who: String, look: String):
+	var key := who.to_lower()
+	if not CombatantDatabase.combatants.has(key) or (look != "" and CharacterLook.named(look) == null):
+		push_warning("Campaign.wear_look: there is no '%s', or no look '%s' in %s." % [who, look, DataFolder.LOOKS])
+		return
+	if str(flags.get(LOOK + key, "")) == look:
+		return
+	if look == "":
+		flags.erase(LOOK + key)
+	else:
+		flags[LOOK + key] = look
+	look_changed.emit(key)
+
+
+## How `key` is drawn now, for whoever draws the party on a map (ExplorationParty.setup).
+func drawn_as(key: String) -> Dictionary:
+	var definition: CombatantDefinition = CombatantDatabase.combatants[key]
+	return {"key": key, "map_sprite": definition.map_still(), "sprite_frames": definition.frames(), "tint": definition.shown_tint()}
 
 
 ## What came of chapter `which` (this one, with none named), on a page of its own; waits until it is closed.
@@ -2203,6 +2323,10 @@ func begin_arena_stage(encounter: EncounterDefinition):
 	party_state.clear()
 	gates_spent_outside.clear()
 	outside_spent.clear()
+	# What quests gave them in a run left for the title screen. Opened from a run, the run keeps its own (given_moves, look_of).
+	if _arena_return.is_empty():
+		for flag in flags.keys().filter(func(name): return str(name).begins_with(GIVEN_MOVES) or str(name).begins_with(LOOK)):
+			flags.erase(flag)
 	current_map = ""
 	return_to_position = false
 	current_encounter = encounter

@@ -62,7 +62,7 @@ writes nothing to a terminal, so a headless run looks like it did nothing.
 
 ## What Godot will do to your .tres files
 
-Five things, all of which have cost real time here.
+Seven things, all of which have cost real time here (the sixth is about scripts).
 
 **A property equal to its export default is not written at all.** So a missing
 line in a `.tres` means "whatever the script says the default is", and the day
@@ -93,6 +93,10 @@ rename of that kind.
 **A `uid` on an `ext_resource` line beats its `path`.** Change the path by hand on a
 line that has one, and the game goes on loading the old file without a word: Share the
 Fire wore Trailblaze's icon that way. Take the uid off in the same edit.
+
+**`Array(x)` of an array is that same array**, not a copy. `var keys: Array = Array(definition.skills)` and then `keys.append(...)` wrote secondary
+and path moves into the character's own definition for the rest of the session (found 2026-12-11). Take `.duplicate()` before adding to anything that
+came off a definition.
 
 **In a `[sub_resource]`, the `script = ` line comes first.** A property written above it
 is set while the resource is still a plain Resource, which has no such property, and is
@@ -1955,7 +1959,7 @@ played together).
 ## Quests
 
 `docs/quests.md` is the guide (the designer's picks of 2026-12-10, `docs/proposals_2026-12-10_quests.md`; suite `quests`; every number and word
-PROPOSAL; Q6 and Q11 are not built and wait on a yes). A quest is a `QuestDefinition` in `data/quests/` (`QuestBook`, file name = key), with
+PROPOSAL; Q6 and Q11 built 2026-12-11, below). A quest is a `QuestDefinition` in `data/quests/` (`QuestBook`, file name = key), with
 `QuestStep`s and `QuestEnding`s; all three are `QuestPart`s (Comes About By: flag, clue, item, fight, other quest, all of those filled in; and
 The Journal Can Be Wrong). Everything past steps and endings is an option that does nothing left alone.
 **`QuestLog`** (`campaign/QuestLog.gd`, `Campaign.quests`) keeps no state: it reads Campaign's flags and writes flags (`quest:`, `quest_step:`,
@@ -1969,11 +1973,21 @@ with a quest goes through `QuestLog.ask` (let go, take work, take pay), which se
 levels. Shown by `QuestPage` (the Journal's third page), `WorkBoard` and `WorkBoardPanel`, `Overheard` (a rumour from two people on a map),
 `ChapterAccount` (`do Campaign.show_account()`), and on the map by `GameSettings.quest_marks()`: A nothing, B the neighbourhood (the default), C the spot
 (`MapMemory.quest_marks`, `quest_elsewhere`; the shading, `neighbourhood`, is off its tile's middle on purpose). Each machine follows its own.
+**Written by one of the four** (Q6; `QuestDefinition.written_by`, QuestPart's "Written By Somebody", `MarginNote`; CombatantDefinition's "The Journal":
+`ink`, `handwriting`). A step's and an ending's notes count once it is written down (`QuestLog.written_parts`); what comes later than what it stands
+beside is told by `added` (`additions`, one a writer at a time). `QuestPage._entry(..., who)`, `_in_the_hand_of`, `_margin`.
+**The four's own** (Q11; the quest's "At A Rest": `rest_talk`). Such a quest never begins by itself: `QuestLog.said_at_a_rest()` is who has what to say,
+`RestSpot` and `RestPanel` put up a `HearOut_<key>` button, `hear_out` plays the conversation, which begins it or puts it off. `Campaign.leads`,
+`who_leads`, `is_here` (`HERE_TILES`; the map last opened; each player's own lead always is) for conversations. **Theirs alone** (Campaign section):
+`given_moves` and `look_of`, flags `given_moves:<who>` and `look:<who>`, none of it while Arena Mode is opened from a run (`_arena_return`). Anything that
+lists somebody's moves adds `Campaign.given_moves(key)`. A skill filed in a folder called `given` is left out of the glossary until somebody has it.
+A look is a `CharacterLook` (`data/looks/`): ask `definition.frames()`, `portrait()`, `map_still()`, `shown_tint()`, or on a map `Campaign.drawn_as(key)`,
+never `definition.sprite_frames` for one of the party; `look_changed` redraws them where they stand (`CombatantSprite.change_look`).
 **The way there** (the designer, 2026-12-11: "give the player the option for the arrows and maybe even pathfinding", "have the choice of arrow and
 ground path separate"; numbers PROPOSAL). `MapMemory.way()` is the one place that says what is led to: the newest pin, else the quest followed (the
 nearest of what it has to do here, kept to by `_led_to`, or the door towards it), else the `StealthGoal`; with the neighbourhood shown, to the
 shaded ground and nothing once inside it, so neither gives away more than the map does. Ask `led_to()` every frame, `way()` once. Two switches of
-`GameSettings`, `way_arrow()` (on as it comes) and `way_path()` (off): `WayArrow`, and `WayPath` (`exploration/WayPath.gd`, dots on the floor, a node
+`GameSettings`, `way_arrow()` and `way_path()` (both off as the game comes; the designer, 2026-12-11): `WayArrow`, and `WayPath` (`exploration/WayPath.gd`, dots on the floor, a node
 a row for what lies on raised ground; `route`, `goes_all_the_way`), drawn on the map screen too. The choices are buttons (`ui/guide_choice.gd`,
 preloaded, no class_name) in both Options and over the map. `exploration/RouteSearch.gd` (preloaded) is the one search over a map's ground:
 `ExplorationScene.walking_route` runs it to its end, only over seen ground, for whoever is called over; `guide` is the path's, a little each frame

@@ -6,8 +6,8 @@ class_name RestSpot
 ## Found by coming near it, it is remembered (Campaign.rest_spots). Used, it offers a short rest (Campaign.short_rest: an hour passes),
 ## once a day at each spot, and nothing more - no long rest, which comes from the story, and no preparing of spells, which only a
 ## long rest brings (the designer, 2026-11-19) - then travel to any other rest spot found, on any map, by Iris's rainbow, free and
-## taking no time, and where it says so a way into the dream-place (Dream Map), no rest needed. A placeholder fire ring until it has
-## a picture. PROPOSAL.
+## taking no time, and where it says so a way into the dream-place (Dream Map), no rest needed. Whoever of the four has a quest of their
+## own to bring up says so here (QuestLog "Brought up at a rest"). A placeholder fire ring until it has a picture. PROPOSAL.
 
 const ENTRY_PREFIX := "rest:"
 ## How near the party has to come for it to be found, in tiles.
@@ -215,6 +215,10 @@ func _open_menu():
 			late.add_theme_font_size_override("font_size", 15)
 			late.add_theme_color_override("font_color", Color("e8767a"))
 			column.add_child(late)
+	for key in Campaign.quests.said_at_a_rest():
+		var talk := _button(column, Campaign.quests.rest_line(key), hear_out.bind(key))
+		talk.name = "HearOut_%s" % key
+		talk.add_theme_color_override("font_color", Color("f0d9a8"))
 	var places := places_to_go()
 	if not places.is_empty():
 		var heading := Label.new()
@@ -226,6 +230,24 @@ func _open_menu():
 	if dream_map != "":
 		_button(column, "Sleep, and dream", func(): dream())
 	_button(column, "Leave", _close_menu)
+
+
+## Somebody says what they have to say (the quest `key`), and then the menu is back.
+func hear_out(key: String):
+	var scene := _scene_used
+	_close_menu()
+	if scene == null or not Campaign.quests.hear_out(key, _heard_out):
+		return
+	scene.begin_blocking_interaction()
+
+
+func _heard_out():
+	if not is_inside_tree() or _scene_used == null:
+		return
+	_scene_used.end_blocking_interaction()
+	# Unless what was said has taken the party somewhere else.
+	if not SceneTransition.is_changing():
+		_open_menu()
 
 
 ## Rests an hour from the menu. Then, if anybody can Meditate or somebody fallen could be brought back, the rest's own panel

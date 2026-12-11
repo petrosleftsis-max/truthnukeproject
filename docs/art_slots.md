@@ -136,6 +136,10 @@ These have no file name of their own: save the picture anywhere in `art/`, then 
   backdrop); sizes in `docs/depth_on_maps.md`, part 4.
 - **What is found on a map:** the Picture or Texture of a WallNote, Stash, HiddenMark, Ladder, FloodPatch, RestSpot, TalkingThing,
   DreamLamp, Rehearsal or DreamWake.
+- **Another look for one of the four** (`data/looks/`, given by a quest): its Sprite Frames, Portrait and Map Sprite, any of them empty for what they
+  always had. Its face in a conversation is a file: `art/portraits/<their name>_<the look's file name>.png`. The only one there is now is the
+  try-it quest's, a colour over Cyrus.
+- **Each one's handwriting** in the Journal: a font, in their file in `data/characters/`, group The Journal. All four are empty.
 - **What flies and what a condition looks like:** a skill's Projectile Texture; a condition's Mark Picture and its "On The Figure" group.
 
 ## Not needed now

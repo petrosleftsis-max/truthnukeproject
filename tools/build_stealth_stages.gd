@@ -279,6 +279,14 @@ func stage_quests():
 	rook.interaction_radius = Grid.tiles(1.25)
 	rook.sprite_frames = load(SPARKLE)
 	place(root, rook, "Rook", Vector2i(2, 15))
+	# One of the four's own, begun at a rest, and written by him.
+	light_sign(root, "SignRest", Vector2i(16, 6), "ONE OF THE FOUR'S OWN (try_cup). Rest at the fire: Cyrus has something to say. Put him off, and he says it again at the next rest. Then the pedlar in the stores, and Bera along the ditch. How the pedlar takes it goes by who leads (Tab): Cyrus, or Enfina with Cyrus beside her. One ending gives Cyrus a move, the other a charm and a look of his own (a colour over him, until it is drawn).")
+	light_sign(root, "SignWritten", Vector2i(12, 6), "WRITTEN BY SOMEBODY. Cyrus wrote that quest down himself, and Enfina the question about the oil: each page is in their ink, with their name at its foot. The others write in the margin, and Cyrus leaves something out, until Bera says it for him. Handwriting is a font of each one's own, once there is one.")
+	var fire := RestSpot.new()
+	fire.spot_name = "The Yard Fire"
+	place(root, fire, "YardFire", Vector2i(14, 6))
+	_quest_talk(root, "Pedlar", Vector2i(27, 8), "pedlar")
+	_quest_talk(root, "Bera", Vector2i(18, 15), "bera")
 	# The end of it all.
 	light_sign(root, "SignAccount", Vector2i(3, 4), "THE ACCOUNT. The clerk shows what came of it: how each quest marked In The Account ended, what became of the word given, and what nobody ever found out. Try it having taken the captain's gold, and having told Oda.")
 	_quest_talk(root, "Clerk", Vector2i(2, 2), "clerk")

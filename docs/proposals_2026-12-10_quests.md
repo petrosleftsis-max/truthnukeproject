@@ -1,7 +1,7 @@
 # A quest system - proposals, 2026-12-10
 
 The designer: "suggest ways we can have a quest system as well". The names of quests in the examples are made up, to show the shape; the
-story is the designer's. **Built the same day but for Q6 and Q11**, as the designer picked (below); how to make one is in
+story is the designer's. **Built the same day, and Q6 and Q11 the day after** ("Id like to try out Q6 and Q11"), as the designer picked (below); how to make one is in
 [quests.md](quests.md). Every number is a PROPOSAL.
 
 ## The designer's answers, 2026-12-10
@@ -11,19 +11,19 @@ story is the designer's. **Built the same day but for Q6 and Q11**, as the desig
 | Q1 to Q3 | "def do" | Built |
 | Q4, questions | "I'd like to try it out" | Built, an option of each quest (Asks) |
 | Q5, the Journal can be wrong | "I like this but ofc make it optional as it shall depend on the quest" | Built, an option |
-| Q6, written by somebody | "this is moreso dependent on me, what were you planning to build for this?" | Not built: the plan is below, waiting on a yes |
+| Q6, written by somebody | "this is moreso dependent on me, what were you planning to build for this?" | Then, 2026-12-11, "Id like to try out Q6 and Q11": built as below, an option |
 | Q7, several ways out | "Yes. Not every quest will be like this, but I would like this option for some" | Built, an option |
 | Q8, a word given | "Also optional but I like it, some quests can have this, it's basically sub quests" | Built, an option |
 | Q9, it goes on without you | "I also like this, again optional depending on the quest" | Built, an option |
 | Q10, rumours | "I like this, although we'll see if I'll actually utilise it" | Built |
-| Q11, one for each of the four | "Elaborate a bit more on this" | Not built: more of it is below, waiting on a yes |
+| Q11, one for each of the four | "Elaborate a bit more on this" | Then the same: built as below, with one made-up quest for Cyrus to try it on |
 | Q12, work for pay | "Yes I'd like to have these kinds of quests as well" | Built |
 | The map | "As for A-C, I'd frankly like to test all three" | All three, a switch in Options and on the map screen; B as it comes |
 | Levels | "Only the main story quests will give levels and it'll be milestone, not exp" | So: an ending's Party Reaches Level, for the Story kind alone |
 | Whose they are | "The quests are the party's" | So; over a network each player follows their own |
 | The name | "I like the classic rpg style of just calling them quests" | Quests |
 
-### Q6, written by somebody: what I would build
+### Q6, written by somebody: what I would build (built 2026-12-11)
 
 The writing is all yours; what I would build is the room for it. Three things on a quest, each doing nothing while it is empty:
 
@@ -35,7 +35,7 @@ The writing is all yours; what I would build is the room for it. Three things on
 About a session's work, since the page and the truths are there already. I would use it for the story's quests and the personal ones only: a
 notice about rats does not need an author.
 
-### Q11, one for each of the four: more of it
+### Q11, one for each of the four: more of it (built 2026-12-11)
 
 A quest about one of them, which the whole party goes on. How one would go:
 
@@ -52,8 +52,8 @@ robbed the second time. Settled with him leading, he does it his way; with Enfin
 **There already:** the kind Personal, gear, flags, clues, endings. **To build:** the line at a rest, an ending that opens a move or a look, and
 the question of who is leading for a conversation.
 
-**To decide:** one a chapter for each (twenty, a lot of writing), or one each for the whole game (four; my suggestion to begin with)? And can one
-be missed for good?
+**To decide, still:** one a chapter for each (twenty, a lot of writing), or one each for the whole game (four; my suggestion to begin with)? And can one
+be missed for good? As built that is a tick on each quest (Waits Past Its Chapter), and left alone it is missed for good.
 
 What follows is the proposal as it was.
 

@@ -17,6 +17,9 @@ class_name RestPanel
 ## somebody who meditates (Prometheus) is offered Meditate on the same rows
 ## instead (Campaign "Meditate").
 ##
+## Whoever of the four has a quest of their own to bring up has a line here (QuestLog "Brought up at a rest"): the panel stands aside while
+## they say it.
+##
 ## And the party's bags (InventoryUI), to repack after the fight - who carries
 ## what, and what is on the baldric for the next one (the designer, 2026-10-25).
 ##
@@ -44,6 +47,7 @@ var meditating := false
 ## only closes it, and there is no Main Menu or store (the proposals of 2026-11-19, "Rest and travel"). Set before it is added.
 var on_a_map := false
 
+var _talk_box: VBoxContainer = null
 var _gate_box: VBoxContainer = null
 var _party: Label = null
 var _fallen_box: VBoxContainer = null
@@ -80,6 +84,10 @@ func _ready():
 	_party.add_theme_color_override("font_color", MUTED)
 	_describe_party()
 	column.add_child(_party)
+	_talk_box = VBoxContainer.new()
+	_talk_box.name = "SomethingToSay"
+	_talk_box.add_theme_constant_override("separation", 8)
+	column.add_child(_talk_box)
 	_fallen_box = VBoxContainer.new()
 	_fallen_box.name = "Fallen"
 	_fallen_box.add_theme_constant_override("separation", 8)
@@ -114,9 +122,43 @@ func _ready():
 		leave.text = "Main menu"
 		leave.pressed.connect(func(): left_for_menu.emit())
 		column.add_child(leave)
+	_offer_talks()
 	_offer_resuscitate()
 	_offer_gates()
 	FocusOnDemand.attach(self, _first_button())
+
+
+## --- Something to say ---
+
+
+## A line for everybody with a quest of their own to bring up now.
+func _offer_talks():
+	for child in _talk_box.get_children():
+		_talk_box.remove_child(child)
+		child.queue_free()
+	var keys := Campaign.quests.said_at_a_rest()
+	_talk_box.visible = not keys.is_empty()
+	for key in keys:
+		var button := Button.new()
+		button.name = "HearOut_%s" % key
+		button.text = Campaign.quests.rest_line(key)
+		button.add_theme_color_override("font_color", Color("f0d9a8"))
+		button.pressed.connect(hear_out.bind(key))
+		_talk_box.add_child(button)
+
+
+## Has the quest `key` brought up, the panel out of sight until it has been.
+func hear_out(key: String):
+	if Campaign.quests.hear_out(key, _heard_out):
+		visible = false
+
+
+func _heard_out():
+	visible = true
+	_describe_party()
+	_offer_talks()
+	if Pad.using_pad:
+		_first_button().grab_focus.call_deferred()
 
 
 ## What the rest gave: a full one's, or a short one's.
@@ -436,7 +478,7 @@ func _row_for(gate: int, outside: bool = false):
 
 
 func _first_button() -> Control:
-	for child in _fallen_box.get_children():
+	for child in _talk_box.get_children() + _fallen_box.get_children():
 		if child is Button and not child.disabled:
 			return child
 	for row in _rows:

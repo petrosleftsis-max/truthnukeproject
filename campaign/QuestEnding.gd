@@ -39,12 +39,24 @@ enum Word {NONE, KEPT, BROKEN, FORGOTTEN}
 @export var clues: Array[String] = []
 ## A flag, for whatever this changes later on.
 @export var sets_flag: String = ""
+## Who the moves and the look below are for, by their file's name: "cyrus". Empty: whoever the quest is For Or From.
+@export var gives_to: String = ""
+## Moves and spells, by their file's name, theirs for good from here on: ones nobody has otherwise (data/skills/<who>/given/). A move still
+## waits for its Required Level and a spell for its gate; a spell given is known, and always prepared.
+@export var moves: Array[String] = []
+## How they look from here on: a CharacterLook, by its file's name in data/looks.
+@export var look: String = ""
 ## The level the party reaches. Only a quest of the story gives one (the designer, 2026-12-10: a milestone, not experience).
 @export_range(0, 64) var party_reaches_level: int = 0
 
 @export_group("The Account")
 ## Its line in the chapter's account. Empty: the Text above.
 @export_multiline var account: String = ""
+
+
+## Who its moves and its look are for, ending `quest`.
+func given_to(quest: QuestDefinition) -> String:
+	return (gives_to if gives_to != "" else quest.for_or_from).to_lower()
 
 
 ## Whether one of its own ticks brings it about, rather than a conversation or a condition.

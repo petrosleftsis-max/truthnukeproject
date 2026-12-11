@@ -366,7 +366,8 @@ func _spawn(actor: String) -> Node2D:
 	var definition = CombatantDatabase.combatants[actor.to_lower()]
 	var sprite = CombatantSprite.new()
 	_scene.add_child(sprite)
-	sprite.setup(definition.sprite_frames, definition.map_sprite, false)
+	sprite.setup(definition.frames(), definition.map_still(), false)
+	sprite.set_tint(definition.shown_tint())
 	sprite.z_as_relative = false
 	# Level with the party rather than above or below it, so a scene reads as
 	# one group of people rather than two layers.

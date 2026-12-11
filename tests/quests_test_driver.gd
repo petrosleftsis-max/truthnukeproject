@@ -1,7 +1,7 @@
 extends "res://FieldHarness.gd"
 ## Quests (the designer's picks of 2026-12-10, docs/proposals_2026-12-10_quests.md): the check that none can get stuck, how QuestLog works
 ## out what has become of one, the Journal's page, the map's three ways of showing one, the board, talk overheard and the chapter's
-## account, on the try-it stage and with quests made up here.
+## account, on the try-it stage and with quests made up here. Then what one of the four wrote (Q6), and the four's own, begun at a rest (Q11).
 
 const QuestCheck := preload("res://tools/quest_check.gd")
 const STAGE := "res://maps/stealth_stages/quests.tscn"
@@ -21,18 +21,23 @@ func run_sections():
 	quests.moved.connect(func(key, called): told.append("moved %s %s" % [key, called]))
 	quests.over.connect(func(key): told.append("over " + key))
 	quests.warned.connect(func(key, left): told.append("warned %s %d" % [key, left]))
+	quests.added.connect(func(key, who, kept_back): told.append("%s %s %s" % ["owned up" if kept_back else "note", key, who]))
 	var marks := GameSettings.quest_marks()
 	var arrow := GameSettings.way_arrow()
 	var path := GameSettings.way_path()
 	_never_chosen()
-	ok(GameSettings.way_arrow() and not GameSettings.way_path(), "as it comes the arrow is on and the path on the ground off")
+	ok(not GameSettings.way_arrow() and not GameSettings.way_path(), "as it comes the arrow and the path on the ground are both off")
 	none_gets_stuck()
 	how_one_goes()
 	time_and_words()
 	what_it_gives()
 	what_stays()
 	work_and_bounties()
+	await written_by_somebody()
+	brought_up_at_a_rest()
+	await theirs_alone()
 	await on_the_stage()
+	await the_fire()
 	await on_the_map()
 	await the_way_there()
 	await the_journal()
@@ -52,7 +57,7 @@ func _never_chosen():
 				config.erase_section_key(GameSettings.SECTION, key)
 		config.save(GameSettings.PATH)
 	GameSettings._way_read = false
-	GameSettings._way_arrow = true
+	GameSettings._way_arrow = false
 	GameSettings._way_path = false
 
 
@@ -135,13 +140,55 @@ func none_gets_stuck():
 		"where there is no ground": make("m", side, [step("s", {"by_flag": "quests_hum_found", "map": STAGE, "tile": Vector2i(200, 200)})], [ending("x", all_done)], begun),
 		"names the quest 'nobody'": make("n", side, [], [ending("x", by_hum)], {"by_flag": "quests_hatch_heard", "part_of": "nobody"}),
 		"two steps are called 's'": make("o", side, [step("s", begun), step("s", begun)], [ending("x", all_done)], begun),
+		# Who wrote it, and what is in the margin.
+		"written by 'bera'": make("p", side, [], [ending("x", by_hum)], {"by_flag": "quests_hatch_heard", "written_by": "bera"}),
+		"a margin note with nothing in it": make("q", side, [], [ending("x", {"by_flag": "quests_hum_found", "margin_notes": notes([["enfina", ""]])})], begun),
+		"a margin note by 'vell'": make("r", side, [], [ending("x", {"by_flag": "quests_hum_found", "margin_notes": notes([["vell", "Lies."]])})], begun),
+		"margin note waits for the flag 'never_ever_set'": make("s", side, [], [ending("x", {"by_flag": "quests_hum_found", "margin_notes": notes([["enfina", "No.", "never_ever_set"]])})], begun),
+		"so it is never shown": make("t", side, [], [ending("x", by_hum)], {"by_flag": "quests_hatch_heard", "left_out": "And one more."}),
+		"the line left out of it waits for the flag 'never_ever_set'": make("u", side, [], [ending("x", by_hum)],
+			{"by_flag": "quests_hatch_heard", "left_out": "And one more.", "left_out_until": "never_ever_set"}),
+		# The four's own.
+		"('Bera') is none of the four": make("v", QuestDefinition.Kind.PERSONAL, [], [ending("x", by_hum)], {"rest_talk": load(TALK), "for_or_from": "Bera"}),
+		"its conversation at a rest never begins it": make("w", QuestDefinition.Kind.PERSONAL, [], [ending("x", by_hum)],
+			{"rest_talk": load(TALK), "rest_talk_title": "cyrus_at_rest", "for_or_from": "cyrus"}),
+		"starts at 'no_such_cue'": make("x", QuestDefinition.Kind.PERSONAL, [], [ending("x", by_hum)],
+			{"rest_talk": load(TALK), "rest_talk_title": "no_such_cue", "for_or_from": "cyrus"}),
+		"the move 'no_such_move', and there is none": gives_wrongly("y", {"moves": ["no_such_move"]}),
+		"the move 'steal', which they have anyway": gives_wrongly("z", {"moves": ["steal"]}),
+		"no gates to cast it through": gives_wrongly("aa", {"moves": ["wildfire"]}),
+		"the look 'no_such_look', and there is none": gives_wrongly("ab", {"look": "no_such_look"}),
+		"to 'vell', who is none of the four": gives_wrongly("ac", {"look": "try_mended_scarf", "gives_to": "vell"}),
 	}
 	for wanted in broken:
 		var found: Array = check._of_a_quest("broken", broken[wanted], QuestBook.all())
 		ok(found.any(func(said): return wanted in said), "it finds: %s" % wanted, "%s" % [found])
 	for call in [["begin_quest", "no_such_quest", ""], ["end_quest", "try_oil", "no_such_end"], ["quest_step_done", "try_oil", "no_such_step"],
-			["word_kept", "nobody", ""], ["keep_word", "try_oil", ""]]:
+			["word_kept", "nobody", ""], ["keep_word", "try_oil", ""], ["leads", "bera", ""], ["is_here", "bera", ""],
+			["has_something_to_say", "bera", ""], ["give_move", "cyrus", "no_such_move"], ["wear_look", "cyrus", "no_such_look"]]:
 		ok(check._of_a_call(["x", call[0], call[1], call[2]], QuestBook.all()) != "", "and a conversation's %s(\"%s\", \"%s\")" % call)
+
+
+## Margin notes: [[who, what they say, the flag it waits for]].
+func notes(written: Array) -> Array[MarginNote]:
+	var found: Array[MarginNote] = []
+	for entry in written:
+		var note := MarginNote.new()
+		note.who = entry[0]
+		note.says = entry[1]
+		note.shown_once = entry[2] if entry.size() > 2 else ""
+		found.append(note)
+	return found
+
+
+func gives_wrongly(key: String, gives: Dictionary) -> QuestDefinition:
+	var one := ending("x", {"by_flag": "quests_hum_found"})
+	for property in gives:
+		if gives[property] is Array:
+			one.get(property).assign(gives[property])
+		else:
+			one.set(property, gives[property])
+	return make(key, QuestDefinition.Kind.PERSONAL, [], [one], {"by_flag": "quests_hatch_heard", "for_or_from": "cyrus"})
 
 
 ## --- How one goes ---
@@ -597,14 +644,14 @@ func on_the_map():
 				choice.buttons[1].pressed.emit()
 				ok(GameSettings.quest_marks() == GameSettings.QuestMarks.NEIGHBOURHOOD, "and a press picks one")
 				var way: Node = memory.screen.find_child("WayChoice", true, false)
-				ok(way.buttons.size() == 2 and way.buttons[0].button_pressed and not way.buttons[1].button_pressed, "beside them the arrow and the path, each by itself")
+				ok(way.buttons.size() == 2 and not way.buttons[0].button_pressed and not way.buttons[1].button_pressed, "beside them the arrow and the path, both off")
+				way.buttons[0].button_pressed = true
 				way.buttons[1].button_pressed = true
 				ok(GameSettings.way_path() and GameSettings.way_arrow(), "both may be on")
 				way.buttons[0].button_pressed = false
 				ok(GameSettings.way_path() and not GameSettings.way_arrow(), "either")
 				way.buttons[1].button_pressed = false
 				ok(not GameSettings.way_path() and not GameSettings.way_arrow(), "or neither")
-				way.buttons[0].button_pressed = true
 		memory.screen.close()
 		await settle(2)
 	await close_stage()
@@ -791,3 +838,331 @@ func the_account():
 		page.close()
 	await settle(2)
 	ok(done[0] and not get_tree().paused, "closed, it goes on")
+
+
+## --- Written by one of the four (the designer's Q6) ---
+
+
+func written_by_somebody():
+	log_line("======== written by somebody ========")
+	fresh()
+	for who in ["cyrus", "enfina", "alithia", "prometheus"]:
+		var ink: Color = CombatantDatabase.combatants[who].ink
+		ok(ink != Color("dce8f5") and ink.get_luminance() > 0.35, "%s has an ink of their own, light enough for the dark page" % who, "%s" % ink.to_html(false))
+	make("tale", QuestDefinition.Kind.STORY, [step("one", {"by_flag": "t_one", "margin_notes": notes([["prometheus", "1. It was raining."], ["cyrus", "Not what happened.", "t_cyrus"]])})],
+		[ending("x", {"every_step_done": true, "by_flag": "t_end"})],
+		{"by_flag": "t_begin", "written_by": "enfina", "left_out": "I was afraid.", "left_out_until": "t_afraid", "margin_notes": notes([["alithia", "So was I.", "t_afraid"]])})
+	var box := VBoxContainer.new()
+	box.size = Vector2(560, 400)
+	get_tree().root.add_child(box)
+	var page := func() -> String:
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
+		QuestPage.fill(box, "tale", [], Callable())
+		return QuestPage.text_of(box)
+	var label_saying := func(words: String) -> Control:
+		for node in box.find_children("*", "Control", true, false):
+			if (node is Label or node is RichTextLabel) and words in node.text:
+				return node
+		return null
+	Campaign.set_flag("t_begin")
+	look()
+	var said: String = page.call()
+	ok(said.ends_with("Enfina"), "her name is at the foot of the page", said)
+	ok(not "afraid" in said and not "raining" in said, "nothing on it of what was left out, or of a note on what is still to do", said)
+	var enfina: CombatantDefinition = CombatantDatabase.combatants["enfina"]
+	ok(label_saying.call("How tale begins.").get_theme_color("default_color") == enfina.ink, "what she wrote is in her ink")
+	# Her own hand, once there is a font for it.
+	var hand := FontVariation.new()
+	enfina.handwriting = hand
+	page.call()
+	ok(label_saying.call("How tale begins.").get_theme_font("normal_font") == hand and label_saying.call("Enfina").get_theme_font("font") == hand, "and in her handwriting, given a font")
+	enfina.handwriting = null
+	told.clear()
+	Campaign.set_flag("t_one")
+	look()
+	said = page.call()
+	ok("It was raining." in said and "- Prometheus" in said and not "Not what happened." in said, "a step done, the note beside it is there, with who wrote it", said)
+	ok(told == ["moved tale one"], "told of with the step, not again", "%s" % [told])
+	ok(label_saying.call("It was raining.").get_theme_color("font_color") == CombatantDatabase.combatants["prometheus"].ink, "in his ink, not hers")
+	ok(box.find_child("Margin", true, false) != null and box.find_child("LeftOut", true, false) == null, "in a margin of its own")
+	told.clear()
+	Campaign.set_flag("t_cyrus")
+	look()
+	ok(told == ["note tale cyrus"] and "Not what happened." in page.call(), "a note that comes later is told of", "%s" % [told])
+	ok(Journal.toasts().any(func(line): return "Cyrus wrote in the margin: Tale" in line), "in the corner, by who wrote it", "%s" % [Journal.toasts()])
+	told.clear()
+	Campaign.set_flag("t_afraid")
+	look()
+	said = page.call()
+	ok("I was afraid." in said and "So was I." in said, "what she left out is added, once she owns up to it", said)
+	ok(told.has("owned up tale enfina") and told.has("note tale alithia") and told.size() == 2, "and told of", "%s" % [told])
+	ok(box.find_child("LeftOut", true, false) != null, "with a mark that it was put in afterwards")
+	ok(Journal.toasts().any(func(line): return "Enfina owns up to something: Tale" in line), "the corner says whose it is", "%s" % [Journal.toasts()])
+	# A save put back: none of it is news.
+	var kept := Campaign.snapshot(STAGE, Vector2.ZERO)
+	told.clear()
+	Campaign.restore(kept)
+	look()
+	ok(told.is_empty(), "read from a save, none of it is news", "%s" % [told])
+	# Nobody's: as it always was.
+	make("plain", QuestDefinition.Kind.SIDE, [], [ending("x", {"by_flag": "t_never"})], {"by_flag": "t_begin"})
+	look()
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+	QuestPage.fill(box, "plain", [], Callable())
+	ok(box.find_child("WrittenBy", true, false) == null and label_saying.call("How plain begins.").get_theme_color("default_color") == QuestPage.INK, "one nobody wrote has no name and the Journal's own ink")
+	box.queue_free()
+	await settle()
+
+
+## --- The four's own, begun at a rest (the designer's Q11) ---
+
+
+func brought_up_at_a_rest():
+	log_line("======== brought up at a rest ========")
+	fresh()
+	var quests: QuestLog = Campaign.quests
+	var own := QuestDefinition.Kind.PERSONAL
+	var offered := func() -> Array:
+		return quests.said_at_a_rest().filter(func(key): return not key.begins_with("try_"))
+	make("one", own, [], [ending("x", {"by_flag": "t_never"})], {"rest_talk": load(TALK), "for_or_from": "enfina", "by_flag": "t_ready", "chapter": 2})
+	look()
+	ok(offered.call().is_empty() and not Campaign.has_something_to_say("enfina"), "nothing to say before its time")
+	Campaign.set_flag("t_ready")
+	look()
+	ok(offered.call().is_empty(), "nor before its chapter")
+	Campaign.chapter = 2
+	look()
+	ok(offered.call() == ["one"] and Campaign.has_something_to_say("enfina"), "in it, she has", "%s" % [offered.call()])
+	ok(quests.rest_line("one") == "Enfina has something to say", "and the rest says so", quests.rest_line("one"))
+	ok(not quests.is_begun("one"), "and it does not begin by itself")
+	make("two", own, [], [ending("x", {"by_flag": "t_never"})], {"rest_talk": load(TALK), "for_or_from": "enfina"})
+	make("three", own, [], [ending("x", {"by_flag": "t_never"})], {"rest_talk": load(TALK), "for_or_from": "prometheus"})
+	ok(offered.call() == ["one", "three"], "one line each, for whoever has several", "%s" % [offered.call()])
+	Campaign.party_state["prometheus"] = {"hp": 0, "alive": false}
+	ok(offered.call() == ["one"] and not Campaign.is_here("prometheus"), "nobody fallen has one", "%s" % [offered.call()])
+	Campaign.party_state.erase("prometheus")
+	Campaign.begin_quest("one")
+	ok(offered.call().has("two") and offered.call().has("three"), "begun, it makes way for her next", "%s" % [offered.call()])
+	# Put off past its chapter.
+	fresh()
+	make("one", own, [], [ending("x", {"by_flag": "t_never"})], {"rest_talk": load(TALK), "for_or_from": "enfina", "chapter": 1})
+	ok(offered.call() == ["one"], "put off, it is there at the next rest")
+	Campaign.chapter = 2
+	ok(offered.call().is_empty(), "until its chapter is over")
+	QuestBook.quest("one").waits_past_its_chapter = true
+	ok(offered.call() == ["one"], "unless it Waits Past Its Chapter")
+	# Between a dungeon's fights.
+	var panel := RestPanel.new()
+	get_tree().root.add_child(panel)
+	var line := panel.find_child("HearOut_one", true, false) as Button
+	ok(line != null and line.text == "Enfina has something to say", "the rest between fights has the line too")
+	Campaign.begin_quest("one")
+	panel._heard_out()
+	ok(panel.visible and panel.find_child("HearOut_one", true, false) == null, "and not once it has been said")
+	panel.queue_free()
+	# Who leads.
+	ok(Campaign.leads("enfina") and not Campaign.leads("cyrus"), "a conversation can ask who leads", Campaign.leader())
+	Campaign.set_leader("cyrus")
+	ok(Campaign.leads("Cyrus") and Campaign.is_here("enfina"), "and who is there")
+	Campaign.remove_member("enfina")
+	ok(not Campaign.is_here("enfina"), "nobody who is not in the party is")
+
+
+## --- Theirs alone ---
+
+
+func theirs_alone():
+	log_line("======== theirs alone ========")
+	fresh()
+	var own := QuestDefinition.Kind.PERSONAL
+	var cyrus: CombatantDefinition = CombatantDatabase.combatants["cyrus"]
+	# What looks at somebody's moves gathers them in a list of its own (it was the character's own list until this day).
+	var own_moves := cyrus.skills.duplicate()
+	var glossary := func() -> bool:
+		return GlossaryPanel.skill_entries().any(func(entry): return entry.key == "loose_knot")
+	ok(not OutsideMoves.moves_of("cyrus").has("loose_knot") and not glossary.call(), "nobody has the move, and the glossary does not give it away")
+	make("gift", own, [], [ending("x", {"by_flag": "t_end"})], {"by_flag": "t_begin", "for_or_from": "cyrus"})
+	var last: QuestEnding = QuestBook.quest("gift").endings[0]
+	last.moves.assign(["loose_knot"])
+	last.look = "try_mended_scarf"
+	var seen := []
+	var watching := func(who): seen.append(who)
+	Campaign.look_changed.connect(watching)
+	Campaign.set_flag("t_begin")
+	Campaign.set_flag("t_end")
+	look()
+	ok(Campaign.given_moves("cyrus") == ["loose_knot"] and Campaign.given_moves("enfina").is_empty(), "an ending gives Cyrus a move", "%s" % [Campaign.given_moves("cyrus")])
+	ok(OutsideMoves.moves_of("cyrus").has("loose_knot") and glossary.call(), "he has it on a map, and the glossary lists it")
+	var entry: Dictionary = CharacterSheet.map_entry_of({"key": "cyrus", "name": "Cyrus", "hp": 10, "max_hp": 10})
+	var sheet := CharacterSheet.new()
+	ok(sheet._moves_of(entry).has("loose_knot"), "and it is on his sheet")
+	CharacterSheet.levels_of("cyrus", "")
+	Campaign.learnable_spells("cyrus")
+	sheet.free()
+	ok(cyrus.skills == own_moves, "with nothing written into Cyrus himself by any of them", "%s" % [cyrus.skills])
+	var text := QuestPage.given_text(QuestBook.quest("gift"), last)
+	ok("Loose Knot for Cyrus" in text and "a new look for Cyrus (The Mended Scarf)" in text, "the Journal says what was given", text)
+	var scarf := CharacterLook.named("try_mended_scarf")
+	ok(seen == ["cyrus"] and cyrus.look() == scarf and cyrus.shown_tint() == scarf.tint, "and he looks otherwise", "%s" % [seen])
+	ok(cyrus.frames() == cyrus.sprite_frames and cyrus.portrait() != null, "what the look leaves empty is his own")
+	# A look with its own animations and picture.
+	var drawn := CharacterLook.new()
+	drawn.sprite_frames = CombatantDatabase.combatants["enfina"].sprite_frames
+	CharacterLook._all["t_drawn"] = drawn
+	Campaign.wear_look("cyrus", "t_drawn")
+	ok(cyrus.frames() == drawn.sprite_frames and cyrus.portrait() == cyrus.first_frame(drawn.sprite_frames) and cyrus.map_still() == cyrus.portrait(), "one that is drawn is worn whole")
+	ok(Campaign.drawn_as("cyrus").sprite_frames == drawn.sprite_frames, "on a map")
+	# The joiner's copy of the party changes with the host's.
+	var as_drawn := Campaign.net_state()
+	Campaign.wear_look("cyrus", "")
+	ok(cyrus.look() == null and cyrus.portrait() != cyrus.first_frame(drawn.sprite_frames), "and taken off")
+	seen.clear()
+	Campaign.apply(as_drawn)
+	ok(seen == ["cyrus"] and cyrus.frames() == drawn.sprite_frames, "another machine's state brings it, and says so", "%s" % [seen])
+	Campaign.look_changed.disconnect(watching)
+	# Into a fight.
+	await open_fight()
+	ok(not by_name("Cyrus").skill_list.has("loose_knot"), "a new run has neither")
+	ok(combat.combatants.all(func(comb): return not comb.has("immune_to") or not is_same(comb.immune_to, CombatantDatabase.combatants[comb.combatant_key].immune_to)), "and nobody's immunities in a fight are the creature's own list")
+	await close_fight()
+	Campaign.give_move("cyrus", "loose_knot")
+	Campaign.wear_look("cyrus", "t_drawn")
+	var keep := Campaign.flags.duplicate(true)
+	await fight_with(keep)
+	var fighter := by_name("Cyrus")
+	ok(fighter.skill_list.has("loose_knot"), "in a fight walked into from a map he has the move", "%s" % [fighter.skill_list])
+	ok(fighter.sprite_frames == drawn.sprite_frames, "and the look")
+	ok(combat.can_afford_skill(fighter, SkillDatabase.skills["loose_knot"]), "ready to use")
+	await close_fight()
+	# A spell.
+	fresh()
+	Campaign.give_move("prometheus", "lightning_bolt")
+	ok(Campaign.knows_spell("prometheus", "lightning_bolt") and Campaign.learnable_spells("prometheus").has("lightning_bolt"), "a spell given is known, without a book")
+	Campaign.reach_level(24)
+	Campaign.set_prepared("prometheus", [], [])
+	ok(Campaign.is_prepared("prometheus", "lightning_bolt") and not Campaign.prepare_choices("prometheus").has("lightning_bolt"), "always prepared, and not one of those chosen")
+	ok("Lightning Bolt" in Campaign.always_prepared_said("prometheus"), "which the window says", Campaign.always_prepared_said("prometheus"))
+	# Arena Mode, from a run.
+	Campaign.give_move("cyrus", "loose_knot")
+	Campaign.wear_look("cyrus", "t_drawn")
+	Campaign._arena_return = {"x": true}
+	ok(Campaign.given_moves("cyrus").is_empty() and cyrus.look() == null, "Arena Mode has none of it")
+	Campaign.begin_arena_stage(null)
+	Campaign._arena_return = {}
+	ok(Campaign.given_moves("cyrus") == ["loose_knot"] and cyrus.look() != null, "and the run has it all the same after")
+	Campaign.begin_arena_stage(null)
+	ok(Campaign.given_moves("cyrus").is_empty() and cyrus.look() == null, "opened from the title screen, nothing of a run before it")
+	Campaign.give_move("cyrus", "loose_knot")
+	Campaign.reset()
+	ok(Campaign.given_moves("cyrus").is_empty() and cyrus.look() == null, "a new game starts without")
+	CharacterLook._all.erase("t_drawn")
+
+
+func by_name(called: String) -> Dictionary:
+	for comb in combat.combatants:
+		if comb.name == called:
+			return comb
+	return {}
+
+
+## open_fight, with `flags` in the run it is walked into from.
+func fight_with(flags: Dictionary):
+	Campaign.reset()
+	Campaign.set_party(PARTY, 8)
+	Campaign.flags = flags
+	Campaign.current_map = "res://maps/crossroads_explore.tscn"
+	Campaign.return_to_position = true
+	var encounter: EncounterDefinition = load(WATCHER).duplicate()
+	encounter.boss_reveal = false
+	Campaign.current_encounter = encounter
+	game = load("res://scenes/game.tscn").instantiate()
+	get_tree().root.add_child(game)
+	await settle(6)
+	combat = game.get_node("VisualCombat")
+
+
+## --- The fire in the yard ---
+
+
+func balloon() -> Node:
+	var found := get_tree().root.find_children("*", "DialogueBalloon", true, false).filter(func(node): return not node.is_queued_for_deletion())
+	return found.back() if not found.is_empty() else null
+
+
+## The balloon closed, as it is at a conversation's end.
+func hang_up():
+	var open := balloon()
+	if open != null:
+		open.queue_free()
+	DialogueManager.dialogue_ended.emit(null)
+	await settle(2)
+
+
+func the_fire():
+	log_line("======== the fire in the yard ========")
+	fresh()
+	var quests: QuestLog = Campaign.quests
+	await open_stage()
+	var fire: RestSpot = thing("YardFire")
+	var line := func() -> Button:
+		return fire._menu.find_child("HearOut_try_cup", true, false) if fire._menu != null else null
+	fire.use(scene)
+	ok(line.call() != null and line.call().text == "Cyrus has something to say", "the rest spot's menu says Cyrus has something to say")
+	line.call().pressed.emit()
+	await settle(4)
+	ok(balloon() != null and not fire.is_menu_open() and scene.is_holding() and not get_tree().paused, "pressed, he says it, the menu out of the way")
+	# Put off.
+	await hang_up()
+	ok(fire.is_menu_open() and line.call() != null and not quests.is_begun("try_cup"), "put off, the menu is back, and so is the line")
+	fire._close_menu()
+	ok(not scene.is_holding(), "and nothing holds the party after")
+	var said: Array = await talk("cyrus_at_rest", ["Whose cup"])
+	ok(quests.is_under_way("try_cup") and said.any(func(words): return "Since when" in words), "heard out, the quest is on, and Enfina has a word to say", "%s" % [said])
+	fire.use(scene)
+	ok(line.call() == null, "he has nothing more to say at the fire")
+	fire._close_menu()
+	# The pedlar, and Bera.
+	await talk("pedlar")
+	await talk("bera")
+	look()
+	ok(quests.done_steps("try_cup") == [0, 1], "the pedlar and Bera move it on", "%s" % [quests.done_steps("try_cup")])
+	ok(told.count("note try_cup enfina") == 1 and told.has("owned up try_cup cyrus"), "what Enfina wrote in two places at once is told of once", "%s" % [told])
+	Journal.show_quest("try_cup") if Journal.is_open() else Journal.open()
+	Journal.show_quest("try_cup")
+	var page := Journal.quest_text()
+	ok("The first time it was me." in page and "You could have led with that." in page and "pewter" in page, "Cyrus owns up, and the margin has its say", page)
+	Journal.close()
+	# Settled by whoever leads.
+	var before: Dictionary = Campaign.flags.duplicate(true)
+	Campaign.set_leader("alithia")
+	said = await talk("pedlar")
+	ok(said.any(func(words): return "all of you at once" in words) and quests.is_under_way("try_cup"), "with Alithia leading the pedlar won't deal", "%s" % [said])
+	Campaign.set_leader("enfina")
+	await settle(2)
+	said = await talk("pedlar", ["Pay him"])
+	ok(quests.is_over("try_cup", "asked") and said.any(func(words): return "You stole these." in words), "with Enfina leading she asks him", "%s" % [said])
+	ok(Campaign.has_gear("try_quiet_bell") and EquipmentDefinition.named("try_quiet_bell").fits("cyrus") and not EquipmentDefinition.named("try_quiet_bell").fits("enfina"), "a charm made for him")
+	ok(Campaign.look_of("cyrus") != null and scene.party.sprite_for("cyrus").tint == Campaign.look_of("cyrus").tint, "and a new look, on him where he stands")
+	Campaign.wear_look("cyrus", "")
+	ok(scene.party.sprite_for("cyrus").tint == Color.WHITE, "and off again")
+	Campaign.flags = before
+	quests.hush()
+	Campaign.set_leader("cyrus")
+	await settle(2)
+	said = await talk("pedlar", ["Just looking"])
+	ok(quests.is_over("try_cup", "his_way") and Campaign.given_moves("cyrus") == ["loose_knot"], "with Cyrus leading it goes his way, and he has the move", "%s" % [said])
+	# Somebody left behind is not there.
+	scene.party.teleport(at_tile(Vector2i(14, 8)))
+	await settle(3)
+	ok(Campaign.is_here("enfina"), "Enfina is with them")
+	ok(scene.stay_here(), "Cyrus stays by the fire")
+	await settle(2)
+	ok(Campaign.is_here("cyrus"), "a step away, he is still there to hear it")
+	scene.party.teleport(at_tile(Vector2i(2, 11)))
+	await settle(2)
+	ok(not Campaign.is_here("cyrus") and Campaign.is_here("enfina"), "across the yard he is not", "%s leads" % Campaign.who_leads())
+	await close_stage()

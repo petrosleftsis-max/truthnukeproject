@@ -111,6 +111,8 @@ func _ready():
 		Campaign.party_changed.connect(_on_party_changed)
 	if not Campaign.member_joined.is_connected(_on_member_joined):
 		Campaign.member_joined.connect(_on_member_joined)
+	if not Campaign.look_changed.is_connected(_on_look_changed):
+		Campaign.look_changed.connect(_on_look_changed)
 	# A level reached, or somebody joining at one, can mean a path to choose.
 	if not Campaign.party_leveled.is_connected(_on_party_leveled):
 		Campaign.party_leveled.connect(_on_party_leveled)
@@ -194,6 +196,23 @@ func _on_party_changed():
 			if places.has("everybody") or group.own_sprite_for(places.get("next", "")) != null:
 				group.keep_places(places)
 	_refresh_party_panel()
+
+
+## One of them looks otherwise from now on (Campaign.wear_look), where they stand.
+func _on_look_changed(who: String):
+	var figure := party.sprite_for(who) if party != null and is_inside_tree() else null
+	if figure == null:
+		return
+	var drawn := Campaign.drawn_as(who)
+	figure.change_look(drawn.sprite_frames, drawn.map_sprite, drawn.tint)
+	_refresh_party_panel()
+
+
+## Whether `key` stands within `tiles` of `lead` - anybody not drawn here does.
+func is_near_the_lead(key: String, lead: String, tiles: float) -> bool:
+	var figure := party.sprite_for(key) if party != null else null
+	var leading := party.sprite_for(lead) if party != null else null
+	return figure == null or leading == null or figure.global_position.distance_to(leading.global_position) <= Grid.tiles(tiles)
 
 
 ## Redraws the portrait column down the left. Called whenever the party's
@@ -778,13 +797,12 @@ func _party_textures() -> Array:
 		return _looks_of(Coop.keys_of(_first_player()))
 	var looks = []
 	for member in Campaign.party_members():
-		looks.append({"key": member.key, "map_sprite": member.map_sprite, "sprite_frames": member.sprite_frames})
+		looks.append(Campaign.drawn_as(member.key))
 	if looks.is_empty():
 		# Everyone is down, but there still has to be something to walk with.
 		for key in Campaign.party_order:
 			if CombatantDatabase.combatants.has(key):
-				var definition = CombatantDatabase.combatants[key]
-				looks.append({"key": key, "map_sprite": definition.map_sprite, "sprite_frames": definition.sprite_frames})
+				looks.append(Campaign.drawn_as(key))
 				break
 	return looks
 
@@ -1749,9 +1767,8 @@ func _first_player() -> int:
 func _looks_of(keys: Array) -> Array:
 	var looks := []
 	for key in keys:
-		var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
-		if definition != null:
-			looks.append({"key": key, "map_sprite": definition.map_sprite, "sprite_frames": definition.sprite_frames})
+		if CombatantDatabase.combatants.has(key):
+			looks.append(Campaign.drawn_as(key))
 	return looks
 
 

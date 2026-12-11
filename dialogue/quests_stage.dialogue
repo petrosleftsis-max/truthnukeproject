@@ -122,3 +122,74 @@ Rook: All right. All right! You have me.
 	do Campaign.set_flag("quests_rook_let_go")
 	Alithia Undersen: Go. And take up something quieter.
 => END
+
+~ cyrus_at_rest
+Cyrus Rowe: There's a pedlar in the stores. He's got a cup on his blanket that I know.
+- Whose cup is it?
+	do Campaign.begin_quest("try_cup")
+	Cyrus Rowe: That's what I want to find out. Not his.
+	if Campaign.is_here("enfina")
+		Enfina Moonwish: Since when do you know cups?
+		Cyrus Rowe: Since that one.
+- Tell us another night.
+	Cyrus Rowe: It'll keep. It has so far.
+=> END
+
+~ pedlar
+if Campaign.quest_over("try_cup")
+	Pedlar: Nothing left but the blanket. No, you can't have the blanket.
+	=> END
+if not Campaign.quest_under_way("try_cup")
+	Pedlar: A cup, a comb, a bell. Honest goods, and all of it dry.
+	=> END
+if not Campaign.quest_step_done("try_cup", "wares")
+	do Campaign.set_flag("quests_saw_wares")
+	Pedlar: A tin cup, a blue comb, a silver bell. The bell doesn't ring. I've priced that in.
+	Pedlar: I had them off a man, who had them off a man. Ask along the ditch, if it matters to you.
+	=> END
+if not Campaign.quest_step_done("try_cup", "owner")
+	Pedlar: Still for sale, and I still don't know whose they were.
+	=> END
+if Campaign.leads("cyrus")
+	Pedlar: You again. Are you buying, this time?
+	- Just looking. Sleep well. (Come back for them tonight)
+		do Campaign.end_quest("try_cup", "his_way")
+		Pedlar: I always do.
+		if Campaign.is_here("enfina")
+			Enfina Moonwish: I didn't hear that.
+	- Not yet.
+	=> END
+if Campaign.leads("enfina") and Campaign.is_here("cyrus")
+	Enfina Moonwish: How much for all three?
+	Pedlar: Thirty. Twenty-five, to see the back of you.
+	- Pay him, and ask Cyrus about it
+		do Campaign.set_flag("quests_cyrus_told")
+		Enfina Moonwish: You stole these.
+		Cyrus Rowe: Once. Then I gave them to somebody who needed them, and I thought that was the end of it.
+		Enfina Moonwish: Why did you never say?
+		Cyrus Rowe: You never asked what I did before.
+		Enfina Moonwish: I'm asking now.
+		do Campaign.end_quest("try_cup", "asked")
+	- Not yet.
+	=> END
+Pedlar: I'll deal with the one in the scarf, or the one with the sword and him beside her. Not with all of you at once.
+=> END
+
+~ bera
+if Campaign.quest_over("try_cup")
+	Bera: They're back in the box. I count them in the morning.
+	=> END
+if not Campaign.quest_under_way("try_cup")
+	Bera: Mind your step. It's deeper than it looks.
+	=> END
+if not Campaign.quest_step_done("try_cup", "owner")
+	Bera: A cup, a comb and a bell? I had them in a box under the bed, until the spring.
+	Bera: A boy left them on my step, six winters ago. He wouldn't say where they came from. He had a red scarf on.
+	do Campaign.set_flag("quests_found_owner")
+	if Campaign.is_here("cyrus")
+		Cyrus Rowe: Did he.
+		Bera: He did. He's got taller.
+		do Campaign.set_flag("quests_cyrus_told")
+	=> END
+Bera: I'd like the comb back. The rest is only things.
+=> END

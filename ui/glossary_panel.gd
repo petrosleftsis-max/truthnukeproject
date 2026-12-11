@@ -729,6 +729,8 @@ static func who_has_what() -> Dictionary:
 				for passive in path.passives:
 					if passive != null:
 						_hold(passives, passive.resource_path, key, key, path.name, passive)
+			for skill_key in Campaign.given_moves(key):
+				_hold(skills, skill_key, key, key)
 	# The dream's blessings (Rehearsal.BLESSINGS) and what gear gives: anybody of the party's.
 	var anybody := []
 	anybody.append_array(Rehearsal.BLESSINGS)
@@ -771,6 +773,11 @@ static func folder_of(skill: SkillDefinition) -> Array:
 	return [parts[0], path]
 
 
+## Whether `skill` is one nobody has until they are given it: filed in a folder called given.
+static func is_given(skill: SkillDefinition) -> bool:
+	return skill.resource_path.get_base_dir().ends_with("/given")
+
+
 ## Every skill the glossary shows, A to Z: {"key", "skill", "name", "party": [who, in CAST's order], "paths": {who: path
 ## name}, "enemies": [keys studied, by name], "everyone": bool}. Left out: items, two loads fired as one, what is filed in
 ## data/skills/unused/, what nobody has, and a move only enemies use until one of them is studied.
@@ -789,6 +796,9 @@ static func skill_entries() -> Array:
 			continue
 		var folder := folder_of(skill)
 		if folder[0] == "unused":
+			continue
+		# A quest's to give (QuestEnding's Moves): not said before somebody has it.
+		if is_given(skill) and not held.has(key):
 			continue
 		var holders: Dictionary = held.get(key, _no_holders()).duplicate(true)
 		# Filed under somebody of the party: theirs, a move a passive of theirs grants included (Drills' Riposte).

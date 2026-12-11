@@ -11,7 +11,7 @@ class_name QuestDefinition
 ## What it is. Stored by number: a new one goes on the end.
 enum Kind {
 	STORY,     ## The main story's. The only kind whose endings give levels.
-	PERSONAL,  ## One of the four's own (For Or From says whose). The party's all the same.
+	PERSONAL,  ## One of the four's own (For Or From says whose). The party's all the same. It can begin at a rest (the At A Rest group).
 	SIDE,      ## Anybody else's.
 	WORK,      ## Work for pay, off a board (the Work For Pay group).
 	PROMISE,   ## A word given: kept, broken or forgotten. Give it Part Of to have it stand under a bigger quest.
@@ -29,10 +29,25 @@ const KIND_NAMES := ["Story", "Personal", "Side quest", "Work", "Promise", "Rumo
 @export_range(0, 5) var chapter: int = 0
 ## The Journal's first entry: what the party knows as it begins.
 @export_multiline var text: String = ""
+## Which of the four wrote it down, by their file's name: "cyrus" (the designer's Q6). Their name stands at the foot of its page, which is
+## in their ink and hand (their own file's group "The Journal"), and their words are yours to write. Empty: nobody's, in the Journal's
+## usual type. For the story's quests and the personal ones; a notice about rats needs no author.
+@export var written_by: String = ""
 @export var steps: Array[QuestStep] = []
 ## Only the first step still to do is shown, rather than all of them. One done early counts either way.
 @export var in_order: bool = true
 @export var endings: Array[QuestEnding] = []
+
+@export_group("At A Rest")
+## One of the four brings it up at a rest (the designer's Q11): whoever For Or From names, by their file's name ("cyrus"). The rest then
+## has a line, "Cyrus has something to say", once what is under Comes About By is so - at once with nothing there - in its chapter, while
+## they are standing and there. This is the conversation, a .dialogue file. It begins the quest (`do Campaign.begin_quest("key")`), or does
+## not, and then it is put off: the line is there again until the chapter is over. Empty: not brought up at a rest.
+@export var rest_talk: Resource
+## Where in that file it starts.
+@export var rest_talk_title: String = "start"
+## Put off past its chapter, it can still be brought up. Unticked, it is missed for good.
+@export var waits_past_its_chapter: bool = false
 
 @export_group("A Question")
 ## Written as something the party wants to know rather than a list of things to do: "Where does the oil go?" It heads the page, the
@@ -114,6 +129,11 @@ func shown_title(key: String = "") -> String:
 ## Whoever it is for or from, named.
 func who() -> String:
 	return Campaign.display_name_of(for_or_from)
+
+
+## Whether it begins in a conversation at a rest.
+func is_brought_up_at_a_rest() -> bool:
+	return rest_talk != null
 
 
 func is_timed() -> bool:

@@ -21,6 +21,8 @@ const SUBCLASSES := "res://data/subclasses/"
 const FACTIONS := "res://data/factions/"
 const EQUIPMENT := "res://data/equipment/"
 const STORES := "res://data/stores/"
+## Other ways for the four to look (CharacterLook).
+const LOOKS := "res://data/looks/"
 
 
 ## Every resource in `folder` that is a `kind` (a class: SkillDefinition, ...),
@@ -115,3 +117,8 @@ static func equipment() -> Dictionary:
 ## Places that sell things - see StoreDefinition.
 static func stores() -> Dictionary:
 	return read(STORES, StoreDefinition)
+
+
+## Other ways for the four to look - see CharacterLook. With none made yet, or none in this build, there is no such folder.
+static func looks() -> Dictionary:
+	return read(LOOKS, CharacterLook) if not ResourceLoader.list_directory(LOOKS).is_empty() else {}

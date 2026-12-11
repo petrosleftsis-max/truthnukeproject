@@ -108,7 +108,7 @@ static func moves_of(key: String) -> Array:
 	var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
 	if definition == null:
 		return []
-	var known: Array = Array(definition.skills)
+	var known: Array = definition.skills.duplicate()
 	for move in definition.secondary_skills:
 		if not known.has(move):
 			known.append(move)
@@ -117,6 +117,10 @@ static func moves_of(key: String) -> Array:
 		for move in path.skills:
 			if not known.has(move):
 				known.append(move)
+	# What a quest of theirs gave them (Campaign "Theirs alone").
+	for move in Campaign.given_moves(key):
+		if not known.has(move):
+			known.append(move)
 	var found := []
 	for move in known:
 		var skill: SkillDefinition = SkillDatabase.skills.get(move)

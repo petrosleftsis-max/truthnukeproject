@@ -51,7 +51,7 @@ func _note(path: String, text: String):
 				flags[found.get_string(1)] = path
 			for found in _all("learn_clue\\(\\s*\"([^\"]+)\"", line):
 				clues[found.get_string(1)] = path
-			for found in _all("\\b(begin_quest|end_quest|quest_under_way|quest_over|quest_step_done|hear_rumour|give_word|keep_word|break_word|word_kept|word_broken|word_forgotten)\\(\\s*\"([^\"]*)\"(?:\\s*,\\s*\"([^\"]*)\")?", line):
+			for found in _all("\\b(begin_quest|end_quest|quest_under_way|quest_over|quest_step_done|hear_rumour|give_word|keep_word|break_word|word_kept|word_broken|word_forgotten|leads|is_here|has_something_to_say|give_move|wear_look)\\(\\s*\"([^\"]*)\"(?:\\s*,\\s*\"([^\"]*)\")?", line):
 				calls.append([path, found.get_string(1), found.get_string(2), found.get_string(3)])
 		return
 	# A scene or a resource: section by section, knowing each one's script.
@@ -110,7 +110,11 @@ func _of_a_quest(key: String, quest: QuestDefinition, quests: Dictionary) -> Arr
 	if quest.title == "" and quest.asks == "":
 		found.append("has no title")
 	found.append_array(_of_a_part("it", quest, quests))
-	if not _begins(key, quest):
+	if quest.written_by != "" and not _is_one_of_the_four(quest.written_by):
+		found.append("is written by '%s', and none of the four is called that" % quest.written_by)
+	if quest.is_brought_up_at_a_rest():
+		found.append_array(_of_the_rest(key, quest))
+	elif not _begins(key, quest):
 		found.append("nothing begins it: no conversation, nothing under Comes About By%s" % (
 			", and no board called '%s'" % quest.board if quest.kind == QuestDefinition.Kind.WORK else ""))
 	var names := {}
@@ -141,6 +145,27 @@ func _of_a_quest(key: String, quest: QuestDefinition, quests: Dictionary) -> Arr
 			found.append("its bounty is on '%s', and there is nobody of that name" % quest.bounty_on)
 		if quest.bounty_on == "" and quest.steps.is_empty():
 			found.append("is work with nothing to do: no steps and no bounty")
+	return found
+
+
+## One of the four's files (data/characters), by its name.
+func _is_one_of_the_four(who: String) -> bool:
+	var definition: CombatantDefinition = CombatantDatabase.combatants.get(who)
+	return definition != null and definition.resource_path.begins_with(DataFolder.CHARACTERS)
+
+
+## One brought up at a rest: somebody to do it, a conversation that starts somewhere, and that begins it.
+func _of_the_rest(key: String, quest: QuestDefinition) -> Array:
+	var found := []
+	if not _is_one_of_the_four(quest.for_or_from.to_lower()):
+		found.append("is brought up at a rest, and For Or From ('%s') is none of the four" % quest.for_or_from)
+	if quest.kind == QuestDefinition.Kind.WORK:
+		found.append("is work for pay and brought up at a rest, and it cannot be both")
+	var file := quest.rest_talk.resource_path
+	if not _all("(?m)^~ %s\\s*$" % quest.rest_talk_title, texts.get(file, "")):
+		found.append("its conversation at a rest starts at '%s', which %s does not have" % [quest.rest_talk_title, file.get_file()])
+	if not calls.any(func(call): return call[0] == file and call[1] == "begin_quest" and call[2] == key):
+		found.append("its conversation at a rest never begins it")
 	return found
 
 
@@ -191,6 +216,8 @@ func _of_the_endings(key: String, quest: QuestDefinition, quests: Dictionary) ->
 		for piece in ending.gear:
 			if EquipmentDefinition.named(piece) == null:
 				found.append("%s gives the gear '%s', and there is none" % [called, piece])
+		if not ending.moves.is_empty() or ending.look != "":
+			found.append_array(_of_what_is_theirs(called, ending, ending.given_to(quest)))
 		for clue in ending.clues:
 			if ClueBook.clue(clue) == null:
 				found.append("%s gives the clue '%s', and there is none" % [called, clue])
@@ -198,6 +225,28 @@ func _of_the_endings(key: String, quest: QuestDefinition, quests: Dictionary) ->
 	var may_stay := quest.kind in [QuestDefinition.Kind.RUMOUR, QuestDefinition.Kind.WORK] or quest.is_timed()
 	if quest.endings.is_empty() and ended.is_empty() and not may_stay:
 		found.append("it never ends: no endings, and no conversation ends it")
+	return found
+
+
+## Moves and a look given to `who`: to one of the four, there are such things, and they have not got the move already.
+func _of_what_is_theirs(called: String, ending: QuestEnding, who: String) -> Array:
+	if not _is_one_of_the_four(who):
+		return ["%s gives a move or a look to '%s', who is none of the four" % [called, who]]
+	var found := []
+	var definition: CombatantDefinition = CombatantDatabase.combatants[who]
+	var has := Array(definition.skills) + Array(definition.secondary_skills)
+	for path in SubclassDefinition.for_character(who):
+		has.append_array(SubclassDefinition.named(path).skills)
+	for move in ending.moves:
+		var skill: SkillDefinition = SkillDatabase.skills.get(move)
+		if skill == null or skill is ItemDefinition:
+			found.append("%s gives the move '%s', and there is none" % [called, move])
+		elif has.has(move):
+			found.append("%s gives %s the move '%s', which they have anyway" % [called, who, move])
+		elif Combat.is_spell(skill) and not definition.casts_spells():
+			found.append("%s gives %s the spell '%s', and they have no gates to cast it through" % [called, who, move])
+	if ending.look != "" and CharacterLook.named(ending.look) == null:
+		found.append("%s gives the look '%s', and there is none" % [called, ending.look])
 	return found
 
 
@@ -228,6 +277,17 @@ func _of_a_part(called: String, part: QuestPart, quests: Dictionary) -> Array:
 		found.append_array(_of_a_flag("the truth of %s" % called, part.found_out_by))
 	if part.the_truth != "" and part.found_out_by == "":
 		found.append("%s has a truth, and nothing under Found Out By" % called)
+	for note in part.margin_notes:
+		if note == null or note.says == "":
+			found.append("%s has a margin note with nothing in it" % called)
+		elif not _is_one_of_the_four(note.who):
+			found.append("%s has a margin note by '%s', and none of the four is called that" % [called, note.who])
+		elif note.shown_once != "":
+			found.append_array(_of_a_flag("%s's margin note" % called, note.shown_once))
+	if part.left_out != "" and part.left_out_until == "":
+		found.append("%s has a line left out, and nothing under Left Out Until, so it is never shown" % called)
+	elif part.left_out != "":
+		found.append_array(_of_a_flag("the line left out of %s" % called, part.left_out_until))
 	return found
 
 
@@ -294,6 +354,14 @@ func _of_a_call(call: Array, quests: Dictionary) -> String:
 		if quests.values().any(func(quest): return quest.kind == QuestDefinition.Kind.PROMISE and quest.word_to() == call[2]):
 			return ""
 		return "%s(\"%s\"), and no promise is made to anybody of that name" % [call[1], call[2]]
+	if call[1] in ["leads", "is_here", "has_something_to_say", "give_move", "wear_look"]:
+		if not _is_one_of_the_four(call[2].to_lower()):
+			return "%s(\"%s\"), and none of the four is called that" % [call[1], call[2]]
+		if call[1] == "give_move" and not SkillDatabase.skills.has(call[3]):
+			return "give_move(\"%s\", \"%s\"), and there is no such move" % [call[2], call[3]]
+		if call[1] == "wear_look" and call[3] != "" and CharacterLook.named(call[3]) == null:
+			return "wear_look(\"%s\", \"%s\"), and there is no such look" % [call[2], call[3]]
+		return ""
 	var quest: QuestDefinition = quests.get(call[2])
 	if quest == null:
 		return "%s(\"%s\"), and there is no such quest" % [call[1], call[2]]

@@ -56,6 +56,7 @@ static func spell_among(keys: Array) -> Dictionary:
 		var path := SubclassDefinition.named(Campaign.subclass_of(key))
 		if path != null:
 			known.append_array(path.skills)
+		known.append_array(Campaign.given_moves(key))
 		for skill_key in known:
 			var skill: SkillDefinition = SkillDatabase.skills.get(skill_key)
 			if skill != null and OutsideMoves.use_of(skill) == OutsideMoves.Use.FAMILIAR and CharacterSheet.comes_in(skill) <= Campaign.party_level \

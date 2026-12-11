@@ -104,6 +104,9 @@ func run_test():
 func the_map(scene: ExplorationScene):
 	log_line("======== a map you can open, the way at the screen's edge ========")
 	var memory := scene.memory
+	# Off as the game comes: turned on here, and put back.
+	var arrow := GameSettings.way_arrow()
+	GameSettings.set_way_arrow(true)
 	ok(memory != null and memory.screen != null and memory.arrow != null, "every map has its memory, its screen and its arrow")
 	ok(memory.has_seen(memory.leader_tile()) and not memory.has_seen(Vector2i(33, 21)), "the ground round the party is seen, far off not yet")
 	var before := memory.share_seen()
@@ -132,6 +135,7 @@ func the_map(scene: ExplorationScene):
 	memory.screen.close()
 	ok(not memory.screen.is_open() and not MenuPause.is_held(), "and closes")
 	memory.toggle_pin(Vector2i(33, 21))
+	GameSettings.set_way_arrow(arrow)
 	ok(InputMap.has_action(&"map"), "it has its own key")
 
 

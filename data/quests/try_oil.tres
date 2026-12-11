@@ -3,6 +3,17 @@
 [ext_resource type="Script" path="res://campaign/QuestStep.gd" id="1_step"]
 [ext_resource type="Script" path="res://campaign/QuestEnding.gd" id="2_end"]
 [ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+[ext_resource type="Script" path="res://campaign/MarginNote.gd" id="4_note"]
+
+[sub_resource type="Resource" id="note_lamps"]
+script = ExtResource("4_note")
+who = "prometheus"
+says = "1. Thirty crates would keep every lamp in this yard lit until morning. I counted the lamps."
+
+[sub_resource type="Resource" id="note_gold"]
+script = ExtResource("4_note")
+who = "cyrus"
+says = "Not what happened. She handed it to me like it was wet."
 
 [sub_resource type="Resource" id="count"]
 script = ExtResource("1_step")
@@ -24,6 +35,7 @@ by_clue = "captain_claim"
 found_out_by = "clue:skimming"
 the_truth = "Forty came in. Vell said thirty to our faces."
 never_found_out = "Forty crates came in. Captain Vell only ever owned to thirty, and nobody asked him again."
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_lamps")])
 place = "the stores"
 map = "res://maps/stealth_stages/quests.tscn"
 tile = Vector2i(31, 7)
@@ -58,6 +70,7 @@ account = "Captain Vell answers to the colonel now, and the lamps in the yard bu
 script = ExtResource("2_end")
 called = "paid_off"
 text = "We took the captain's sixty gold, and told nobody."
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_gold")])
 gold = 60
 account = "You took sixty gold from Captain Vell. The lamps went on going out early, and Oda stopped asking."
 
@@ -74,6 +87,7 @@ title = "The quartermaster's oil"
 kind = 0
 for_or_from = "Oda"
 text = "Forty crates of lamp oil a month, and the lamps go out an hour early."
+written_by = "enfina"
 steps = Array[ExtResource("1_step")]([SubResource("count"), SubResource("vell"), SubResource("missing"), SubResource("ditch")])
 in_order = false
 endings = Array[ExtResource("2_end")]([SubResource("told"), SubResource("paid_off"), SubResource("walked")])

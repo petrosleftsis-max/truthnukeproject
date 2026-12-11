@@ -28,6 +28,15 @@ class_name QuestPart
 ## Said in the chapter's account when that was never found out. Empty: the account says nothing of it.
 @export_multiline var never_found_out: String = ""
 
+@export_group("Written By Somebody")
+## What the others of the four wrote beside it in the margin (the designer's Q6). It stands there once what it is beside is written: a
+## step's once the step is done, an ending's once it has come to that.
+@export var margin_notes: Array[MarginNote] = []
+## A line whoever wrote it kept back (the quest's Written By). Once Left Out Until is so, it stands under the rest, in their hand.
+@export_multiline var left_out: String = ""
+## The flag that has them own up to it ("clue:" and a clue's name works too).
+@export var left_out_until: String = ""
+
 
 ## Whether anything brings it about by itself.
 func has_conditions() -> bool:
@@ -53,11 +62,24 @@ func is_met() -> bool:
 
 ## Whether what was believed here has been found out.
 func is_found_out() -> bool:
-	if found_out_by == "":
-		return false
-	if found_out_by.begins_with(Campaign.CLUE_PREFIX):
-		return Campaign.knows_clue(found_out_by.trim_prefix(Campaign.CLUE_PREFIX))
-	return Campaign.flag(found_out_by)
+	return found_out_by != "" and is_so(found_out_by)
+
+
+## Whether what its writer kept back has been written after all.
+func has_owned_up() -> bool:
+	return left_out != "" and left_out_until != "" and is_so(left_out_until)
+
+
+## The margin notes written beside it by now.
+func notes_written() -> Array:
+	return margin_notes.filter(func(note): return note != null and note.is_written())
+
+
+## Whether `flag` is set, or - for "clue:" and a clue's name - that clue known.
+static func is_so(flag: String) -> bool:
+	if flag.begins_with(Campaign.CLUE_PREFIX):
+		return Campaign.knows_clue(flag.trim_prefix(Campaign.CLUE_PREFIX))
+	return Campaign.flag(flag)
 
 
 ## The flag a fight won leaves (Campaign.note_fight_won): "won:" and its file's name.

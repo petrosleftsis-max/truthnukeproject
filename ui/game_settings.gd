@@ -135,12 +135,12 @@ static func set_quest_marks(which: int):
 ##
 ## The designer, 2026-12-11: "id say we can give the player the option for the arrows and maybe even pathfinding", and "have the choice of
 ## arrow and ground path separate, in case somebody wants to have both or either or". To the newest pin, else the quest followed, else a
-## stealth map's goal (MapMemory.way): an arrow at the screen's edge (WayArrow), on as it comes, and a path on the ground (WayPath), off
-## as it comes. Chosen beside the one above. PROPOSAL.
+## stealth map's goal (MapMemory.way): an arrow at the screen's edge (WayArrow) and a path on the ground (WayPath), both off as the
+## game comes (the same day: "I'd like the quest arrow to start as off"). Chosen beside the one above.
 
 const WAY_ARROW_KEY := "way_arrow"
 const WAY_PATH_KEY := "way_path"
-static var _way_arrow := true
+static var _way_arrow := false
 static var _way_path := false
 static var _way_read := false
 
@@ -151,7 +151,7 @@ static func _read_the_way():
 	_way_read = true
 	var config := ConfigFile.new()
 	if config.load(PATH) == OK:
-		_way_arrow = bool(config.get_value(SECTION, WAY_ARROW_KEY, true))
+		_way_arrow = bool(config.get_value(SECTION, WAY_ARROW_KEY, false))
 		_way_path = bool(config.get_value(SECTION, WAY_PATH_KEY, false))
 
 

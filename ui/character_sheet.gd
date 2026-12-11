@@ -535,7 +535,7 @@ static func map_entry_of(member: Dictionary) -> Dictionary:
 		"max_hp": member.max_hp,
 		"stats": stats,
 		"weapon_base": weapon_base,
-		"sprite_frames": definition.sprite_frames,
+		"sprite_frames": definition.frames(),
 		"map_sprite": definition.map_still(),
 		"in_battle": false,
 		"movement_class": definition.class_m,
@@ -2064,7 +2064,7 @@ func _moves_of(entry: Dictionary) -> Array:
 	var definition: CombatantDefinition = CombatantDatabase.combatants.get(entry.get("key", ""))
 	if definition == null:
 		return []
-	var keys: Array = Array(definition.skills)
+	var keys: Array = definition.skills.duplicate()
 	for key in definition.secondary_skills:
 		if not keys.has(key):
 			keys.append(key)
@@ -2073,6 +2073,9 @@ func _moves_of(entry: Dictionary) -> Array:
 		for key in path.skills:
 			if not keys.has(key):
 				keys.append(key)
+	for key in Campaign.given_moves(entry.get("key", "")):
+		if not keys.has(key):
+			keys.append(key)
 	return Release.kept_skills(keys)
 
 
@@ -2242,6 +2245,9 @@ func _move_row(entry: Dictionary, move: String, path: SubclassDefinition, level:
 		badges.append(["New", NEW_COLOUR])
 	if path != null and path.skills.has(move):
 		badges.append([path.name, PATH_COLOUR])
+	# By a quest of theirs, or a conversation (Campaign "Theirs alone").
+	if not entry.get("studied", false) and Campaign.given_moves(key).has(move):
+		badges.append(["given", MAIN_STAT_COLOUR])
 	if comes_in(skill) > level and not entry.get("studied", false):
 		badges.append(["from level %d" % comes_in(skill), SOON])
 		dim = true
@@ -2576,7 +2582,7 @@ static func level_entries_of(key: String, subclass: String = "") -> Dictionary:
 				"text": "[color=#%s]Chooses a path[/color]: %s%s" % [PATH_COLOUR.to_html(false), " or ".join(names),
 				" - took %s" % chosen.name if chosen != null else ""]})
 	# Skills and spells, at the level they come in.
-	var own := Array(definition.skills)
+	var own: Array = definition.skills.duplicate()
 	for skill_key in definition.secondary_skills:
 		if not own.has(skill_key):
 			own.append(skill_key)

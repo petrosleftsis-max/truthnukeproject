@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="QuestDefinition" format=3]
+
+[ext_resource type="Script" path="res://campaign/QuestStep.gd" id="1_step"]
+[ext_resource type="Script" path="res://campaign/QuestEnding.gd" id="2_end"]
+[ext_resource type="Script" path="res://campaign/QuestDefinition.gd" id="3_quest"]
+[ext_resource type="Script" path="res://campaign/MarginNote.gd" id="4_note"]
+[ext_resource type="Resource" path="res://dialogue/quests_stage.dialogue" id="5_talk"]
+
+[sub_resource type="Resource" id="note_led"]
+script = ExtResource("4_note")
+who = "enfina"
+says = "You could have led with that."
+shown_once = "quests_cyrus_told"
+
+[sub_resource type="Resource" id="note_pewter"]
+script = ExtResource("4_note")
+who = "prometheus"
+says = "1. The bell is pewter. The pedlar believes it is silver, and has priced it so."
+
+[sub_resource type="Resource" id="note_somebody"]
+script = ExtResource("4_note")
+who = "enfina"
+says = "\"Somebody\" was wearing a red scarf."
+shown_once = "quests_cyrus_told"
+
+[sub_resource type="Resource" id="note_asleep"]
+script = ExtResource("4_note")
+who = "enfina"
+says = "He was not asleep."
+
+[sub_resource type="Resource" id="note_answer"]
+script = ExtResource("4_note")
+who = "alithia"
+says = "You have one now. It is at the top of this page."
+
+[sub_resource type="Resource" id="wares"]
+script = ExtResource("1_step")
+called = "wares"
+text = "See what the pedlar has on his blanket."
+done_text = "The cup, the comb and the bell. I knew all three. The comb still has the tooth missing."
+place = "the stores"
+map = "res://maps/stealth_stages/quests.tscn"
+tile = Vector2i(27, 8)
+by_flag = "quests_saw_wares"
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_pewter")])
+
+[sub_resource type="Resource" id="owner"]
+script = ExtResource("1_step")
+called = "owner"
+text = "Find out who had them last. The pedlar says to ask along the ditch."
+done_text = "Bera had them, in a box under her bed. Somebody left them on her step six winters ago and wouldn't say where they came from."
+place = "the ditch"
+map = "res://maps/stealth_stages/quests.tscn"
+tile = Vector2i(18, 15)
+by_flag = "quests_found_owner"
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_somebody")])
+
+[sub_resource type="Resource" id="his_way"]
+script = ExtResource("2_end")
+called = "his_way"
+text = "The pedlar woke up with a lighter blanket, and Bera with a box on her step. I was asleep the whole time."
+moves = Array[String](["loose_knot"])
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_asleep")])
+
+[sub_resource type="Resource" id="asked"]
+script = ExtResource("2_end")
+called = "asked"
+text = "Enfina paid for the lot and carried it back herself. Then she asked me why I never said. I've had six years to think of an answer, and I didn't have one."
+gear = Array[String](["try_quiet_bell"])
+look = "try_mended_scarf"
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_answer")])
+
+[resource]
+script = ExtResource("3_quest")
+title = "The second time"
+kind = 1
+for_or_from = "cyrus"
+written_by = "cyrus"
+text = "There's a pedlar in the stores selling a tin cup, a blue comb and a bell that doesn't ring. They aren't his to sell. I want to know who was robbed."
+left_out = "The second time, I mean. The first time it was me."
+left_out_until = "quests_cyrus_told"
+margin_notes = Array[ExtResource("4_note")]([SubResource("note_led")])
+steps = Array[ExtResource("1_step")]([SubResource("wares"), SubResource("owner")])
+endings = Array[ExtResource("2_end")]([SubResource("his_way"), SubResource("asked")])
+rest_talk = ExtResource("5_talk")
+rest_talk_title = "cyrus_at_rest"

@@ -127,6 +127,7 @@ func setup(members: Array, start_position: Vector2, walkable_test: Callable):
 		sprite.position = start_position
 		add_child(sprite)
 		sprite.setup(members[i].get("sprite_frames"), members[i].get("map_sprite"), false)
+		sprite.set_tint(members[i].get("tint", Color.WHITE))
 		# Who this actually is, so a conversation can send "cyrus" somewhere
 		# rather than "the second one in the line".
 		sprite.set_meta("combatant_key", members[i].get("key", ""))

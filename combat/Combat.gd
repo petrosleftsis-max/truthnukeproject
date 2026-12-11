@@ -345,6 +345,10 @@ func _deploy_party(tiles: Array, fallback_party: Array, loadouts: Array = []):
 		if walked_in_from_a_map:
 			wear_gear(comb, key)
 			add_deepest_castings(comb)
+			# What a quest of theirs gave them (Campaign "Theirs alone").
+			for move in Combat.fighting_skills(Campaign.given_moves(key)):
+				if not comb.skill_list.has(move):
+					comb.skill_list.append(move)
 			# Somebody who learns their spells has only those they have learned
 			# (Campaign "Spellbooks"); Arena Mode knows everything.
 			Campaign.forget_unlearned(comb, key)
@@ -623,7 +627,7 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 		"skill_levels" = definition.skill_levels.duplicate(),
 		"icon" = definition.portrait(),
 		"map_sprite" = definition.map_still(),
-		"sprite_frames" = definition.sprite_frames,
+		"sprite_frames" = definition.frames(),
 		"movement" = definition.movement,
 		"initiative" = definition.initiative,
 		"turn_taken" = false,
@@ -673,7 +677,7 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 		"ai_guards" = definition.ai_guards,
 		"ai_guards_within" = definition.ai_guards_within,
 		"ai_pack" = definition.ai_pack,
-		"ai_fears" = Array(definition.ai_fears),
+		"ai_fears" = definition.ai_fears.duplicate(),
 		"ai_learns" = definition.ai_learns,
 		"ai_greedy" = definition.ai_greedy,
 		# When the AI readies a move ("Readying, for the AI").
@@ -692,7 +696,8 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 	# What can't be done to them (see "Immunities"): conditions by file, so a
 	# phase can add and take away; the rest by Immunity.Kind.
 	comb["immune_conditions"] = definition.immune_to_conditions.filter(func(c): return c != null).map(func(c): return c.resource_path)
-	comb["immune_to"] = Array(definition.immune_to)
+	# A copy: a phase adds to it and takes from it, and Array() of an array is that same array.
+	comb["immune_to"] = definition.immune_to.duplicate()
 	# How many places in each round's order they have (see "Turns a round").
 	comb["turns_per_round"] = maxi(definition.turns_per_round, 1)
 	if definition.draws_lightning:
@@ -762,7 +767,7 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 		comb["summon_at_start"] = definition.summon_at_start
 	# Their colour, how many they hold at once, and what they eat (see
 	# "Swallowing" and "Gluttony").
-	comb["tint"] = definition.tint
+	comb["tint"] = definition.shown_tint()
 	# A picture made to live a little until it is animated, and its eyes (CombatantSprite "A body that lives a little"). Only to
 	# look at.
 	if definition.placeholder_life:

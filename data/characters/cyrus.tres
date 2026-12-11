@@ -22,6 +22,7 @@
 script = ExtResource("5_l5ron")
 lines = ExtResource("lines_cyrus")
 name = "Cyrus"
+ink = Color(0.94902, 0.603922, 0.580392, 1)
 glossary_text = "A swift cunning cat with a bunch of tricks up his sleeves to hide from enemies and hunt down his targets.
 
 Narrative:

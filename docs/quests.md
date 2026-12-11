@@ -5,7 +5,8 @@ every save, and the other player has it over a network. Built 2026-12-10 from th
 `docs/proposals_2026-12-10_quests.md`. Every number in it is a PROPOSAL.
 
 **To try it all:** title screen, Stealth Stages, **Quests**. It has a question with two ways out, a promise with a time limit, a rumour that
-becomes a quest, and a board with two jobs. Its quests are `data/quests/try_*.tres`, to copy from. None of it is in the public build.
+becomes a quest, and a board with two jobs. By the fire in the yard, Cyrus has something to say: that is one of the four's own, written down by
+him (2026-12-11). Its quests are `data/quests/try_*.tres`, to copy from. None of it is in the public build.
 
 ## A small one, start to finish
 
@@ -39,6 +40,7 @@ first. An ending can also come about by one of its ticks: Every Step Done, Let G
 
 **What an ending gives** is in its Gives group: gold, items, gear, clues, a flag for whatever it changes later, and **Party Reaches
 Level**, which only a quest of the **Story** kind gives. With every bag full, the items wait until there is room, and the Journal says so.
+It can also give one of the four something only theirs (below, "Only theirs").
 
 ## In a conversation
 
@@ -54,6 +56,11 @@ Level**, which only a quest of the **Story** kind gives. With every bag full, th
 | `if Campaign.word_kept("ilse")`, `word_broken`, `word_forgotten` | what became of the last word given to them |
 | `do Campaign.hear_rumour("the_hum")` | to hear a rumour |
 | `do Campaign.show_account()` | the chapter's account, at the chapter's end |
+| `if Campaign.leads("enfina")` | whether she is the one leading (with two players: the lead of whoever began the conversation) |
+| `if Campaign.is_here("cyrus")` | whether he is there to say something: in the party, standing, and within 8 tiles |
+| `if Campaign.has_something_to_say("cyrus")` | whether he has something to bring up at the next rest |
+| `do Campaign.give_move("cyrus", "loose_knot")` | to give him a move or a spell for good |
+| `do Campaign.wear_look("cyrus", "mended_scarf")` | to change how he looks; `("cyrus", "")` for how he always did |
 
 ## The options
 
@@ -76,6 +83,30 @@ Each is a group in the Inspector and does nothing while it is left alone.
 - **Work For Pay.** Kind **Work**, with a **Board**, **Wanted**, **Where** and **Pay**. Put a **WorkBoard** node on a map with the same Board name. The
   pay is taken at the board once every step is done. **Bounty On** names an enemy to bring in, and **Pay Alive** pays more for them alive.
   Enemies who fall are knocked out, so a bounty is brought in alive unless they drown, kill themselves or are let go.
+- **Written By Somebody.** **Written By** is one of the four (`cyrus`): the page is in their ink, with their name at its foot. **Margin Notes**, on
+  the quest, a step or an ending, are what the others wrote beside it: who, what they say, and a flag if it comes later (**Shown Once**). A
+  step's notes show once the step is done. **Left Out** is a line the writer kept back, and **Left Out Until** the flag that has them own up to
+  it: it then stands on the page with a caret. The corner says when a note or an owned-up line comes later. Each one's **Ink** and
+  **Handwriting** (a font; empty for the Journal's own) are in their file in `data/characters/`, group The Journal.
+- **At A Rest**, for one of the four's own. Kind **Personal**, **For Or From** whose it is (`cyrus`), and a conversation under **Rest Talk** with
+  its **Rest Talk Title**. A rest then has the line "Cyrus has something to say", on a map and between a dungeon's fights, once what is
+  under Comes About By is so (at once with nothing there), in its **Chapter**, while he is standing and with the party. The conversation
+  begins the quest, or does not: then the line is there again at the next rest, until the chapter is over. **Waits Past Its Chapter** keeps
+  it there after that too. One line for each of them at a time.
+
+## Only theirs
+
+In an ending's Gives group, for whoever the quest is For Or From, or for **Gives To**:
+
+- **Moves**: a move or spell nobody has otherwise. Make the skill in `data/skills/cyrus/given/`, its file named as the move is (a folder called `given`: the glossary then
+  doesn't show it until somebody has it). They have it for good, in fights and on maps, with a "given" tag on their sheet. It still waits for its
+  Required Level, and a spell for its gate. A spell given needs no book, and is always prepared without counting among those chosen.
+- **Look**: a **CharacterLook** made in `data/looks/`. It can have Sprite Frames, a Portrait, a Map Sprite, and a Tint (a colour over them).
+  What is left empty stays as it was, so a Tint alone will do until it is drawn. A conversation's picture for it is
+  `art/portraits/<their name>_<the look's file name>.png`.
+- **Gear** made for them: a piece with their name under For Characters.
+
+Arena Mode has none of it, opened from a run or not.
 
 ## On the map
 
@@ -89,7 +120,7 @@ shown is the player's choice, in Options and on the map screen, "Quests on the m
 
 Beside it, "Show the way" has two switches, each on or off by itself (your picks of 2026-12-11):
 
-- **An arrow** (on as it comes) at the edge of the screen, while the place is off the screen.
+- **An arrow** (off as it comes) at the edge of the screen, while the place is off the screen.
 - **A path on the ground** (off as it comes): dots from the party's feet, over ground the party has seen, through the doors it could open, and
   round the traps and guards it knows of. Where nobody has been yet, it goes as far as there is more to see, and on from there as more is seen.
 
@@ -109,6 +140,9 @@ Only the quest being followed is shown. Over a network each player follows their
 - an ending ticked Let Go on a quest that cannot be let go, Time Is Up on one with no time limit, or a level given by one not of the story
 - a step's tile where there is no ground, and two steps or endings with the same name
 - a conversation naming a quest, step or ending there is none of
+- a page written by nobody the game knows, a margin note with no words or by nobody of the four, and a note or a left-out line that can never show
+- a quest for a rest whose person is none of the four, or whose conversation is not there or never begins it
+- a move, look or person there is none of, a move they have anyway, and a spell for somebody with no gates to cast it through
 
 It reads text, so it cannot tell whether a flag that is set somewhere can be *reached*. It finds the misspelt ones.
 
@@ -116,7 +150,6 @@ It reads text, so it cannot tell whether a flag that is set somewhere can be *re
 
 `campaign/QuestLog.gd` (`Campaign.quests`) works out what has become of each quest and writes it down as flags. `campaign/QuestDefinition.gd`,
 `QuestStep.gd`, `QuestEnding.gd` and `QuestPart.gd` are the file. `ui/quest_page.gd` is the Journal's page, `ui/work_board.gd` a board's,
-`ui/chapter_account.gd` the account. `tools/quest_check.gd` is the check.
-
-Not built, waiting on a yes: each quest written by one of the four (Q6), and a personal quest for each of them (Q11). The plans for both are in
-`docs/proposals_2026-12-10_quests.md`.
+`ui/chapter_account.gd` the account. `tools/quest_check.gd` is the check. `campaign/MarginNote.gd` is a note in the margin, and
+`combat/resources/CharacterLook.gd` a look. The line at a rest is `exploration/RestSpot.gd`'s and `ui/rest_panel.gd`'s; what is only theirs is in
+`campaign/Campaign.gd`, "Theirs alone".

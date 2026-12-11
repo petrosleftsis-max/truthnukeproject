@@ -32,6 +32,7 @@
 [resource]
 script = ExtResource("3_efyvm")
 name = "Enfina"
+ink = Color(0.952941, 0.752941, 0.478431, 1)
 glossary_text = "A city guard who has trained and studied to perfectly respond to any combat situation.
 
 Narrative:

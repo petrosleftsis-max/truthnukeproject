@@ -18,6 +18,8 @@ signal moved(key: String, step: String)
 signal over(key: String)
 ## Time is running out: how many minutes are left.
 signal warned(key: String, left: int)
+## Something was written into what stood there already, by `who`: a note in the margin, or (`kept_back`) the line its writer had left out.
+signal added(key: String, who: String, kept_back: bool)
 ## Anything at all changed, for whatever is showing it.
 signal changed
 
@@ -32,6 +34,8 @@ const WORD := "word:"
 const FOLLOWED := "quest_followed"
 const OWED := "quest_owed"
 const PREFIXES := [BEGUN, STEP, OVER, WARNED]
+## Margin notes and lines owned up to, among what has been told of: names of this machine's own, never flags.
+const NOTE := "quest_note:"
 
 ## Endings nobody wrote: the time ran out, it was let go, the chapter ended, a conversation ended it, a word was forgotten, a rumour
 ## became a quest, the pay was taken.
@@ -116,7 +120,8 @@ func _write_down() -> bool:
 		if is_over(key):
 			continue
 		if not is_begun(key):
-			if quest.kind != QuestDefinition.Kind.WORK and quest.is_met() and _in_its_chapter(quest):
+			# Work waits to be taken, and what is brought up at a rest to be said.
+			if quest.kind != QuestDefinition.Kind.WORK and not quest.is_brought_up_at_a_rest() and quest.is_met() and _in_its_chapter(quest):
 				_begin(key)
 				any = true
 			continue
@@ -188,6 +193,10 @@ func _give(key: String, quest: QuestDefinition, ending: QuestEnding):
 		owed.append_array(ending.items)
 		_write(OWED, owed)
 		_hand_out_what_is_owed()
+	for move in ending.moves:
+		Campaign.give_move(ending.given_to(quest), move)
+	if ending.look != "":
+		Campaign.wear_look(ending.given_to(quest), ending.look)
 	if ending.party_reaches_level > 0:
 		if quest.kind == QuestDefinition.Kind.STORY:
 			Campaign.reach_level(ending.party_reaches_level)
@@ -239,6 +248,53 @@ func now() -> int:
 	return Campaign.calendar_minutes + 1
 
 
+## --- Brought up at a rest ---
+##
+## A quest of one of the four's own can begin with them saying something at a rest (QuestDefinition "At A Rest"; the designer's Q11). The
+## rest spot's menu (RestSpot) and the rest between a dungeon's fights (RestPanel) have a line for each who has something to say; a rest in
+## a conversation of the story's asks `if Campaign.has_something_to_say("cyrus")`.
+
+
+## What is there to be brought up at a rest now: quest keys, one for each person, in the order of the files.
+func said_at_a_rest() -> Array:
+	var found := []
+	var heard := []
+	for key in QuestBook.all():
+		var quest := QuestBook.quest(key)
+		var who := quest.for_or_from.to_lower()
+		if quest.is_brought_up_at_a_rest() and not is_begun(key) and not heard.has(who) and _in_time_for(quest) \
+				and (not quest.has_conditions() or quest.is_met()) and Campaign.is_here(who):
+			heard.append(who)
+			found.append(key)
+	return found
+
+
+## Whether its chapter is this one - or was, for one that Waits Past Its Chapter.
+func _in_time_for(quest: QuestDefinition) -> bool:
+	return quest.chapter == 0 or quest.chapter == Campaign.chapter or (quest.waits_past_its_chapter and quest.chapter < Campaign.chapter)
+
+
+## The line for it: "Cyrus has something to say".
+func rest_line(key: String) -> String:
+	return "%s has something to say" % QuestBook.quest(key).who()
+
+
+## Has it said, and calls `after` once they have finished. False, and `after` not called, with no way to.
+func hear_out(key: String, after: Callable) -> bool:
+	var quest := QuestBook.quest(key)
+	var manager := get_node_or_null("/root/DialogueManager")
+	if quest == null or quest.rest_talk == null or manager == null:
+		return false
+	manager.dialogue_ended.connect(_heard_out.bind(after), CONNECT_ONE_SHOT)
+	manager.show_dialogue_balloon_scene(DialogueInteractable.BALLOON_SCENE, quest.rest_talk, quest.rest_talk_title)
+	return true
+
+
+func _heard_out(_resource, after: Callable):
+	if after.is_valid():
+		after.call()
+
+
 ## --- Telling of it ---
 
 
@@ -249,6 +305,38 @@ func _standing() -> Dictionary:
 			if String(flag).begins_with(prefix):
 				found[flag if prefix != WARNED else "%s=%s" % [flag, Campaign.flags[flag]]] = true
 				break
+	found.merge(additions())
+	return found
+
+
+## What of `key` is written down by now, in the Journal's order: [[the flag that had it written, the QuestPart]] - the quest itself, each
+## step done, and the ending it came to.
+func written_parts(key: String) -> Array:
+	var quest := QuestBook.quest(key)
+	if quest == null or not is_begun(key):
+		return []
+	var found := [[BEGUN + key, quest]]
+	for i in done_steps(key):
+		found.append([STEP + key + ":" + quest.step_key(i), quest.steps[i]])
+	if ending_of(key) != null:
+		found.append([OVER + key, ending_of(key)])
+	return found
+
+
+## Every margin note there is by now, and every line owned up to, on any quest: a name for each -> {"key", "who", "kept_back", "with": the
+## flag that had what it stands beside written}.
+func additions() -> Dictionary:
+	var found := {}
+	for key in QuestBook.all():
+		if not is_begun(key):
+			continue
+		for entry in written_parts(key):
+			var part: QuestPart = entry[1]
+			for i in part.margin_notes.size():
+				if part.margin_notes[i] != null and part.margin_notes[i].is_written():
+					found["%s%s:%d" % [NOTE, entry[0], i]] = {"key": key, "who": part.margin_notes[i].who, "kept_back": false, "with": entry[0]}
+			if part.has_owned_up():
+				found["%s%s" % [NOTE, entry[0]]] = {"key": key, "who": QuestBook.quest(key).written_by, "kept_back": true, "with": entry[0]}
 	return found
 
 
@@ -258,9 +346,18 @@ func _tell():
 		return
 	var fresh: Array = standing.keys().filter(func(flag): return not _told.has(flag))
 	_told = standing
+	var said_of := []
 	for flag in fresh:
 		var said: String = flag
-		if said.begins_with(BEGUN):
+		if said.begins_with(NOTE):
+			# One that was there from the start is told of with what it stands beside.
+			var addition: Dictionary = standing[flag]
+			var about := [addition.key, addition.who, addition.kept_back]
+			# Several notes by one of them at once are one thing to hear about.
+			if not fresh.has(addition.with) and not said_of.has(about):
+				said_of.append(about)
+				added.emit(addition.key, addition.who, addition.kept_back)
+		elif said.begins_with(BEGUN):
 			var key := said.trim_prefix(BEGUN)
 			if not fresh.has(OVER + key):
 				begun.emit(key)
@@ -728,10 +825,8 @@ func account_of(which: int) -> Dictionary:
 		else:
 			continue
 		# What was believed, and never found out.
-		var parts: Array = [quest] + done_steps(key).map(func(i): return quest.steps[i])
-		if ending_of(key) != null:
-			parts.append(ending_of(key))
-		for part in parts:
+		for entry in written_parts(key):
+			var part: QuestPart = entry[1]
 			if part.never_found_out != "" and not part.is_found_out():
 				found.never.append(part.never_found_out)
 	return found

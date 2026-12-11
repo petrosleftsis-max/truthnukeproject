@@ -973,6 +973,17 @@ func show_as(frames: SpriteFrames):
 		play_idle()
 
 
+## Drawn otherwise from now on (CharacterLook) - and, while they pass for somebody else, once that comes off them.
+func change_look(frames: SpriteFrames, still: Texture2D, colour: Color):
+	if _animated != null and frames != null:
+		if _own_frames == null or _animated.sprite_frames == _own_frames:
+			show_as(frames)
+		_own_frames = frames
+	else:
+		set_still(still)
+	set_tint(colour)
+
+
 ## The animation set on show right now, or null for a still.
 func showing() -> SpriteFrames:
 	return _animated.sprite_frames if _animated != null else null

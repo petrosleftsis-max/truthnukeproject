@@ -24,6 +24,7 @@
 script = ExtResource("3_genhd")
 lines = ExtResource("lines_prometheus")
 name = "Prometheus"
+ink = Color(0.592157, 0.862745, 0.768627, 1)
 glossary_text = "A messy pragmatic scholar who can never be seen without a book and a drink.
 
 Narrative:

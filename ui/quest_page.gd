@@ -3,7 +3,9 @@ class_name QuestPage
 ## The Journal's Quests page (docs/proposals_2026-12-10_quests.md, Q2, Q4 and Q5), built from QuestLog: the list on the left - under way,
 ## the one followed first and what is part of a quest under it; rumours; settled; come to nothing - and one quest's page on the right. A
 ## page is a diary: what was known as it began, what was done or found out, dated by the calendar whenever the day changes, what is still
-## to do, and how it ended. What turned out not to be so is struck through, with the truth under it.
+## to do, and how it ended. What turned out not to be so is struck through, with the truth under it. One of the four may have written it
+## (the designer's Q6): then it is in their ink and hand, with their name at its foot, the others' notes in the margin, and, once they own
+## up to it, what they left out.
 
 const INK := Color("dce8f5")
 const MUTED := Color("8296a9")
@@ -12,6 +14,8 @@ const RED := Color("e8767a")
 const GREEN := Color("8fd6a0")
 const VIOLET := Color("c9a2ff")
 const FOUND := Color("f0d9a8")
+## How wide the margin is, where there is something in it. PROPOSAL.
+const MARGIN_WIDTH := 170.0
 
 
 ## --- The list ---
@@ -118,12 +122,12 @@ static func fill(box: VBoxContainer, key: String, picked_clues: Array, on_clue: 
 		if entry[2] == "":
 			continue
 		dated = _date(box, entry[0], dated)
-		_entry(box, entry[2], entry[1], entry[3])
+		_entry(box, entry[2], entry[1], entry[3], quest.written_by)
 	if over:
 		_date(box, quests.ended_at(key), dated)
 		var lost := quests.came_to_nothing(key)
 		var ending := quests.ending_of(key)
-		_entry(box, quests.ending_text(key), ending, _Mark.Shape.CROSS if lost else _Mark.Shape.STAR)
+		_entry(box, quests.ending_text(key), ending, _Mark.Shape.CROSS if lost else _Mark.Shape.STAR, quest.written_by if ending != null else "")
 		var word := quests.word_of(key)
 		if word != QuestEnding.Word.NONE:
 			_line(box, "Your word was %s." % QuestLog.WORDS[word], GREEN if word == QuestEnding.Word.KEPT else RED)
@@ -135,6 +139,12 @@ static func fill(box: VBoxContainer, key: String, picked_clues: Array, on_clue: 
 	_clues(box, key, quest, picked_clues, on_clue)
 	if not quests.owed().is_empty() and over:
 		_line(box, "Waiting for room in a bag: %s" % ", ".join(PackedStringArray(quests.owed().map(_item_name))), RED)
+	if quest.written_by != "":
+		var signed := _line(box, Campaign.display_name_of(quest.written_by), INK)
+		signed.name = "WrittenBy"
+		signed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		signed.add_theme_font_size_override("font_size", 20)
+		_in_the_hand_of(signed, quest.written_by)
 
 
 ## "Side quest, for Captain Vell. Part of: Where does the oil go?"
@@ -159,7 +169,7 @@ static func _still_open(box: VBoxContainer, key: String, quest: QuestDefinition)
 		return
 	for i in Campaign.quests.open_steps(key):
 		var step: QuestStep = quest.steps[i]
-		_entry(box, step.text + ("  [color=#%s](if you like)[/color]" % MUTED.to_html(false) if step.optional else ""), null, _Mark.Shape.RING)
+		_entry(box, step.text + ("  [color=#%s](if you like)[/color]" % MUTED.to_html(false) if step.optional else ""), null, _Mark.Shape.RING, quest.written_by)
 		if step.map != "" and GameSettings.quest_marks() != GameSettings.QuestMarks.NOTHING:
 			var place := QuestLog.place_of(step)
 			_line(box, "      %s" % (place.left(1).to_upper() + place.substr(1)), MUTED)
@@ -232,6 +242,12 @@ static func given_text(quest: QuestDefinition, ending: QuestEnding) -> String:
 	for piece in ending.gear:
 		var worn := EquipmentDefinition.named(piece)
 		given.append(worn.name if worn != null else piece)
+	var who := Campaign.display_name_of(ending.given_to(quest))
+	for move in ending.moves:
+		given.append("%s for %s" % [SkillDatabase.skills[move].name if SkillDatabase.skills.has(move) else move, who])
+	if ending.look != "":
+		var look := CharacterLook.named(ending.look)
+		given.append("a new look for %s (%s)" % [who, look.name if look != null and look.name != "" else ending.look])
 	if ending.party_reaches_level > 0 and quest.kind == QuestDefinition.Kind.STORY:
 		given.append("level %d" % ending.party_reaches_level)
 	return "Given: %s" % ", ".join(PackedStringArray(given)) if not given.is_empty() else ""
@@ -245,7 +261,7 @@ static func _item_name(key: String) -> String:
 ## --- Its pieces ---
 
 
-static func _line(box: VBoxContainer, text: String, colour: Color) -> Label:
+static func _line(box: Container, text: String, colour: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -264,8 +280,19 @@ static func _date(box: VBoxContainer, minute: int, last: int) -> int:
 	return day
 
 
-## One entry, its mark beside it; what was found out not to be so struck through, the truth under it.
-static func _entry(box: VBoxContainer, text: String, part: QuestPart, shape: int):
+## Puts `words` in `who`'s ink, and in their handwriting once they have one (CombatantDefinition, "The Journal").
+static func _in_the_hand_of(words: Control, who: String):
+	var definition: CombatantDefinition = CombatantDatabase.combatants.get(who)
+	if definition == null:
+		return
+	words.add_theme_color_override("default_color" if words is RichTextLabel else "font_color", definition.ink)
+	if definition.handwriting != null:
+		words.add_theme_font_override("normal_font" if words is RichTextLabel else "font", definition.handwriting)
+
+
+## One entry, its mark beside it, in the hand of `who` ("" for nobody's); what was found out not to be so struck through, the truth under
+## it; under that what they had left out, once they own up to it; and beside it the margin.
+static func _entry(box: VBoxContainer, text: String, part: QuestPart, shape: int, who: String = ""):
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
@@ -288,7 +315,48 @@ static func _entry(box: VBoxContainer, text: String, part: QuestPart, shape: int
 			words.text += "\n[color=#%s]%s[/color]" % [FOUND.to_html(false), ClueBook.shown_text(part.the_truth)]
 	else:
 		words.text = text
+	_in_the_hand_of(words, who)
 	row.add_child(words)
+	if part == null:
+		return
+	var notes := part.notes_written()
+	if not notes.is_empty():
+		row.add_child(_margin(notes))
+	if part.has_owned_up():
+		var late := HBoxContainer.new()
+		late.name = "LeftOut"
+		late.add_theme_constant_override("separation", 8)
+		box.add_child(late)
+		var caret := _Mark.new()
+		caret.shape = _Mark.Shape.CARET
+		late.add_child(caret)
+		var line := _line(late, ClueBook.shown_text(part.left_out), INK)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_in_the_hand_of(line, who)
+
+
+## The margin beside an entry: a rule down the page, and each note in the hand of whoever wrote it, their name under it.
+static func _margin(notes: Array) -> Control:
+	var side := HBoxContainer.new()
+	side.name = "Margin"
+	side.add_theme_constant_override("separation", 8)
+	var rule := ColorRect.new()
+	rule.color = Color(MUTED, 0.4)
+	rule.custom_minimum_size = Vector2(1, 0)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side.add_child(rule)
+	var column := VBoxContainer.new()
+	column.custom_minimum_size = Vector2(MARGIN_WIDTH, 0)
+	column.add_theme_constant_override("separation", 2)
+	side.add_child(column)
+	for note in notes:
+		for said in [note.says, "- " + Campaign.display_name_of(note.who)]:
+			var label := _line(column, said, INK)
+			label.add_theme_font_size_override("font_size", 15)
+			_in_the_hand_of(label, note.who)
+			if said != note.says:
+				label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	return side
 
 
 ## What the page says, for a test: every line of `box`, struck ones between tildes.
@@ -303,9 +371,9 @@ static func text_of(box: Node) -> String:
 	return "\n".join(PackedStringArray(said))
 
 
-## The mark beside an entry, drawn: done, still to do, settled, come to nothing.
+## The mark beside an entry, drawn: done, still to do, settled, come to nothing, put in afterwards.
 class _Mark extends Control:
-	enum Shape {NONE, TICK, RING, STAR, CROSS}
+	enum Shape {NONE, TICK, RING, STAR, CROSS, CARET}
 	var shape := Shape.NONE
 
 	func _init():
@@ -327,3 +395,5 @@ class _Mark extends Control:
 			Shape.CROSS:
 				draw_line(middle - Vector2(5, 5), middle + Vector2(5, 5), QuestPage.RED, 2.5, true)
 				draw_line(middle + Vector2(-5, 5), middle + Vector2(5, -5), QuestPage.RED, 2.5, true)
+			Shape.CARET:
+				draw_polyline(PackedVector2Array([middle + Vector2(-5, 4), middle + Vector2(0, -5), middle + Vector2(5, 4)]), QuestPage.VIOLET, 2.0, true)

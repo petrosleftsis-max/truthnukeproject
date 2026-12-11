@@ -368,6 +368,12 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## brings, or a dialogue giving somebody something - so walking onto a map
 ## starts everyone empty-handed.
 @export var starting_items: Array[String] = []
+@export_group("The Journal")
+## The ink they write in, on the Journal's quest pages (QuestDefinition.written_by, MarginNote.who; the designer's Q6 of 2026-12-10). To be
+## read on a dark page, so keep it light. Only the four write there. PROPOSAL.
+@export var ink: Color = Color("dce8f5")
+## Their handwriting: a font of their own (a .ttf or .otf dropped into res://fonts). Empty: the game's usual type, in their ink.
+@export var handwriting: Font
 @export_group("Faction")
 ## The side they belong to, by key (FactionDefinition) - empty for nobody's.
 ## Learning about it (ClueDefinition.reveals_factions) opens their sheet in every
@@ -595,15 +601,48 @@ func resistance_table() -> Dictionary:
 ## their portraits stayed pointing at Cyrus.
 
 
+##
+## One of the four can have another look on for now (CharacterLook, Campaign.wear_look): ask these, never the fields, for whatever is drawn.
+
+
+## Campaign.look_of, set as the game starts: the look somebody has on, by their key, or null. The editor has none.
+static var look_worn := Callable()
+
+
+## The look they have on, or null for their own.
+func look() -> CharacterLook:
+	if Engine.is_editor_hint() or not look_worn.is_valid():
+		return null
+	return look_worn.call(resource_path.get_file().get_basename())
+
+
 ## The still that stands for them in the turn queue, the party panel and the
 ## battle selector.
 func portrait() -> Texture2D:
+	var worn := look()
+	if worn != null and (worn.portrait != null or worn.sprite_frames != null):
+		return _as_shown(worn.portrait if worn.portrait != null else first_frame(worn.sprite_frames))
 	return _as_shown(icon if icon != null else first_frame())
 
 
 ## The still used on the map for anyone with no animation set at all.
 func map_still() -> Texture2D:
+	var worn := look()
+	if worn != null and (worn.map_sprite != null or worn.sprite_frames != null):
+		return _as_shown(worn.map_sprite if worn.map_sprite != null else first_frame(worn.sprite_frames))
 	return _as_shown(map_sprite if map_sprite != null else first_frame())
+
+
+## The animations they are drawn with.
+func frames() -> SpriteFrames:
+	var worn := look()
+	return worn.sprite_frames if worn != null and worn.sprite_frames != null else sprite_frames
+
+
+## The colour over them.
+func shown_tint() -> Color:
+	var worn := look()
+	return worn.tint if worn != null and worn.tint != Color.WHITE else tint
 
 
 ## `texture` as this build shows it: one of my stand-in picture files is the plain stand-in in the public build (Release.picture).
@@ -614,16 +653,16 @@ func _as_shown(texture: Texture2D) -> Texture2D:
 	return Release.picture(texture)
 
 
-## The first frame of their idle, or of whatever animation they do have. Null
-## for a combatant with no animation set, which is what an empty portrait means.
-func first_frame() -> Texture2D:
-	if sprite_frames == null:
+## The first frame of their idle, or of whatever animation they do have - of their own
+## animations, or of `of`. Null for a combatant with no animation set, which is what an empty portrait means.
+func first_frame(of: SpriteFrames = sprite_frames) -> Texture2D:
+	if of == null:
 		return null
-	var names = sprite_frames.get_animation_names()
-	var wanted = "idle" if sprite_frames.has_animation("idle") else (names[0] if names.size() > 0 else "")
-	if wanted == "" or sprite_frames.get_frame_count(wanted) == 0:
+	var names = of.get_animation_names()
+	var wanted = "idle" if of.has_animation("idle") else (names[0] if names.size() > 0 else "")
+	if wanted == "" or of.get_frame_count(wanted) == 0:
 		return null
-	return sprite_frames.get_frame_texture(wanted, 0)
+	return of.get_frame_texture(wanted, 0)
 
 
 ## Faction as a dropdown of the factions there are, blank first for none.

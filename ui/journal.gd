@@ -313,7 +313,12 @@ func _build():
 	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	detail_panel.add_child(detail_scroll)
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail_scroll.add_child(detail)
+	# A little room between what is written to the right edge (a margin note, a name at the foot) and the scroll bar.
+	var room := MarginContainer.new()
+	room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	room.add_theme_constant_override("margin_right", 10)
+	detail_scroll.add_child(room)
+	room.add_child(detail)
 	_detail_title = Label.new()
 	_detail_title.theme_type_variation = GameFonts.HEADER
 	_detail_title.add_theme_font_size_override("font_size", 24)
@@ -771,6 +776,8 @@ func _listen_for_quests():
 	quests.moved.connect(func(key, _step): _quest_note(key, "Further on: %s", &"quest_moved"))
 	quests.over.connect(_on_quest_over)
 	quests.warned.connect(func(key, left): _quest_note(key, "%s left: %%s" % QuestLog.length_text(left), &"quest_warned"))
+	quests.added.connect(func(key, who, kept_back):
+		_quest_note(key, ("%s owns up to something: %%s" if kept_back else "%s wrote in the margin: %%s") % Campaign.display_name_of(who), &"quest_moved"))
 	quests.changed.connect(func():
 		if is_open() and _quests:
 			_rebuild())

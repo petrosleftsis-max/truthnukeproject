@@ -749,10 +749,14 @@ static func portrait_of(character: String, tags: Array) -> Texture2D:
 		wanted.append("%s_%s" % [who, _file_safe(tag)])
 	wanted.append(who)
 
+	# Each of them first as they look now (Campaign.wear_look): cyrus_angry_mended_scarf.png, then cyrus_angry.png.
+	var look := Campaign.look_of(who)
+	var endings := [""] if look == null else ["_" + look.resource_path.get_file().get_basename(), ""]
 	for name in wanted:
-		var path = "%s/%s.png" % [PORTRAIT_DIR, name]
-		if ResourceLoader.exists(path):
-			return load(path)
+		for ending in endings:
+			var path = "%s/%s%s.png" % [PORTRAIT_DIR, name, ending]
+			if ResourceLoader.exists(path):
+				return load(path)
 	return null
 
 
