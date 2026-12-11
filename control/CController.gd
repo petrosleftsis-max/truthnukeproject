@@ -719,6 +719,10 @@ func _preview_hits(tile: Vector2i):
 	if aimed_twice(skill):
 		hud.hide_hit_preview()
 		return
+	# An item lying there, with Use: what it is and what can be done with it (Combat "Lying on the ground").
+	if not combat.lying_at(skill, tile).is_empty() and hud.has_method("show_ground_preview"):
+		hud.show_ground_preview(tile)
+		return
 	var comb = get_combatant_at_position(tile)
 	var refusal := refusal_at(tile, comb if comb != null else {})
 	# Something thrown to be eaten: what it would do to whoever it is thrown at - the one pointed at, or, still choosing it or
@@ -1746,6 +1750,7 @@ func set_controlled_combatant(combatant: Dictionary):
 		# Lying down, nobody walks, whatever else lets them (Combat "Prone").
 		movement = 0
 	_skill_selected = false
+	_off_the_ground_at = NO_TILE
 	_attack_target_position = null
 	_ally_target_position = null
 	_aoe_preview_positions = []
@@ -2753,6 +2758,7 @@ var _selected_skill: String
 var _selected_skill_is_secondary := false
 
 func set_selected_skill(skill: String, as_secondary: bool = false):
+	_off_the_ground_at = NO_TILE
 	_selected_skill = skill
 	_selected_skill_is_secondary = as_secondary
 
@@ -3023,6 +3029,10 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
 	# Use, at something thrown to be eaten: it is in their hand now, and the next click is who at - nothing spent until then.
 	var throwing := not throwing_to_eat().is_empty()
+	# Use, at an item lying there: what to do with it is asked first.
+	if not combat.lying_at(skill, position).is_empty():
+		await _pick_up(position, combat.lying_at(skill, position))
+		return
 	if not throwing:
 		var picked_up: Dictionary = combat.thrown_to_eat_at(skill, position)
 		if not picked_up.is_empty():
@@ -3077,6 +3087,9 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 	combat.aim_choice = chosen if chosen != NOBODY_CHOSEN else aim_subject_at(position).get("id", -1)
 	var subject = _teleport_subject
 	_teleport_subject = Vector2i(-99999, -99999)
+	# Used from where it lies: the move is Use, at the item, and this is where it goes.
+	var lies_at := _off_the_ground_at
+	_off_the_ground_at = NO_TILE
 	# Leave aiming mode immediately so input state is correct, but hold the
 	# HUD back until the skill is done.
 	_skill_selected = false
@@ -3084,17 +3097,73 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 	# What the hit would do stops being a question the moment it is thrown.
 	if combat.game_ui != null and combat.game_ui.has_method("hide_hit_preview"):
 		combat.game_ui.hide_hit_preview()
-	# The preview belongs to the aiming, so it ends with it.
+	# The preview belongs to the aiming, so it ends with it - what it would land on too, which stayed lit till the pointer moved.
 	_previewing_hide = false
+	_clear_aim_marks()
 	refresh_watched_tiles(combat.get_current_combatant())
 	queue_redraw()
 	# Over a network the other machine uses it too, at the same tiles (Net).
-	if aimed_twice(skill) or throwing:
+	if lies_at != NO_TILE:
+		Net.fight_move(combat, "skill", [_using, lies_at, _selected_skill_is_secondary, position, combat.aim_choice])
+		await combat.use_skill(_using, combat.get_current_combatant(), lies_at, true, _selected_skill_is_secondary, position)
+	elif aimed_twice(skill) or throwing:
 		Net.fight_move(combat, "skill", [_selected_skill, subject, _selected_skill_is_secondary, position, combat.aim_choice])
 		await combat.use_skill(_selected_skill, combat.get_current_combatant(), subject, true, _selected_skill_is_secondary, position)
 	else:
 		Net.fight_move(combat, "skill", [_selected_skill, position, _selected_skill_is_secondary, Vector2i(-99999, -99999), combat.aim_choice])
 		await combat.use_skill(_selected_skill, combat.get_current_combatant(), position, true, _selected_skill_is_secondary)
+	target_selection_finished.emit()
+	queue_redraw()
+
+
+## --- Picking something up off the ground ---
+##
+## Use, let go at an item lying there (Combat "Lying on the ground"), asks what to do with it (combat_ui.pick_from_ground). To use
+## it there and then, it is what is being aimed from now on, with its own reach and prompt, for the action Use was chosen with;
+## let go, the move sent is still Use, at where it lies. To keep it, that is the move, and it is done. Put away, at the question
+## or while aiming it, and it lies where it did with nothing spent.
+
+## Where the item being aimed lies, while it is being used from there, or NO_TILE.
+var _off_the_ground_at := NO_TILE
+## What it was picked up with: Use.
+var _using := ""
+
+
+## Whether what is being aimed is lying on the ground rather than in a bag.
+func using_off_the_ground() -> bool:
+	return _skill_selected and _off_the_ground_at != NO_TILE
+
+
+func _pick_up(tile: Vector2i, thing: Dictionary):
+	var key := _selected_skill
+	var acting: Dictionary = combat.get_current_combatant()
+	var chose: int = Combat.USE_IT_NOW
+	if combat.game_ui != null and combat.game_ui.has_method("pick_from_ground"):
+		_picking_tile = tile
+		picking_a_target = true
+		chose = await combat.game_ui.pick_from_ground(acting, thing, _selected_skill_is_secondary)
+		picking_a_target = false
+	if not is_inside_tree() or not _skill_selected or _selected_skill != key or not is_same(combat.get_current_combatant(), acting):
+		return
+	if chose == NOBODY_CHOSEN or not thing.get("alive", false):
+		_preview_hits(tile)
+		return
+	_clear_aim_marks()
+	if chose == Combat.USE_IT_NOW:
+		_using = key
+		_off_the_ground_at = tile
+		_selected_skill = thing.object.lying_item
+		begin_target_selection()
+		return
+	# Kept.
+	_skill_selected = false
+	_range_preview_positions = []
+	if combat.game_ui != null and combat.game_ui.has_method("hide_hit_preview"):
+		combat.game_ui.hide_hit_preview()
+	queue_redraw()
+	combat.aim_choice = chose
+	Net.fight_move(combat, "skill", [key, tile, _selected_skill_is_secondary, NO_TILE, chose])
+	await combat.use_skill(key, acting, tile, true, _selected_skill_is_secondary)
 	target_selection_finished.emit()
 	queue_redraw()
 
@@ -3325,6 +3394,7 @@ var aim_was_called_off := false
 func cancel_skill_selection():
 	aim_was_called_off = true
 	_skill_selected = false
+	_off_the_ground_at = NO_TILE
 	_look_only = false
 	_aim_caster = {}
 	_previewing_hide = false

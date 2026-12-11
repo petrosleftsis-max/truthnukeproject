@@ -94,12 +94,38 @@ Halves are kept to the half (`Combat.belly_fed`) and its health shown rounded up
 whole party fills it by 140 (122.5 with a Rotten Meal taken), where it was 300. Nothing but an item in it, and there is no belly to
 aim at: the item comes back with the next thing that grows it, or when he falls. Hits on it come off his own health too. Torn open, it lets out whoever is inside,
 alive, and gives everything back to whoever it came from - maximum health, main stat, spells, items (not the Rotten Meal, which he
-ate) - and he does not lose a turn. The first time, something an earlier victim carried falls out for whoever broke it, and what it
+ate) - and he does not lose a turn. The first time, something an earlier victim carried falls out, and what it
 is depends on the stage (2026-12-05: "The item it drops depends on the stage"; it was one of a Potent Cure Potion, a Big Bomb or a
 Wildfire Gate Nade, at random): each encounter names it under What Falls Out (`EncounterDefinition.belly_prize`; one at random if
-it names several, the creature's own Belly Prize if it names none, and he has none). A **Big Bomb** in Arena Mode's stage, a **Potent
-Cure Potion** in the laboratory's Stage C (**PROPOSAL**, both). The next thing he devours grows it again. Everything
+it names several, the creature's own Belly Prize if it names none, and he has none). A **Wildfire Gate
+Nade** in Arena Mode's stage, onto the ground (2026-12-11, "What falls out of the belly"; it was a Big Bomb for whoever broke it), a **Potent
+Cure Potion** in the laboratory's Stage C, for whoever broke it (**PROPOSAL**). The next thing he devours grows it again. Everything
 also comes back when he falls and when the fight ends. Its icons show what is inside over it, and he swells as he eats.
+
+## What falls out of the belly (2026-12-11, experimental; Arena Mode's stage)
+
+The designer: a guaranteed Wildfire Gate Nade for the first torn belly, so that a party that came with nothing for the trees has an answer to
+them; then, of how it is had: "have the player character be able to interact with it with Use (so cyrus can do it with a secondary action).
+when they do, give them the option to either use it immediately or store it in their ready consumables for later. if the ready consumable
+slots are maxed out, give them the option to drop down another consumable". Suite: `pickup`.
+
+- **It falls out once a fight**, the first time the belly is torn by anything (a blow, a Rotten Fruit), onto the nearest free tile to where the
+  belly was that the party can walk up to. It lies there until somebody has used it or taken it: no blast, Gnawer or Feast touches it.
+- **Use, from beside it**, asks what to do with it. Either answer is the one action Use costs: Cyrus's secondary one, the others' main one.
+  - *Throw it now*: it is aimed at once, as any Gate Nade is, at the Wildfire Gate Nade's own numbers (15 tiles, 3 round where it lands, a clear
+    line needed; 158 on a tree, which has 100). Anybody can throw this one, though only Cyrus and Prometheus could throw one out of a
+    bag (PROPOSAL: the specification asks that everybody can). No slot has to be free.
+  - *Keep it ready for later*, with a slot free: it goes on their baldric and is thrown on another turn as any Gate Nade is.
+  - *Keep it ready, and put down ...*, with none free, one line for each thing they have ready: that lies on the ground where the Gate Nade did
+    (two bombs out of one slot, side by side), for anybody to pick up the same way.
+- **Nothing is spent until it is thrown or taken.** Escape or a right click, at the question or while aiming, leaves it where it was. So does being
+  stopped or having it torn apart as it is thrown.
+- **Gate Devour cannot answer it**, thrown off the ground or out of a bag: no Gate Nade is a spell to him. One *kept* ready can be eaten by a
+  Feast like anything else somebody has ready, and comes back when the belly is next torn.
+- **After the fight** what the party put down is back in the bags it came from, and a Gate Nade nobody used is there for "Search the fallen".
+
+Any encounter can do the same: What Falls Out Lies There, under its Belly Prize (`EncounterDefinition.belly_prize_lies_there`). Rules: Combat "Lying
+on the ground".
 
 ## Swallowed whole
 
@@ -202,10 +228,16 @@ The designer, after playing him: when things went as they should, "the party wou
 interact with mechanics". Their specification makes the trees both a danger (he eats from them, Gnawers crawl out of them) and
 something to use. Suite: `rottenfruit`.
 
-**How many trees.** Two as the fight begins, at (56, -20) and (49, -15) (it was four). Four more the moment he reaches half his health,
-before his first Feast, once: (43, -23), (51, -24), (43, -5) and (53, -5). No one Wildfire reaches two of those four. A tile somebody is
-standing on, or walking over just then, is passed over for the nearest free one. The log says so. The places are mine (PROPOSAL).
-The trees themselves are as they were, below, and so are the Gnawers' rules: with all six standing he calls six a turn.
+**How many trees.** Two as the fight begins, at (56, -20) and (49, -15) (it was four). **Six more** the moment he reaches half his health,
+before his first Feast, once, in two groups of three (the designer's next iteration, the same day; it was four, far apart):
+- to the south, by where the party starts: (48, -4), (50, -4) and (49, -6);
+- to the north, for somebody quick: (46, -25), (48, -25) and (47, -23).
+
+One Wildfire, the spell or the Gate Nade, destroys all three of a group, from 105 of the 281 open tiles for the southern one and 98 for the
+northern, and none reaches both. He can come beside every one of them to eat from it. A tile somebody is standing on, or walking over just
+then, is passed over for the nearest free one. The log says so. The places are mine (PROPOSAL), for this map only: the real arena is still to be made.
+The trees themselves are as they were, below, and so are the Gnawers' rules: one a tree, so with all eight standing he calls eight a turn (it was
+six). The laboratory's Stage C keeps the four of before: (43, -23), (51, -24), (43, -5) and (53, -5).
 
 **Rotten Fruit** (`data/objects/rotten_fruit.tres`). Every tree destroyed drops one where it stood, whoever destroys it and however: a
 blow, a fire, a fall of anything, him eating it down. It lies there until it is thrown or the fight is over. It is no item: it goes in
@@ -241,7 +273,10 @@ Anything on a map can do the same: **Drops** on what breaks, and **Thrown As** w
 
 **What to watch while playing it.** The fight writes a file of its own into `docs/lab_runs/` each time it is played in Arena Mode (not in
 the public build): trees that came, were destroyed and by whom; fruit dropped, thrown and left lying; what each did; how often he was
-staggered, and how often with his belly whole.
+staggered, and how often with his belly whole. Since the Gate Nade: when it fell out; who picked it up and whether they threw or kept it; for
+every Gate Nade thrown, off the ground or out of a bag, who threw it, with which action, and how many trees it caught and destroyed; and for
+every tree destroyed, whether it had come up during the fight and how many rounds and seconds it was after his last Feast and the last
+time his belly was torn.
 
 Pictures: the tree and the fruit are the designer's own (2026-12-11).
 
@@ -256,7 +291,7 @@ Defense 0. A character bursting through one needs 39 Physical, so Enfina cannot 
 
 The designer: "change the gnawers' damage modifier to 0.4, have 1 appear every erysichton's turn from each sacred tree when
 erysichton reaches 75% of its hp". From the turn he begins at three quarters of his health or under, a Gnawer crawls out of every
-sacred tree still standing as each of his turns begins - one a tree (two trees at first, six once he is at half), none out of a tree felled or burnt. They
+sacred tree still standing as each of his turns begins - one a tree (two trees at first, eight once he is at half), none out of a tree felled or burnt. They
 come at his level (18), weapon base 8 as the waves had, on the free tile nearest their tree, seen coming as anybody arriving late
 is, and the log says "Gnawer crawls out of the Sacred Tree". Their Ravenous Bite is x0.4 (it was x1.2); nobody else has it. A bite on Enfina in her stage armour: 5 (about 15 before). The
 waves that came before are gone from both stages (I took them out, reading "from each tree" as how they come now; they are three
@@ -327,8 +362,6 @@ seconds since his last Feast - the round, phase and health of every stagger, how
 **Ideas kept for later, not built (PROPOSAL; the designer, 2026-12-10):**
 - **Devouring staggers him, in Insatiable only.** His hunger makes him stronger most of the fight and turns on him at the end. Before that,
   a Feast should not punish him by itself: the party has to go for the weakness.
-- **A Wildfire Gate Nade for certain**, before or during the fight - perhaps what falls out of his belly the first time - so there is an
-  answer to the sacred trees whatever spells are prepared.
 
 ## A reading of him is his whole turn (2026-12-11)
 
@@ -370,12 +403,13 @@ was).
 ## The stages
 
 - **Arena Mode: Erysichthon** (`data/encounters/boss_erysichthon.tres`, in place of `boss_glutton.tres`): the party and he at 18,
-  the end of Chapter I (the designer, 2026-12-06; it was 22), two sacred trees and four more at half his health (above), the
+  the end of Chapter I (the designer, 2026-12-06; it was 22), two sacred trees and six more at half his health (above), the
   Rotten Meal first in Cyrus's belt, and the Gnawers out of the trees (below). The six that came in waves - two on round 3, two
   when his belly first broke, two once three of his side had fallen - are gone from the stage (the designer, 2026-12-07:
   "nope, gnawers work as anticipated"). The supporting enemy is still the designer's to choose.
-- **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): the same, as a copy of the arena stage, all of it at 18 - its trees
-  too, so what is tried in one is tried in the other.
+- **The laboratory's Stage C** (`data/encounters/lab/lab_c_erysichthon.tres`): a copy of the arena stage, all of it at 18, as it was before the
+  iteration of 2026-12-11: "Do not change ... other encounters". Its four later trees and its Potent Cure Potion stay until the Arena's are
+  settled.
 
 ## How he looks, until he is drawn (2026-12-05)
 

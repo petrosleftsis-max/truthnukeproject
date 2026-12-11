@@ -125,6 +125,7 @@ triggers
 glutton
 erysichthon
 rottenfruit
+pickup
 growth
 heights
 summons

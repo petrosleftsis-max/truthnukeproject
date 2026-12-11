@@ -98,11 +98,17 @@ func the_data():
 	for i in copies.size():
 		var copy: EncounterDefinition = copies[i]
 		var source: EncounterDefinition = load(sources[i])
-		var same := copy.spawns.size() == source.spawns.size()
+		# The trees that come up at half his health are Arena Mode's to try out for now: six in two groups there, the four of before
+		# here (the designer, 2026-12-11, of that iteration: "Do not change ... other encounters").
+		var ours: Array = copy.spawns.filter(func(spawn): return not comes_up_late(spawn))
+		var theirs: Array = source.spawns.filter(func(spawn): return not comes_up_late(spawn))
+		ok(copy.spawns.size() - ours.size() == (4 if i == 2 else 0) and source.spawns.size() - theirs.size() == (6 if i == 2 else 0),
+			"%s: %d trees to come up later" % [copy.display_name, copy.spawns.size() - ours.size()], "%d in Arena Mode's" % (source.spawns.size() - theirs.size()))
+		var same := ours.size() == theirs.size()
 		var levels_right := true
-		for s in mini(copy.spawns.size(), source.spawns.size()):
-			var a: SpawnDefinition = copy.spawns[s]
-			var b: SpawnDefinition = source.spawns[s]
+		for s in mini(ours.size(), theirs.size()):
+			var a: SpawnDefinition = ours[s]
+			var b: SpawnDefinition = theirs[s]
 			same = same and a.combatant_key == b.combatant_key and a.side == b.side and a.position == b.position \
 				and a.starting_items == b.starting_items and a.equipment == b.equipment and a.defense == b.defense and a.weapon_base == b.weapon_base \
 				and a.arrives_on_cue == b.arrives_on_cue and a.arrives_on_round == b.arrives_on_round
@@ -116,6 +122,11 @@ func the_data():
 			and copy.gold_reward == source.gold_reward, "  the same map, hazards, ways out and pay")
 		ok(copy.victory_dialogue == null and not copy.dialogue_decides_prisoners, "  and no story conversation after it")
 	log_line("")
+
+
+## Whether `spawn` is one of the trees that come up once Erysichthon is at half his health.
+func comes_up_late(spawn: SpawnDefinition) -> bool:
+	return spawn.combatant_key == "sacred_tree" and spawn.arrives_on_cue != ""
 
 
 func the_run():

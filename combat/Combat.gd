@@ -2029,6 +2029,9 @@ func is_gate_nade(skill) -> bool:
 ## Whether `comb` can throw `nade`: they know its spell or could learn it, or a
 ## passive of theirs lets them throw any.
 func can_use_gate_nade(comb: Dictionary, nade: GateNadeDefinition) -> bool:
+	# One they picked up off the ground in this fight ("Lying on the ground").
+	if comb.get("may_throw", []).has(nade.spell):
+		return true
 	for passive in active_passives(comb):
 		if passive.any_gate_nade:
 			return true
@@ -2111,6 +2114,9 @@ func use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2
 
 func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2i, end_turn_after: bool, as_secondary: bool, destination: Vector2i, landing: bool):
 	_wall_ends_at = destination
+	# An item used from where it lies rather than out of a bag ("Lying on the ground").
+	var off_the_ground := _off_the_ground
+	_off_the_ground = {}
 	# Same reason as advance_turn: an AI that was walking when the battle was
 	# left comes back here to swing at somebody, on a battlefield that has
 	# already been freed.
@@ -2187,6 +2193,12 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 	# Something picked up and thrown to be eaten, for what Use costs - see "Thrown to be eaten".
 	if valid and not thrown_to_eat_at(skill, impact_position).is_empty():
 		await _throw_to_be_eaten(attacker, thrown_to_eat_at(skill, impact_position), destination, end_turn_after, as_secondary)
+		return
+	# An item lying there: used there and then, or kept - see "Lying on the ground".
+	if valid and not lying_at(skill, impact_position).is_empty():
+		var answer := aim_choice
+		aim_choice = -1
+		await _use_what_lies_there(attacker, lying_at(skill, impact_position), destination, answer, end_turn_after, as_secondary)
 		return
 	# A throw (Hurl) is its own business: who is grabbed, and where they land
 	# - see "Grappling".
@@ -2265,7 +2277,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 	# cancelled there (InstaHack's cancel_casting), it comes to nothing.
 	if valid and is_spell(skill):
 		if await _react_to_casting(attacker, skill_key, skill):
-			await _cast_cancelled(attacker, skill_key, skill, end_turn_after, as_secondary)
+			await _cast_cancelled(attacker, skill_key, skill, end_turn_after, as_secondary, off_the_ground)
 			return
 		if not still_running() or not attacker.alive:
 			return
@@ -2380,7 +2392,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		if not still_running() or not attacker.alive:
 			return
 		targets = _take_blows_stepped_into(targets)
-		if has_restriction(attacker, "skips_turn"):
+		var stopped := has_restriction(attacker, "skips_turn")
+		if stopped:
 			update_information.emit("[color=yellow]%s[/color] is stopped before %s lands.\n" % [attacker.name, skill.name])
 			targets = []
 		else:
@@ -2389,11 +2402,16 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			# begun while it flies, as while the move's animation plays.
 			controller.action_locked = true
 			game_ui.lock_action_buttons()
+			# Up off the ground as it leaves their hand.
+			_show_lying(off_the_ground, false)
 			await Projectile.fly(self, attacker, skill, impact_position, tiles, {}, targets)
 			if not still_running() or not attacker.alive:
 				return
 			controller.action_locked = false
 			game_ui.refresh_action_buttons()
+			# Off the ground for good, now that it goes off.
+			if not off_the_ground.is_empty():
+				_off_the_ground_for_good(attacker, off_the_ground, as_secondary)
 		# Whether something was seen flying, which lands - bursts, misses past - for
 		# itself; a blow that flew nothing lands here (MoveFeel).
 		var flown := Projectile.style_for(self, attacker, skill, impact_position) != SkillDefinition.ProjectileStyle.NONE
@@ -2647,6 +2665,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		_note_path_hits(attacker, struck, skill)
 		# Whoever was moved by it, into or out of a zone ("Zones").
 		sync_zones()
+		if skill is GateNadeDefinition and not stopped:
+			_count_the_nade(attacker, skill, as_secondary, not off_the_ground.is_empty(), landed_on.map(func(each): return each[0]))
 		# And whoever it hurt answers it, if they can (Struck).
 		await _react_after(attacker, struck)
 		if not still_running():
@@ -2721,8 +2741,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			update_information.emit("[color=yellow]%s[/color] moves unseen - nothing can react to them this turn.
 " % attacker.name)
 		# Spent here rather than at the click: an item aimed and then cancelled is
-		# still in the bag, and one that missed is still gone.
-		if is_item(skill_key):
+		# still in the bag, and one that missed is still gone. One used from where it lay was in nobody's.
+		if is_item(skill_key) and off_the_ground.is_empty():
 			consume_item(attacker, skill_key)
 		if ai_plays(attacker):
 			if end_turn_after:
@@ -3430,6 +3450,9 @@ func get_targets_in_tiles(tiles: Array, caster: Dictionary, targets_ally: bool, 
 		# A thing on the map that is not there (Illusory Cover): it goes straight
 		# through.
 		if comb.has("object") and comb.get("illusion", false):
+			continue
+		# Nor is an item lying on the ground anything to hit ("Lying on the ground").
+		if comb.has("object") and comb.object.lying_item != "":
 			continue
 		# A skill that affects both sides catches everyone standing in it -
 		# that's the whole point of aiming one carefully.
@@ -7047,6 +7070,8 @@ func combat_finish():
 	combat_over = true
 	# Nothing devoured outlasts the fight: the items back in their bags before anything is kept ("Devouring").
 	_give_back_everything()
+	# Nor does anything the party put down to make room ("Lying on the ground").
+	_pick_up_what_was_put_down()
 	# Whatever comes after is everybody's again (Coop).
 	Coop.fight_turn(Coop.ANYONE)
 	var enemies_alive = groups[Group.ENEMIES].size() > 0
@@ -21057,6 +21082,8 @@ func ground_said(tile: Vector2i) -> Array:
 	said.append_array(burning_said(tile))
 	# A thing that drops something to throw, and what it drops ("Thrown to be eaten").
 	said.append_array(thrown_said(tile))
+	# An item lying there ("Lying on the ground").
+	said.append_array(lying_said(tile))
 	# The parts of somebody big under the pointer.
 	var big := get_combatant_at(tile)
 	if not big.is_empty() and not unseen_by_party(big):
@@ -22049,6 +22076,9 @@ func loot_left_on_the_fallen() -> Array:
 		for key in body.get("equipment", []):
 			var piece := EquipmentDefinition.named(key)
 			left.append(piece.name if piece != null else key)
+	# And whatever still lies on the ground ("Lying on the ground").
+	for thing in lying_about():
+		left.append(thing.name)
 	return left
 
 
@@ -22077,6 +22107,12 @@ func loot_the_fallen() -> Array:
 			Campaign.gear.append(key)
 			body.equipment.erase(key)
 			taken.append(piece.name)
+	for thing in lying_about():
+		for member in Campaign.living_party():
+			if Campaign.stow_item(member, thing.object.lying_item) >= 0:
+				_gone_from_the_ground(thing)
+				taken.append(thing.name)
+				break
 	if not taken.is_empty():
 		Campaign.gear_changed.emit()
 	return taken
@@ -23608,12 +23644,14 @@ func cancel_casting(attacker: Dictionary, target: Dictionary):
 ## not spent - nor a spare casting, nor a deeper gate to amplify it (the designer, 2026-11-12: "make instahack not let the
 ## caster spend their gate for that spell"). The action is spent. A Gate Nade whose spell it tears apart is not: it stays in
 ## the thrower's bag, unused (the designer, 2026-11-13: "gate nade: if it gets instahack, keep it unused").
-func _cast_cancelled(attacker: Dictionary, skill_key: String, skill: SkillDefinition, end_turn_after: bool, as_secondary: bool):
+func _cast_cancelled(attacker: Dictionary, skill_key: String, skill: SkillDefinition, end_turn_after: bool, as_secondary: bool, off_the_ground: Dictionary = {}):
 	attacker.erase("cast_through")
 	attacker["amplify"] = 0
 	if is_spell(skill) and not is_item(skill_key) and not casts_without_gates(attacker):
 		update_information.emit("[color=yellow]%s[/color] keeps the gate it would have come through.\n" % attacker.name)
-	if skill is GateNadeDefinition:
+	if not off_the_ground.is_empty():
+		update_information.emit("The [color=orange]%s[/color] still lies there - it never went off.\n" % skill.name)
+	elif skill is GateNadeDefinition:
 		update_information.emit("[color=yellow]%s[/color] still has the %s - it never went off.\n" % [attacker.name, skill.name])
 	elif is_item(skill_key):
 		consume_item(attacker, skill_key)
@@ -24977,6 +25015,295 @@ func _eats_what_is_thrown(eater: Dictionary, thing: Dictionary, thrower: Diction
 		combatant_die(eater)
 
 
+## --- Lying on the ground ---
+##
+## An item on the battlefield rather than in a bag (the designer, 2026-12-11: what falls out of Erysichthon's belly the first time
+## should "physically drop onto the battlefield rather than entering a character's inventory", and be "able to interact with it with
+## Use (so cyrus can do it with a secondary action). when they do, give them the option to either use it immediately or store it in
+## their ready consumables for later. if the ready consumable slots are maxed out, give them the option to drop down another
+## consumable"). It is a thing on the map like any other (data/objects/lying_item.tres, BattleObjectDefinition.lying_item): nothing
+## hurts it, and it lies there until somebody picks it up.
+##
+## Used from beside it, the player is asked (CController.confirm_skill_target -> combat_ui.pick_from_ground; lying_choices):
+##   - to use it there and then: it is aimed as it would be out of a bag, and everything about it is the item's own - its reach,
+##     what it does, what answers it - but that it costs the action Use cost and nothing else, and needs no slot;
+##   - to keep it: onto their baldric, among what they have ready, for later, when it costs what any item costs;
+##   - with no room there, to keep it and put something else down in its place, which then lies there the same way.
+## Nothing is spent until it is thrown or kept, so an aim called off leaves it where it lies, and so does being stopped or having
+## it torn apart before it goes off. Whoever picks a Gate Nade up can throw it, now or later in the fight, whatever they know
+## (`may_throw`): found in the middle of a fight, it is no use to anybody asked to have studied first.
+##
+## The answer goes with the move (Net's "skill"): its destination is where it was used, or NO_AREA for keeping it, and aim_choice
+## is then the slot emptied for it. When the fight is over what the party put down is back in their bags, and anything else still
+## lying there can be had with "Search the fallen".
+
+const LYING_ITEM := "lying_item"
+## lying_choices' ids that are not a slot of the baldric.
+const USE_IT_NOW := -3
+const KEEP_IT := -4
+## How far from a belly what falls out of it may land, in tiles, when there is nowhere nearer (PROPOSAL).
+const FALLS_WITHIN := 8
+
+## What is being used from where it lies, for the _use_skill about to begin, or {}.
+var _off_the_ground: Dictionary = {}
+
+
+## Puts `item_key` down on `at`, or as near as there is room. The thing lying there, or {} if it could not be.
+func lay_item(item_key: String, at: Vector2i) -> Dictionary:
+	var item: ItemDefinition = ItemDatabase.item(item_key)
+	var base = CombatantDatabase.combatants.get(LYING_ITEM)
+	if item == null or not base is BattleObjectDefinition or not still_running():
+		return {}
+	var definition: BattleObjectDefinition = base.duplicate()
+	definition.lying_item = item_key
+	definition.name = item.name
+	definition.icon = item.icon
+	if item.ground_picture != null:
+		definition.map_sprite = item.ground_picture
+	var thing: Dictionary = create_combatant(definition, LYING_ITEM)
+	var tile := _free_tile_for(thing, at)
+	if tile.x == -99999:
+		return {}
+	add_mid_round(thing, Group.ENEMIES, tile)
+	return combatants.back()
+
+
+## Every item lying about.
+func lying_about() -> Array:
+	return combatants.filter(func(comb): return comb.get("alive", false) and comb.has("object") and comb.object.lying_item != "")
+
+
+## The item lying on `tile` that `skill` (Use) would pick up, or {}.
+func lying_at(skill: SkillDefinition, tile: Vector2i) -> Dictionary:
+	if skill == null or not _interacts(skill):
+		return {}
+	for comb in combatants_at(tile):
+		if comb.get("alive", false) and comb.has("object") and comb.object.interactable and comb.object.lying_item != "" \
+				and ItemDatabase.is_item(comb.object.lying_item):
+			return comb
+	return {}
+
+
+## Whose bag `comb` keeps things ready in (a key of Campaign's), or "" for somebody with none: a summon, somebody of the other
+## side fighting for the party.
+func _bag_of(comb: Dictionary) -> String:
+	var key: String = comb.get("combatant_key", "")
+	if comb.get("side", 1) != Group.PLAYERS or key == "" or not CombatantDatabase.combatants.has(key) or comb.has("summoner") or comb.get("turncoat", false):
+		return ""
+	return key
+
+
+## What `comb` could do with `thing`, picked up: [{"id", "text", "why_not"}], one to choose - USE_IT_NOW, KEEP_IT, or the slot of
+## the baldric to empty for it. `why_not`: why it is there and cannot be chosen, or "".
+func lying_choices(comb: Dictionary, thing: Dictionary) -> Array:
+	var key: String = thing.object.lying_item
+	var item: ItemDefinition = ItemDatabase.item(key)
+	var thrown: bool = item.bomb or item is GateNadeDefinition or _hostile(item)
+	var choices := [{"id": USE_IT_NOW, "text": "Throw it now" if thrown else "Use it now", "why_not": _why_not_now(comb, item)}]
+	var bag := _bag_of(comb)
+	if bag == "" or Campaign.combat_slots_of(bag) <= 0:
+		return choices
+	if Campaign.takes_in(bag, key, "belt"):
+		choices.append({"id": KEEP_IT, "text": "Keep it ready for later", "why_not": ""})
+		return choices
+	var slots: Array = Campaign.inventory_of(bag)
+	for slot in mini(Campaign.combat_slots_of(bag), slots.size()):
+		if slots[slot] == "":
+			continue
+		var there: ItemDefinition = ItemDatabase.item(slots[slot])
+		var count: int = Campaign.count_in(bag, slot)
+		choices.append({"id": slot, "why_not": "", "text": "Keep it ready, and put down the %s%s" % [there.name if there != null else slots[slot],
+			" (all %d)" % count if count > 1 else ""]})
+	return choices
+
+
+## Why `comb` could not use `item` there and then, having just picked it up, or "".
+func _why_not_now(comb: Dictionary, item: ItemDefinition) -> String:
+	if CController.aimed_twice(item):
+		return "It can only be kept"
+	var could: Array = comb.get("may_throw", []).duplicate()
+	_may_throw(comb, item)
+	var why := wasted_on(comb, item)
+	comb["may_throw"] = could
+	return why
+
+
+## `comb` has picked `item` up: a Gate Nade is theirs to throw for the rest of the fight.
+func _may_throw(comb: Dictionary, item: ItemDefinition):
+	if item is GateNadeDefinition and not comb.get("may_throw", []).has(item.spell):
+		comb["may_throw"] = comb.get("may_throw", []) + [item.spell]
+
+
+## `comb` Uses the item lying there, `thing`: at `at`, there and then, `answer` who it is for there (aim_choice); or, `at` nowhere,
+## kept, `answer` the slot of the baldric to empty for it if there is no room.
+func _use_what_lies_there(comb: Dictionary, thing: Dictionary, at: Vector2i, answer: int, end_turn_after: bool, as_secondary: bool):
+	var key: String = thing.object.lying_item
+	var item: ItemDefinition = ItemDatabase.item(key)
+	if at != NO_AREA:
+		_may_throw(comb, item)
+		aim_choice = answer
+		_off_the_ground = thing
+		await _use_skill(key, comb, at, end_turn_after, as_secondary, NO_AREA, false)
+		_off_the_ground = {}
+		if is_inside_tree() and thing.get("alive", false):
+			_show_lying(thing, true)
+		return
+	var bag := _bag_of(comb)
+	var put_down := {}
+	if bag != "" and not Campaign.takes_in(bag, key, "belt") and answer >= 0 and Campaign.container_at(bag, answer) == "belt":
+		put_down = Campaign.empty_slot(bag, answer)
+	if bag == "" or Campaign.stow_item(bag, key, "belt") < 0:
+		update_information.emit("[color=yellow]%s[/color] has nowhere to keep the [color=orange]%s[/color] ready.\n" % [comb.name, thing.name])
+		return
+	_may_throw(comb, item)
+	MoveFeel.item_flies(self, thing, comb, key)
+	MoveFeel.sound(self, null, "launch_throw", comb, -6.0)
+	_gone_from_the_ground(thing)
+	update_information.emit("[color=yellow]%s[/color] picks up the [color=orange]%s[/color] and keeps it ready.\n" % [comb.name, thing.name])
+	var laid := []
+	for each in int(put_down.get("count", 0)):
+		var down := lay_item(put_down.item, thing.position)
+		if down.is_empty():
+			# Nowhere to put it: into the rest of the bag, if it will go.
+			Campaign.stow_item(bag, put_down.item)
+			continue
+		down["put_down_by"] = bag
+		laid.append(down.name)
+	if not laid.is_empty():
+		update_information.emit("[color=yellow]%s[/color] puts down the [color=orange]%s[/color]%s.\n" % [comb.name, laid[0], " (%d)" % laid.size() if laid.size() > 1 else ""])
+	_metric("picked_up", {"who": comb, "item": key, "thing": thing, "how": "kept", "secondary": as_secondary, "put_down": laid})
+	reveal_anyone_now_seen()
+	await _hack_spends_action(comb, as_secondary, end_turn_after)
+
+
+## `thing` used from where it lay, by `comb`: gone from there, unless it is something that is never used up.
+func _off_the_ground_for_good(comb: Dictionary, thing: Dictionary, as_secondary: bool):
+	var key: String = thing.object.lying_item
+	var item: ItemDefinition = ItemDatabase.item(key)
+	if item != null and not item.consumed_on_use:
+		return
+	_gone_from_the_ground(thing)
+	_metric("item", {"who": comb, "item": key})
+	_metric("picked_up", {"who": comb, "item": key, "thing": thing, "how": "used", "secondary": as_secondary, "put_down": []})
+
+
+func _gone_from_the_ground(thing: Dictionary):
+	thing.alive = false
+	_show_lying(thing, false)
+	combatant_died.emit(thing)
+
+
+## `thing`'s picture on the ground, there or not: in somebody's hand, or gone. Nothing for {}.
+func _show_lying(thing: Dictionary, there: bool):
+	var sprite = thing.get("sprite")
+	if sprite != null and is_instance_valid(sprite):
+		sprite.visible = there
+
+
+## `item_key` falls out of `devourer`'s torn belly, onto the ground beside it.
+func _falls_out_of_the_belly(devourer: Dictionary, item_key: String):
+	var thing := lay_item(item_key, _tile_by_the_belly(devourer))
+	if thing.is_empty():
+		return
+	thing["out_of_the_belly"] = devourer.get("id", -1)
+	MoveFeel.heaved(self, thing, devourer)
+	update_information.emit("Out of the torn belly falls a [color=orange]%s[/color], from somebody it ate long ago. Use it from beside it.\n" % thing.name)
+	float_number(thing, thing.name, Color("ffd36b"))
+	_metric("item_fell", {"who": thing, "from": devourer, "item": item_key})
+
+
+## Where something falls out of `devourer`'s belly: the free tile nearest to it that the party can get beside on foot, the one
+## nearest to any of them among equals. Beside the belly itself if there is none such.
+func _tile_by_the_belly(devourer: Dictionary) -> Vector2i:
+	var belly := []
+	for cell in devourer.parts[devourer.belly.index].tiles:
+		belly.append(devourer.position + _folded(devourer, cell))
+	var party := combatants.filter(func(comb): return comb.get("alive", false) and comb.get("side", -1) == Group.PLAYERS and not comb.has("object") \
+		and comb.has("position") and not comb.has("riding"))
+	var ground := _ground_they_walk(party)
+	var probe := {"size": Sizes.Size.TINY, "span": 1, "side": Group.ENEMIES, "movement_class": 0}
+	var on_the_way := _kept_clear.duplicate()
+	if controller != null and controller.has_method("path_ahead"):
+		on_the_way.append_array(controller.path_ahead())
+	var best: Vector2i = belly[0]
+	var best_is := []
+	var around := rect_of(devourer).grow(FALLS_WITHIN)
+	for y in range(around.position.y, around.end.y):
+		for x in range(around.position.x, around.end.x):
+			var tile := Vector2i(x, y)
+			if covers(devourer, tile) or on_the_way.has(tile) or not get_combatant_at(tile).is_empty() or not room_for(probe, tile):
+				continue
+			if not [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT].any(func(way): return ground.has(tile + way)):
+				continue
+			var from_belly: int = belly.map(func(cell): return get_position_distance(cell, tile)).min()
+			var from_them: int = party.map(func(comb): return get_position_distance(comb.position, tile)).min() if not party.is_empty() else 0
+			var is_it := [from_belly, from_them, y, x]
+			if best_is.is_empty() or is_it < best_is:
+				best = tile
+				best_is = is_it
+	return best
+
+
+## Every tile any of `walkers` could come to on foot, however long it took, going round what is big or lies in the way and
+## through whoever else is standing about, who will not be standing there for ever: tile -> true.
+func _ground_they_walk(walkers: Array) -> Dictionary:
+	var found := {}
+	var next := []
+	for comb in walkers:
+		found[comb.position] = true
+		next.append(comb.position)
+	while not next.is_empty():
+		var here: Vector2i = next.pop_back()
+		for way in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var tile: Vector2i = here + way
+			if found.has(tile) or not controller.is_in_bounds(tile) or controller.is_tile_blocking(tile, 0):
+				continue
+			if combatants_at(tile).any(func(comb): return comb.has("object") or footprint(comb) != Vector2i.ONE):
+				continue
+			found[tile] = true
+			next.append(tile)
+	return found
+
+
+## What there is to say of an item lying on `tile`, as ground_said says the rest.
+func lying_said(tile: Vector2i) -> Array:
+	for thing in combatants_at(tile):
+		if not thing.get("alive", false) or not thing.has("object") or thing.object.lying_item == "":
+			continue
+		var item: ItemDefinition = ItemDatabase.item(thing.object.lying_item)
+		if item == null:
+			continue
+		var lines := []
+		if item is GateNadeDefinition:
+			lines.append("%s, sealed in a shell. Whoever picks it up can throw it, whatever they know." % (item.cast.name if item.cast != null else item.name))
+		elif item.description != "":
+			lines.append(item.description)
+		lines.append("Use it from beside it: to %s it there and then, or to keep it ready for later. Either is the one action." % ("throw" if _hostile(item) else "use"))
+		return [{"title": thing.name, "lines": lines, "hostile": false, "thing": true}]
+	return []
+
+
+## The fight is over: what the party put down to make room is theirs again, in the bag of whoever put it down or the first of them
+## with room. With none, it lies there for the search (loot_the_fallen).
+func _pick_up_what_was_put_down():
+	for thing in lying_about():
+		var owner_key: String = thing.get("put_down_by", "")
+		if owner_key == "":
+			continue
+		for key in [owner_key] + Campaign.living_party():
+			if Campaign.stow_item(key, thing.object.lying_item) >= 0:
+				_gone_from_the_ground(thing)
+				break
+
+
+## A Gate Nade has gone off, for the laboratory: what it caught, the things that drop something to throw (Sacred Trees) apart.
+func _count_the_nade(thrower: Dictionary, nade: SkillDefinition, as_secondary: bool, from_the_ground: bool, caught: Array):
+	var trees := caught.filter(func(comb): return comb.has("object") and comb.object.drops != "")
+	var others := caught.filter(func(comb): return not comb.has("object"))
+	_metric("gate_nade", {"who": thrower, "skill": nade, "secondary": as_secondary, "from_the_ground": from_the_ground,
+		"trees": trees.size(), "destroyed": trees.filter(func(tree): return not tree.alive).size(), "others": others.size()})
+
+
 ## --- Called out of the grove ---
 ##
 ## Somebody whose CombatantDefinition names `calls_creature` and `calls_out_of` calls one of those (`calls_each`) out of every
@@ -25590,7 +25917,10 @@ func give_back_all(devourer: Dictionary, why: String = "", by: Dictionary = {}):
 		belly.prized = true
 		var key: String = belly.prize[rng.randi_range(0, belly.prize.size() - 1)]
 		var item: ItemDefinition = ItemDatabase.item(key)
-		if item != null and by.get("side", 1) == 0 and by.get("combatant_key", "") != "" and Campaign.give_item(by.combatant_key, key):
+		# Onto the ground beside it, for anybody to Use, where the stage says so (EncounterDefinition.belly_prize_lies_there).
+		if encounter != null and encounter.belly_prize_lies_there:
+			_falls_out_of_the_belly(devourer, key)
+		elif item != null and by.get("side", 1) == 0 and by.get("combatant_key", "") != "" and Campaign.give_item(by.combatant_key, key):
 			update_information.emit("Out of the torn belly falls %s, from somebody it ate long ago - [color=yellow]%s[/color] takes it.\n" % [item.name, by.name])
 			float_number(by, "+%s" % item.name, Color("ffd36b"))
 	_swell(devourer)

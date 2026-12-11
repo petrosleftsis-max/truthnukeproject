@@ -1,7 +1,7 @@
 extends Node
 ## Rotten Fruit and Environmental Counterplay, the designer's trial of 2026-12-10 for Erysichthon's stage
-## (docs/erysichthon.md "The trees, and the fruit they drop"; Combat "Thrown to be eaten"): two Sacred Trees at first and four
-## more the moment he is Famished, once; a Rotten Fruit out of every tree destroyed, however it goes; thrown for the one action
+## (docs/erysichthon.md "The trees, and the fruit they drop"; Combat "Thrown to be eaten"): two Sacred Trees at first and six
+## more the moment he is Famished, once, three to the south and three to the north; a Rotten Fruit out of every tree destroyed, however it goes; thrown for the one action
 ## Use costs (Cyrus's secondary one); 25 poison by his resistance, 30 off his belly and none of it off his health, 30 stagger,
 ## in that order; his bar filled by a fruit and a torn belly at once; Reeling with the belly whole; Gate Devour with nothing to
 ## say to it; nothing of it left after the fight; what the player is told; and what is counted (tools/lab_metrics.gd).
@@ -153,13 +153,13 @@ func belly(boss: Dictionary, most: int, left: int):
 
 
 func the_trees_come():
-	log_line("======== two trees, and four more once he is Famished ========")
+	log_line("======== two trees, and six more once he is Famished ========")
 	var game = await open_fresh()
 	var boss := who("glutton")
 	var most: int = combat.get_effective_stat(boss, "max_hp")
 	var first := all_of("sacred_tree")
 	ok(first.size() == 2, "two Sacred Trees as it begins", "%s" % [first.map(func(tree): return tree.position)])
-	ok(combat.arriving().size() == 4 and combat.arriving().all(func(spawn): return spawn.combatant_key == "sacred_tree"), "four more to come",
+	ok(combat.arriving().size() == 6 and combat.arriving().all(func(spawn): return spawn.combatant_key == "sacred_tree"), "six more to come",
 		"%d" % combat.arriving().size())
 	ok(all_of("rotten_fruit").is_empty(), "no fruit lying about yet")
 	ok(first.all(func(tree): return tree.hp == 100 and combat.resistance_of(tree, Damage.Type.FIRE) == combat.resistance_of(first[0], Damage.Type.FIRE)),
@@ -175,8 +175,8 @@ func the_trees_come():
 	combat.lose_hp(boss, 1, Damage.Type.PHYSICAL, cyrus)
 	ok(boss.phase_name == "Famished", "half his health: Famished", "%d, %s" % [boss.hp, boss.phase_name])
 	var trees := all_of("sacred_tree")
-	ok(trees.size() == 6 and combat.arriving().is_empty(), "  and four more at once, before anything else is done", "%d" % trees.size())
-	ok(said.filter(func(line): return "push up through the ground" in line).size() == 1 and not heard("joins the fight"), "  said once, not four times",
+	ok(trees.size() == 8 and combat.arriving().is_empty(), "  and six more at once, before anything else is done", "%d" % trees.size())
+	ok(said.filter(func(line): return "push up through the ground" in line).size() == 1 and not heard("joins the fight"), "  said once, not six times",
 		"%s" % [said])
 	var new_ones := trees.filter(func(tree): return not first.any(func(old): return is_same(old, tree)))
 	var open := new_ones.all(func(tree): return not combat.controller.is_tile_blocking(tree.position, 0))
@@ -184,14 +184,30 @@ func the_trees_come():
 	ok(open and alone, "  each on open ground, with nobody else on it", "%s" % [new_ones.map(func(tree): return tree.position)])
 	ok(cyrus.position == wanted and new_ones.any(func(tree): return tree.position != wanted and combat.get_position_distance(tree.position, wanted) <= 2),
 		"  the one that would have come up under Cyrus beside him instead")
-	# The designer: "Avoid placing all four additional trees within a single easily targeted Wildfire area."
-	var wildfire: SkillDefinition = SkillDatabase.skills.get("wildfire")
-	var radius: int = wildfire.aoe_radius
-	var most_caught := 0
-	for y in range(-30, 0):
-		for x in range(38, 62):
-			most_caught = maxi(most_caught, new_ones.filter(func(tree): return combat.get_position_distance(tree.position, Vector2i(x, y)) <= radius).size())
-	ok(most_caught == 1, "  no Wildfire catches two of them", "area %d, the most in one %d" % [radius, most_caught])
+	# The designer, 2026-12-11: "two groups of three trees", near and far; "a single well-aimed Wildfire can affect all three trees in
+	# that group", "a single Wildfire cannot affect both groups". One of them was shifted a tile just now, off Cyrus.
+	var south := new_ones.filter(func(tree): return tree.position.y > -10)
+	var north := new_ones.filter(func(tree): return tree.position.y < -20)
+	ok(south.size() == 3 and north.size() == 3, "  three to the south, by the party, and three to the north", "%s / %s" % [south.map(func(tree): return tree.position), north.map(func(tree): return tree.position)])
+	for nade in [SkillDatabase.skills["wildfire"], ItemDatabase.item("wildfire_gate_nade")]:
+		var whole := {"south": {}, "north": {}}
+		var both := 0
+		for y in range(-30, 0):
+			for x in range(38, 62):
+				var aim := Vector2i(x, y)
+				if combat.controller.is_tile_blocking(aim, 0):
+					continue
+				var lit: Array = combat.get_impact_tiles(nade, cyrus.position, aim, 0, cyrus.size, cyrus)
+				var near_ones: int = south.filter(func(tree): return tree.position in lit).size()
+				var far_ones: int = north.filter(func(tree): return tree.position in lit).size()
+				if near_ones == 3:
+					whole.south[aim] = true
+				if far_ones == 3:
+					whole.north[aim] = true
+				if near_ones > 0 and far_ones > 0:
+					both += 1
+		ok(whole.south.size() >= 3 and whole.north.size() >= 3 and both == 0, "  one %s catches all three of either, and none catches any of both" % nade.name,
+			"%d places for the south, %d for the north, %d for both" % [whole.south.size(), whole.north.size(), both])
 	ok(new_ones.all(func(tree): return tree.side == boss.side and tree.object.fed_on and tree.max_hp == 100), "  trees like the first two")
 	# Once.
 	boss.hp = most
@@ -199,10 +215,10 @@ func the_trees_come():
 	combat.lose_hp(boss, int(most * 0.2), Damage.Type.PHYSICAL, cyrus)
 	for i in 3:
 		combat._bring_in_arrivals(true)
-	ok(all_of("sacred_tree").size() == 6, "healed and hurt past half again, and past a quarter: no more of them", "%d, %s" % [all_of("sacred_tree").size(), boss.phase_name])
+	ok(all_of("sacred_tree").size() == 8, "healed and hurt past half again, and past a quarter: no more of them", "%d, %s" % [all_of("sacred_tree").size(), boss.phase_name])
 	# The Gnawers as they were: one out of every tree standing, at his turns from three quarters down.
 	combat._called_out_of_things(boss)
-	ok(all_of("gnawer").size() == 6, "a Gnawer out of each one standing, as before", "%d" % all_of("gnawer").size())
+	ok(all_of("gnawer").size() == 8, "a Gnawer out of each one standing, as before", "%d" % all_of("gnawer").size())
 	await close(game)
 
 
@@ -233,7 +249,7 @@ func before_his_first_feast():
 	combat.current_combatant = p
 	await combat.advance_turn()
 	await settle(4)
-	ok(order.has("feast") and order.find("feast") == 4 and order.slice(0, 4).all(func(what): return what == "tree"), "four trees up, then Feast",
+	ok(order.has("feast") and order.find("feast") == 6 and order.slice(0, 6).all(func(what): return what == "tree"), "six trees up, then Feast",
 		"%s (%s)" % [order, boss.phase_name])
 	await close(game)
 
@@ -274,7 +290,7 @@ func dropped():
 	# By the fire of the arena's own, or anything else that brings it to nothing.
 	combat.lose_hp(boss, int(combat.get_effective_stat(boss, "max_hp") * 0.5) + 1, Damage.Type.PHYSICAL, enfina)
 	var more := all_of("sacred_tree")
-	ok(more.size() == 4, "four more come up", "%d" % more.size())
+	ok(more.size() == 6, "six more come up", "%d" % more.size())
 	var last: Dictionary = more[0]
 	last.hp = 0
 	combat.combatant_die(last)
@@ -289,7 +305,7 @@ func dropped():
 	var off: Dictionary = all_of("rotten_fruit").back()
 	ok(all_of("rotten_fruit").size() == 4 and not off.position in line, "one broken by somebody going through it: its fruit lies out of their way",
 		"%s, going along %s" % [off.position, line])
-	ok(all_of("sacred_tree").size() == 2 and all_of("gnawer").is_empty(), "and no Gnawer comes out of a fruit")
+	ok(all_of("sacred_tree").size() == 4 and all_of("gnawer").is_empty(), "and no Gnawer comes out of a fruit")
 	await close(game)
 
 
@@ -649,7 +665,7 @@ func nothing_left_of_it():
 	game.queue_free()
 	await settle()
 	game = await open_fresh()
-	ok(all_of("rotten_fruit").is_empty() and all_of("sacred_tree").size() == 2 and combat.arriving().size() == 4, "the fight again: two trees, four to come, and no fruit")
+	ok(all_of("rotten_fruit").is_empty() and all_of("sacred_tree").size() == 2 and combat.arriving().size() == 6, "the fight again: two trees, six to come, and no fruit")
 	await close(game)
 
 
@@ -682,7 +698,7 @@ func counted():
 	await settle(8)
 	var summary := FileAccess.get_file_as_string(LabMetrics.summary_path())
 	ok(LabMetrics.summary_path().contains("arena-erysichthon"), "  named for the stage", LabMetrics.summary_path())
-	for words in ["Came during the fight: 4. Destroyed: 3. Still standing: 3", "Dropped: 3. Thrown and eaten: 2. Left lying: 1", "76 damage, 42 to the belly, 60 stagger",
+	for words in ["Came during the fight: 6. Destroyed: 3. Still standing: 5", "Dropped: 3. Thrown and eaten: 2. Left lying: 1", "76 damage, 42 to the belly, 60 stagger",
 			"Sacred Tree 1 destroyed, by Cyrus", "Sacred Tree 2 destroyed, by Erysichthon", "Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 30 to its belly (100 before, 70 after); 30 stagger, staggering it",
 			"Alithia throws a Rotten Fruit at Erysichthon (main action): 38 damage; 12 to its belly (12 before, 0 after), tearing it open; 30 stagger",
 			"Staggered with its belly whole: 1 of 1"]:

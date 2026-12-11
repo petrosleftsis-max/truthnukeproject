@@ -17,9 +17,9 @@ var _buttons: Array[Button] = []
 var _ids: Array = []
 
 
-## Builds it: `title` over a button for each of `rows` ({id, text, colour}), `first` lit, the panel near `at` on the screen and
-## kept inside `room`.
-func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2):
+## Builds it: `title` over a button for each of `rows` ({id, text, colour}, and "off" for one that cannot be chosen), `first` lit,
+## the panel near `at` on the screen and kept inside `room`; `put_away_says` under them.
+func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2, put_away_says: String = "Escape: back to aiming"):
 	name = "TargetPicker"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -44,6 +44,7 @@ func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2):
 		button.add_theme_color_override("font_color", row.colour)
 		button.add_theme_color_override("font_hover_color", row.colour.lightened(0.25))
 		button.add_theme_color_override("font_focus_color", row.colour.lightened(0.25))
+		button.disabled = row.get("off", false)
 		var id: int = row.id
 		button.pressed.connect(func(): _choose(id))
 		button.mouse_entered.connect(func(): lit.emit(id))
@@ -52,11 +53,11 @@ func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2):
 		_buttons.append(button)
 		_ids.append(id)
 	var hint := Label.new()
-	hint.text = "Escape: back to aiming"
+	hint.text = put_away_says
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color("97abbf"))
 	column.add_child(hint)
-	FocusLoop.link(_buttons)
+	FocusLoop.link(_buttons.filter(func(button): return not button.disabled))
 	panel.reset_size()
 	var size_now := panel.get_combined_minimum_size()
 	var place := at + Vector2(24, 24)
@@ -64,7 +65,9 @@ func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2):
 	place.y = clampf(place.y, room.position.y, maxf(room.end.y - size_now.y, room.position.y))
 	panel.position = place
 	var lit_first := _ids.find(first)
-	_lit_button(lit_first if lit_first >= 0 else 0)
+	if lit_first < 0 or _buttons[lit_first].disabled:
+		lit_first = maxi(_buttons.find_custom(func(button): return not button.disabled), 0)
+	_lit_button(lit_first)
 
 
 ## Waits for the choice: an id of `rows`, or NONE if it was put away.
@@ -77,7 +80,7 @@ func run() -> int:
 
 ## The `index`th button pressed, for a suite.
 func press(index: int):
-	if index >= 0 and index < _buttons.size():
+	if index >= 0 and index < _buttons.size() and not _buttons[index].disabled:
 		_buttons[index].pressed.emit()
 
 
@@ -117,6 +120,6 @@ func _input(event: InputEvent):
 	# Its number, as the skills' own keys are: 1 to 9.
 	if event is InputEventKey:
 		var number: int = event.keycode - KEY_1
-		if number >= 0 and number < mini(_buttons.size(), 9):
+		if number >= 0 and number < mini(_buttons.size(), 9) and not _buttons[number].disabled:
 			get_viewport().set_input_as_handled()
 			_choose(_ids[number])

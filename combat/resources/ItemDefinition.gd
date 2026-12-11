@@ -59,6 +59,11 @@ class_name ItemDefinition
 ## 2026-12-05).
 @export var halves_its_devouring: bool = false
 
+@export_group("On The Ground")
+## How it looks lying on the battlefield (Combat "Lying on the ground"), two pictures side by side as any still of the map has:
+## lying there, and nothing much. Empty: a small bundle, whatever it is.
+@export var ground_picture: Texture2D
+
 @export_group("Light")
 ## Lights the way from the Baldric, this many tiles out, the nearer half Bright. In a pouch or a backpack it gives none.
 @export var light_tiles: float = 0.0

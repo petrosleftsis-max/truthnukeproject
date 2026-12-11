@@ -104,6 +104,14 @@ var _feasted := {}
 var _grove := []
 var _grove_counts := {"came": 0, "destroyed": 0, "dropped": 0, "thrown": 0, "damage": 0, "belly": 0, "stagger": 0.0}
 var _grove_by := {}
+## When the last Feast and the last torn belly were, whoever's: [round, seconds], or [] for not yet - for how soon after either a
+## tree came down. And which trees came up during the fight, by id.
+var _last_feast := []
+var _last_rupture := []
+var _came_late := {}
+## Gate Nades thrown, kept and put down (Combat "Lying on the ground"): how many fell, and from where, and what they caught.
+var _nades := {"fell": 0, "thrown": 0, "off_the_ground": 0, "kept": 0, "trees": 0, "destroyed": 0}
+var _nades_by := {}
 ## Each stagger, and the belly as it came: [line]; how many came with it whole.
 var _staggered_as := []
 var _belly_whole := 0
@@ -188,6 +196,7 @@ func _on_metric(event: String, data: Dictionary):
 			_in_landing = {}
 			if who.has("belly") and skill != null and skill.name == "Feast":
 				_feasted[_name(who)] = [_round, _turns_had(), (Time.get_ticks_msec() - _began_msec) / 1000.0]
+				_last_feast = [_round, _seconds()]
 			_event("action", _name(who), _side(who), "", "", "%s - %s" % [skill.name if skill != null else "?", kind])
 		"gate":
 			var who: Dictionary = data.who
@@ -300,22 +309,51 @@ func _on_metric(event: String, data: Dictionary):
 			if not _ruptures.has(_name(who)):
 				_ruptures[_name(who)] = []
 			_ruptures[_name(who)].append(said)
+			_last_rupture = [_round, _seconds()]
 			_event("belly torn open", _name(data.by), _side(data.by) if not data.by.is_empty() else "", _name(who), snappedf(float(data.stagger), 0.1), said)
 		# Sacred Trees and their Rotten Fruit (Combat "Thrown to be eaten").
 		"thing_came":
 			if str(data.who.object.drops) != "":
 				_grove_counts.came += 1
+				_came_late[data.who.get("id", -1)] = true
 				_grove_says("%s comes up at %s" % [_name(data.who), data.who.position])
 			_event("thing came", _name(data.who), "", "", "", str(data.who.position))
 		"thing_broken":
 			if str(data.who.object.drops) != "":
 				_grove_counts.destroyed += 1
-				_grove_says("%s destroyed, by %s" % [_name(data.who), _name(data.by)])
+				var how := "%s%s destroyed, by %s; %s, %s" % [_name(data.who), " (came up during the fight)" if _came_late.has(data.who.get("id", -1)) else "",
+					_name(data.by), _since(_last_feast, "the last Feast"), _since(_last_rupture, "its belly was last torn open")]
+				_grove_says(how)
+				_event("tree destroyed", _name(data.by), _side(data.by) if not data.by.is_empty() else "", _name(data.who), "", how)
 			_event("thing destroyed", _name(data.by), _side(data.by) if not data.by.is_empty() else "", _name(data.who))
 		"thing_dropped":
 			_grove_counts.dropped += 1
 			_grove_says("%s drops a %s at %s" % [_name(data.from), data.who.object.name, data.who.position])
 			_event("thing dropped", _name(data.from), "", _name(data.who), "", str(data.who.position))
+		# An item out of a belly, or put down to make room, and Gate Nades (Combat "Lying on the ground").
+		"item_fell":
+			_nades.fell += 1
+			_grove_says("A %s falls out of %s's belly at %s" % [_name(data.who), _name(data.from), data.who.position])
+			_event("item fell", _name(data.from), "", _name(data.who), "", str(data.who.position))
+		"picked_up":
+			var told := "%s %s a %s off the ground (%s action)%s" % [_name(data.who), "uses" if data.how == "used" else "keeps", _name(data.thing),
+				"secondary" if data.secondary else "main", ", putting down %s" % ", ".join(data.put_down) if not data.put_down.is_empty() else ""]
+			if data.how == "kept":
+				_nades.kept += 1
+			_grove_says(told)
+			_event("picked up", _name(data.who), _side(data.who), str(data.item), "", told)
+		"gate_nade":
+			_nades.thrown += 1
+			_nades.trees += int(data.trees)
+			_nades.destroyed += int(data.destroyed)
+			if data.from_the_ground:
+				_nades.off_the_ground += 1
+			_add(_nades_by, _name(data.who), "%s action" % ("secondary" if data.secondary else "main"))
+			var thrown := "%s's %s goes off (%s action, %s): %d trees caught, %d destroyed; %d others caught; %s, %s" % [_name(data.who), data.skill.name,
+				"secondary" if data.secondary else "main", "off the ground" if data.from_the_ground else "out of the bag", int(data.trees), int(data.destroyed), int(data.others),
+				_since(_last_feast, "the last Feast"), _since(_last_rupture, "a belly was last torn open")]
+			_grove_says(thrown)
+			_event("gate nade", _name(data.who), _side(data.who), data.skill.name, int(data.trees), thrown)
 		"thrown_eaten":
 			_grove_counts.thrown += 1
 			_grove_counts.damage += int(data.damage)
@@ -383,6 +421,18 @@ func _grove_says(said: String):
 	_grove.append("Round %d, %d s: %s" % [_round, roundi((Time.get_ticks_msec() - _began_msec) / 1000.0), said])
 
 
+## Seconds since the fight began.
+func _seconds() -> float:
+	return (Time.get_ticks_msec() - _began_msec) / 1000.0
+
+
+## How long ago `when` ([round, seconds]) was, of `what`.
+func _since(when: Array, what: String) -> String:
+	if when.is_empty():
+		return "before %s" % what.replace("the last", "any").replace("was last", "was")
+	return "%d rounds, %d s after %s" % [_round - int(when[0]), roundi(_seconds() - float(when[1])), what]
+
+
 ## The trees and their fruit, for the summary: nothing where there were none.
 func _grove_section() -> Array:
 	if _grove.is_empty() and _grove_counts.dropped == 0:
@@ -394,7 +444,11 @@ func _grove_section() -> Array:
 		"- Dropped: %d. Thrown and eaten: %d. Left lying: %d" % [_grove_counts.dropped, _grove_counts.thrown, lying],
 		"- From those thrown: %d damage, %d to the belly, %s stagger" % [_grove_counts.damage, _grove_counts.belly, _number(_grove_counts.stagger)],
 		"- Thrown by: %s" % ("; ".join(_grove_by.keys().map(func(who): return "%s (%s)" % [who, ", ".join(_grove_by[who].keys().map(func(how): return "%s %d" % [how, int(_grove_by[who][how])]))]))
-			if not _grove_by.is_empty() else "nobody")]
+			if not _grove_by.is_empty() else "nobody"),
+		"- Gate Nades: %d out of a belly; %d kept for later; %d thrown, %d of them off the ground, catching %d trees and destroying %d" % [_nades.fell, _nades.kept,
+			_nades.thrown, _nades.off_the_ground, _nades.trees, _nades.destroyed],
+		"- Gate Nades thrown by: %s" % ("; ".join(_nades_by.keys().map(func(who): return "%s (%s)" % [who, ", ".join(_nades_by[who].keys().map(func(how): return "%s %d" % [how, int(_nades_by[who][how])]))]))
+			if not _nades_by.is_empty() else "nobody")]
 	for said in _grove:
 		lines.append("  - %s" % said)
 	return lines

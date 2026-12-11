@@ -130,6 +130,9 @@ class_name EncounterDefinition
 ## these items, by key, at random if there is more than one. Empty: the creature's own Belly Prize. Erysichthon's stages each
 ## name theirs (the designer, 2026-12-05: "The item it drops depends on the stage").
 @export var belly_prize: Array[String] = []
+## It falls onto the ground by the belly and lies there for anybody of the party to Use - to throw there and then, or to keep
+## ready for later (Combat "Lying on the ground"; the designer, 2026-12-11) - in place of going into the bag of whoever tore it.
+@export var belly_prize_lies_there: bool = false
 ## What happens in this fight is counted and written down as it ends (tools/lab_metrics.gd), in docs/lab_runs/, a file a fight,
 ## wherever it is opened from but for the public build - for a fight whose numbers are being tried (Erysichthon's, 2026-12-10). A
 ## dungeon has its own (DungeonDefinition).

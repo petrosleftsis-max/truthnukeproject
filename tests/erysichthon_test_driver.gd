@@ -712,7 +712,7 @@ func the_stage():
 	ok(combat.items_of(cyrus).size() > 0 and combat.items_of(cyrus)[0] == "rotten_meal", "Cyrus has a Rotten Meal ready, first",
 		"%s" % [combat.items_of(cyrus)])
 	var waiting: Array = combat.arriving().map(func(spawn): return spawn.combatant_key)
-	ok(waiting.size() == 4 and waiting.all(func(key): return key == "sacred_tree"), "only trees are waiting to come: the Gnawers come out of them now", "%s" % [waiting])
+	ok(waiting.size() == 6 and waiting.all(func(key): return key == "sacred_tree"), "only trees are waiting to come: the Gnawers come out of them now", "%s" % [waiting])
 	# What the party can do to him at the stage's level, for docs/erysichthon.md (the designer, 2026-12-06: "recalculate the damages
 	# and numbers for that level"): each one's best blow at will (no gate) and through a gate, after his Defense and resistances and
 	# times its chance to land, and how many rounds of one blow each at will his health is.
@@ -1002,15 +1002,12 @@ func the_belly():
 	var expected: int = 38
 	ok(is_equal_approx(combat.belly_fed(boss), 10.0 + 2.5 + 25.0) and int(boss.belly.most) == expected,
 		"its health: 10 + 2.5 + 25, and nothing for the item (the designer, 2026-12-10)", "%s, %d" % [combat.belly_fed(boss), int(boss.belly.most)])
-	# What falls out is the stage's (the designer, 2026-12-05: "The item it drops depends on the stage"): a Big Bomb here, a Potent
-	# Cure Potion in the laboratory's Stage C; he has none of his own.
+	# What falls out is the stage's (the designer, 2026-12-05: "The item it drops depends on the stage"): a Wildfire Gate Nade
+	# here, onto the ground (2026-12-11; suite `pickup`), a Potent Cure Potion in the laboratory's Stage C; he has none of his own.
 	var lab: EncounterDefinition = load("res://data/encounters/lab/lab_c_erysichthon.tres")
-	ok(Array(boss.belly.prize) == ["big_bomb"] and lab != null and Array(lab.belly_prize) == ["potent_cure_potion"]
-		and CombatantDatabase.combatants["glutton"].belly_prize.is_empty(), "the stage says what falls out: a Big Bomb here, a Potent Cure Potion in the lab",
+	ok(Array(boss.belly.prize) == ["wildfire_gate_nade"] and lab != null and Array(lab.belly_prize) == ["potent_cure_potion"]
+		and CombatantDatabase.combatants["glutton"].belly_prize.is_empty(), "the stage says what falls out: a Wildfire Gate Nade here, a Potent Cure Potion in the lab",
 		"%s / %s" % [boss.belly.prize, lab.belly_prize if lab != null else []])
-	var prizes_before := {}
-	for key in boss.belly.prize:
-		prizes_before[key] = Campaign.count_of("cyrus", key)
 	var boss_hp: int = boss.hp
 	combat._aimed_tile = boss.position + Vector2i(0, 2)
 	# Worn down first, then torn: his bar fills by three quarters of the most it had, not by what was left of it nor the last blow.
@@ -1027,11 +1024,9 @@ func the_belly():
 		"Cyrus's maximum health and %s back" % Stats.stat_name(main))
 	ok(cyrus.get("devoured_spells", {}).is_empty(), "his spell back")
 	ok(item == "" or Campaign.count_of("enfina", item) == bag_before, "Enfina's %s back in her belt" % item)
-	var prized := false
-	for key in prizes_before:
-		if Campaign.count_of("cyrus", key) > prizes_before[key]:
-			prized = true
-	ok(prized and heard("Out of the torn belly falls"), "and something an earlier victim carried falls out, for Cyrus")
+	var on_the_ground: Array = combat.lying_about().map(func(thing): return thing.object.lying_item)
+	ok(on_the_ground == ["wildfire_gate_nade"] and heard("Out of the torn belly falls") and Campaign.count_of("cyrus", "wildfire_gate_nade") == 0,
+		"and something an earlier victim carried falls out, onto the ground", "%s" % [on_the_ground])
 	combat.drain_health(boss, cyrus, 10, 0.25)
 	ok(combat.belly_open(boss) and int(boss.belly.most) == 10, "the next bite grows it again, from nothing")
 	var bar_was: float = boss.stagger

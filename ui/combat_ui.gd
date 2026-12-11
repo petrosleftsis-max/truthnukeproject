@@ -3606,6 +3606,30 @@ func pick_target(caster: Dictionary, skill_key: String, choices: Array, first: i
 	return chosen
 
 
+## Asks what `caster` does with `thing`, an item lying on the ground (Combat "Lying on the ground"): use it there and then, keep
+## it ready, or keep it and put something down for it. One of Combat.lying_choices' ids, or TargetPicker.NONE if it was put away.
+func pick_from_ground(caster: Dictionary, thing: Dictionary, secondary: bool) -> int:
+	if combat == null:
+		return TargetPicker.NONE
+	hide_hit_preview()
+	var rows := []
+	for choice in combat.lying_choices(caster, thing):
+		rows.append({"id": choice.id, "off": choice.why_not != "", "colour": HIT_PREVIEW_THING if choice.id == Combat.USE_IT_NOW else HIT_PREVIEW_ALLY,
+			"text": choice.text if choice.why_not == "" else "%s   -   %s" % [choice.text, choice.why_not]})
+	if _target_picker != null and is_instance_valid(_target_picker):
+		_target_picker.queue_free()
+	_target_picker = TargetPicker.new()
+	add_child(_target_picker)
+	_target_picker.build("%s, with the %s action" % [thing.name, "secondary" if secondary else "main"], rows, Combat.USE_IT_NOW, Pad.screen_point(),
+		get_viewport_rect(), "Escape: leave it there")
+	_target_picker.get_node("Panel").scale = Vector2(_ui_scale, _ui_scale)
+	var chosen: int = await _target_picker.run()
+	if is_instance_valid(_target_picker):
+		_target_picker.queue_free()
+	_target_picker = null
+	return chosen
+
+
 ## The picker that is up, or null - for a suite.
 func target_picker() -> Control:
 	return _target_picker if _target_picker != null and is_instance_valid(_target_picker) else null

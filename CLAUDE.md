@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 186 suites and takes a while. Each one boots the real game
+A full run is 187 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -2366,6 +2366,18 @@ nothing), `_throw_to_be_eaten` in place of Use's own effects, `eaten_outcome` th
 the pointer (`thrown_said`) and the blow (`_eats_what_is_thrown`): poison, then the belly by `_hurt_part`, then its stagger on the same bar.
 Things with `arrives_on_cue` come at once as a phase begins (`_bring_in_arrivals(true, true)` from `_begin_phase`), not at the turn's end,
 never on a tile somebody is walking or charging over (`CController.path_ahead`, `_kept_clear`); `arrives_line` is what the log says.
+**Lying on the ground** (Combat section of that name, CController "Picking something up off the ground"; `pickup`; the designer,
+2026-12-11, an approved trial). An item on the board is `data/objects/lying_item.tres` with its `lying_item` set to the item's key, put down by
+`lay_item(key, at)`: a thing (`comb.object`) nothing hits (`get_targets_in_tiles` skips it) and nothing but Use takes up. Use at one, from
+beside it, asks (`lying_choices` -> `combat_ui.pick_from_ground`): USE_IT_NOW aims the item itself (`CController._using`,
+`using_off_the_ground`), KEEP_IT stows it ready, a slot's number puts down what is there and keeps it. Nothing is spent until the answer is
+carried out, and it is all one "skill" move: `["use", its tile, secondary, the aim or NO_AREA, aim_choice]`. `_use_what_lies_there` runs the
+item through `_use_skill` with `_off_the_ground` set, so it costs only Use's action, no bag loses anything (`consume_item` is skipped), and
+it leaves the ground only once it has flown: called off, torn apart by an InstaHack or stopped, it lies there still. Whoever picks a Gate
+Nade up may throw it whatever they know (`may_throw`, in `can_use_gate_nade`), for that fight. Not for Gate Devour: no Gate Nade is. Won, what the
+party put down goes back to whoever did (`_pick_up_what_was_put_down`) and the rest to "Search the fallen". `EncounterDefinition.belly_prize_lies_there`
+lays a belly's first prize there (`_falls_out_of_the_belly`, `_tile_by_the_belly`: free, and where the party can walk to) in place of giving it
+to whoever tore it. A fight's numbers on it: metrics `item_fell`, `picked_up`, `gate_nade`.
 
 **The turn order is `_base_queue` (everybody once, as it always was) spread into
 `turn_queue`** by `_spread_turn_queue` for anybody with `turns_per_round` above
@@ -2793,8 +2805,9 @@ one section each, and every rule is a per-creature switch:
   **Out of the grove** (the designer, 2026-12-06): `CombatantDefinition` "Called out of things" (`calls_creature`, `calls_out_of`,
   `calls_below_health`, `calls_each`, `calls_weapon_base`): from three quarters of his health one Gnawer out of each standing sacred
   tree as each of his turns begins (Combat "Called out of the grove", `_called_out_of_things` after `_starving_turn_begins`;
-  `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone, and since 2026-12-11 two trees stand at first and four
-  more come on the cue `phase:Famished`, the same in the laboratory's Stage C (`lab` checks). A Feast fells whoever it would fell and swallows
+  `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone, and since 2026-12-11 two trees stand at first and more
+  come on the cue `phase:Famished`: in Arena Mode six, three to the south and three to the north, each three within one Wildfire and no two groups
+  in one (`rottenfruit`); in the laboratory's Stage C the four of before (`lab` checks). A Feast fells whoever it would fell and swallows
   only who is left standing (`EffectDefinition.devour_fells_first`). `EncounterDefinition.logs_metrics` writes Arena Mode's fight to `docs/lab_runs/`.
   What is devoured of maximum health shows on
   the portraits' bars and the turn queue's faces too (`HealthBarMarks.show_devoured`, `status_icon.set_health` and

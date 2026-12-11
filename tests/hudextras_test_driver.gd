@@ -363,7 +363,7 @@ func run_test():
 	ui._on_queue_input(wheel, {})
 	ok(queue_box.scroll_vertical > 150, "the wheel over it moves it along too", "%d" % queue_box.scroll_vertical)
 	queue_box.scroll_vertical = 0
-	ui._show_current_face(queue.get_child(queue.get_child_count() - 1))
+	ui._show_current_face(queue.get_child(queue.get_child_count() - 1).get_instance_id())
 	await get_tree().process_frame
 	ok(queue_box.scroll_vertical > 0, "and whoever is acting is scrolled into view")
 	ui.update_turn_queue(combat.combatants, combat.turn_queue)

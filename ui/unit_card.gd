@@ -42,6 +42,12 @@ func show_for(comb: Dictionary, combat: Combat):
 	var title := _label(comb.name, 17, ALLY if ally else ENEMY)
 	title.theme_type_variation = GameFonts.HEADER
 	_rows.add_child(title)
+	# Something nothing can hurt - a fruit, an item lying there - is its name and no more.
+	if comb.has("object") and not comb.object.breakable:
+		visible = true
+		reset_size()
+		place()
+		return
 	var most = combat.get_effective_stat(comb, "max_hp")
 	_rows.add_child(_label("Level %d     %d / %d HP" % [comb.get("level", 1), comb.hp, most], 14, INK))
 	var bar := ProgressBar.new()

@@ -2,7 +2,7 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-11 for the way to a quest, an arrow and a path on the ground; before that the same day for Erysichthon's trees and Rotten Fruit, the mistakes the designer's recordings showed, and one list of every picture still to make (`docs/art_slots.md`); before that 2026-12-10 for quests, the elements, Erysichthon's balance and the designer's wording answers; before that 2026-12-07 for water in a fight (the designer's 1.1, 1.2, 1.5 and 1.6 of the elements proposals); before that the same day for the designer's quick answers (Erysichthon's quick time halved, Choking Ash removed, the rest settled or put after Chapter I); before that the same day for Erysichthon's hop back before a lunge at somebody already beside him and Lappy's terms; before that the same day for the Physical Enfina needs to burst through things, and no "strength" in the game; before that the same day for readying the player for a quick time and the designer's to-do list (`docs/to_do.md`) and the sounds that were never imported; before that the same day for Erysichthon's last lunge, and before that the same day for no minigame but the stealth and the quick times in the public build and for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
+updated 2026-12-11 for the Gate Nade out of Erysichthon's belly and his trees in two groups; before that the same day for the way to a quest, an arrow and a path on the ground; before that the same day for Erysichthon's trees and Rotten Fruit, the mistakes the designer's recordings showed, and one list of every picture still to make (`docs/art_slots.md`); before that 2026-12-10 for quests, the elements, Erysichthon's balance and the designer's wording answers; before that 2026-12-07 for water in a fight (the designer's 1.1, 1.2, 1.5 and 1.6 of the elements proposals); before that the same day for the designer's quick answers (Erysichthon's quick time halved, Choking Ash removed, the rest settled or put after Chapter I); before that the same day for Erysichthon's hop back before a lunge at somebody already beside him and Lappy's terms; before that the same day for the Physical Enfina needs to burst through things, and no "strength" in the game; before that the same day for readying the player for a quick time and the designer's to-do list (`docs/to_do.md`) and the sounds that were never imported; before that the same day for Erysichthon's last lunge, and before that the same day for no minigame but the stealth and the quick times in the public build and for the music and the sound effects on the Credits page; before that 2026-12-06 for the Credits page and the starting demo's last pictures drawn in code; before that the same day for Erysichthon's picture slots and the wording docs brought up to date; before that the same day for Enfina's walk through what she bursts, foresight naming everybody, the Gnawers out of the grove, Erysichthon at three quarters health and devoured health on the portraits; before that the same day for Minor Forcefield warding only its elements, the glossary's search box and a spot of the board that could not be clicked; before that the same day for the glossary (filters, search, links, terms, new marks, a key to look things up), Breakthrough at 20 and Erysichthon's fight set at 18; before that 2026-12-05 for several on one tile, devoured health, a turn ending on a fall and time slowed by it, then for impacts slowing time rather than stopping it, words that no longer lie on each other and a small area on Prometheus's World spells, then for Erysichthon's placeholder looks, bodies let out of him and the hints that his sheet has changed, then for his changes and approval after playing him and Minor Forcefield; before that 2026-12-04 for breaking things, Breakthrough, the prompt and the threads; before that, the same day, for the main and second attributes on the sheet and how the dark over unseen places looks; before that 2026-12-03 for nothing behind a cracked wall; before that 2026-11-28 for hiding places better on maps; before that 2026-11-27 for the card game's "try them all" and as Prometheus's hacking (see "Done recently"); before that 2026-11-07, after the
 designer's messages of that day; before that 2026-10-31, after Steps 2 and 3 of the network play (LAN, and online
 by UPnP), the designer's additions to it, the pictures, stores and dragging
 across the network, the placeholder projectiles, and everything in
@@ -15,6 +15,22 @@ Management for whoever joins and with portraits, the host's address copied with
 a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
+
+## Erysichthon: the next iteration (2026-12-11, experimental)
+
+After playing him with the fruit ("honestly i feel like we are getting there"), the designer's "Next Encounter Iteration": help for a party on
+its back foot out of the encounter's layout, with no number of anybody's changed. Built, in **Arena Mode's stage only** ("Do not change ...
+other encounters": the laboratory's Stage C keeps its four trees and its Potent Cure Potion, and the `lab` suite expects the difference):
+- **A Wildfire Gate Nade** falls out of his belly the first time it is torn open, once a fight, onto the ground by it where the party can walk to.
+  Use from beside it asks: throw it there and then, or keep it ready, putting something down for it when there is no room. One action, whoever it is:
+  Cyrus's secondary one. Anybody can throw it, full slots or not; Gate Devour has no say (`docs/erysichthon.md` "What falls out of the belly";
+  suite `pickup`).
+- **Six trees** at half his health in place of four, three to the south by the party and three to the north. One Wildfire destroys all of a
+  group, and none reaches both (suite `rottenfruit`).
+- The fight's file in `docs/lab_runs/` says who threw a Gate Nade, with which action, how many trees it caught and destroyed, and how long after the
+  last Feast and the last torn belly each tree went.
+
+**Waiting on the designer:** playing it. With every tree standing he calls eight Gnawers a turn now (one a tree, the rule unchanged; it was six).
 
 ## Erysichthon: the trees, the Rotten Fruit and the recordings (2026-12-11)
 
@@ -111,7 +127,7 @@ A wall is still hurt only by a spell, an item or Enfina's blows, so 16.7's line 
   designer as they/them.
 - Commit and push at the end of every piece of work. Kill processes by pid.
   Never shut down or restart the computer.
-- Tests: `tests/run.sh` (all 186 suites) or `tests/run.sh outside familiar`.
+- Tests: `tests/run.sh` (all 187 suites) or `tests/run.sh outside familiar`.
   In the cloud, five suites fail on untouched code too, for environment
   reasons: audio, encmusic (the music `.wav` files are not in git), gear,
   editor, sweep. Locally, with the music present, audio and encmusic may pass.
@@ -366,7 +382,7 @@ holds the game for both).
   +30% a round up to +100%; Feast x2.4 (half: at 22 Enfina 41, Cyrus 52, Alithia 49, Prometheus 55, only Prometheus down from full
   health); the Rotten Meal 1 gold, and a Feast that takes it from somebody lands on them at half, damage and drains
   (`ItemDefinition.halves_its_devouring`, `Combat.meal_share`); the trees 100 health at every level; what falls out of his belly is
-  the stage's (`EncounterDefinition.belly_prize`: a Big Bomb in Arena Mode, a Potent Cure Potion in the lab's Stage C - my picks,
+  the stage's (`EncounterDefinition.belly_prize`: a Big Bomb in Arena Mode, until 2026-12-11 (above), a Potent Cure Potion in the lab's Stage C - my picks,
   PROPOSAL); every boss will have a stagger rule of its own (nothing to build until the next boss); the card game's Ash Warden and
   Bellkeeper elites set aside (`docs/set_aside/card_*`). Still the designer's: Unbowed VI, now that nothing inflicts Choking Ash (one
   turn of -15 Accuracy), and his stages' supporting enemy.

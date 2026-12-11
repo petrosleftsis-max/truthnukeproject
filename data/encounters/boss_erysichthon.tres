@@ -59,35 +59,51 @@ side = 1
 position = Vector2i(49, -15)
 level = 18
 
-[sub_resource type="Resource" id="Spawn_tree_c"]
+[sub_resource type="Resource" id="Spawn_tree_south_a"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(43, -23)
+position = Vector2i(48, -4)
 level = 18
 arrives_on_cue = "phase:Famished"
 
-[sub_resource type="Resource" id="Spawn_tree_d"]
+[sub_resource type="Resource" id="Spawn_tree_south_b"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(51, -24)
+position = Vector2i(50, -4)
 level = 18
 arrives_on_cue = "phase:Famished"
 
-[sub_resource type="Resource" id="Spawn_tree_e"]
+[sub_resource type="Resource" id="Spawn_tree_south_c"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(43, -5)
+position = Vector2i(49, -6)
 level = 18
 arrives_on_cue = "phase:Famished"
 
-[sub_resource type="Resource" id="Spawn_tree_f"]
+[sub_resource type="Resource" id="Spawn_tree_north_a"]
 script = ExtResource("2_spawn")
 combatant_key = "sacred_tree"
 side = 1
-position = Vector2i(53, -5)
+position = Vector2i(46, -25)
+level = 18
+arrives_on_cue = "phase:Famished"
+
+[sub_resource type="Resource" id="Spawn_tree_north_b"]
+script = ExtResource("2_spawn")
+combatant_key = "sacred_tree"
+side = 1
+position = Vector2i(48, -25)
+level = 18
+arrives_on_cue = "phase:Famished"
+
+[sub_resource type="Resource" id="Spawn_tree_north_c"]
+script = ExtResource("2_spawn")
+combatant_key = "sacred_tree"
+side = 1
+position = Vector2i(47, -23)
 level = 18
 arrives_on_cue = "phase:Famished"
 
@@ -95,9 +111,10 @@ arrives_on_cue = "phase:Famished"
 script = ExtResource("1_enc")
 boss_reveal = true
 display_name = "Erysichthon"
-description = "A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - your main attribute, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily, and each one destroyed drops a Rotten Fruit to throw at it, which poisons it, tears at its belly and staggers it. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns; at half, four more trees come up."
+description = "A boss: Erysichthon, the hunger that ate itself. Whatever it bites it drains, and what it devours - your main attribute, spells, the first thing you have ready - goes into its belly; tear the belly open and all of it comes back. It eats from Demeter's sacred trees to heal: they burn easily, and each one destroyed drops a Rotten Fruit to throw at it, which poisons it, tears at its belly and staggers it. From three quarters of its health, a Gnawer crawls out of every sacred tree still standing at each of its turns; at half, six more come up, three to the south and three to the north, each three near enough together for one Wildfire. The first time its belly is torn open, a Wildfire Gate Nade falls out and lies there: Use it to throw it there and then, whoever you are, or to keep it ready."
 terrain_scene = ExtResource("3_map")
-spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_c"), SubResource("Spawn_tree_d"), SubResource("Spawn_tree_e"), SubResource("Spawn_tree_f")])
+spawns = Array[ExtResource("2_spawn")]([SubResource("Spawn_enfina"), SubResource("Spawn_alithia"), SubResource("Spawn_cyrus"), SubResource("Spawn_prometheus"), SubResource("Spawn_glutton"), SubResource("Spawn_tree_a"), SubResource("Spawn_tree_b"), SubResource("Spawn_tree_south_a"), SubResource("Spawn_tree_south_b"), SubResource("Spawn_tree_south_c"), SubResource("Spawn_tree_north_a"), SubResource("Spawn_tree_north_b"), SubResource("Spawn_tree_north_c")])
 music = "Mehul ShaRma - CURSE"
-belly_prize = Array[String](["big_bomb"])
+belly_prize = Array[String](["wildfire_gate_nade"])
+belly_prize_lies_there = true
 logs_metrics = true

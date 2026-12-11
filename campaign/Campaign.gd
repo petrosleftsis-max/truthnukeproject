@@ -2871,6 +2871,30 @@ func stow_item(key: String, item_id: String, kind: String = "") -> int:
 	return -1
 
 
+## Whether `key`'s `kind` would take one more `item_id`: an empty slot, or a stack of the same bomb with room.
+func takes_in(key: String, item_id: String, kind: String) -> bool:
+	if has_room_in(key, kind):
+		return true
+	var slots = inventory_of(key)
+	var span := _span_of(key, kind)
+	for i in range(span.x, span.y):
+		if slots[i] == item_id and count_in(key, i) < holds_at(key, i, item_id):
+			return true
+	return false
+
+
+## Everything in `key`'s slot `slot` out of it, a whole stack: {"item", "count"}, or {} for an empty one.
+func empty_slot(key: String, slot: int) -> Dictionary:
+	var slots = inventory_of(key)
+	if slot < 0 or slot >= slots.size() or slots[slot] == "":
+		return {}
+	var was := {"item": slots[slot], "count": count_in(key, slot)}
+	slots[slot] = ""
+	_set_count(key, slot, 0)
+	inventory_changed.emit(key)
+	return was
+
+
 ## Takes one `item_id` off `key`, preferring the belt so that using one in a
 ## fight spends the one that was to hand - or out of the container `kind` only.
 ## False if they had none there.

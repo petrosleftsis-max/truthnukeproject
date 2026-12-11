@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BattleObjectDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://art/icons/consumable__skill.png" id="1_icon"]
+[ext_resource type="Texture2D" path="res://art/objects/lying_item_sheet.png" id="2_sheet"]
+[ext_resource type="Script" path="res://combat/resources/BattleObjectDefinition.gd" id="3_object"]
+
+[resource]
+script = ExtResource("3_object")
+uses = 0
+name = "Something on the ground"
+glossary_text = "Something lying where it fell. Use it from beside it: to use it there and then, or to keep it ready for later. Either is the one action. It lies there until somebody picks it up."
+max_hp = 1
+size = 0
+movement = 1
+icon = ExtResource("1_icon")
+map_sprite = ExtResource("2_sheet")

@@ -56,6 +56,8 @@ left, broken on the right).
 | `bait_keg_*` | Bait Keg | placeholder |
 | `carrion_heap_*`, `tainted_carrion_*` | Carrion Heap, Tainted Carrion | placeholders |
 | `door_*` | a door in a fight | placeholder |
+| `gate_nade_ground_sheet.png` | a Gate Nade lying on the ground (1024 x 512, two frames side by side: lying there, and gone; drawn at a quarter of its size) | placeholder (2026-12-11) |
+| `lying_item_sheet.png` | anything else lying on the ground (the same size); an item can have one of its own, On The Ground > Ground Picture (`data/items/<name>.tres`) | placeholder (2026-12-11) |
 
 ### Items
 - Thirty-four of the 88 items share one picture, `art/icons/consumable__skill.png`. An item's own goes in its Icon

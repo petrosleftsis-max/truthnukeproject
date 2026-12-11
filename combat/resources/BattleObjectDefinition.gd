@@ -106,6 +106,12 @@ class_name BattleObjectDefinition
 ## Added to their stagger bar, if they have one - with what a belly it tears open adds.
 @export_range(0.0, 500.0, 1.0, "or_greater") var swallowed_stagger: float = 0.0
 
+@export_group("Lying on the ground")
+## An item lying there, by key (data/items/). Used, it is whoever picked it up's to use there and then or to keep ready for later,
+## all for the one action (Combat "Lying on the ground"). One that a fight puts down itself (a belly's prize, something put down
+## to make room) is made from data/objects/lying_item.tres, its name and picture the item's. Empty: this is not an item.
+@export var lying_item: String = ""
+
 @export_group("Set off")
 ## Into the log: "The bell tolls."
 @export var set_off_line: String = ""

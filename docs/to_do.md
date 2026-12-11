@@ -6,9 +6,11 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 ## Start here (my suggestion of what unblocks the most)
 
-- [ ] Play Erysichthon with the Rotten Fruit (Arena Mode), and say how it went: is he staggered about as often as you want, are six trees too
-      many, is eight tiles the right throw? Each fight writes its numbers into `docs/lab_runs/`, so there is no need to record it.
-      (`docs/erysichthon.md` "The trees, and the fruit they drop".)
+- [x] Play Erysichthon with the Rotten Fruit (Arena Mode): "honestly i feel like we are getting there" (2026-12-11).
+- [ ] Play him again with the Wildfire Gate Nade out of his belly and the six trees in two groups (Arena Mode), and say: does the nade turn a
+      bad fight round or is it too much, can you get to both groups, are eight Gnawers a turn too many with every tree standing (one a tree,
+      as it was), and should the laboratory's Stage C have the same. Each fight writes its numbers into `docs/lab_runs/`.
+      (`docs/erysichthon.md` "The trees, and the fruit they drop" and "What falls out of the belly".)
 - [x] Play Erysichthon at 18 once more and feel the new quick time, then say whether his lunge's quick time stays as it is, and
       whether Alithia and Prometheus answer it: half as long, and they don't, they just take no damage (2026-12-07; below).
 - [x] Say where Lappy's three tracks came from and on what terms: Lappy says on their YouTube channel that anybody may use their
