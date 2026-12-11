@@ -2029,9 +2029,6 @@ func is_gate_nade(skill) -> bool:
 ## Whether `comb` can throw `nade`: they know its spell or could learn it, or a
 ## passive of theirs lets them throw any.
 func can_use_gate_nade(comb: Dictionary, nade: GateNadeDefinition) -> bool:
-	# One they picked up off the ground in this fight ("Lying on the ground").
-	if comb.get("may_throw", []).has(nade.spell):
-		return true
 	for passive in active_passives(comb):
 		if passive.any_gate_nade:
 			return true
@@ -25030,8 +25027,9 @@ func _eats_what_is_thrown(eater: Dictionary, thing: Dictionary, thrower: Diction
 ##   - to keep it: onto their baldric, among what they have ready, for later, when it costs what any item costs;
 ##   - with no room there, to keep it and put something else down in its place, which then lies there the same way.
 ## Nothing is spent until it is thrown or kept, so an aim called off leaves it where it lies, and so does being stopped or having
-## it torn apart before it goes off. Whoever picks a Gate Nade up can throw it, now or later in the fight, whatever they know
-## (`may_throw`): found in the middle of a fight, it is no use to anybody asked to have studied first.
+## it torn apart before it goes off. Whoever could not use it out of a bag cannot use it off the ground either (wasted_on: a
+## Gate Nade is thrown by whoever knows its spell or could learn it, or throws any, as Cyrus does; the designer, 2026-12-11: "to
+## throw or otherwise use an item, they should still meet the prerequisite"); they may still keep it.
 ##
 ## The answer goes with the move (Net's "skill"): its destination is where it was used, or NO_AREA for keeping it, and aim_choice
 ## is then the slot emptied for it. When the fight is over what the party put down is back in their bags, and anything else still
@@ -25043,7 +25041,10 @@ const USE_IT_NOW := -3
 const KEEP_IT := -4
 ## How far from a belly what falls out of it may land, in tiles, when there is nowhere nearer (PROPOSAL).
 const FALLS_WITHIN := 8
+## A lying item's icon, drawn this big before something Tiny is drawn at a quarter (PROPOSAL).
+const GROUND_ICON_PIXELS := 512
 
+static var _ground_icons := {}
 ## What is being used from where it lies, for the _use_skill about to begin, or {}.
 var _off_the_ground: Dictionary = {}
 
@@ -25058,14 +25059,32 @@ func lay_item(item_key: String, at: Vector2i) -> Dictionary:
 	definition.lying_item = item_key
 	definition.name = item.name
 	definition.icon = item.icon
-	if item.ground_picture != null:
-		definition.map_sprite = item.ground_picture
+	definition.map_sprite = _icon_on_the_ground(item.icon)
 	var thing: Dictionary = create_combatant(definition, LYING_ITEM)
 	var tile := _free_tile_for(thing, at)
 	if tile.x == -99999:
 		return {}
 	add_mid_round(thing, Group.ENEMIES, tile)
 	return combatants.back()
+
+
+## An item's icon as a thing lying on the map: as big as a drawing of something Tiny is made (a tile's half once it is drawn), and
+## beside it an empty frame, for a still of the map is two pictures side by side (CombatantSprite.setup). The icon itself if it
+## cannot be read.
+static func _icon_on_the_ground(icon: Texture2D) -> Texture2D:
+	if icon == null or _ground_icons.has(icon):
+		return _ground_icons.get(icon, icon)
+	var image := icon.get_image()
+	if image == null or image.is_empty():
+		return icon
+	if image.is_compressed():
+		image.decompress()
+	image.convert(Image.FORMAT_RGBA8)
+	image.resize(GROUND_ICON_PIXELS, GROUND_ICON_PIXELS, Image.INTERPOLATE_NEAREST)
+	var sheet := Image.create(GROUND_ICON_PIXELS * 2, GROUND_ICON_PIXELS, false, Image.FORMAT_RGBA8)
+	sheet.blit_rect(image, Rect2i(0, 0, GROUND_ICON_PIXELS, GROUND_ICON_PIXELS), Vector2i.ZERO)
+	_ground_icons[icon] = ImageTexture.create_from_image(sheet)
+	return _ground_icons[icon]
 
 
 ## Every item lying about.
@@ -25121,17 +25140,10 @@ func lying_choices(comb: Dictionary, thing: Dictionary) -> Array:
 func _why_not_now(comb: Dictionary, item: ItemDefinition) -> String:
 	if CController.aimed_twice(item):
 		return "It can only be kept"
-	var could: Array = comb.get("may_throw", []).duplicate()
-	_may_throw(comb, item)
-	var why := wasted_on(comb, item)
-	comb["may_throw"] = could
-	return why
-
-
-## `comb` has picked `item` up: a Gate Nade is theirs to throw for the rest of the fight.
-func _may_throw(comb: Dictionary, item: ItemDefinition):
-	if item is GateNadeDefinition and not comb.get("may_throw", []).has(item.spell):
-		comb["may_throw"] = comb.get("may_throw", []) + [item.spell]
+	# Said short, for it stands beside the answer (combat_ui.pick_from_ground); wasted_on has it at length.
+	if item is GateNadeDefinition and not can_use_gate_nade(comb, item):
+		return "%s doesn't know %s" % [comb.get("name", "They"), item.cast.name if item.cast != null else item.name]
+	return wasted_on(comb, item)
 
 
 ## `comb` Uses the item lying there, `thing`: at `at`, there and then, `answer` who it is for there (aim_choice); or, `at` nowhere,
@@ -25140,7 +25152,6 @@ func _use_what_lies_there(comb: Dictionary, thing: Dictionary, at: Vector2i, ans
 	var key: String = thing.object.lying_item
 	var item: ItemDefinition = ItemDatabase.item(key)
 	if at != NO_AREA:
-		_may_throw(comb, item)
 		aim_choice = answer
 		_off_the_ground = thing
 		await _use_skill(key, comb, at, end_turn_after, as_secondary, NO_AREA, false)
@@ -25155,7 +25166,6 @@ func _use_what_lies_there(comb: Dictionary, thing: Dictionary, at: Vector2i, ans
 	if bag == "" or Campaign.stow_item(bag, key, "belt") < 0:
 		update_information.emit("[color=yellow]%s[/color] has nowhere to keep the [color=orange]%s[/color] ready.\n" % [comb.name, thing.name])
 		return
-	_may_throw(comb, item)
 	MoveFeel.item_flies(self, thing, comb, key)
 	MoveFeel.sound(self, null, "launch_throw", comb, -6.0)
 	_gone_from_the_ground(thing)
@@ -25275,7 +25285,10 @@ func lying_said(tile: Vector2i) -> Array:
 			continue
 		var lines := []
 		if item is GateNadeDefinition:
-			lines.append("%s, sealed in a shell. Whoever picks it up can throw it, whatever they know." % (item.cast.name if item.cast != null else item.name))
+			var throwers := combatants.filter(func(comb): return comb.get("alive", false) and plays_for_party(comb) and not comb.has("object") \
+				and not comb.has("summoner") and can_use_gate_nade(comb, item)).map(func(comb): return comb.name)
+			lines.append("%s, sealed in a shell. %s can throw it." % [item.cast.name if item.cast != null else item.name,
+				names_together(throwers) if not throwers.is_empty() else "Nobody here"])
 		elif item.description != "":
 			lines.append(item.description)
 		lines.append("Use it from beside it: to %s it there and then, or to keep it ready for later. Either is the one action." % ("throw" if _hostile(item) else "use"))

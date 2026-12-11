@@ -9,7 +9,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [x] Play Erysichthon with the Rotten Fruit (Arena Mode): "honestly i feel like we are getting there" (2026-12-11).
 - [ ] Play him again with the Wildfire Gate Nade out of his belly and the six trees in two groups (Arena Mode), and say: does the nade turn a
       bad fight round or is it too much, can you get to both groups, are eight Gnawers a turn too many with every tree standing (one a tree,
-      as it was), and should the laboratory's Stage C have the same. Each fight writes its numbers into `docs/lab_runs/`.
+      as it was), does only Cyrus and Prometheus throwing it leave the party stuck when neither is near, and should the laboratory's Stage C have
+      the same. Each fight writes its numbers into `docs/lab_runs/`.
       (`docs/erysichthon.md` "The trees, and the fruit they drop" and "What falls out of the belly".)
 - [x] Play Erysichthon at 18 once more and feel the new quick time, then say whether his lunge's quick time stays as it is, and
       whether Alithia and Prometheus answer it: half as long, and they don't, they just take no damage (2026-12-07; below).

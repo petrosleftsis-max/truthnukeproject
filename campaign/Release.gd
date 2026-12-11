@@ -27,8 +27,6 @@ const STAND_INS_KEPT: Array[String] = []
 const GENERATED_PICTURES: Array[String] = [
 	"res://art/objects/door_icon.png",
 	"res://art/objects/door_sheet.png",
-	"res://art/objects/gate_nade_ground_sheet.png",
-	"res://art/objects/lying_item_sheet.png",
 ]
 ## The plain stand-in picture: a grey checker (docs/itch_release_proposals.md, 4).
 const STAND_IN_PICTURE := "res://art/placeholders/stand_in.png"

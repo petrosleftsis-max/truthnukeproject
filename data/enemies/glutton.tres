@@ -46,7 +46,6 @@ unlimited_skills = Array[String](["feast"])
 
 [sub_resource type="Resource" id="Stagger_bar"]
 script = ExtResource("14_stagger")
-hint = "Tear its belly open: the more it has devoured, the more it staggers. So does a Rotten Fruit thrown at it, belly or no belly: a Sacred Tree drops one when it is destroyed. Staggered, it heaves up whoever it has swallowed, cannot react, and is hit harder until whoever staggered it acts again."
 max_value = 150.0
 per_damage = 0.0
 per_belly = 0.75

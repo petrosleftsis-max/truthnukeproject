@@ -113,13 +113,17 @@ slots are maxed out, give them the option to drop down another consumable". Suit
   belly was that the party can walk up to. It lies there until somebody has used it or taken it: no blast, Gnawer or Feast touches it.
 - **Use, from beside it**, asks what to do with it. Either answer is the one action Use costs: Cyrus's secondary one, the others' main one.
   - *Throw it now*: it is aimed at once, as any Gate Nade is, at the Wildfire Gate Nade's own numbers (15 tiles, 3 round where it lands, a clear
-    line needed; 158 on a tree, which has 100). Anybody can throw this one, though only Cyrus and Prometheus could throw one out of a
-    bag (PROPOSAL: the specification asks that everybody can). No slot has to be free.
-  - *Keep it ready for later*, with a slot free: it goes on their baldric and is thrown on another turn as any Gate Nade is.
+    line needed; 158 on a tree, which has 100). Only by whoever could throw one out of a bag: Cyrus, and Prometheus (the designer, the same
+    day: "to throw or otherwise use an item, they should still meet the prerequisite. So only Prometheus and Cyrus should be able to throw
+    the wildfire gate nade"). For anybody else that answer is greyed, saying why. No slot has to be free.
+  - *Keep it ready for later*, with a slot free: it goes on their baldric and is thrown on another turn as any Gate Nade is. Anybody may keep
+    it, but it is still only Cyrus's or Prometheus's to throw.
   - *Keep it ready, and put down ...*, with none free, one line for each thing they have ready: that lies on the ground where the Gate Nade did
     (two bombs out of one slot, side by side), for anybody to pick up the same way.
 - **Nothing is spent until it is thrown or taken.** Escape or a right click, at the question or while aiming, leaves it where it was. So does being
   stopped or having it torn apart as it is thrown.
+- **It is shown as its own icon**, half a tile big, as anything lying on the ground is (the designer, the same day: "just use the item icon of the
+  consumables as placeholder"; `Combat._icon_on_the_ground`).
 - **Gate Devour cannot answer it**, thrown off the ground or out of a bag: no Gate Nade is a spell to him. One *kept* ready can be eaten by a
   Feast like anything else somebody has ready, and comes back when the belly is next torn.
 - **After the fight** what the party put down is back in the bags it came from, and a Gate Nade nobody used is there for "Search the fallen".
@@ -265,8 +269,9 @@ no bag, and none is left after the fight.
   Both count in full, so a belly of 100 torn by a fruit gives 75 + 30 = 105. Whichever of the two fills the bar staggers him, once.
   Nothing is added while he is already Reeling, and what is past a full bar is lost, as it always was.
 - **What says so**: pointing at a tree says it drops a fruit; pointing at a fruit, or aiming it, gives its numbers on him as he is at
-  that moment, and whether it tears the belly or staggers him; the log says each step; the hint under his bar names both ways to
-  stagger him; the glossary has a page for each.
+  that moment, and whether it tears the belly or staggers him; the log says each step; the glossary has a page for each. Nothing
+  is written under his stagger bar (the designer, 2026-12-11: "Remove the explanation under the stagger bar. The player should be able to learn
+  that intuitively anyways").
 
 Anything on a map can do the same: **Drops** on what breaks, and **Thrown As** with the **Swallowed** numbers on what is thrown
 (`BattleObjectDefinition`), at anybody with **Eats What Is Thrown** (`CombatantDefinition`). Rules: Combat "Thrown to be eaten".

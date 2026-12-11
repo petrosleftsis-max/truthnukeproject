@@ -23,8 +23,10 @@ its back foot out of the encounter's layout, with no number of anybody's changed
 other encounters": the laboratory's Stage C keeps its four trees and its Potent Cure Potion, and the `lab` suite expects the difference):
 - **A Wildfire Gate Nade** falls out of his belly the first time it is torn open, once a fight, onto the ground by it where the party can walk to.
   Use from beside it asks: throw it there and then, or keep it ready, putting something down for it when there is no room. One action, whoever it is:
-  Cyrus's secondary one. Anybody can throw it, full slots or not; Gate Devour has no say (`docs/erysichthon.md` "What falls out of the belly";
-  suite `pickup`).
+  Cyrus's secondary one. Only Cyrus and Prometheus can throw it, as out of a bag (the designer, having read of it: "to throw or otherwise use an
+  item, they should still meet the prerequisite"); anybody can keep it. Gate Devour has no say. It lies there as its own icon (theirs too)
+  (`docs/erysichthon.md` "What falls out of the belly"; suite `pickup`).
+- **Nothing is written under his stagger bar** any more ("The player should be able to learn that intuitively anyways").
 - **Six trees** at half his health in place of four, three to the south by the party and three to the north. One Wildfire destroys all of a
   group, and none reaches both (suite `rottenfruit`).
 - The fight's file in `docs/lab_runs/` says who threw a Gate Nade, with which action, how many trees it caught and destroyed, and how long after the

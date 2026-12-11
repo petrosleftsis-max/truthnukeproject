@@ -1,7 +1,8 @@
 extends Node
 ## Items lying on the ground (Combat "Lying on the ground"; the designer, 2026-12-11), on Erysichthon's stage, whose belly drops a
 ## Wildfire Gate Nade the first time it is torn open: once, where the party can get to it; used with Use from beside it - Cyrus's
-## secondary action, anybody else's main - there and then, whatever they know and with no slot free, at the Wildfire's own numbers;
+## secondary action, anybody else's main - there and then, by whoever could throw one out of a bag, with no slot free, at the
+## Wildfire's own numbers;
 ## or kept ready, with something else put down for it when there is no room; nothing spent until then, and nothing lost by calling
 ## it off, being cancelled or being stopped. Gate Devour has no say in it. What the party put down is theirs again after the
 ## fight. And what is written down of it (tools/lab_metrics.gd).
@@ -34,7 +35,7 @@ func _ready():
 	await falls_out_once()
 	await thrown_there_and_then()
 	await called_off()
-	await anybody()
+	await whoever_can()
 	await kept()
 	await swapped()
 	await a_stack_put_down()
@@ -324,28 +325,49 @@ func called_off():
 	await close(game)
 
 
-func anybody():
-	log_line("======== anybody can throw it ========")
+func whoever_can():
+	log_line("======== thrown by whoever could throw one out of a bag ========")
 	var game = await open_fresh()
 	var enfina := who("enfina")
+	var prometheus := who("prometheus")
 	tear(enfina)
 	var nade: Dictionary = all_of("lying_item")[0]
 	var item: ItemDefinition = ItemDatabase.item(NADE)
-	ok(not combat.can_use_gate_nade(enfina, item) and not combat.secondary_grants(enfina).has("use"), "Enfina could not throw one out of her bag, and Use is her main action")
+	var can: Array = ["enfina", "cyrus", "alithia", "prometheus"].filter(func(key): return combat.can_use_gate_nade(who(key), item))
+	ok(can == ["cyrus", "prometheus"], "a Wildfire Gate Nade is for Cyrus and Prometheus", "%s" % [can])
+	var lines: Array = combat.ground_said(nade.position)[0].lines
+	ok("Cyrus and Prometheus can throw it" in lines[0], "  pointed at, it says so", "%s" % [lines])
 	grove_up()
 	put(nade, Vector2i(48, -8))
 	put(enfina, Vector2i(49, -8))
 	turn_of(enfina)
 	await use_on(nade, false)
-	ok("Throw it now" in texts()[0] and not question()._buttons[0].disabled, "she can throw this one", "%s" % [texts()])
+	ok("Throw it now" in texts()[0] and question()._buttons[0].disabled and "Enfina doesn't know Wildfire" in texts()[0], "Enfina cannot throw it, and is told why", "%s" % [texts()])
+	ok(not question()._buttons[1].disabled and "Keep it ready" in texts()[1], "  but may keep it")
+	question().press(0)
+	await settle(2)
+	ok(question() != null and nade.alive, "  pressing it anyway does nothing")
+	question().put_away()
+	await settle(2)
+	combat.controller.cancel_skill_selection()
+	var aim := Vector2i(49, -6)
+	await combat.use_skill("use", enfina, nade.position, true, false, aim)
+	ok(nade.alive and nade.sprite.visible and not enfina.skill_used_this_turn and not enfina.secondary_used_this_turn, "  nor however it is asked: refused, nothing spent, and it lies there")
+	put(enfina, Vector2i(52, -8))
+	put(prometheus, Vector2i(49, -8))
+	turn_of(prometheus)
+	await use_on(nade, false)
+	ok("Throw it now" in texts()[0] and not question()._buttons[0].disabled, "Prometheus can", "%s" % [texts()])
 	await answer("Throw it now")
 	var south := all_of("sacred_tree").filter(func(tree): return tree.position.y > -8)
-	var aim := Vector2i(49, -6)
 	ok(south.size() == 3 and combat.controller.refusal_at(aim, combat.get_combatant_at(aim)) == "", "  at the southern three", combat.controller.refusal_at(aim, combat.get_combatant_at(aim)))
 	await combat.controller.confirm_skill_target(aim)
 	await settle(3)
 	ok(not nade.alive and south.all(func(tree): return not tree.alive), "  all three destroyed")
-	ok(enfina.skill_used_this_turn and not enfina.secondary_used_this_turn, "  for her main action, as anything she Uses is")
+	ok(prometheus.skill_used_this_turn and not prometheus.secondary_used_this_turn, "  for his main action, as anything he Uses is")
+	# How it looks: its own icon.
+	var icon: Texture2D = Combat._icon_on_the_ground(item.icon)
+	ok(icon != null and icon.get_width() == 2 * icon.get_height() and icon.get_height() == Combat.GROUND_ICON_PIXELS, "on the ground it is its own icon, half a tile big", "%s" % [icon.get_size()])
 	await close(game)
 
 
@@ -375,7 +397,7 @@ func kept():
 	var told: Array = counted.filter(func(one): return one[0] == "gate_nade")
 	ok(told.size() == 1 and not told[0][1].from_the_ground, "  counted as one out of the bag")
 	await close(game)
-	# Somebody who could not throw one otherwise: hers to throw for the rest of the fight.
+	# Somebody who could not throw one: hers to carry.
 	game = await open_fresh()
 	alithia = who("alithia")
 	tear(alithia)
@@ -388,8 +410,7 @@ func kept():
 	combat.aim_choice = Combat.KEEP_IT
 	await combat.use_skill("use", alithia, nade.position, true, false)
 	ok(combat.items_of(alithia).has(NADE) and alithia.skill_used_this_turn, "she keeps it, for her main action")
-	ok(combat.can_use_gate_nade(alithia, ItemDatabase.item(NADE)) and combat.wasted_on(alithia, ItemDatabase.item(NADE)) == "", "  and can throw it later in this fight")
-	ok(not combat.can_use_gate_nade(who("enfina"), ItemDatabase.item(NADE)), "  which Enfina still could not")
+	ok(not combat.can_use_gate_nade(alithia, ItemDatabase.item(NADE)) and combat.wasted_on(alithia, ItemDatabase.item(NADE)) != "", "  and still cannot throw it, having picked it up", combat.wasted_on(alithia, ItemDatabase.item(NADE)))
 	await close(game)
 
 

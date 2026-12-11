@@ -2373,8 +2373,9 @@ beside it, asks (`lying_choices` -> `combat_ui.pick_from_ground`): USE_IT_NOW ai
 `using_off_the_ground`), KEEP_IT stows it ready, a slot's number puts down what is there and keeps it. Nothing is spent until the answer is
 carried out, and it is all one "skill" move: `["use", its tile, secondary, the aim or NO_AREA, aim_choice]`. `_use_what_lies_there` runs the
 item through `_use_skill` with `_off_the_ground` set, so it costs only Use's action, no bag loses anything (`consume_item` is skipped), and
-it leaves the ground only once it has flown: called off, torn apart by an InstaHack or stopped, it lies there still. Whoever picks a Gate
-Nade up may throw it whatever they know (`may_throw`, in `can_use_gate_nade`), for that fight. Not for Gate Devour: no Gate Nade is. Won, what the
+it leaves the ground only once it has flown: called off, torn apart by an InstaHack or stopped, it lies there still. Whoever could not
+use it out of a bag cannot off the ground either (`_why_not_now`, `wasted_on`: a Wildfire Gate Nade is Cyrus's and Prometheus's to throw; the
+designer, the same day), and may still keep it. It is drawn as its own icon (`_icon_on_the_ground`). Not for Gate Devour: no Gate Nade is. Won, what the
 party put down goes back to whoever did (`_pick_up_what_was_put_down`) and the rest to "Search the fallen". `EncounterDefinition.belly_prize_lies_there`
 lays a belly's first prize there (`_falls_out_of_the_belly`, `_tile_by_the_belly`: free, and where the party can walk to) in place of giving it
 to whoever tore it. A fight's numbers on it: metrics `item_fell`, `picked_up`, `gate_nade`.

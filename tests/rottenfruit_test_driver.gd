@@ -606,8 +606,9 @@ func what_is_said():
 		"a fruit says what it does to him", "%s" % [lines])
 	ok(not CombatantDatabase.combatants["sacred_tree"].glossary_text.is_empty() and "Rotten Fruit" in CombatantDatabase.combatants["sacred_tree"].glossary_text
 		and not CombatantDatabase.combatants["rotten_fruit"].glossary_text.is_empty(), "so does the glossary")
-	var hint: String = boss.stagger_def.hint
-	ok("belly" in hint and "Rotten Fruit" in hint, "his stagger hint says both ways", hint)
+	# The designer, 2026-12-11: "Remove the explanation under the stagger bar. The player should be able to learn that intuitively".
+	var under: Array = hud._boss_bars.find_children("Hint", "Label", true, false)
+	ok(boss.stagger_def.hint == "" and under.size() == 1 and not under[0].visible, "nothing is explained under his stagger bar")
 	ok(heard("Rotten Fruit"), "the log says it was dropped")
 	# The prompt, at both clicks.
 	turn_of(cyrus)

@@ -56,12 +56,11 @@ left, broken on the right).
 | `bait_keg_*` | Bait Keg | placeholder |
 | `carrion_heap_*`, `tainted_carrion_*` | Carrion Heap, Tainted Carrion | placeholders |
 | `door_*` | a door in a fight | placeholder |
-| `gate_nade_ground_sheet.png` | a Gate Nade lying on the ground (1024 x 512, two frames side by side: lying there, and gone; drawn at a quarter of its size) | placeholder (2026-12-11) |
-| `lying_item_sheet.png` | anything else lying on the ground (the same size); an item can have one of its own, On The Ground > Ground Picture (`data/items/<name>.tres`) | placeholder (2026-12-11) |
 
 ### Items
 - Thirty-four of the 88 items share one picture, `art/icons/consumable__skill.png`. An item's own goes in its Icon
-  (`data/items/<name>.tres`), 256 x 256.
+  (`data/items/<name>.tres`), 256 x 256. It is also how the item looks lying on the ground in a fight
+  (a Gate Nade out of Erysichthon's belly).
 - Eight keepsakes show the plain grey stand-in: Archive Ledger, Child's Shoe, Forged Letter, Lighthouse Lens, Magnifying Glass, Sealed
   Requisition, Shiny Button, Stopped Clock.
 
