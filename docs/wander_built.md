@@ -41,8 +41,9 @@ On the title screen, Stealth Stages, the tenth stage (`maps/stealth_stages/wande
 
 ### The way, at the screen's edge
 `WayArrow` (`ui/way_arrow.gd`): while the newest pin is off the screen, an arrow at the edge points the way to it, in the pins'
-colour, as a ping's arrow does. With no pin, it points to a stealth map's goal. It is hidden with the HUD and while a menu holds the
-game.
+colour, as a ping's arrow does. With no pin, it points to the quest followed, or a stealth map's goal. It is hidden with the HUD and
+while a menu holds the game. Since 2026-12-11 it can be switched off, and a path on the ground (`WayPath`) switched on, each by
+itself: `docs/quests.md`, "On the map".
 
 ### Secrets worth finding
 Every secret joins the group `secrets` and answers `is_found()`. The map screen counts them.

@@ -786,9 +786,11 @@ func turn_queue_overflows() -> bool:
 
 
 ## Scrolls the queue so whoever is acting is in view - a long queue would
-## otherwise leave the current face off the edge with nothing to say so.
-func _show_current_face(face: Control):
-	if face != null and is_instance_valid(face) and turn_queue_overflows():
+## otherwise leave the current face off the edge with nothing to say so. Asked for by its id, since it runs later, and whoever it was may
+## have fallen and their face be gone by then.
+func _show_current_face(id: int):
+	var face := instance_from_id(id) as Control if is_instance_id_valid(id) else null
+	if face != null and $TurnQueue.is_ancestor_of(face) and turn_queue_overflows():
 		$TurnQueue.ensure_control_visible(face)
 
 
@@ -3021,7 +3023,7 @@ func update_combatants(combatants: Array):
 			turn_queue_icon.set_current(acting, comb.side)
 			turn_queue_icon.set_turn_taken(taken)
 			if acting:
-				_show_current_face.call_deferred(turn_queue_icon)
+				_show_current_face.call_deferred(turn_queue_icon.get_instance_id())
 	_refresh_summon_faces(combatants)
 
 

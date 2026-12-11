@@ -22,6 +22,10 @@ func run_sections():
 	quests.over.connect(func(key): told.append("over " + key))
 	quests.warned.connect(func(key, left): told.append("warned %s %d" % [key, left]))
 	var marks := GameSettings.quest_marks()
+	var arrow := GameSettings.way_arrow()
+	var path := GameSettings.way_path()
+	_never_chosen()
+	ok(GameSettings.way_arrow() and not GameSettings.way_path(), "as it comes the arrow is on and the path on the ground off")
 	none_gets_stuck()
 	how_one_goes()
 	time_and_words()
@@ -30,10 +34,26 @@ func run_sections():
 	work_and_bounties()
 	await on_the_stage()
 	await on_the_map()
+	await the_way_there()
 	await the_journal()
 	await the_account()
 	GameSettings.set_quest_marks(marks)
+	GameSettings.set_way_arrow(arrow)
+	GameSettings.set_way_path(path)
 	QuestBook.reload()
+
+
+## The arrow and the path as they are for somebody who has never chosen: what an earlier run saved is taken out.
+func _never_chosen():
+	var config := ConfigFile.new()
+	if config.load(GameSettings.PATH) == OK:
+		for key in [GameSettings.WAY_ARROW_KEY, GameSettings.WAY_PATH_KEY]:
+			if config.has_section_key(GameSettings.SECTION, key):
+				config.erase_section_key(GameSettings.SECTION, key)
+		config.save(GameSettings.PATH)
+	GameSettings._way_read = false
+	GameSettings._way_arrow = true
+	GameSettings._way_path = false
 
 
 ## --- Made up here ---
@@ -543,9 +563,13 @@ func on_the_map():
 	GameSettings.set_quest_marks(GameSettings.QuestMarks.NOTHING)
 	ok(memory.quest_marks().is_empty() and not memory.points_at_a_quest(), "A: nothing")
 	GameSettings.set_quest_marks(GameSettings.QuestMarks.NEIGHBOURHOOD)
-	ok(memory.quest_marks().size() == 3 and not memory.points_at_a_quest(), "B: every step still to do here has its ground shaded, and no arrow", "%d" % memory.quest_marks().size())
+	ok(memory.quest_marks().size() == 3, "B: every step still to do here has its ground shaded", "%d" % memory.quest_marks().size())
 	GameSettings.set_quest_marks(GameSettings.QuestMarks.SPOT)
-	ok(memory.points_at_a_quest() and memory.way_target().is_equal_approx(at_tile(Vector2i(28, 3))), "C: the arrow points at the first of them", "%s" % memory.way_target())
+	var nearest: Vector2i = memory.quest_marks()[0].tile
+	for mark in memory.quest_marks():
+		if memory.standing_at().distance_to(Vector2(mark.tile)) < memory.standing_at().distance_to(Vector2(nearest)):
+			nearest = mark.tile
+	ok(memory.points_at_a_quest() and memory.way_target().is_equal_approx(at_tile(nearest)), "C: the arrow points at the nearest of them", "%s %s" % [nearest, memory.way_target()])
 	memory.toggle_pin(Vector2i(5, 5))
 	ok(not memory.points_at_a_quest(), "a pin put down comes before it")
 	memory.toggle_pin(Vector2i(5, 5))
@@ -557,23 +581,120 @@ func on_the_map():
 	ok(other.size() == 1 and other[0].place == "the cellar under the ditch" and other[0].get("door") == Vector2i(29, 16), "one on another map names it, and rings the door to it", "%s" % [other])
 	ok(memory.way_target().is_equal_approx(at_tile(Vector2i(29, 16))), "and the arrow goes to the door")
 	# The map screen itself.
-	for which in GameSettings.QUEST_MARKS_NAMES.size():
+	for which in GameSettings.QuestMarks.size():
 		GameSettings.set_quest_marks(which)
 		memory.screen.open()
 		await settle(2)
 		var line: Label = scene.find_child("QuestLine", true, false)
 		if line == null:
 			line = memory.screen.find_child("QuestLine", true, false)
-		ok(line != null and line.text.begins_with("What hums under the ditch"), "the map screen names the one followed (%s)" % GameSettings.QUEST_MARKS_NAMES[which], line.text if line != null else "none")
+		ok(line != null and line.text.begins_with("What hums under the ditch"), "the map screen names the one followed (%d)" % which, line.text if line != null else "none")
 		if line != null:
 			ok(("cellar" in line.text) == (which > 0), "and where it leads, but for A", line.text)
 			if which == 2:
-				var button: Button = memory.screen.find_child("QuestMarksButton", true, false)
-				button.pressed.emit()
-				ok(GameSettings.quest_marks() == 0 and "nothing" in button.text, "its button goes round the three", button.text)
+				var choice: Node = memory.screen.find_child("QuestMarksChoice", true, false)
+				ok(choice.buttons.size() == 3 and choice.buttons[2].button_pressed, "all three to pick from stand over the map, the one chosen lit")
+				choice.buttons[1].pressed.emit()
+				ok(GameSettings.quest_marks() == GameSettings.QuestMarks.NEIGHBOURHOOD, "and a press picks one")
+				var way: Node = memory.screen.find_child("WayChoice", true, false)
+				ok(way.buttons.size() == 2 and way.buttons[0].button_pressed and not way.buttons[1].button_pressed, "beside them the arrow and the path, each by itself")
+				way.buttons[1].button_pressed = true
+				ok(GameSettings.way_path() and GameSettings.way_arrow(), "both may be on")
+				way.buttons[0].button_pressed = false
+				ok(GameSettings.way_path() and not GameSettings.way_arrow(), "either")
+				way.buttons[1].button_pressed = false
+				ok(not GameSettings.way_path() and not GameSettings.way_arrow(), "or neither")
+				way.buttons[0].button_pressed = true
 		memory.screen.close()
 		await settle(2)
 	await close_stage()
+
+
+## The arrow and the path on the ground (the designer, 2026-12-11), to what the map shows of the quest and no further.
+func the_way_there():
+	log_line("======== the way there: an arrow and a path ========")
+	fresh()
+	await open_stage()
+	var memory: MapMemory = scene.memory
+	Campaign.begin_quest("try_oil")
+	GameSettings.set_quest_marks(GameSettings.QuestMarks.NEIGHBOURHOOD)
+	GameSettings.set_way_arrow(true)
+	GameSettings.set_way_path(true)
+	scene.party.teleport(at_tile(Vector2i(10, 8)))
+	await wait(0.4)
+	var to := memory.way()
+	ok(to.get("kind", "") == "quest" and to.reach > 1.0, "with the neighbourhood shown, that is what they lead to", "%s" % to)
+	ok(not memory.quest_marks().any(func(mark): return (Vector2(mark.tile) + Vector2(0.5, 0.5)).is_equal_approx(to.at)), "and not the spot in it")
+	ok(_walks(memory.path.route), "the path goes step by step over ground the party has seen", "%s" % [memory.path.route])
+	var grounds: Array = memory.quest_marks().map(func(mark): return MapMemory.neighbourhood(mark))
+	scene.party.teleport(at_tile(_tile_inside(grounds[0])))
+	await wait(0.4)
+	ok(memory.way().is_empty() and memory.path.route.is_empty() and not memory.arrow.shown_at.is_finite(), "inside it, nothing leads on: the rest is looking round", "%s" % memory.way())
+	GameSettings.set_quest_marks(GameSettings.QuestMarks.NOTHING)
+	ok(memory.way().get("kind", "") != "quest", "with nothing shown of it, nothing leads to it")
+	# The whole way, through a door that is shut; and only as far as has been seen.
+	GameSettings.set_quest_marks(GameSettings.QuestMarks.SPOT)
+	for mark in memory.quest_marks():
+		scene.party.teleport(at_tile(Vector2i(10, 8)))
+		await settle(2)
+		memory.toggle_pin(mark.tile)
+		await wait(0.2)
+		var route: Array = memory.path.route
+		if memory.path.goes_all_the_way:
+			ok(_near(route[-1], mark.tile), "to a pin at %s, all the way" % mark.tile, "%s" % [route])
+		else:
+			var more: Array = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].filter(func(side): return not memory.has_seen(route[-1] + side))
+			ok(_walks(route) and not more.is_empty(), "to a pin at %s, past ground nobody has been on: as far as there is more to see" % mark.tile, "%s" % [route])
+		memory.toggle_pin(mark.tile)
+	var seen: PackedByteArray = memory.record().seen
+	seen.fill(255)
+	memory.record().seen = seen
+	for mark in memory.quest_marks():
+		scene.party.teleport(at_tile(Vector2i(10, 8)))
+		memory.toggle_pin(mark.tile)
+		await wait(0.2)
+		var route: Array = memory.path.route
+		ok(memory.path.goes_all_the_way and _walks(route) and _near(route[-1], mark.tile), "the map known, all the way to %s" % mark.tile, "%s" % [route])
+		if route.size() > 4:
+			scene.party.teleport(at_tile(route[3]))
+			await wait(0.1)
+			ok(memory.path.route.size() == route.size() - 3 and memory.path.route[0] == route[3], "and walking along it leaves it behind")
+		memory.toggle_pin(mark.tile)
+	GameSettings.set_way_path(false)
+	await settle(2)
+	ok(memory.path.route.is_empty(), "off, there is no path")
+	memory.toggle_pin(Vector2i(0, 0))
+	memory.toggle_pin(Vector2i(30, 14))
+	await wait(0.3)
+	ok(memory.arrow.shown_at.is_finite(), "and the arrow is there without it")
+	GameSettings.set_way_arrow(false)
+	await settle(2)
+	ok(not memory.arrow.shown_at.is_finite(), "off, it is not")
+	GameSettings.set_way_arrow(true)
+	await close_stage()
+
+
+## Whether every step of `route` is one the party could take, over ground it has seen, a shut door's tile walked into as if open.
+func _walks(route: Array) -> bool:
+	var doors := scene.doors_to_open()
+	for i in range(1, route.size()):
+		if not scene.memory.has_seen(route[i]) or not (doors.has(route[i]) or scene.steps_between(route[i - 1], route[i])):
+			return false
+	return route.size() > 1
+
+
+func _near(a: Vector2i, b: Vector2i) -> bool:
+	return maxi(absi(a.x - b.x), absi(a.y - b.y)) <= 1
+
+
+func _tile_inside(ground: Dictionary) -> Vector2i:
+	var best := Vector2i(ground.at.floor())
+	for y in range(-3, 4):
+		for x in range(-3, 4):
+			var tile := Vector2i(ground.at.floor()) + Vector2i(x, y)
+			if scene.is_walkable(scene._tile_map.map_to_local(tile)) and (Vector2(tile) + Vector2(0.5, 0.5)).distance_to(ground.at) < ground.reach - 0.2:
+				return tile
+	return best
 
 
 ## --- The Journal ---

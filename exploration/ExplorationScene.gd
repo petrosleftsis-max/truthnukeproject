@@ -26,6 +26,7 @@ class_name ExplorationScene
 @export var camera: Camera2D
 
 const SluiceWater := preload("res://exploration/SluiceWater.gd")
+const RouteSearch := preload("res://exploration/RouteSearch.gd")
 const MAP_NODE = "Map"
 const PARTY_NODE = "Party"
 
@@ -2309,88 +2310,22 @@ func _danger_at(tile: Vector2i, dangers: Dictionary) -> float:
 ## `to`, or empty with none. Only over ground the party has seen, by steps_between, round the dangers it knows of (_danger_at),
 ## shortest first (A*).
 func walking_route(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
-	var route: Array[Vector2i] = []
-	if _tile_map == null:
-		return route
-	if from == to:
-		route.append(to)
-		return route
-	if memory != null and not memory.has_seen(to):
-		return route
-	var dangers := _known_dangers()
-	var best := {from: 0.0}
-	var came := {}
-	var done := {}
-	var open: Array = []
-	_heap_push(open, [_octile(from, to), from])
-	var left := 40000
-	while not open.is_empty() and left > 0:
-		left -= 1
-		var here: Vector2i = _heap_pop(open)[1]
-		if done.has(here):
-			continue
-		done[here] = true
-		if here == to:
-			break
-		for step in STEPS:
-			var next: Vector2i = here + step
-			if done.has(next) or (memory != null and not memory.has_seen(next)) or not steps_between(here, next):
-				continue
-			var danger := _danger_at(next, dangers)
-			if is_inf(danger):
-				continue
-			var cost: float = best[here] + (1.41421 if step.x != 0 and step.y != 0 else 1.0) + danger
-			if cost < best.get(next, INF):
-				best[next] = cost
-				came[next] = here
-				_heap_push(open, [cost + _octile(next, to), next])
-	if not came.has(to):
-		return route
-	var at := to
-	while at != from:
-		route.push_front(at)
-		at = came[at]
-	return route
+	var search := RouteSearch.new(self, from, to)
+	search.run()
+	return search.route
 
 
-func _octile(a: Vector2i, b: Vector2i) -> float:
-	var dx := absi(a.x - b.x)
-	var dy := absi(a.y - b.y)
-	return maxi(dx, dy) + 0.41421 * mini(dx, dy)
-
-
-static func _heap_push(heap: Array, item: Array):
-	heap.append(item)
-	var i := heap.size() - 1
-	while i > 0:
-		var up := (i - 1) / 2
-		if heap[up][0] <= heap[i][0]:
-			break
-		var swap = heap[up]
-		heap[up] = heap[i]
-		heap[i] = swap
-		i = up
-
-
-static func _heap_pop(heap: Array) -> Array:
-	var top: Array = heap[0]
-	var last: Array = heap.pop_back()
-	if heap.is_empty():
-		return top
-	heap[0] = last
-	var i := 0
-	while true:
-		var small := i
-		for child in [2 * i + 1, 2 * i + 2]:
-			if child < heap.size() and heap[child][0] < heap[small][0]:
-				small = child
-		if small == i:
-			break
-		var swap = heap[small]
-		heap[small] = heap[i]
-		heap[i] = swap
-		i = small
-	return top
+## The shut doors the party could open as they stand, for a way that goes through them (WayPath): {tile: StealthDoor}. Not one that leads
+## to another map.
+func doors_to_open() -> Dictionary:
+	var found := {}
+	var map := get_node_or_null(MAP_NODE)
+	if map == null or _tile_map == null:
+		return found
+	for door in map.find_children("*", "StealthDoor", true, false):
+		if not door.passable() and not door.leads_elsewhere:
+			found[_tile_of(door.global_position)] = door
+	return found
 
 
 ## Whether the leader of the party has nobody else in the line: Stay Here calls those waiting then.

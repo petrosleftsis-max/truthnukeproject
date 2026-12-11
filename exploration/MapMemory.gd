@@ -18,6 +18,7 @@ const SECRETS := &"secrets"
 var scene: Node = null
 var screen: MapScreen = null
 var arrow: WayArrow = null
+var path: WayPath = null
 var _last_tile := Vector2i(-99999, -99999)
 ## The HiddenPlaces version last copied in (see `hidden_places`).
 var _copied := -1
@@ -34,6 +35,10 @@ func _ready():
 	arrow.name = "WayArrow"
 	arrow.memory = self
 	add_child(arrow)
+	path = WayPath.new()
+	path.name = "WayPath"
+	path.memory = self
+	add_child(path)
 	note_seen(true)
 
 
@@ -173,8 +178,9 @@ func pins() -> Array:
 	return record().pins
 
 
-## Puts a pin on `tile`, or takes off the one already there or next to it. The newest is what the arrow points at.
+## Puts a pin on `tile`, or takes off the one already there or next to it. The newest is what the arrow and the path lead to.
 func toggle_pin(tile: Vector2i):
+	forget_the_way()
 	var mine := record()
 	var list: Array = mine.pins
 	for pin in list:
@@ -206,18 +212,116 @@ func secrets_found() -> int:
 ## --- The way ---
 
 
-## Where the arrow at the screen's edge points, in the world: the newest pin, else - with the map showing a quest's spot
-## (GameSettings.quest_marks) - what the quest followed has to do here, or the door towards it, else a stealth map's goal, else nowhere
-## (INF).
-func way_target() -> Vector2:
+## What the arrow (WayArrow) and the path (WayPath) lead to: the newest pin, else the quest followed - what it has to do here, the
+## nearest first, or the door towards it - else a stealth map's goal. {"at" (in tiles, a tile's middle a half past its number),
+## "reach" (how near is there, in tiles: 0 for the spot itself), "kind" ("pin", "quest", "goal")}, or {} for nowhere.
+##
+## While the map shows only a quest's neighbourhood, that is all they lead to: to the shaded ground, and nothing more once inside it.
+func way() -> Dictionary:
 	var tile_map := _tile_map()
-	var list := pins()
-	if tile_map != null and not list.is_empty():
-		var tile: Vector2i = list[-1]
-		return tile_map.to_global(tile_map.map_to_local(tile))
-	if points_at_a_quest():
-		return tile_map.to_global(tile_map.map_to_local(quest_spots()[0]))
-	return goal_point()
+	if tile_map == null:
+		return {}
+	if not pins().is_empty():
+		return {"at": Vector2(pins()[-1]) + Vector2(0.5, 0.5), "reach": 0.0, "kind": "pin"}
+	var quest := _way_to_the_quest()
+	if not quest.is_empty() or inside_a_neighbourhood():
+		return quest
+	var goal := goal_point()
+	if goal.is_finite():
+		return {"at": Vector2(tile_map.local_to_map(tile_map.to_local(goal))) + Vector2(0.5, 0.5), "reach": 0.0, "kind": "goal"}
+	return {}
+
+
+## The same, worked out no more than a few times a second: for what asks it every frame.
+var _led := {}
+var _led_ms := -100000
+const LED_EVERY_MS := 200
+
+
+func led_to() -> Dictionary:
+	if Time.get_ticks_msec() - _led_ms >= LED_EVERY_MS:
+		_led_ms = Time.get_ticks_msec()
+		_led = way()
+	return _led
+
+
+## What it leads to has changed: asked afresh the next time.
+func forget_the_way():
+	_led_ms = -100000
+
+
+## Where that is, in the world, or INF.
+func way_target() -> Vector2:
+	var to := way()
+	return point_at(to.at) if not to.is_empty() else Vector2.INF
+
+
+## A place given in tiles (way's "at"), in the world.
+func point_at(at: Vector2) -> Vector2:
+	var tile_map := _tile_map()
+	var tile := Vector2i(at.floor())
+	var local := tile_map.map_to_local(tile) + (at - Vector2(tile) - Vector2(0.5, 0.5)) * Vector2(tile_map.tile_set.tile_size)
+	return tile_map.to_global(local)
+
+
+## Where this machine's own lead stands, in tiles, as way's "at" is.
+func standing_at() -> Vector2:
+	var tile_map := _tile_map()
+	var group = scene.call("_camera_group") if scene.has_method("_camera_group") else null
+	var local := tile_map.to_local(group.position_of_leader() if group != null else scene.party_position())
+	return local / Vector2(tile_map.tile_set.tile_size)
+
+
+## The tile led to last, kept while it is still to do and no other is much nearer, so the way does not turn about between two.
+var _led_to := Vector2i(-99999, -99999)
+const MUCH_NEARER_TILES := 4.0
+
+
+func _way_to_the_quest() -> Dictionary:
+	var here := standing_at()
+	var spot: bool = GameSettings.quest_marks() == GameSettings.QuestMarks.SPOT
+	var found: Array = []
+	for mark in quest_marks():
+		if spot:
+			found.append({"tile": mark.tile, "at": Vector2(mark.tile) + Vector2(0.5, 0.5), "reach": 0.0, "kind": "quest"})
+		else:
+			var ground := neighbourhood(mark)
+			# In one of them already: the rest is looking round, and nothing pulls them off to another.
+			if here.distance_to(ground.at) <= ground.reach:
+				return {}
+			found.append({"tile": mark.tile, "at": ground.at, "reach": ground.reach, "kind": "quest"})
+	if found.is_empty():
+		for other in quest_elsewhere():
+			if other.has("door") and (spot or has_seen(other.door)):
+				found.append({"tile": other.door, "at": Vector2(other.door) + Vector2(0.5, 0.5), "reach": 0.0, "kind": "quest"})
+	if found.is_empty():
+		return {}
+	var away := func(to: Dictionary) -> float: return here.distance_to(to.at) - to.reach
+	var best: Dictionary = found[0]
+	for to in found:
+		if away.call(to) < away.call(best):
+			best = to
+	for to in found:
+		if to.tile == _led_to and away.call(to) < away.call(best) + MUCH_NEARER_TILES:
+			best = to
+	_led_to = best.tile
+	return best
+
+
+## The ground the map shades for a quest's mark (QuestLog.marks_on): {"at", "reach"}, in tiles. The spot is somewhere in it, and not in
+## its middle, which would be the spot.
+static func neighbourhood(mark: Dictionary) -> Dictionary:
+	var reach: float = mark.reach + 0.5
+	return {"at": Vector2(mark.tile) + Vector2(0.5, 0.5) + Vector2.RIGHT.rotated(hash(mark.tile) % 628 / 100.0) * reach * 0.45, "reach": reach}
+
+
+## Whether this machine's lead is on ground the map shades for the quest followed.
+func inside_a_neighbourhood() -> bool:
+	if GameSettings.quest_marks() != GameSettings.QuestMarks.NEIGHBOURHOOD:
+		return false
+	return quest_marks().any(func(mark):
+		var ground := neighbourhood(mark)
+		return standing_at().distance_to(ground.at) <= ground.reach)
 
 
 ## A stealth map's goal, in the world, or INF.
@@ -257,17 +361,9 @@ func quest_elsewhere() -> Array:
 	return found
 
 
-## The tiles the arrow may point at for it: here, else the doors towards it.
-func quest_spots() -> Array:
-	var found := quest_marks().map(func(mark): return mark.tile)
-	if found.is_empty():
-		found = quest_elsewhere().filter(func(other): return other.has("door")).map(func(other): return other.door)
-	return found
-
-
-## Whether the arrow is the quest's: it shows the spot, and nobody has put a pin down.
+## Whether the way is the quest's (way).
 func points_at_a_quest() -> bool:
-	return GameSettings.quest_marks() == GameSettings.QuestMarks.SPOT and _tile_map() != null and pins().is_empty() and not quest_spots().is_empty()
+	return way().get("kind", "") == "quest"
 
 
 ## A map's name to show: its MapSetup's Place Name, else its file's own.

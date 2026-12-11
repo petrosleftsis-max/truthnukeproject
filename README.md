@@ -21,8 +21,10 @@ main menu.
 * **Options** — fullscreen, fake fullscreen (a borderless window over the
   whole screen) or windowed, remembered between runs; window size, which goes
   back to a window; separate volume for music and sound effects; how fast
-  enemy turns play; and whether a fight's grid lines are always shown (also in
-  the pause menu).
+  enemy turns play; whether a fight's grid lines are always shown; how much of a
+  quest the map shows; and whether an arrow, a path on the ground, both or
+  neither show the way to it (also in the pause menu, and the last two over the
+  map).
 
 To work on one battle, open `scenes/game.tscn` and press F6; it plays whichever
 encounter its **Fallback Encounter** names.

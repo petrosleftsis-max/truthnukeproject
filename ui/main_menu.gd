@@ -47,7 +47,7 @@ const CARD_EDGE := Color("2b3947")
 
 ## The switch for a fight's grid lines (GameSettings.grid_always), in Options.
 const GridToggle := preload("res://ui/grid_toggle.gd")
-const QuestMarksButton := preload("res://ui/quest_marks_button.gd")
+const GuideChoice := preload("res://ui/guide_choice.gd")
 
 const BATTLE_SELECT := "res://scenes/level_select.tscn"
 ## The point-and-click demo: clues, the journal, locks, a torn letter.
@@ -579,8 +579,16 @@ func _build_options() -> Control:
 	switches.add_theme_constant_override("separation", 24)
 	switches.add_child(FigureShapesToggle.new())
 	switches.add_child(GridToggle.new())
-	switches.add_child(QuestMarksButton.new())
 	holder.add_child(switches)
+	var guides := HBoxContainer.new()
+	guides.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	guides.add_theme_constant_override("separation", 32)
+	for what in [GuideChoice.What.QUESTS, GuideChoice.What.WAY]:
+		var choice := GuideChoice.new(what)
+		for button in choice.buttons:
+			_dress(button)
+		guides.add_child(choice)
+	holder.add_child(guides)
 	holder.add_child(_back_button())
 	return holder
 

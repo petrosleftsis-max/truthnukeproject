@@ -1173,7 +1173,7 @@ roofed, blue nothing (`darkness_at` reads it). For a test: `slot_at`, `dark_look
 pages ahead of time and the sky slips; `wander`; every number PROPOSAL, the art, sound and words placeholders behind slots).
 `MapMemory` (one per map, made by `ExplorationScene` after `_spawn_party`) keeps `Campaign.exploration[map]` (saved: the tiles seen,
 `SEEN_TILES` round the leader, and the pins) and owns `MapScreen` (`ui/map_screen.gd`; the `map` action, N; in the `pad_menu` round at
-4) and `WayArrow` (`ui/way_arrow.gd`; `way_target`: the newest pin, else the `StealthGoal`). A secret joins the group
+4), `WayArrow` (`ui/way_arrow.gd`) and `WayPath` (Quests, "The way there"). A secret joins the group
 `MapMemory.SECRETS` and answers `is_found()`: `Interactable.secret` (found on first use, `found_flag`), `WallNote` (read by pointing),
 `Stash`, `HiddenMark` (IN_THE_DARK for a lead who `sees_in_darkness`, `Campaign.lead_here`, near a Dark tile, IN_THE_LIGHT by `LightMap.glow`; it uncovers
 `reveals`, an Interactable `kept_hidden` till then, which `is_available` asks), a `BreakableWall` with `secret` (`light_through` draws
@@ -1968,7 +1968,16 @@ A fight won leaves `won:<file>` (`Campaign.note_fight_won` from ResultUI): a cop
 with a quest goes through `QuestLog.ask` (let go, take work, take pay), which sends a joiner's to the host. Only a Story quest's ending gives
 levels. Shown by `QuestPage` (the Journal's third page), `WorkBoard` and `WorkBoardPanel`, `Overheard` (a rumour from two people on a map),
 `ChapterAccount` (`do Campaign.show_account()`), and on the map by `GameSettings.quest_marks()`: A nothing, B the neighbourhood (the default), C the spot
-(`MapMemory.quest_marks`, `quest_elsewhere`, `way_target`; the shading is off its tile's middle on purpose). Each machine follows its own.
+(`MapMemory.quest_marks`, `quest_elsewhere`; the shading, `neighbourhood`, is off its tile's middle on purpose). Each machine follows its own.
+**The way there** (the designer, 2026-12-11: "give the player the option for the arrows and maybe even pathfinding", "have the choice of arrow and
+ground path separate"; numbers PROPOSAL). `MapMemory.way()` is the one place that says what is led to: the newest pin, else the quest followed (the
+nearest of what it has to do here, kept to by `_led_to`, or the door towards it), else the `StealthGoal`; with the neighbourhood shown, to the
+shaded ground and nothing once inside it, so neither gives away more than the map does. Ask `led_to()` every frame, `way()` once. Two switches of
+`GameSettings`, `way_arrow()` (on as it comes) and `way_path()` (off): `WayArrow`, and `WayPath` (`exploration/WayPath.gd`, dots on the floor, a node
+a row for what lies on raised ground; `route`, `goes_all_the_way`), drawn on the map screen too. The choices are buttons (`ui/guide_choice.gd`,
+preloaded, no class_name) in both Options and over the map. `exploration/RouteSearch.gd` (preloaded) is the one search over a map's ground:
+`ExplorationScene.walking_route` runs it to its end, only over seen ground, for whoever is called over; `guide` is the path's, a little each frame
+(`run(milliseconds)`), through shut doors the party could open (`doors_to_open`), and with the way not all seen yet to where there is more to see.
 **`tools/quest_check.gd`** reads the project's files as text for what sets a flag: a new property that sets one goes into its `SETTERS`, or a quest
 waiting on it is said to be stuck. The stage is `maps/stealth_stages/quests.tscn` (`MOT_STAGES="quests"`); it and `data/quests/try_*` are left out of
 the public build.

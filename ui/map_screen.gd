@@ -4,7 +4,9 @@ class_name MapScreen
 ## among the menus (Pad's ring, after the Journal and the rest). Drawn from the map's own tiles - walls, raised ground, water, doors -
 ## and only where the party has been (MapMemory); the rest lies under the night. The party, the rest spots, a stealth map's goal and
 ## the pins are marked, and a place's name fades with Lethe (MapLabel). A click puts a pin down, or takes one up; the newest is what
-## the arrow at the screen's edge points at (WayArrow). Holds the game while open, as the Journal does. PROPOSAL.
+## the arrow at the screen's edge and the path on the ground lead to (MapMemory.way; WayArrow, WayPath), and the path is drawn here
+## too. Over the map stand the choices: how much of the quest followed it shows, and which of those two are on. Holds the game while
+## open, as the Journal does. PROPOSAL.
 
 const LAYER := 38
 ## The map's own colours on the night: what is seen of the floor, raised ground, walls, water and doors.
@@ -18,13 +20,14 @@ const REST := Color("7fe0a2")
 const GOAL := Color("ffd84a")
 ## The quest followed: its neighbourhood, or its spot.
 const QUEST := Color("c9a2ff")
-const MarksButton := preload("res://ui/quest_marks_button.gd")
+const GuideChoice := preload("res://ui/guide_choice.gd")
 
 var memory: MapMemory = null
 var _layer: CanvasLayer = null
 var _drawing: _Drawing = null
 var _secrets: Label = null
 var _quest_line: Label = null
+var _quest_choice: Control = null
 
 
 func _ready():
@@ -107,6 +110,8 @@ func pad_menu_close():
 func _build():
 	_layer = CanvasLayer.new()
 	_layer.name = "MapScreen"
+	if memory.path != null and not memory.path.found.is_connected(_draw_again):
+		memory.path.found.connect(_draw_again)
 	_layer.layer = LAYER
 	add_child(_layer)
 	var dim := ColorRect.new()
@@ -155,9 +160,16 @@ func _build():
 	_quest_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_quest_line.add_theme_color_override("font_color", QUEST)
 	quest_row.add_child(_quest_line)
-	var marks := MarksButton.new()
-	marks.pressed.connect(_refresh)
-	quest_row.add_child(marks)
+	var choices := VBoxContainer.new()
+	choices.add_theme_constant_override("separation", 4)
+	quest_row.add_child(choices)
+	for which in [GuideChoice.What.QUESTS, GuideChoice.What.WAY]:
+		var choice := GuideChoice.new(which)
+		choice.alignment = BoxContainer.ALIGNMENT_END
+		choice.chosen.connect(_refresh)
+		choices.add_child(choice)
+		if which == GuideChoice.What.QUESTS:
+			_quest_choice = choice
 	_drawing = _Drawing.new()
 	_drawing.screen = self
 	_drawing.clip_contents = true
@@ -179,7 +191,14 @@ func _refresh():
 				if not all.is_empty() else "Seen: %d%%" % roundi(memory.share_seen() * 100.0)
 	if _quest_line != null:
 		_quest_line.text = quest_line()
-		_quest_line.get_parent().visible = Campaign.quests.followed() != ""
+		_quest_choice.visible = Campaign.quests.followed() != ""
+	if memory.path != null:
+		memory.path.think_again()
+	if _drawing != null:
+		_drawing.queue_redraw()
+
+
+func _draw_again():
 	if _drawing != null:
 		_drawing.queue_redraw()
 
@@ -280,6 +299,7 @@ class _Drawing extends Control:
 						draw_string_outline(font, point_of(at), label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 15, 4, Color(0, 0, 0, share))
 						draw_string(font, point_of(at), label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, 15, Color(1, 1, 1, share))
 		_draw_the_quest(memory, cell)
+		_draw_the_path(memory, cell)
 		var goal := memory.goal_point()
 		if goal.is_finite() and memory.pins().is_empty():
 			var at := tile_map.local_to_map(tile_map.to_local(goal))
@@ -303,9 +323,9 @@ class _Drawing extends Control:
 			if GameSettings.quest_marks() == GameSettings.QuestMarks.SPOT:
 				_star(at, maxf(cell * 1.2, 9.0), MapScreen.QUEST)
 			else:
-				# Somewhere in it, and not in its middle: that would be the spot.
-				var reach: float = (mark.reach + 0.5) * cell
-				at += Vector2.RIGHT.rotated(hash(mark.tile) % 628 / 100.0) * reach * 0.45
+				var ground := MapMemory.neighbourhood(mark)
+				var reach: float = ground.reach * cell
+				at = point_of(Vector2i.ZERO) + (ground.at - Vector2(0.5, 0.5)) * cell
 				draw_circle(at, reach, Color(MapScreen.QUEST, 0.22))
 				draw_arc(at, reach, 0.0, TAU, 64, Color(MapScreen.QUEST, 0.6), 1.5, true)
 		for other in memory.quest_elsewhere():
@@ -314,6 +334,15 @@ class _Drawing extends Control:
 				draw_arc(at, maxf(cell * 1.1, 8.0), 0.0, TAU, 32, MapScreen.QUEST, 2.5, true)
 				draw_string_outline(font, at + Vector2(12, 5), other.place, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0))
 				draw_string(font, at + Vector2(12, 5), other.place, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapScreen.QUEST)
+
+	## The path on the ground, as a line of dots (WayPath), while it is on.
+	func _draw_the_path(memory: MapMemory, cell: float):
+		if memory.path == null or not GameSettings.way_path():
+			return
+		var colour: Color = WayArrow.COLOURS.get(memory.path.kind, MapScreen.PIN)
+		for tile in memory.path.route:
+			draw_circle(point_of(tile), maxf(cell * 0.16, 2.0) + 1.0, Color(0, 0, 0, 0.5))
+			draw_circle(point_of(tile), maxf(cell * 0.16, 2.0), colour)
 
 	func _star(at: Vector2, r: float, colour: Color):
 		var points := PackedVector2Array()

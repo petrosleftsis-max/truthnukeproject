@@ -85,8 +85,17 @@ shown is the player's choice, in Options and on the map screen, "Quests on the m
 - **Nothing**: the Journal's words only.
 - **The neighbourhood** (as it comes): the map screen shades the part of the map the step is in. The step is somewhere in the shading, not at
   its middle. For a step on another map, it names that map.
-- **The spot**: a mark on the map screen, and the arrow at the screen's edge. For a step on another map, both show the door that leads there. A pin
-  of the player's own comes before it.
+- **The spot**: a mark on the map screen. For a step on another map, the door that leads there.
+
+Beside it, "Show the way" has two switches, each on or off by itself (your picks of 2026-12-11):
+
+- **An arrow** (on as it comes) at the edge of the screen, while the place is off the screen.
+- **A path on the ground** (off as it comes): dots from the party's feet, over ground the party has seen, through the doors it could open, and
+  round the traps and guards it knows of. Where nobody has been yet, it goes as far as there is more to see, and on from there as more is seen.
+
+Both lead to the newest pin, or with no pin to the quest followed: the nearest of what it has to do here, or the door to the map it is on. They give
+away no more than the map does. With the neighbourhood shown they lead to the shaded ground and stop once the party is inside it; with nothing
+shown, they don't lead to the quest at all. On a stealth map with no quest followed, they lead to its goal.
 
 Only the quest being followed is shown. Over a network each player follows their own.
 

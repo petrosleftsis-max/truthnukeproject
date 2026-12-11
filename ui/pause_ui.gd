@@ -26,7 +26,7 @@ extends CanvasLayer
 
 ## The switch for a fight's grid lines (GameSettings.grid_always).
 const GridToggle := preload("res://ui/grid_toggle.gd")
-const QuestMarksButton := preload("res://ui/quest_marks_button.gd")
+const GuideChoice := preload("res://ui/guide_choice.gd")
 
 @onready var _pause_buttons: Array = [
 	$PausePanel/VBox/GlossaryButton,
@@ -163,10 +163,18 @@ func _ready():
 	var switches := HBoxContainer.new()
 	switches.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	switches.add_theme_constant_override("separation", 24)
-	for switch in [FigureShapesToggle.new(), GridToggle.new(), QuestMarksButton.new()]:
+	for switch in [FigureShapesToggle.new(), GridToggle.new()]:
 		switches.add_child(switch)
 		_options_buttons.append(switch)
 	$OptionsPanel/VBox.add_child(switches)
+	var guides := HBoxContainer.new()
+	guides.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	guides.add_theme_constant_override("separation", 24)
+	for what in [GuideChoice.What.QUESTS, GuideChoice.What.WAY]:
+		var choice := GuideChoice.new(what)
+		guides.add_child(choice)
+		_options_buttons.append_array(choice.buttons)
+	$OptionsPanel/VBox.add_child(guides)
 	# Shake, flashes, camera sway, rumble and slow motion, in a panel of their own: Options is as tall as it can be already. Above the
 	# volume, so the sliders stay last in the keyboard's loop.
 	var comfort := Button.new()

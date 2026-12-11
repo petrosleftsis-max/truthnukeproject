@@ -107,11 +107,10 @@ static func set_grid_always(on: bool):
 ##
 ## The designer, 2026-12-10, on the proposals' A, B and C: "I'd frankly like to test all three". Nothing: the Journal's words say where.
 ## The neighbourhood, as it comes: the map screen shades the part of the map a step is in, and names the map it is on. The spot: a mark
-## there, and the arrow at the screen's edge. Chosen in Options and on the map screen (QuestMarksButton).
+## there. Chosen in Options and on the map screen (ui/guide_choice.gd). What leads there is below.
 
 enum QuestMarks {NOTHING, NEIGHBOURHOOD, SPOT}
 const QUEST_MARKS_KEY := "quest_marks"
-const QUEST_MARKS_NAMES := ["nothing", "the neighbourhood", "the spot"]
 static var _quest_marks := -1
 
 
@@ -120,15 +119,68 @@ static func quest_marks() -> int:
 		var config := ConfigFile.new()
 		_quest_marks = QuestMarks.NEIGHBOURHOOD
 		if config.load(PATH) == OK:
-			_quest_marks = clampi(int(config.get_value(SECTION, QUEST_MARKS_KEY, QuestMarks.NEIGHBOURHOOD)), 0, QUEST_MARKS_NAMES.size() - 1)
+			_quest_marks = clampi(int(config.get_value(SECTION, QUEST_MARKS_KEY, QuestMarks.NEIGHBOURHOOD)), 0, QuestMarks.size() - 1)
 	return _quest_marks
 
 
 static func set_quest_marks(which: int):
-	_quest_marks = clampi(which, 0, QUEST_MARKS_NAMES.size() - 1)
+	_quest_marks = clampi(which, 0, QuestMarks.size() - 1)
 	var config := ConfigFile.new()
 	config.load(PATH)
 	config.set_value(SECTION, QUEST_MARKS_KEY, _quest_marks)
+	config.save(PATH)
+
+
+## --- How the way is shown on a map ---
+##
+## The designer, 2026-12-11: "id say we can give the player the option for the arrows and maybe even pathfinding", and "have the choice of
+## arrow and ground path separate, in case somebody wants to have both or either or". To the newest pin, else the quest followed, else a
+## stealth map's goal (MapMemory.way): an arrow at the screen's edge (WayArrow), on as it comes, and a path on the ground (WayPath), off
+## as it comes. Chosen beside the one above. PROPOSAL.
+
+const WAY_ARROW_KEY := "way_arrow"
+const WAY_PATH_KEY := "way_path"
+static var _way_arrow := true
+static var _way_path := false
+static var _way_read := false
+
+
+static func _read_the_way():
+	if _way_read:
+		return
+	_way_read = true
+	var config := ConfigFile.new()
+	if config.load(PATH) == OK:
+		_way_arrow = bool(config.get_value(SECTION, WAY_ARROW_KEY, true))
+		_way_path = bool(config.get_value(SECTION, WAY_PATH_KEY, false))
+
+
+static func way_arrow() -> bool:
+	_read_the_way()
+	return _way_arrow
+
+
+static func way_path() -> bool:
+	_read_the_way()
+	return _way_path
+
+
+static func set_way_arrow(on: bool):
+	_read_the_way()
+	_way_arrow = on
+	_keep_the_way(WAY_ARROW_KEY, on)
+
+
+static func set_way_path(on: bool):
+	_read_the_way()
+	_way_path = on
+	_keep_the_way(WAY_PATH_KEY, on)
+
+
+static func _keep_the_way(key: String, on: bool):
+	var config := ConfigFile.new()
+	config.load(PATH)
+	config.set_value(SECTION, key, on)
 	config.save(PATH)
 
 

@@ -57,8 +57,10 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Paint them on real maps: ground that burns (the TileSet's Burns), a cliff or lava that kills whoever is shoved on to it (Deadly), shallow
       water (Water). The TileSet's tiles for the first and the last are placeholders of mine, and there is none for the second.
 - [x] A quest system: built but for Q6 and Q11 (2026-12-10). To try it: Stealth Stages, "Quests". To make one: `docs/quests.md`.
-- [ ] Quests: a yes or no to Q6 (each written by one of the four) and Q11 (one a chapter for each of the four); which of the map's three ways stays
-      once you have tried them (Options, "Quests on the map"); and the real quests themselves. Five sound slots, `quest_*`, have stand-ins.
+- [x] Quests: an arrow and a path on the ground for the player to turn on, each by itself (2026-12-11). Options or the map (N), "Show the way".
+- [ ] Quests: a yes or no to Q6 (each written by one of the four) and Q11 (one a chapter for each of the four); which of the map's three ways stay,
+      now that they are three buttons side by side (Options or the map, "Quests on the map"); whether the path should be on as the game comes;
+      and the real quests themselves. Five sound slots, `quest_*`, have stand-ins.
 - [ ] The dungeon run: `docs/proposals_2026-11-20_dungeon.md` (its five questions).
 - [ ] The card game as hacking: the gates' own cards, more Blessings, which hacks are how long and give which fragment.
 - [ ] The rest of `docs/proposals_2026-11-19.md` (you said later), and section 18 of `docs/proposals_2026-11-07.md`.
