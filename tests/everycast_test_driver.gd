@@ -206,6 +206,9 @@ func run_test():
 		# them - the dispel suite plays it.
 		if Combat.dispels_magic(skill):
 			continue
+		# A lever is a sluice's, on a map with one: there is none in this fight to pull. sluice pulls it.
+		if key == "pull_lever":
+			continue
 		# Cast only outside a fight (Find Familiar), and in nobody's kit in one -
 		# the familiar suite plays it.
 		if skill.outside_only():
