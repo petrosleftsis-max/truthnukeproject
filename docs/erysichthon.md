@@ -198,7 +198,7 @@ His bar: 150, and **only his belly torn open fills it** (2026-12-10; it was 0.6 
 off): by **0.75 of the most health the belly had** right before it was torn, whatever was left of it and however hard the last blow was -
 20 gives 15, 40 gives 30, 100 gives 75, 140 gives 105, 200 gives 150. Once each time it is torn; nothing when he falls, when the blow that
 tears it fells him, or when he heaves somebody up. So the belly is torn early for what is in it, or left to grow for the stagger.
-Since 2026-12-11 a **Rotten Fruit** fills it too, by 30, belly or no belly (below) - so he can be staggered with his belly whole, and
+Since 2026-12-11 a **Rotten Fruit** fills it too, by 50, belly or no belly (below) - so he can be staggered with his belly whole, and
 then he keeps it and all it holds: only whoever he swallowed alive is heaved up. The +50% is on a blow at his belly as at the rest of him.
 +50% Output Efficiency against him while it lasts, and **he cannot react** (2026-12-10): no Claw at whoever walks off, no Gate Devour. The
 reactions he has left that round are his again once it is over. Full, he is **Reeling** and keeps his turn: hit harder until the start of the next turn of whoever's
@@ -257,17 +257,21 @@ no bag, and none is left after the fight.
 | | | |
 |---|---|---|
 | Poison | 25, by his resistance | **38** (he is weak to poison); 57 while he is Reeling |
-| To his belly, if he has one | 30, straight off it | none of it comes off his health |
-| Stagger | 30 | belly or no belly |
+| To his belly, if he has one | 50, straight off it | none of it comes off his health |
+| Stagger | 50 | belly or no belly |
+
+  The belly and the stagger were 30 each until the designer's further playtest of 2026-12-11 ("delaying Gnawer spawning made a
+  meaningful improvement, but the party still struggles to recover after Feast"): 50 each since, the poison and the range as they were.
+  All three numbers are experimental, pending further playtesting.
 
   It grows no belly, heals him nothing and is not kept inside him.
 - **A fruit that tears his belly open**, in order:
   1. The poison. If it fells him, nothing more happens.
   2. The belly. It tears as under any blow: whoever is inside falls out, everything comes back, and his bar takes 0.75 of the most
      the belly had.
-  3. The fruit's own 30, on the same bar.
+  3. The fruit's own 50, on the same bar.
 
-  Both count in full, so a belly of 100 torn by a fruit gives 75 + 30 = 105. Whichever of the two fills the bar staggers him, once.
+  Both count in full, so a belly of 100 torn by a fruit gives 75 + 50 = 125. Whichever of the two fills the bar staggers him, once.
   Nothing is added while he is already Reeling, and what is past a full bar is lost, as it always was.
 - **What says so**: pointing at a tree says it drops a fruit; pointing at a fruit, or aiming it, gives its numbers on him as he is at
   that moment, and whether it tears the belly or staggers him; the log says each step; the glossary has a page for each. Nothing

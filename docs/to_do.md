@@ -7,6 +7,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 ## Start here (my suggestion of what unblocks the most)
 
 - [x] Play Erysichthon with the Rotten Fruit (Arena Mode): "honestly i feel like we are getting there" (2026-12-11).
+- [ ] Play him again with the Rotten Fruit at 50 to his belly and 50 stagger (it was 30 and 30; the poison 25 and the 16 tiles as they
+      were): does the party now recover after a Feast, or is it too easy? Experimental until you say (`docs/erysichthon.md`).
 - [ ] Play him again with the Wildfire Gate Nade out of his belly and the six trees in two groups (Arena Mode), and say: does the nade turn a
       bad fight round or is it too much, can you get to both groups, are eight Gnawers a turn too many with every tree standing (one a tree,
       as it was), does only Cyrus and Prometheus throwing it leave the party stuck when neither is near, and should the laboratory's Stage C have

@@ -2,7 +2,8 @@ extends Node
 ## Rotten Fruit and Environmental Counterplay, the designer's trial of 2026-12-10 for Erysichthon's stage
 ## (docs/erysichthon.md "The trees, and the fruit they drop"; Combat "Thrown to be eaten"): two Sacred Trees at first and six
 ## more the moment he is Famished, once, three to the south and three to the north; a Rotten Fruit out of every tree destroyed, however it goes; thrown for the one action
-## Use costs (Cyrus's secondary one); 25 poison by his resistance, 30 off his belly and none of it off his health, 30 stagger,
+## Use costs (Cyrus's secondary one); 25 poison by his resistance, 50 off his belly and none of it off his health, 50 stagger
+## (both 30 until the designer's playtest of 2026-12-11),
 ## in that order; his bar filled by a fruit and a torn belly at once; Reeling with the belly whole; Gate Devour with nothing to
 ## say to it; nothing of it left after the fight; what the player is told; and what is counted (tools/lab_metrics.gd).
 
@@ -391,7 +392,7 @@ func thrown():
 
 
 func what_it_does():
-	log_line("======== 25 poison by his resistance, 30 off the belly, 30 stagger ========")
+	log_line("======== 25 poison by his resistance, 50 off the belly, 50 stagger ========")
 	var game = await open_fresh()
 	var boss := who("glutton")
 	var cyrus := who("cyrus")
@@ -401,14 +402,14 @@ func what_it_does():
 	# No belly.
 	ok(not combat.belly_open(boss), "no belly yet")
 	var comes_to: Dictionary = combat.eaten_outcome(boss, fruit)
-	ok(comes_to.damage == 38 and not comes_to.belly and is_equal_approx(comes_to.stagger, 30.0), "foreseen: 38 poison, 30 stagger", "%s" % comes_to)
+	ok(comes_to.damage == 38 and not comes_to.belly and is_equal_approx(comes_to.stagger, 50.0), "foreseen: 38 poison, 50 stagger", "%s" % comes_to)
 	var his_hp: int = boss.hp
 	said.clear()
 	await combat.use_skill("use", cyrus, fruit.position, true, true)
 	ok(boss.hp == his_hp - 38, "25 poison comes to 38 with his weakness to it, his Defense no help", "%d" % [his_hp - boss.hp])
-	ok(is_equal_approx(boss.stagger, 30.0), "30 on his stagger bar, with no belly at all", "%s of %s" % [boss.stagger, boss.stagger_max])
+	ok(is_equal_approx(boss.stagger, 50.0), "50 on his stagger bar, with no belly at all", "%s of %s" % [boss.stagger, boss.stagger_max])
 	ok(not combat.belly_open(boss), "  and it starts no belly")
-	ok(heard("swallows it whole") and heard("38 poison damage (vulnerable)") and heard("by 30 (30 of 150)"), "the log says all of it", "%s" % [said])
+	ok(heard("swallows it whole") and heard("38 poison damage (vulnerable)") and heard("by 50 (50 of 150)"), "the log says all of it", "%s" % [said])
 	# The same from anybody: nothing of the thrower's in it.
 	combat.lose_hp(boss, 1, Damage.Type.PHYSICAL, cyrus)
 	fruit = fruit_from(0, cyrus)
@@ -423,10 +424,10 @@ func what_it_does():
 	said.clear()
 	await combat.use_skill("use", prometheus, fruit.position, true, false)
 	ok(boss.hp == his_hp - 38, "a belly of 100, thrown by Prometheus: 38 off his health, and not a point more", "%d" % [his_hp - boss.hp])
-	ok(int(boss.parts_hp[boss.belly.index]) == 70 and int(boss.belly.most) == 100, "  30 off his belly: 70 of 100 left", "%d of %d" % [boss.parts_hp[boss.belly.index], boss.belly.most])
-	ok(is_equal_approx(boss.stagger, bar + 30.0) and boss.get("staggers", 0) == 0, "  30 more on the bar, and the belly still whole adds none")
+	ok(int(boss.parts_hp[boss.belly.index]) == 50 and int(boss.belly.most) == 100, "  50 off his belly: 50 of 100 left", "%d of %d" % [boss.parts_hp[boss.belly.index], boss.belly.most])
+	ok(is_equal_approx(boss.stagger, bar + 50.0) and boss.get("staggers", 0) == 0, "  50 more on the bar, and the belly still whole adds none")
 	ok(boss.belly.get("items", []).size() == held and combat.belly_fed(boss) == 100.0, "  nothing of it kept among what he devoured")
-	ok(heard("from the inside: 30 damage to it (70 of 100 left)"), "  said so", "%s" % [said])
+	ok(heard("from the inside: 50 damage to it (50 of 100 left)"), "  said so", "%s" % [said])
 	await close(game)
 
 
@@ -451,14 +452,14 @@ func tearing_it_open():
 	var his_hp: int = boss.hp
 	var comes_to: Dictionary = combat.eaten_outcome(boss, fruit)
 	var share: float = combat.belly_stagger(boss, combat.belly_fed(boss))
-	ok(comes_to.tears and is_equal_approx(comes_to.belly_stagger, share) and is_equal_approx(comes_to.bar_after, 30.0 + share), "foreseen: torn open, %.1f from it and 30 of its own" % share)
+	ok(comes_to.tears and is_equal_approx(comes_to.belly_stagger, share) and is_equal_approx(comes_to.bar_after, 50.0 + share), "foreseen: torn open, %.1f from it and 50 of its own" % share)
 	said.clear()
 	await combat.use_skill("use", cyrus, fruit.position, true, true)
 	await settle()
 	ok(tears[0] == 1 and not combat.belly_open(boss), "25 left of a belly of %d: torn open, once" % most, "%d" % tears[0])
 	ok(boss.hp == his_hp - 38, "  38 off his health still, the 25 not told twice", "%d" % [his_hp - boss.hp])
 	ok(combat.stat_of(prometheus, prometheus.main_stat) == before, "  Prometheus has back what was devoured", "%d, %d" % [before, combat.stat_of(prometheus, prometheus.main_stat)])
-	ok(is_equal_approx(boss.stagger, 30.0 + share), "  the bar has both: three quarters of the belly and the fruit's 30", "%s" % boss.stagger)
+	ok(is_equal_approx(boss.stagger, 50.0 + share), "  the bar has both: three quarters of the belly and the fruit's 50", "%s" % boss.stagger)
 	# Both at once, the bar filled only by the two together: staggered once, and nothing over.
 	combat.lose_hp(boss, 1, Damage.Type.PHYSICAL, cyrus)
 	fruit = fruit_from(0, cyrus)
@@ -499,13 +500,13 @@ func reeling_with_it_whole():
 	var most := int(boss.belly.most)
 	boss.parts_hp[boss.belly.index] = most
 	var his_hp: int = boss.hp
-	boss.stagger = 120.0
+	boss.stagger = 100.0
 	turn_of(cyrus)
 	ok(combat.is_inside(alithia) and not drained.is_empty(), "Alithia in his belly, and some of Prometheus", "belly %d, %s" % [most, drained])
 	said.clear()
 	await combat.use_skill("use", cyrus, fruit.position, true, true)
 	await settle()
-	ok(combat.is_staggered(boss) and boss.get("staggers", 0) == 1 and is_zero_approx(boss.stagger), "120 and the fruit's 30: staggered", "%s" % boss.stagger)
+	ok(combat.is_staggered(boss) and boss.get("staggers", 0) == 1 and is_zero_approx(boss.stagger), "100 and the fruit's 50: staggered", "%s" % boss.stagger)
 	ok(combat.belly_open(boss) and int(boss.belly.most) >= 1 and int(boss.parts_hp[boss.belly.index]) > 0, "  his belly is not torn", "%d of %d" % [boss.parts_hp[boss.belly.index], boss.belly.most])
 	ok(prometheus.get("drained", {}) == drained and combat.stat_of(prometheus, prometheus.main_stat) == stat_now and combat.get_effective_stat(enfina, "max_hp") == max_now,
 		"  what he devoured is still his", "%s" % prometheus.get("drained", {}))
@@ -528,7 +529,7 @@ func reeling_with_it_whole():
 		at_belly[reeling] = [left - int(boss.parts_hp[boss.belly.index]) if combat.belly_open(boss) else left, health - boss.hp]
 	ok(at_belly[false][0] > 0 and absf(float(at_belly[true][0]) / float(at_belly[false][0]) - 1.5) < 0.06, "Enfina's Greatsword at the belly: half as much again while he reels",
 		"%d against %d on it; %d against %d on him" % [at_belly[true][0], at_belly[false][0], at_belly[true][1], at_belly[false][1]])
-	# A fruit while he reels: the poison is harder, the belly's 30 the same, no stagger.
+	# A fruit while he reels: the poison is harder, the belly's 50 the same, no stagger.
 	combat.lose_hp(boss, 1, Damage.Type.PHYSICAL, cyrus)
 	boss.stagger = 149.0
 	combat.add_stagger(boss, 1.0, "a test")
@@ -542,7 +543,7 @@ func reeling_with_it_whole():
 	said.clear()
 	await combat.use_skill("use", cyrus, fruit.position, true, true)
 	ok(his_hp - boss.hp in [56, 57], "a fruit while he reels: 38 and half as much again", "%d" % [his_hp - boss.hp])
-	ok(most - int(boss.parts_hp[boss.belly.index]) == 30, "  his belly's 30 is 30: nothing adds to it", "%d" % [most - int(boss.parts_hp[boss.belly.index])])
+	ok(most - int(boss.parts_hp[boss.belly.index]) == 50, "  his belly's 50 is 50: nothing adds to it", "%d" % [most - int(boss.parts_hp[boss.belly.index])])
 	ok(is_zero_approx(boss.stagger) and boss.staggers == staggers and heard("staggered already"), "  and no stagger, and the log says why", "%s" % boss.stagger)
 	await close(game)
 
@@ -612,7 +613,7 @@ func what_is_said():
 	var lines := []
 	for part in of_fruit:
 		lines.append_array(part.lines)
-	ok(lines.any(func(line): return "38 poison damage" in line) and lines.any(func(line): return "30 to its belly" in line) and lines.any(func(line): return "30 stagger" in line),
+	ok(lines.any(func(line): return "38 poison damage" in line) and lines.any(func(line): return "50 to its belly" in line) and lines.any(func(line): return "50 stagger" in line),
 		"a fruit says what it does to him", "%s" % [lines])
 	ok(not CombatantDatabase.combatants["sacred_tree"].glossary_text.is_empty() and "Rotten Fruit" in CombatantDatabase.combatants["sacred_tree"].glossary_text
 		and not CombatantDatabase.combatants["rotten_fruit"].glossary_text.is_empty(), "so does the glossary")
@@ -633,7 +634,7 @@ func what_is_said():
 	await controller.confirm_skill_target(fruit.position)
 	controller._preview_hits(combat.nearest_tile_of(boss, cyrus.position))
 	var second := prompt(hud)
-	ok(second.any(func(line): return "Thrown at Erysichthon" in line) and second.any(func(line): return "70 of 100 left" in line) and second.any(func(line): return "30 of 150" in line),
+	ok(second.any(func(line): return "Thrown at Erysichthon" in line) and second.any(func(line): return "50 of 100 left" in line) and second.any(func(line): return "50 of 150" in line),
 		"over him, with it in hand: the poison, the belly and the stagger", "%s" % [second])
 	boss.stagger = 130.0
 	boss.parts_hp[boss.belly.index] = 20
@@ -693,7 +694,7 @@ func counted():
 	belly(boss, 100, 100)
 	within_reach(fruit, cyrus, boss)
 	turn_of(cyrus)
-	boss.stagger = 120.0
+	boss.stagger = 100.0
 	await combat.use_skill("use", cyrus, fruit.position, true, true)
 	combat._reeling_ends_for(cyrus)
 	fruit = fruit_from(0, boss)
@@ -709,9 +710,9 @@ func counted():
 	await settle(8)
 	var summary := FileAccess.get_file_as_string(LabMetrics.summary_path())
 	ok(LabMetrics.summary_path().contains("arena-erysichthon"), "  named for the stage", LabMetrics.summary_path())
-	for words in ["Came during the fight: 6. Destroyed: 3. Still standing: 5", "Dropped: 3. Thrown and eaten: 2. Left lying: 1", "76 damage, 42 to the belly, 60 stagger",
-			"Sacred Tree 1 destroyed, by Cyrus", "Sacred Tree 2 destroyed, by Erysichthon", "Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 30 to its belly (100 before, 70 after); 30 stagger, staggering it",
-			"Alithia throws a Rotten Fruit at Erysichthon (main action): 38 damage; 12 to its belly (12 before, 0 after), tearing it open; 30 stagger",
+	for words in ["Came during the fight: 6. Destroyed: 3. Still standing: 5", "Dropped: 3. Thrown and eaten: 2. Left lying: 1", "76 damage, 62 to the belly, 100 stagger",
+			"Sacred Tree 1 destroyed, by Cyrus", "Sacred Tree 2 destroyed, by Erysichthon", "Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 50 to its belly (100 before, 50 after); 50 stagger, staggering it",
+			"Alithia throws a Rotten Fruit at Erysichthon (main action): 38 damage; 12 to its belly (12 before, 0 after), tearing it open; 50 stagger",
 			"Staggered with its belly whole: 1 of 1"]:
 		ok(summary.contains(words), "  %s" % words)
 	ok(summary.contains("Round 1, "), "  with the round and the second of each")
