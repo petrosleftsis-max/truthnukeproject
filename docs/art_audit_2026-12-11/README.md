@@ -1,4 +1,4 @@
-> The text of the artwork audit of 2026-12-11. Its pictures (contact sheets, copies of the art, photographs of the game) are in the ZIP made with it, `export/artwork_audit_2026-12-11.zip` on the machine it was made on (not in git, 106 MB); paths below under `contact_sheets/` and `references/` are inside that ZIP.
+> The text of the artwork audit of 2026-12-11. Its pictures (contact sheets, copies of the art, photographs of the game) are in the ZIP made with it, `artwork_audit_2026-12-11.zip` beside the project folder on the machine it was made on (not in git, 106 MB); paths below under `contact_sheets/` and `references/` are inside that ZIP.
 
 # Artwork audit - Messengers of Truth, 2026-12-11
 

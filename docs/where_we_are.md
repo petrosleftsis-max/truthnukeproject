@@ -22,7 +22,7 @@ The designer's artist is back, and asked for an inventory of every picture to ma
 now, to be handed to ChatGPT for an illustrated production guide. Made by reading the files and running the game (no art made or changed):
 `docs/art_audit_2026-12-11/` has the text (654 rows, `artwork_inventory.csv` and `.md`, `discrepancies.md`, `unverified.md`); the whole
 of it with its pictures (contact sheets, copies of the art, the game photographed - effects mid-flight, Erysichthon's fight frame by
-frame, every map and its placed things, thirteen fight boards, the interface) is `export/artwork_audit_2026-12-11.zip` (106 MB, not in
+frame, every map and its placed things, thirteen fight boards, the interface) is `../artwork_audit_2026-12-11.zip`, beside the project folder, where `tools/release.sh` (which empties `export/`) cannot reach it (106 MB, not in
 git). The drivers that photographed it were scratch files, not suites. Priorities follow the designer's scope of that day: the
 production creatures (the six originals, the Mimic's art kept, and Erysichthon, Gnawer, Alchemist, Summoner, Bound Beast), Kindled Hound
 low, Illusory Dragon deferred, the carrion and the experimental enemies out; Chapter I's moves worked out from the data (Required Level up

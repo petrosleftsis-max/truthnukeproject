@@ -83,7 +83,7 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Multiplayer's open values: the ping button, the 10-tile leash, the 12-tile cone, which enemies Protect Their Own, the camera's
       glide to a conversation.
 
-## From the artwork audit (2026-12-11; `docs/art_audit_2026-12-11/`, the ZIP in `export/`)
+## From the artwork audit (2026-12-11; `docs/art_audit_2026-12-11/`, the ZIP beside the project folder, `../artwork_audit_2026-12-11.zip`)
 
 - [ ] Hand the ZIP on (to ChatGPT for the artist's guide, or to the artist).
 - [ ] Phantom Soldier: only Alithia's image (as the data has it), or also an enemy in the lower chapel (as the dungeon's draft says)?
