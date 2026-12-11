@@ -94,10 +94,16 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 **Pictures** (`docs/art_slots.md` has every one: the file's name, its folder, its size, and what shows now. Most are files that do
 not exist yet, so there is nothing to find until you save one there.)
 - [x] The Sacred Tree and the Rotten Fruit (2026-12-11: yours, in the game).
+- [x] The Powder Keg: your flame on a barrel (2026-12-11, in the game; broken it is still a placeholder, and the Brazier, Demolition
+      Charge, Gale Urn, Tar Cauldron and Illusory Cover borrow it until they have their own).
 - [ ] Cyrus's walk, throw and fight at his new idle's size (384 x 384 a frame); then the other three.
-- [ ] Erysichthon himself: he borrows the Barbarian's drawing.
-- [ ] Erysichthon's eight picture slots in `art/fx/erysichthon/` (rake, jaws, tongue, Feast's shadow, the thread, a mote, a shard,
-      his eyes): `docs/erysichthon.md` "Picture slots".
+- [x] Erysichthon himself, as a placeholder: your two drawings, as he is and swollen with a belly to tear (2026-12-11, in the game).
+- [ ] Erysichthon drawn and animated for good (`art/enemies/erysichthon/`; `docs/art_slots.md` "Creatures").
+- [ ] Erysichthon's picture slots in `art/fx/erysichthon/`: the rake, the jaws, the tongue and Feast's shadow are yours (2026-12-11);
+      the thread, a mote, a shard, his eyes and the belly's burst wait: `docs/erysichthon.md` "Picture slots".
+- [x] A door: yours, in a fight and on a map, shut and open (2026-12-11).
+- [x] The door's edge: yours (2026-12-11), also its top edge on its side.
+- [ ] If you like: a broken door for a fight (it is your door whole for now; `docs/art_slots.md` "Doors on a map").
 - [ ] The 2.5D slots in `art/terrain/depth/` (faces, tops, things standing): `docs/2_5d_plan.md`.
 - [ ] The card game's looks (`data/card_looks.tres`; `docs/card_game.md` "Slots").
 - [ ] The weathers for the calendar (`art/ui/weather/<weather>.png`), petals, leaves, a bird's shadow, a tether's thread

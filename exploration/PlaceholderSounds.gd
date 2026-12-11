@@ -72,6 +72,8 @@ const RECIPES := {
 	"impact_graze": [[200, 120, 0.06, "sine", 0.16]],
 	"impact_shatter": [[5200, 2400, 0.06, "noise", 0.16], [2794, 2794, 0.05, "sine", 0.1], [3520, 3520, 0.08, "sine", 0.08]],
 	"impact_thud": [[110, 50, 0.12, "sine", 0.32], [400, 150, 0.05, "noise", 0.12]],
+	# A belly torn open (MoveFeel.belly_torn): a tearing hiss falling, a wet thump, and what spills.
+	"belly_torn": [[3600, 900, 0.14, "noise", 0.2], [130, 55, 0.14, "sine", 0.34], [1400, 300, 0.22, "noise", 0.12]],
 	# A blow resisted, and one they are vulnerable to (MoveFeel.resisted, vulnerable).
 	"impact_dull": [[95, 70, 0.09, "sine", 0.26], [260, 120, 0.04, "noise", 0.06]],
 	"impact_ring": [[1568, 1568, 0.05, "sine", 0.14], [2093, 2093, 0.16, "sine", 0.1], [3136, 3136, 0.2, "sine", 0.05]],

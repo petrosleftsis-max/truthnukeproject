@@ -1051,6 +1051,14 @@ kept), not to one. Another creature can have the breath and eyes; the artist's w
 it first and draws its own on false. `picture` caches each path (`pictures`, which a suite may fill); `pictured` counts draws. The
 release check lists every one still empty, as it does any `res://art/` picture a script names. Projectile's `_draw_tongue` and
 CombatantSprite's `_Eyes` ask them too.
+**Torn open and fed, made plain** (the designer, 2026-12-11; `docs/erysichthon.md` of that name): `MoveFeel.belly_torn` from `_break_part`
+(`BELLY_BURST_PICTURE`, SoundBank `belly_torn`, `CombatantSprite.double_over` and its `belly_torn` animation slot), `MoveFeel.given_back`
+for each thing `give_back_all` hands back when torn or fallen, and a log line for each who has something back (`_note_given_back`,
+`_given_back_line`; `_give_back` stows an item without a word and is false when it has no room); `_eat_from` floats "+N eaten" (`_mend_by`'s `said` and `how`), says the heal and calls `MoveFeel.eaten_from` (a
+green thread, `CController.flash_healed`, `combat_ui.flash_boss_health`); `flash_target` strikes a thing he feeds on (`_fed_on_by`) as
+one of the other side. The claw marks and the teeth are the designer's own pictures (`claw_rake.png`, `chomp_jaws.png`), and so is he
+(`art/enemies/erysichthon/`, placeholders until he is drawn): swollen while `belly_open`, by `CombatantDefinition.belly_frames`, which
+`_swell` puts on with `CombatantSprite.show_as` and takes off again.
 
 **How the game feels** (`docs/feel_built.md`, the proposals of 2026-11-16, built from that day; `feel`). View and feel only,
 every number PROPOSAL. `Comfort` (`ui/comfort.gd`, Options' Comfort group `ComfortDials`): whatever shakes the view, flashes the screen, sways the

@@ -36,7 +36,7 @@ const SECONDS := {
 	&"wildfire": 0.9, &"whiff": 0.35, &"shatter": 0.55, &"motes": 0.9, &"line": 0.35,
 	&"exclaim": 0.85, &"outline": 0.5, &"dust": 0.5, &"item": 0.5, &"gather": 0.5, &"glance": 0.4,
 	&"glow": 0.5, &"grit": 1.3, &"board_out": 1.0, &"rake": 0.45, &"jaws": 0.55, &"thread": 0.9, &"essence": 0.75,
-	&"devoured": 1.1, &"gulp": 0.55,
+	&"devoured": 1.1, &"gulp": 0.55, &"belly_burst": 0.85,
 }
 ## How a mark on the ground lasts: gone this many rounds after it was left.
 const MARK_ROUNDS := 2
@@ -1071,6 +1071,17 @@ const SHADOW_COLOUR := Color(0.05, 0.02, 0.07)
 ## How long a swallowed body takes to come heaving back out, and how high it goes.
 const HEAVE_SECONDS := 0.5
 const HEAVE_TILES := 1.1
+## His belly torn open (belly_torn; the designer, 2026-12-11, B1 of that day's suggestions): the green of what bursts out of it, the
+## beat the world is slowed and the shake; then what it held flies home (given_back), the first this long after the burst and each
+## of the rest this much after the one before, over GIVEN_BACK_SECONDS.
+const BELLY_GREEN := Color(0.55, 0.78, 0.22)
+const BELLY_SLOW_SECONDS := 0.45
+const BELLY_SHAKE := 20.0
+const GIVEN_BACK_LEAD := 0.3
+const GIVEN_BACK_EACH := 0.12
+const GIVEN_BACK_SECONDS := 0.85
+## Fed from a tree (eaten_from; T3 of the same day): how long the green thread from the tree to him lasts.
+const EATEN_THREAD_SECONDS := 1.0
 
 ## Whether each raker's last rake went the other way (by id), so the next goes back across.
 static var _raked := {}
@@ -1104,6 +1115,9 @@ const SHARD_PICTURE := "res://art/fx/erysichthon/devoured_shard.png"
 ## His glowing eyes (CombatantSprite._Eyes, from his first phase): one, its middle on each eye, its light added (black is nothing),
 ## at its own size in his picture's pixels, a little bigger and steadier with each phase.
 const EYE_PICTURE := "res://art/fx/erysichthon/eye_glow.png"
+## His belly torn open (belly_torn): the burst out of it, its middle on the belly's, at its own size (a tile 256 pixels across).
+## Framed. Beside it, a "belly_torn" animation in his own frames, if he has one, is him doubling over (CombatantSprite.double_over).
+const BELLY_BURST_PICTURE := "res://art/fx/erysichthon/belly_burst.png"
 
 ## The slots' pictures read so far (path -> Texture2D, or null while there is none). A suite may put one in.
 static var pictures := {}
@@ -1295,6 +1309,79 @@ static func gulped(combat: Combat, swallower: Dictionary, swallowed: Dictionary)
 	sound(combat, null, "impact_earth", swallower, -3.0)
 
 
+## `devourer`'s belly torn open (Combat._break_part; the designer, 2026-12-11, B1): a burst of green out of it and a rip
+## (SoundBank belly_torn, a stand-in while empty), the world slowed a beat and shaken, and him doubling over.
+static func belly_torn(combat: Combat, devourer: Dictionary):
+	if not shown() or devourer.is_empty() or not devourer.has("position"):
+		return
+	felt[&"belly_torn"] = int(felt.get(&"belly_torn", 0)) + 1
+	var at := belly_of(combat, devourer)
+	# As big as the belly: Erysichthon's, two tiles a side, bursts twice as wide as a tile's would.
+	var index: int = int(devourer.get("belly", {}).get("index", -1))
+	var tiles: int = devourer.parts[index].tiles.size() if devourer.has("parts") and index >= 0 and index < devourer.parts.size() else 1
+	spawn(combat, &"belly_burst", at, {"colour": BELLY_GREEN, "strength": sqrt(float(maxi(tiles, 1)))})
+	puff(combat, at, BELLY_GREEN)
+	sound(combat, GameSounds.stream(&"belly_torn"), "belly_torn", devourer)
+	combat.shake_camera(BELLY_SHAKE)
+	combat.slow_motion(BELLY_SLOW_SECONDS, Combat.HIT_STOP_SLOW)
+	var sprite = devourer.get("sprite")
+	if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite:
+		sprite.double_over()
+
+
+## What `record` held of `owner`'s, seen going home out of `devourer`'s belly (Combat.give_back_all; B2): maximum health as red
+## motes into them, an attribute as a gold one, a spell as shards in its gate's colour coming together over them, an item flying
+## back. The `order`th thing to go, so they go one after another. Nothing for a meal or anybody swallowed (they fall out).
+static func given_back(combat: Combat, devourer: Dictionary, owner: Dictionary, record: Dictionary, order: int):
+	if not shown() or devourer.is_empty() or owner.is_empty() or not owner.has("position") or not devourer.has("position"):
+		return
+	var kind: String = record.get("kind", "")
+	if not kind in ["max_hp", "stat", "spell", "item"]:
+		return
+	felt[&"given_back"] = int(felt.get(&"given_back", 0)) + 1
+	var from := belly_of(combat, devourer)
+	await combat.get_tree().create_timer(GIVEN_BACK_LEAD + GIVEN_BACK_EACH * float(order), false).timeout
+	if not is_instance_valid(combat) or not combat.is_inside_tree() or not owner.has("position"):
+		return
+	var to := middle_of(combat, owner)
+	match kind:
+		"max_hp":
+			spawn(combat, &"essence", from, {"points": [to - from], "colour": DEVOURED_RED, "seconds": GIVEN_BACK_SECONDS})
+		"stat":
+			spawn(combat, &"essence", from, {"points": [to - from], "colour": Color("ffd166"), "seconds": GIVEN_BACK_SECONDS})
+		"spell":
+			var spell: SkillDefinition = SkillDatabase.skills.get(String(record.get("key", "")))
+			var over := head_of(combat, owner)
+			spawn(combat, &"devoured", from, {"points": [over - from], "text": "back", "seconds": GIVEN_BACK_SECONDS + 0.3,
+				"colour": Stats.gate_colour(spell.spell_slot_level if spell != null else 1)})
+		"item":
+			var icon: Texture2D = null
+			if ItemDatabase.is_item(String(record.get("key", ""))):
+				var item: ItemDefinition = ItemDatabase.item(String(record.key))
+				icon = item.icon if item != null else null
+			spawn(combat, &"item", from, {"points": [to - from], "texture": icon, "colour": Color("ffd166"), "seconds": GIVEN_BACK_SECONDS})
+
+
+## `eater` fed from `thing` (Combat._eat_from; the designer, 2026-12-11, T3): a green thread from it to him, pulled in, motes off
+## him and a mend's sound; and, `healed` (what it gave him) above nothing, his bars lit green a moment (CController.flash_healed,
+## combat_ui.flash_boss_health).
+static func eaten_from(combat: Combat, eater: Dictionary, thing: Dictionary, healed: int):
+	if not shown() or eater.is_empty() or thing.is_empty() or not thing.has("position") or not eater.has("position"):
+		return
+	felt[&"eaten_from"] = int(felt.get(&"eaten_from", 0)) + 1
+	var from := middle_of(combat, thing)
+	spawn(combat, &"thread", from, {"points": [belly_of(combat, eater) - from], "colour": Projectile.MEND, "text": "mend",
+		"seconds": EATEN_THREAD_SECONDS})
+	spawn(combat, &"motes", middle_of(combat, eater), {"colour": Projectile.MEND, "on": eater, "on_offset": combat.drawing_offset(eater)})
+	sound(combat, null, "impact_mend", eater, -2.0)
+	if healed <= 0:
+		return
+	if combat.controller != null and combat.controller.has_method("flash_healed"):
+		combat.controller.flash_healed(eater)
+	if combat.game_ui != null and combat.game_ui.has_method("flash_boss_health"):
+		combat.game_ui.flash_boss_health(eater, Projectile.MEND)
+
+
 ## `rider` let out of `swallower` (heaved up, torn out, or a body that died in there): they come out of its belly in an arc and
 ## land with a thud - a body lying where it lands.
 static func heaved(combat: Combat, rider: Dictionary, swallower: Dictionary):
@@ -1465,6 +1552,9 @@ func _ready():
 				_bits.append({"p": Vector2.from_angle(angle) * reach * _rng.randf_range(0.35, 0.8), "a": angle})
 		&"item":
 			pass
+		&"belly_burst":
+			# Bile flung out of the tear, falling as it goes.
+			_scatter(int(18 * strength), Grid.TILE_SIZE * 0.1 * strength, 180.0 * strength, 560.0 * strength, 900.0, Vector2(0.03, 0.07) * sqrt(strength))
 		&"devoured":
 			for i in 9:
 				var angle := TAU * float(i) / 9.0 + _rng.randf_range(-0.25, 0.25)
@@ -1653,6 +1743,8 @@ func _draw():
 			_draw_devoured(t, tile)
 		&"gulp":
 			_draw_gulp(t, tile)
+		&"belly_burst":
+			_draw_belly_burst(t, tile)
 		&"claw":
 			var across := Vector2.from_angle(-PI / 3.0)
 			var sideways := across.orthogonal()
@@ -2339,9 +2431,11 @@ func _draw_thread(t: float, tile: float):
 	for s in 13:
 		var share := float(s) / 12.0
 		line.append(start.lerp(tip, share) + side * sin(share * PI * 3.0 - _clock * 14.0) * tile * 0.04 * sin(share * PI))
-	if not draw_along(self, THREAD_PICTURE, line, Color(1, 1, 1, 1.0 - pulled * 0.3)):
-		draw_polyline(line, Color(colour, 0.9 * (1.0 - pulled * 0.3)), 3.0)
-		draw_polyline(line, Color(1.0, 0.65, 0.6, 0.55), 1.0)
+	# A mend's (fed from a tree, eaten_from) is its own colour through and thicker, and never the drain's picture.
+	var mend := text == "mend"
+	if mend or not draw_along(self, THREAD_PICTURE, line, Color(1, 1, 1, 1.0 - pulled * 0.3)):
+		draw_polyline(line, Color(colour, 0.9 * (1.0 - pulled * 0.3)), 5.0 if mend else 3.0)
+		draw_polyline(line, Color(colour.lerp(Color.WHITE, 0.55), 0.7) if mend else Color(1.0, 0.65, 0.6, 0.55), 2.0 if mend else 1.0)
 	for k in 3:
 		var along := fmod(_clock * 1.6 + float(k) / 3.0, 1.0)
 		var at := line[mini(int(along * 12.0), 12)]
@@ -2373,6 +2467,9 @@ func _draw_essence(t: float, tile: float):
 ## A spell devoured: its glyph cracking over its caster, then its shards dragged off into the belly.
 func _draw_devoured(t: float, tile: float):
 	var end: Vector2 = points[0] if not points.is_empty() else Vector2.ZERO
+	if text == "back":
+		_draw_spell_back(t, tile, end)
+		return
 	var crack := 0.25
 	if t < crack:
 		var c := t / crack
@@ -2394,6 +2491,51 @@ func _draw_devoured(t: float, tile: float):
 				Color(colour, 1.0 - own * 0.5), own)
 			continue
 		draw_colored_polygon(_shard(at, float(bit.r) * (1.0 - 0.6 * own), float(bit.a) + float(bit.spin) * own), Color(colour, 1.0 - own * 0.5))
+
+
+## A spell given back (given_back): its shards flying out of the belly to over its caster, coming together there into its glyph,
+## whole again, and gone.
+func _draw_spell_back(t: float, tile: float, end: Vector2):
+	var gather := 0.7
+	var shard := picture(SHARD_PICTURE)
+	if t < gather:
+		for bit in _bits:
+			var own := clampf((t - float(bit.delay)) / (gather - 0.2), 0.0, 1.0)
+			var eased := 1.0 - (1.0 - own) * (1.0 - own)
+			var at: Vector2 = Vector2(bit.p).lerp(end + Vector2(bit.p) * 0.6, eased)
+			var size := float(bit.r) * (0.5 + 0.5 * own)
+			if shard != null:
+				var longest := maxf(frame_of(shard, own).size.x, frame_of(shard, own).size.y)
+				draw_picture(self, SHARD_PICTURE, at, float(bit.a) + float(bit.spin) * (1.0 - own), 2.0 * size / maxf(longest, 1.0), Color(colour, 0.95), own)
+				continue
+			draw_colored_polygon(_shard(at, size, float(bit.a) + float(bit.spin) * (1.0 - own)), Color(colour, 0.95))
+		return
+	var whole := (t - gather) / (1.0 - gather)
+	if whole < 0.25:
+		draw_colored_polygon(_star(end, 8, tile * 0.5 * (0.5 + whole * 2.0), tile * 0.08, 0.1), Color(colour.lerp(Color.WHITE, 0.6), 1.0 - whole * 4.0))
+	_draw_glyph(end, tile * 0.34, t * 3.0, Color(colour, 1.0 - whole), 3.0)
+
+
+## His belly torn open (belly_torn): a ring of green going out, the tear's jagged rays and the bile flung out of it, falling - or
+## BELLY_BURST_PICTURE's, played through.
+func _draw_belly_burst(t: float, tile: float):
+	var fade := 1.0 - clampf((t - 0.4) / 0.6, 0.0, 1.0)
+	if draw_picture(self, BELLY_BURST_PICTURE, Vector2.ZERO, 0.0, 1.0, Color(1, 1, 1, fade), t):
+		return
+	var big := tile * strength
+	if t < 0.2:
+		var flash := 1.0 - t / 0.2
+		draw_circle(Vector2.ZERO, big * 0.35 * flash + 2.0, Color(colour.lerp(Color.WHITE, 0.6), 0.9 * flash))
+	_draw_ellipse_ring(Vector2.ZERO, big * (0.2 + 0.9 * t), big * (0.12 + 0.5 * t), Color(colour, 0.8 * fade), 6.0 * fade + 1.0)
+	for i in 7:
+		var angle := TAU * float(i) / 7.0 + 0.3
+		var reach := big * (0.25 + 0.55 * minf(t / 0.25, 1.0))
+		var ray := PackedVector2Array([Vector2.ZERO, Vector2.from_angle(angle - 0.08) * reach * 0.55 + Vector2.from_angle(angle + 1.4) * tile * 0.05,
+			Vector2.from_angle(angle) * reach])
+		draw_polyline(ray, Color(colour.darkened(0.35), 0.9 * fade), 5.0 * fade + 1.0)
+	for bit in _bits:
+		var own: float = clampf(t / bit.life, 0.0, 1.0)
+		draw_circle(_at(bit, _clock), bit.r * (1.0 - own * 0.5), Color(colour.lerp(Color(0.32, 0.4, 0.08), own), 1.0 - own))
 
 
 ## Swallowed: their picture drawn shrinking into the belly, faster as it goes, fading.

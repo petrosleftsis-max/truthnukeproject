@@ -1078,6 +1078,12 @@ func crack_stagger_bar(comb: Dictionary):
 		_boss_bars.crack(comb.get("id", -1))
 
 
+## A boss's health bar lit in `colour` a moment (MoveFeel.eaten_from: Erysichthon fed from a tree). Nothing for anybody with none.
+func flash_boss_health(comb: Dictionary, colour: Color):
+	if _boss_bars != null:
+		_boss_bars.flash_health(comb.get("id", -1), colour)
+
+
 ## Where `comb`'s condition marks are on the screen - beside their portrait, or
 ## on their face in the turn queue - for a mark just put on them to fly to
 ## (MoveFeel.condition_put). null when neither is up.

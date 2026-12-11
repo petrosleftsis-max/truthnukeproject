@@ -1710,6 +1710,23 @@ func squash(direction: Vector2):
 	_shape_tween.tween_property(drawn, "scale", _rest_scale, RECOIL_SECONDS).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
+## Doubled over, his belly torn open (MoveFeel.belly_torn): a "belly_torn" animation of their own played once and back to standing,
+## when their frames have one (its slot; the designer, 2026-12-11, B1); else squashed down, as by a blow from above.
+const BELLY_TORN_ANIMATION := &"belly_torn"
+## How many times they have doubled over, for a suite.
+var doubled_over := 0
+
+
+func double_over():
+	doubled_over += 1
+	if _animated != null and _animated.sprite_frames != null and _animated.sprite_frames.has_animation(BELLY_TORN_ANIMATION):
+		if not _animated.animation_finished.is_connected(play_idle):
+			_animated.animation_finished.connect(play_idle, CONNECT_ONE_SHOT)
+		_animated.play(BELLY_TORN_ANIMATION)
+		return
+	squash(Vector2.DOWN)
+
+
 ## The drawing stretched along `direction` by `amount` (0.2: a fifth longer that way, thinner across) for `seconds`, and springing
 ## back: a dash on a map (ExplorationParty).
 func stretch_along(direction: Vector2, amount: float, seconds: float):

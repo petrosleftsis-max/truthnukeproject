@@ -673,9 +673,10 @@ func layers():
 			and is_equal_approx(stood.top_deep, 1.0), "open, a leaf along the side of its frame, the way through clear beside it")
 		door.set_open(false)
 		await settle(2)
-		# Its pictures (the designer, 2026-11-15: "I'd like doors to have a slot for my artist's pictures"): with none in the slots
-		# it is drawn in code; with one of its own it shows that, its top and its front each taking their own share of it.
-		ok(door.depth_picture() == null, "a door with no picture in its slots is drawn in code")
+		# Its pictures (the designer, 2026-11-15: "I'd like doors to have a slot for my artist's pictures"): the slot's (the designer's
+		# door, 2026-12-11), drawn in code when that is empty; with one of its own it shows that, its top and its front each their share.
+		ok(door.depth_picture() == Depth.slot("door_shut"), "a door shows the picture in its slot, or is drawn in code with none there",
+			str(door.depth_picture()))
 		var picture := ImageTexture.create_from_image(Image.create(256, 448, false, Image.FORMAT_RGBA8))
 		door.own_shut = picture
 		ok(door.depth_picture() == picture and not door.depth_side_on, "given a picture of its own, shut and facing us, it shows that")

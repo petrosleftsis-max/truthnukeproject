@@ -69,7 +69,7 @@ and `tools/release_presets.cfg`); the playtest presets have none, so the playtes
 **The public build now** (`campaign/Release.gd`): the title screen has Continue and Load Game (once there are saves), Play, Arena
 Mode with only its first stages (`Release.PUBLIC_ARENA_STAGES`, 3: the Ambush, the Sappers, the Watcher), Options and Exit -
 no Players, Stealth Stages, demos, Card Game, Town Demo or Glossary. Every stand-in sound is silent, footsteps too
-(`STAND_INS_KEPT` is empty). My stand-in picture files (`Release.GENERATED_PICTURES`: the sacred tree's, the door's) show the
+(`STAND_INS_KEPT` is empty). My stand-in picture files (`Release.GENERATED_PICTURES`; the sacred tree's and the door's were, and none is left since the designer's own replaced them on 2026-12-11) show the
 plain grey stand-in in their place; what is drawn in code is unchanged so far (open: whether that counts as "art you have
 generated"). The release check no longer stops a release for the stand-in picture: it lists where it still shows.
 

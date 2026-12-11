@@ -28,6 +28,7 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Moves | `water_freezes` | stand-in |
 | Moves | `ice_cracks` | stand-in |
 | Moves | `ice_breaks` | stand-in |
+| Moves | `belly_torn` | stand-in |
 | The day | `birds_at_dawn` | **empty, silent** |
 | The day | `insects_at_dusk` | **empty, silent** |
 | The day | `crickets_at_night` | **empty, silent** |
@@ -417,6 +418,7 @@ and by element.
 | Move Cloud | stand-in | stand-in | stand-in |
 | Move Double | stand-in | stand-in | stand-in |
 | Move Lights | stand-in | stand-in | stand-in |
+| Pull Lever | stand-in | stand-in | stand-in |
 | Put On Disguise | stand-in | stand-in | stand-in |
 | Rummage | stand-in | stand-in | stand-in |
 | Run | stand-in | stand-in | stand-in |
@@ -440,6 +442,12 @@ and by element.
 | Stealth | stand-in | stand-in | stand-in |
 | Venom Fan | yours | stand-in | stand-in |
 | Warning Shot | yours | stand-in | stand-in |
+
+### `data/skills/cyrus/given`
+
+| Move | Launch | Travel | Impact |
+| --- | --- | --- | --- |
+| Loose Knot | stand-in | stand-in | stand-in |
 
 ### `data/skills/cyrus/paths/saboteur`
 

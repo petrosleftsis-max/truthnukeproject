@@ -83,6 +83,42 @@ func crack(id: int):
 	bar.add_child(split)
 
 
+## The health bar of the boss whose id is `id` lit in `colour` a moment, pulsing and fading: mended by eating (MoveFeel.eaten_from;
+## the designer, 2026-12-11, T3).
+func flash_health(id: int, colour: Color):
+	var row := row_for(id)
+	var bar = row.get_node_or_null("HealthBar") if row != null else null
+	if bar == null:
+		return
+	var lit := _Lit.new()
+	lit.name = "Lit"
+	lit.colour = colour
+	lit.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(lit)
+
+
+class _Lit extends Control:
+	const SECONDS := 1.0
+	var colour := Color.WHITE
+	var _clock := 0.0
+
+	func _process(delta: float):
+		_clock += delta
+		if _clock >= SECONDS:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw():
+		var t := _clock / SECONDS
+		var pulse := absf(sin(t * PI * 2.0)) * (1.0 - t * 0.6)
+		var gauge = get_parent()
+		var share: float = clampf(float(gauge.value), 0.0, 1.0) if gauge != null and "value" in gauge else 1.0
+		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * share, size.y)), Color(colour.lerp(Color.WHITE, 0.35), 0.75 * pulse))
+		draw_rect(Rect2(Vector2.ZERO, size).grow(2.0), Color(colour, 0.95 * pulse), false, 2.0)
+
+
 class _Crack extends Control:
 	const SECONDS := 1.4
 	var _clock := 0.0

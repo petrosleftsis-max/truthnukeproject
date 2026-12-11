@@ -7,7 +7,9 @@
 [ext_resource type="Script" uid="uid://d3or4wilvncum" path="res://combat/resources/CombatantDefinition.gd" id="5_comb"]
 [ext_resource type="Script" uid="uid://chikxpj0tcyq6" path="res://combat/resources/ConditionDefinition.gd" id="5_jg5ff"]
 [ext_resource type="Script" uid="uid://bdbdeb4xla32t" path="res://combat/resources/AttackSet.gd" id="6_set"]
-[ext_resource type="SpriteFrames" uid="uid://cuxcvfs00mqv8" path="res://art/enemies/barbarian/barbarian_frames.tres" id="7_frames"]
+[ext_resource type="SpriteFrames" path="res://art/enemies/erysichthon/erysichthon_frames.tres" id="7_frames"]
+[ext_resource type="SpriteFrames" path="res://art/enemies/erysichthon/erysichthon_belly_frames.tres" id="7_belly_frames"]
+[ext_resource type="Texture2D" path="res://art/enemies/erysichthon/erysichthon_reveal.png" id="7_reveal"]
 [ext_resource type="Script" uid="uid://drmt8gnps0f2o" path="res://combat/resources/PassiveDefinition.gd" id="9_passive"]
 [ext_resource type="Script" uid="uid://dehsr7dduivu1" path="res://combat/resources/EffectDefinition.gd" id="10_2rx0t"]
 [ext_resource type="Resource" path="res://data/passives/hollow_frame.tres" id="10_hollow"]
@@ -55,6 +57,7 @@ stops_reactions = true
 [sub_resource type="Resource" id="Boss"]
 script = ExtResource("3_boss")
 stagger = SubResource("Stagger_bar")
+reveal_portrait = ExtResource("7_reveal")
 title = "The Hunger That Ate Itself"
 reveal_sound = ExtResource("sfx_phase_sound")
 reveal_second_sound = ExtResource("sfx_reveal_second_sound")
@@ -81,9 +84,9 @@ main_stat = 3
 secondary_stat = 0
 initiative = 7
 sprite_frames = ExtResource("7_frames")
-tint = Color(0.62, 0.72, 0.52, 1)
+belly_frames = ExtResource("7_belly_frames")
 placeholder_life = true
-glowing_eyes = PackedVector2Array(0.5, 0.31, 0.565, 0.32)
+glowing_eyes = PackedVector2Array(0.511, 0.171)
 skills = Array[String](["claw", "chomp", "gate_devour"])
 passives = Array[ExtResource("9_passive")]([ExtResource("10_hollow"), ExtResource("11_vitality"), ExtResource("12_immunities"), ExtResource("13_starving")])
 resist_fire = 100

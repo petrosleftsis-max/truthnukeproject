@@ -115,6 +115,9 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## Tints their sprite on the map - white is as drawn. For a creature borrowing
 ## somebody else's art until it has its own.
 @export var tint: Color = Color.WHITE
+## How it looks while its belly holds something to be torn out (Combat "Devouring", `belly_open`), in place of Sprite Frames:
+## Erysichthon swollen, the designer's drawing (2026-12-11). Empty, it looks the same either way.
+@export var belly_frames: SpriteFrames
 @export_group("Skills")
 @export var skills: Array[String]
 ## Skills this combatant can additionally use in their secondary slot, on top

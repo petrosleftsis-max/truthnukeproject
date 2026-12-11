@@ -43,6 +43,8 @@ class_name SoundBank
 ## Ice that will not hold much longer, and ice giving way under somebody. Empty: stand-ins.
 @export var ice_cracks: AudioStream
 @export var ice_breaks: AudioStream
+## A belly torn open (Erysichthon's; MoveFeel.belly_torn): a wet rip. Empty: a stand-in.
+@export var belly_torn: AudioStream
 
 @export_group("The day")
 ## Looped outdoors, each at its hour (LightView). An empty one is silence, as all of these are until there is a sound for it.

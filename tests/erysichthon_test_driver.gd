@@ -135,13 +135,13 @@ func run_test():
 func his_picture_slots():
 	log_line("======== his picture slots ========")
 	var slots := [MoveFeel.RAKE_PICTURE, MoveFeel.JAWS_PICTURE, MoveFeel.TONGUE_PICTURE, MoveFeel.FEAST_SHADOW_PICTURE,
-		MoveFeel.THREAD_PICTURE, MoveFeel.MOTE_PICTURE, MoveFeel.SHARD_PICTURE, MoveFeel.EYE_PICTURE]
+		MoveFeel.THREAD_PICTURE, MoveFeel.MOTE_PICTURE, MoveFeel.SHARD_PICTURE, MoveFeel.EYE_PICTURE, MoveFeel.BELLY_BURST_PICTURE]
 	var everywhere := true
 	for path in slots:
 		everywhere = everywhere and path.begins_with("res://art/fx/erysichthon/")
 		MoveFeel.pictures.erase(path)
 		everywhere = everywhere and (MoveFeel.picture(path) != null) == ResourceLoader.exists(path)
-	ok(everywhere, "eight slots in art/fx/erysichthon/, each read only when there is a picture there")
+	ok(everywhere, "nine slots in art/fx/erysichthon/, each read only when there is a picture there")
 	var strip := ImageTexture.create_from_image(Image.create(64, 16, false, Image.FORMAT_RGBA8))
 	var still := ImageTexture.create_from_image(Image.create(40, 16, false, Image.FORMAT_RGBA8))
 	ok(MoveFeel.frame_of(strip, 0.0) == Rect2(0, 0, 16, 16) and MoveFeel.frame_of(strip, 0.6) == Rect2(32, 0, 16, 16)
@@ -165,6 +165,7 @@ func his_picture_slots():
 	MoveFeel.spawn(combat, &"essence", at, {"points": [into], "colour": Color("ffd166")})
 	MoveFeel.spawn(combat, &"devoured", at, {"points": [into], "colour": Stats.gate_colour(2)})
 	MoveFeel.spawn(combat, &"feast", at - into, {"points": [into], "colour": MoveFeel.DEVOURED_RED, "seconds": 3.0})
+	MoveFeel.spawn(combat, &"belly_burst", at, {"colour": MoveFeel.BELLY_GREEN})
 	boss.sprite.set_eyes_glow(1)
 	await Projectile.fly(combat, boss, SkillDatabase.skills["gate_devour"], cyrus.position)
 	await real_wait(0.5)
@@ -172,7 +173,7 @@ func his_picture_slots():
 	for path in slots:
 		if int(MoveFeel.pictured.get(path, 0)) == 0:
 			unseen.append(path.get_file())
-	ok(unseen.is_empty(), "each drawn in place of the code's: the claw, the jaws, the tongue, the shadow, the thread, the mote, the shard, the eyes",
+	ok(unseen.is_empty(), "each drawn in place of the code's: the claw, the jaws, the tongue, the shadow, the thread, the mote, the shard, the eyes, the burst",
 		"never drawn: %s" % [unseen])
 	# Empty again: the code draws its own, and no picture is drawn.
 	for path in slots:
@@ -1000,6 +1001,7 @@ func the_belly():
 	ok(item != "" and combat.belly_open(boss) and boss.belly.inside.size() == 4, "maximum health, a stat, a spell and an item inside",
 		"%d inside" % boss.belly.inside.size())
 	ok(combat.belly_marks().size() == 1 and combat.belly_marks()[0].icons.size() >= 1, "what it holds shown over it")
+	ok(boss.get("belly_frames") != null and boss.sprite.showing() == boss.belly_frames, "  and he is drawn swollen (the designer's drawing)")
 	var expected: int = 38
 	ok(is_equal_approx(combat.belly_fed(boss), 10.0 + 2.5 + 25.0) and int(boss.belly.most) == expected,
 		"its health: 10 + 2.5 + 25, and nothing for the item (the designer, 2026-12-10)", "%s, %d" % [combat.belly_fed(boss), int(boss.belly.most)])
@@ -1014,8 +1016,26 @@ func the_belly():
 	# Worn down first, then torn: his bar fills by three quarters of the most it had, not by what was left of it nor the last blow.
 	combat._hit_part(boss, 30, cyrus)
 	ok(combat.belly_open(boss) and is_zero_approx(boss.stagger), "struck for most of it: still whole, and his bar empty", "%s" % boss.stagger)
+	# Seen to burst, and what it held seen going home (the designer, 2026-12-11, B1 and B2).
+	MoveFeel.plays_headless = true
+	MoveFeel.felt.erase(&"belly_torn")
+	MoveFeel.felt.erase(&"given_back")
+	var doubled: int = boss.sprite.doubled_over
 	combat._hit_part(boss, 99, cyrus)
+	await real_wait(0.2)
+	MoveFeel.plays_headless = false
 	ok(not combat.belly_open(boss) and heard("torn open"), "struck for the rest: torn open")
+	ok(int(MoveFeel.felt.get(&"belly_torn", 0)) == 1 and boss.sprite.doubled_over == doubled + 1, "  a burst out of it, and he doubles over")
+	ok(boss.sprite.showing() != null and boss.sprite.showing() != boss.belly_frames, "  drawn as himself again, the belly empty")
+	ok(int(MoveFeel.felt.get(&"given_back", 0)) == 4, "  each of the four things inside seen going home", "%s" % MoveFeel.felt.get(&"given_back", 0))
+	# Said person by person (B4): Cyrus's three, Enfina's item.
+	var stat_called := Stats.stat_name(main)
+	var spell_called: String = SkillDatabase.skills["instahack"].name
+	ok(heard("[color=yellow]Cyrus[/color] gets back 10 maximum health, 5 %s and the spell %s." % [stat_called, spell_called]),
+		"  \"Cyrus gets back 10 maximum health, 5 %s and the spell %s.\"" % [stat_called, spell_called], "%s" % [said.slice(-6)])
+	var item_called: String = ItemDatabase.item(item).name if item != "" else ""
+	ok(item == "" or heard("[color=yellow]Enfina[/color] gets back %s %s." % ["an" if "AEIOU".contains(item_called[0]) else "a", item_called]),
+		"  \"Enfina gets back a(n) %s.\"" % item_called)
 	ok(is_equal_approx(boss.stagger, 0.75 * 37.5), "his stagger bar fills by 0.75 of the 37.5 it had at the most", "%s" % boss.stagger)
 	combat._hit_part(boss, 99, cyrus)
 	combat._break_part(boss, int(boss.belly.index), cyrus)
@@ -1277,6 +1297,24 @@ func the_trees():
 	var eaten: int = tree_hp - tree.hp
 	ok(eaten > 0 and boss.hp == 200 + eaten and heard("and eats it"), "a Claw at the tree: %d torn off and eaten" % eaten, "%d" % boss.hp)
 	ok(combat.belly_open(boss) and int(boss.belly.most) == eaten, "into his belly")
+	# Made plain (the designer, 2026-12-11, T3): the heal said; and the tree struck as anybody of the other side is.
+	ok(heard("[color=red]Erysichthon[/color] heals [color=lightgreen]%d[/color] from the [color=orange]%s[/color]." % [eaten, tree.name]),
+		"  \"Erysichthon heals %d from the %s.\"" % [eaten, tree.name])
+	ok(combat._fed_on_by(boss, tree) and not combat._fed_on_by(who("cyrus"), tree), "  the tree flinches from his blow as an enemy would, his claw marks on it")
+	# Seen: a green thread, his bar lit green; and at full health, eating heals nothing and says nothing of it.
+	MoveFeel.plays_headless = true
+	MoveFeel.felt.erase(&"eaten_from")
+	combat.controller._healed_flash.clear()
+	boss.hp = 150
+	combat._eat_from(boss, tree, claw, 10)
+	ok(int(MoveFeel.felt.get(&"eaten_from", 0)) == 1 and combat.controller._healed_flash.has(boss.id), "  a green thread from the tree, his bar lit green")
+	boss.hp = combat.get_effective_stat(boss, "max_hp")
+	combat.controller._healed_flash.clear()
+	var lines: int = said.size()
+	combat._eat_from(boss, tree, claw, 10)
+	MoveFeel.plays_headless = false
+	ok(not combat.controller._healed_flash.has(boss.id) and not said.slice(lines).any(func(line): return "heals" in line),
+		"  whole already, nothing healed and nothing said of it")
 	game.queue_free()
 	await settle()
 	log_line("")
@@ -1932,7 +1970,7 @@ func his_looks():
 	var sprite: CombatantSprite = boss.sprite
 	for comb in combat.combatants:
 		comb.reaction_used = true
-	ok(sprite.placeholder_life and sprite.glowing_eyes.size() == 2 and sprite.eyes_glow() == 0, "a body that lives a little, its eyes dark")
+	ok(sprite.placeholder_life and not sprite.glowing_eyes.is_empty() and sprite.eyes_glow() == 0, "a body that lives a little, its eyes dark")
 	var drawn: Node2D = sprite._drawn()
 	await real_wait(0.6)
 	ok(not drawn.scale.is_equal_approx(sprite._rest_scale), "he breathes", "%s against %s" % [drawn.scale, sprite._rest_scale])

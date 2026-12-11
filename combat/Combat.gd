@@ -775,6 +775,8 @@ func create_combatant(definition: CombatantDefinition, combatant_key: String = "
 		comb["placeholder_life"] = true
 	if not definition.glowing_eyes.is_empty():
 		comb["glowing_eyes"] = definition.glowing_eyes
+	if definition.belly_frames != null:
+		comb["belly_frames"] = definition.belly_frames
 	comb["holds_at_once"] = definition.holds_at_once
 	if definition.eats != 0:
 		comb["eats"] = definition.eats
@@ -7460,8 +7462,10 @@ func flash_target(attacker: Dictionary, target: Dictionary, damage_colour = null
 		return
 	# Defaulted for the same reason do_damage defaults it: side belongs to being
 	# on the board, and this can be reached by anything that has been created
-	# but not placed.
-	sprite.flash_hit(attacker.get("side", 1) != target.get("side", 1), damage_colour)
+	# but not placed. A tree he feeds on, though of his side, is struck as anybody of the other side is: it flashes red and
+	# flinches from the blow, his claw marks across it (the designer, 2026-12-11: "as if he is attacking them").
+	var hostile: bool = attacker.get("side", 1) != target.get("side", 1) or _fed_on_by(attacker, target)
+	sprite.flash_hit(hostile, damage_colour)
 	var origin = from_position if from_position != null else attacker.position
 	# Whoever is hit turns to whoever hit them (MoveFeel "Facing"): only the picture, and only for a blow from the other side.
 	if MoveFeel.faces and MoveFeel.shown() and attacker.has("position") and target.has("position") and attacker.get("side", 1) != target.get("side", 1) \
@@ -7474,10 +7478,15 @@ func flash_target(attacker: Dictionary, target: Dictionary, damage_colour = null
 		# A blow at them alone pushes them along the very line it came, and
 		# squashes them as it lands (MoveFeel); a blast shoves out from its middle,
 		# and an ally's help only nudges, as ever.
-		var single: bool = attacker.has("position") and origin == attacker.position and attacker != target \
-			and attacker.get("side", 1) != target.get("side", 1)
+		var single: bool = attacker.has("position") and origin == attacker.position and attacker != target and hostile
 		var line: Vector2 = MoveFeel.middle_of(self, target) - MoveFeel.middle_of(self, attacker) if single else Vector2(struck - origin)
 		sprite.recoil(line if line.length() > 0.01 else Vector2(struck - origin), single)
+
+
+## Whether `thing` is something `attacker` feeds on (a Sacred Tree, Erysichthon): one of the things that stand, `fed_on`, and
+## somebody who feeds with some move (Combat._eat_from).
+func _fed_on_by(attacker: Dictionary, thing: Dictionary) -> bool:
+	return thing.has("object") and thing.object != null and thing.object.fed_on and not attacker.get("feeds_with", []).is_empty()
 
 
 ## Floats a number off `target` - what they just lost, or gained. Parented to
@@ -24932,6 +24941,8 @@ func _break_part(target: Dictionary, index: int, by: Dictionary = {}, left: int 
 			return
 		update_information.emit("[color=red]%s[/color]'s %s is torn open!\n" % [target.name, part.name.to_lower()])
 		float_number(target, "%s broken!" % part.name, PART_COLOUR)
+		# Seen to burst (the designer, 2026-12-11): green out of it, a rip, the world slowed a beat and shaken, him doubling over.
+		MoveFeel.belly_torn(self, target)
 		# What it held, before it is gone: its bar fills by that (StaggerDefinition.per_belly).
 		var held := belly_fed(target)
 		var staggers_by := belly_stagger(target, held)
@@ -26148,6 +26159,11 @@ func _swell(devourer: Dictionary):
 		return
 	var count: int = devourer.belly.inside.size() if devourer.has("belly") and belly_open(devourer) else 0
 	sprite.set_swell(minf(BELLY_SWELL_EACH * count, BELLY_SWELL_MOST))
+	# Drawn swollen while there is a belly to tear (CombatantDefinition.belly_frames; the designer's drawings, 2026-12-11), as
+	# himself again once it is empty or torn open.
+	var swollen = devourer.get("belly_frames")
+	if swollen != null and sprite.has_method("show_as"):
+		sprite.show_as(swollen if belly_open(devourer) else null)
 
 
 ## `devourer` drains `amount` of `target`'s most health - no more than Down To leaves them, however much one hit would take (the
@@ -26267,6 +26283,8 @@ func devour_spell(devourer: Dictionary, caster: Dictionary):
 		devourer.belly.inside.erase(first)
 		var owner := combatant_with_id(int(first.from))
 		_give_back(devourer, first)
+		# Seen going back to its caster, as everything out of a torn belly is (MoveFeel.given_back).
+		MoveFeel.given_back(self, devourer, owner, first, 0)
 		update_information.emit("[color=red]%s[/color] heaves %s back up - [color=yellow]%s[/color] can cast it again.\n" % [
 			devourer.name, SkillDatabase.skills[first.key].name if SkillDatabase.skills.has(first.key) else first.key, owner.get("name", "its caster")])
 	_swell(devourer)
@@ -26291,23 +26309,31 @@ func _eat_from(attacker: Dictionary, thing: Dictionary, skill: SkillDefinition, 
 	if not attacker.get("feeds_with", []).has(skill_key_of(skill)) or not attacker.get("alive", false):
 		return
 	update_information.emit("[color=red]%s[/color] tears %d off the [color=orange]%s[/color] and eats it.\n" % [attacker.name, amount, thing.name])
-	_mend_by(attacker, amount)
+	# Seen and said (the designer, 2026-12-11, T3): a big "+N eaten" over him, a green thread from the tree, his bars lit green, and
+	# what it healed in the log.
+	var healed := _mend_by(attacker, amount, " eaten", {"share": 1.0})
+	if healed > 0:
+		update_information.emit("[color=red]%s[/color] heals [color=lightgreen]%d[/color] from the [color=orange]%s[/color].\n" % [
+			attacker.name, healed, thing.name])
+	MoveFeel.eaten_from(self, attacker, thing, healed)
 	_feed_belly(attacker, amount * float(attacker.get("belly", {}).get("per_meal", 1.0)),
 		{"kind": "meal", "from": thing.get("id", -1), "amount": amount})
 
 
-## Heals `comb` by `amount`, up to their most health, with its number over them.
-func _mend_by(comb: Dictionary, amount: int):
+## Heals `comb` by `amount`, up to their most health, with its number over them (`said` after it, `how` for FloatingNumber: a
+## tree's meal is "+26 eaten", as big as a number gets). What it healed.
+func _mend_by(comb: Dictionary, amount: int, said: String = "", how: Dictionary = {}) -> int:
 	if amount <= 0 or not comb.get("alive", false):
-		return
+		return 0
 	var before: int = comb.hp
 	comb.hp = mini(comb.hp + amount, get_effective_stat(comb, "max_hp"))
 	if comb.hp > before:
-		float_number(comb, "+%d" % (comb.hp - before), Color("7fe08a"))
+		float_number(comb, "+%d%s" % [comb.hp - before, said], Color("7fe08a"), how)
+	return comb.hp - before
 
 
-## One thing out of `devourer`'s belly, back to whoever it came from.
-func _give_back(devourer: Dictionary, record: Dictionary):
+## One thing out of `devourer`'s belly, back to whoever it came from. False only for an item with no room for it in their bags.
+func _give_back(devourer: Dictionary, record: Dictionary) -> bool:
 	var owner := combatant_with_id(int(record.get("from", -1)))
 	match record.get("kind", ""):
 		"max_hp":
@@ -26326,7 +26352,58 @@ func _give_back(devourer: Dictionary, record: Dictionary):
 			elif not owner.is_empty() and owner.get("side", 0) != 0:
 				owner.get("pocket", []).append(record.key)
 			elif String(record.get("owner", "")) != "":
-				Campaign.give_item(String(record.owner), String(record.key))
+				# Without a word of its own: the line saying what they have back says it (_given_back_line).
+				return Campaign.stow_item(String(record.owner), String(record.key)) >= 0
+	return true
+
+
+## What `record` gave back to `owner`, added to `back` (owner id -> {max_hp, stats (name -> how much), spells, items: names}), for
+## the lines saying who has what back (_given_back_line). False for anything nobody has back: a meal, somebody swallowed (they fall
+## out, and are said to), or an owner no longer in the fight.
+func _note_given_back(back: Dictionary, owner: Dictionary, record: Dictionary) -> bool:
+	var kind: String = record.get("kind", "")
+	if owner.is_empty() or not kind in ["max_hp", "stat", "spell", "item"]:
+		return false
+	var id: int = owner.get("id", -1)
+	if not back.has(id):
+		back[id] = {"max_hp": 0, "stats": {}, "spells": [], "items": []}
+	var got: Dictionary = back[id]
+	var key := String(record.get("key", ""))
+	match kind:
+		"max_hp":
+			got.max_hp += int(record.get("amount", 0))
+		"stat":
+			var called := Stats.stat_name(Stats.KEYS.find(key))
+			got.stats[called] = int(got.stats.get(called, 0)) + int(record.get("amount", 0))
+		"spell":
+			var spell: SkillDefinition = SkillDatabase.skills.get(key)
+			got.spells.append(spell.name if spell != null else key)
+		"item":
+			var item: ItemDefinition = ItemDatabase.item(key) if ItemDatabase.is_item(key) else null
+			got.items.append(item.name if item != null else key)
+	return true
+
+
+## A line for the log of what `who` has back out of a belly (`got`, from _note_given_back): "Cyrus gets back 10 maximum health,
+## 5 Physical, the spell InstaHack and a Smoke Bomb."
+func _given_back_line(who: Dictionary, got: Dictionary) -> String:
+	var parts := []
+	if int(got.max_hp) > 0:
+		parts.append("%d maximum health" % int(got.max_hp))
+	for called in got.stats:
+		parts.append("%d %s" % [int(got.stats[called]), called])
+	for spell in got.spells:
+		parts.append("the spell %s" % spell)
+	var counted := {}
+	for item in got.items:
+		counted[item] = int(counted.get(item, 0)) + 1
+	for item in counted:
+		var named := String(item)
+		if int(counted[item]) > 1:
+			parts.append("%s (%d)" % [named, int(counted[item])])
+		else:
+			parts.append(("an " if named.length() > 0 and "AEIOU".contains(named[0]) else "a ") + named)
+	return "[color=yellow]%s[/color] gets back %s.\n" % [who.get("name", "?"), names_together(parts)]
 
 
 ## Everything in `devourer`'s belly back to whoever it came from: torn open (`why`), or the devourer fallen or the fight over.
@@ -26340,10 +26417,22 @@ func give_back_all(devourer: Dictionary, why: String = "", by: Dictionary = {}):
 	belly.most = 0
 	belly["fed"] = 0.0
 	devourer.parts_hp[belly.index] = 0
+	# Torn open or fallen (`why`), what it held is seen going home to whoever it was taken from, one thing after another
+	# (MoveFeel.given_back), and each of them is said to have it back (the designer, 2026-12-11, B2 and B4). Not as the fight ends.
+	var back := {}
+	var order := 0
 	for record in inside:
-		_give_back(devourer, record)
+		if not _give_back(devourer, record):
+			continue
+		if why != "":
+			var owner := combatant_with_id(int(record.get("from", -1)))
+			if _note_given_back(back, owner, record):
+				MoveFeel.given_back(self, devourer, owner, record, order)
+				order += 1
 	if why != "" and not inside.is_empty():
 		update_information.emit("[color=red]%s[/color] %s - everything it devoured comes back out.\n" % [devourer.name, why])
+		for id in back:
+			update_information.emit(_given_back_line(combatant_with_id(id), back[id]))
 	# Something an earlier victim carried, the first time it is torn open.
 	if not by.is_empty() and not belly.prized and not belly.prize.is_empty():
 		belly.prized = true

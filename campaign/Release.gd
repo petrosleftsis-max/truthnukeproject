@@ -25,8 +25,6 @@ const STAND_INS_KEPT: Array[String] = []
 ## (picture). Add one here whenever a stand-in is a file rather than drawn in code. The Sacred Tree's and the Rotten Fruit's are
 ## the designer's own (2026-12-11), so they are not here.
 const GENERATED_PICTURES: Array[String] = [
-	"res://art/objects/door_icon.png",
-	"res://art/objects/door_sheet.png",
 ]
 ## The plain stand-in picture: a grey checker (docs/itch_release_proposals.md, 4).
 const STAND_IN_PICTURE := "res://art/placeholders/stand_in.png"

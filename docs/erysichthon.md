@@ -433,13 +433,16 @@ was).
 
 ## How he looks, until he is drawn (2026-12-05)
 
-His artist is to draw and animate him; meanwhile he borrows the barbarian's frames, tinted green, and these placeholders stand in
+His artist is to draw and animate him; meanwhile he is the designer's own drawing (2026-12-11, before that the barbarian's frames,
+tinted green): `art/enemies/erysichthon/erysichthon.png`, and `erysichthon_belly.png`, swollen, while his belly holds something to
+tear (`CombatantDefinition.belly_frames`, put on and off by `Combat._swell`), each 256 x 256 drawn four times as big; the drawing at
+768 is his boss reveal's portrait (`BossDefinition.reveal_portrait`). A still, so these placeholders stand in
 (the designer: "Sure let's try all of this", of the proposals that day; Feast as the designer pictured it). All of it is only to look
 at - nothing rolled, nothing in a fight changed, none of it headless or while a network fight is caught up on - and its numbers are
 approved for now with the rest (`MoveFeel` "Erysichthon, until he is drawn", `CombatantSprite` "A body that lives a little"):
 
 - **His body**: a slow breath while nothing else is done to him (3.4 s, 2.2% bigger at its deepest), a lean into each blow he throws.
-  His eyes (`glowing_eyes` on his definition, two points on the picture, under the hat brim) light up as a phase begins: a glow in
+  His eye (`glowing_eyes` on his definition, one point on the picture, 0.511 across and 0.171 down) lights up as a phase begins: a glow in
   Famished, brighter in Insatiable.
 - **Claw**: four rake lines across whoever it lands on, the other way each time (ImpactLook RAKE).
 - **Chomp**: jaws snap shut on them, and he squashes along the bite (ImpactLook JAWS).
@@ -468,14 +471,19 @@ to draw"; suite `erysichthon`, "his picture slots").
 
 | File | What it is | How it is drawn |
 |---|---|---|
-| `claw_rake.png` | Claw's marks | the marks raking down to the right, over whoever is hit; turned over left to right when he rakes back |
-| `chomp_jaws.png` | Chomp's jaws, and the jaws at each Feast shadow's tip | the upper jaw, teeth pointing down along its bottom edge; the lower jaw is the same picture upside down; a Feast's at 0.6 of its size |
-| `tongue.png` | Gate Devour's tongue | laid along from his mouth (left end) to the caster (right end, its tip), bending as it lashes |
-| `feast_shadow.png` | each Feast shadow | laid along from him (left) to whoever it crawls to (right) |
+| `claw_rake.png` | Claw's marks | **yours** (2026-12-11, from Piskel, put in three times as big, pixel for pixel: 288 x 288, about a tile); over whoever or whatever is hit, a Sacred Tree too; turned over left to right when he rakes back |
+| `chomp_jaws.png` | Chomp's jaws, and the jaws at each Feast shadow's tip | **yours** (2026-12-11, from Piskel: its empty edges trimmed so the tips are on the bottom edge, then three times as big, pixel for pixel: 270 x 138); the upper jaw, teeth pointing down along its bottom edge; the lower jaw is the same picture upside down; a Feast's at 0.6 of its size |
+| `tongue.png` | Gate Devour's tongue | **yours** (2026-12-11, drawn upright, turned a quarter round clockwise to lie from left to right, trimmed, twice as big: 192 x 72); laid along from his mouth (left end) to the caster (right end, its tip), bending as it lashes |
+| `feast_shadow.png` | each Feast shadow | **yours** (2026-12-11, drawn upright, turned as the tongue, one and a half times as big: 140 x 112, as thick as the code's); laid along from him (left) to whoever it crawls to (right) |
 | `drain_thread.png` | the red thread health is drained along | laid along from them (left) to his belly (right) |
 | `drain_mote.png` | a mote of light: a stat drained, what runs along the thread (0.3 of its size), what Feast's shadows bring back (0.6) | tinted gold, so draw it in white |
 | `devoured_shard.png` | each shard of a spell he devours | drawn at the size of each shard and turning as it flies; tinted the gate's colour, so draw it in white |
 | `eye_glow.png` | one glowing eye, drawn on each of his eye points | its light added (black shows nothing), at its own size in his picture's pixels, from his first phase |
+| `belly_burst.png` | his belly torn open | its middle on the belly's, played once through over 0.85 seconds (2026-12-11) |
+
+And one in his own frames: a **`belly_torn`** animation in his Sprite Frames, if there is one, is him doubling over as his belly is
+torn open, played once and back to standing; with none he squashes down as from a blow (`CombatantSprite.double_over`). It should not
+loop.
 
 The rules for every slot:
 - **Size**: a picture is drawn at its own size, a tile being 256 pixels across, as the figures are (the eye: in his picture's pixels).
@@ -485,6 +493,31 @@ The rules for every slot:
 - **Laid along**: the tongue, the shadow and the thread are one picture stretched from end to end, keeping their own height across.
 - What stays the code's: the board darkening for Feast and for a phase, the flash as jaws shut, the spell's glyph cracking, the
   breath, the lean, the squash, the wobble while Reeling, and the swallowed and heaved figures (those are their own pictures).
+
+## His belly torn, and his trees eaten, made plain (2026-12-11)
+
+The designer, of the suggestions that day: "Do B1, B2, B4, T3 and similar to how it uses claw marks on the allies, have it also show
+them at the trees, as if he is attacking them". Only to look at and to read; nothing in a fight changes. Every number and word PROPOSAL.
+- **B1, the burst** (`MoveFeel.belly_torn`, from `Combat._break_part`): green bursts out of the belly with a ring and a spray falling,
+  the world slows a beat (0.45 seconds) and shakes, a rip sounds (SoundBank `belly_torn`, a stand-in until a sound goes there), and he
+  doubles over (above). Its picture is `belly_burst.png`. It is as big as the belly: his, two tiles a side, bursts twice as wide as a
+  belly of one tile would (the square root of the tiles it covers).
+- **B2, what comes out goes home** (`MoveFeel.given_back`, from `Combat.give_back_all`, torn open or fallen, never as the fight ends):
+  one thing after another, 0.3 seconds after the burst and 0.12 apart, each flying for 0.85: maximum health as a red mote into
+  whoever it was taken from, an attribute as a gold one, a spell as its shards in its gate's colour, coming together over its caster
+  into its glyph, an item as its icon. Nothing for a tree's meal; somebody swallowed falls out, as before. A spell he heaves back up
+  because his belly holds no more is seen going home the same way. An item put back in the bags says nothing of its own ("Enfina
+  receives..."): the line below says it, and something with no room in their bags is not said to be given back.
+- **B4, said person by person** (`_note_given_back`, `_given_back_line`): after "Erysichthon heaves - everything it devoured comes
+  back out.", a line each: "Cyrus gets back 10 maximum health, 5 Self and the spell InstaHack." / "Enfina gets back a Smoke Bomb."
+- **T3, the heal stands out** (`Combat._eat_from`, `MoveFeel.eaten_from`): "+26 eaten" over him, as big as a number gets; a green
+  thread from the tree to his belly, pulled in; motes off him and a mend's sound; his bar on the board and his boss bar lit green,
+  pulsing (`CController.flash_healed`, `BossBars.flash_health`); and the log adds "Erysichthon heals 26 from the Sacred Tree 3." What it
+  heals is what he had room for: whole already, nothing is said or lit.
+- **Your teeth** went in the same day as Chomp's jaws (`chomp_jaws.png`), above.
+- **His claws at a tree**: the marks were already drawn on a tree he clawed (half a second, a tile across), but a tree is of his
+  side, so it took the blow as an ally takes help, with a green flicker and a nudge. Now a tree he feeds on (`Combat._fed_on_by`) is
+  struck as anybody of the other side is: it flashes red and flinches from the blow, squashing, with your claw marks across it.
 
 ## The Ash Warden and the Bellkeeper, gone (2026-11-27)
 

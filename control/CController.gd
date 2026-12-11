@@ -3944,6 +3944,10 @@ func _draw_health():
 		var whole: Rect2 = bar.rect
 		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
 		draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)), bar.fill)
+		# Lit green a moment, mended by eating (flash_healed).
+		var mended := _healed_flash_now(bar.who)
+		if mended > 0.0:
+			draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)).grow(1.5), Color(0.6, 1.0, 0.65, 0.85 * mended))
 		# What has been devoured of their maximum health (Combat "Devouring"), at the bar's end: no heal reaches it. Flashing just
 		# after it grows (flash_devoured).
 		if bar.devoured > 0.0:
@@ -3977,6 +3981,30 @@ func _devoured_flash_now(who) -> float:
 		_devoured_flash.erase(who)
 		return 0.0
 	return absf(sin(left * PI * 3.0)) * left
+
+
+## How long a bar is lit green once it is mended by eating (MoveFeel.eaten_from: Erysichthon fed from a tree; the designer,
+## 2026-12-11, T3), in seconds. PROPOSAL.
+const HEALED_FLASH_SECONDS := 0.9
+## Whose bar is lit green: id -> the time it stops, in msec.
+var _healed_flash := {}
+
+
+## `comb`'s bar lit green a moment (MoveFeel.eaten_from, whose thread keeps the board drawn meanwhile).
+func flash_healed(comb: Dictionary):
+	_healed_flash[comb.get("id", -1)] = Time.get_ticks_msec() + int(HEALED_FLASH_SECONDS * 1000.0)
+	queue_redraw()
+
+
+## How strongly `who`'s bar is lit green now: pulsing twice, from 1 down to 0 when it is over.
+func _healed_flash_now(who) -> float:
+	if typeof(who) != TYPE_INT or not _healed_flash.has(who):
+		return 0.0
+	var left := float(int(_healed_flash[who]) - Time.get_ticks_msec()) / (HEALED_FLASH_SECONDS * 1000.0)
+	if left <= 0.0:
+		_healed_flash.erase(who)
+		return 0.0
+	return absf(sin(left * PI * 2.0)) * left
 
 
 ## Which of several on one tile the target picker has lit (combat_ui.pick_target): ringed on the board, so four rats alike are

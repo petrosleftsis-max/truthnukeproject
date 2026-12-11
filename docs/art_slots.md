@@ -31,12 +31,16 @@ other three are half his size throughout.
 | Prometheus | `idle` (25), `walk` (15), `skill` (39); he has no `attack` | |
 
 ### Creatures
-Six have a drawing (`art/enemies/`): Barbarian, Bomber, Caster, Ranger at 192 x 192; Mimic and Priest at 384 x 384. Everybody else
-borrows one of those:
+Six have a drawing (`art/enemies/`): Barbarian, Bomber, Caster, Ranger at 192 x 192; Mimic and Priest at 384 x 384. Erysichthon has
+**yours** (2026-12-11, placeholders until he is drawn and animated): `art/enemies/erysichthon/erysichthon.png` and, while his belly holds
+something to tear, `erysichthon_belly.png` (the creature's Belly Frames), each your 2304 x 2304 drawing made 256 x 256, which a creature
+of his size is drawn at four times (1024, his four tiles across); and `erysichthon_reveal.png`, the first made 768 x 768, as his boss
+reveal's portrait. Both drawings have to stay the same size and place, his eye where it is (his Glowing Eyes, 0.511, 0.171), and his
+torn-open belly is where the belly's tiles are (the left half, the lower two rows). Everybody else borrows one of these:
 
 | Borrows | Who |
 | --- | --- |
-| Barbarian | **Erysichthon**, Behemoth, Bound Beast, Colossus, Golem, Illusory Dragon, Ogre, Phantom Soldier, Pit Champion, Sellsword |
+| Barbarian | Behemoth, Bound Beast, Colossus, Golem, Illusory Dragon, Ogre, Phantom Soldier, Pit Champion, Sellsword |
 | Bomber | Alchemist, **Gnawer**, Kindled Hound, Rat |
 | Caster | Sorcerer, Summoner, Imp |
 | Ranger | Hired Bow |
@@ -52,10 +56,29 @@ left, broken on the right).
 | --- | --- | --- |
 | `sacred_tree_*` | Sacred Tree | **yours** (2026-12-11); broken, a stump cut from your own trunk |
 | `rotten_fruit_*` | Rotten Fruit (icon 128 x 128, sheet 1024 x 512: it is drawn at a quarter of its size) | **yours** (2026-12-11) |
-| `powder_keg_*` | Powder Keg, and for want of their own: Brazier, Demolition Charge, Gale Urn, Tar Cauldron, Illusory Cover | placeholder |
+| `powder_keg_*` | Powder Keg, and for want of their own: Brazier, Demolition Charge, Gale Urn, Tar Cauldron, Illusory Cover | **yours** standing (2026-12-11): your flame, as drawn, on the board's own barrel (cut out of `first_area_tiles.png`); so the others show a flame too until they have their own; broken still a placeholder |
 | `bait_keg_*` | Bait Keg | placeholder |
 | `carrion_heap_*`, `tainted_carrion_*` | Carrion Heap, Tainted Carrion | placeholders |
-| `door_*` | a door in a fight | placeholder |
+| `door_*` | a door in a fight | **yours** (2026-12-11): your door, as tall as a tile, standing and broken alike (as the stand-in was), so the public build shows it now |
+
+### Erysichthon's claw marks, teeth, tongue and Feast's shadow
+`art/fx/erysichthon/claw_rake.png` is **yours** (2026-12-11): your 96 x 96 drawing put in three times as big, pixel for pixel, 288 x
+288, so it is about a tile across as the code's marks were. `chomp_jaws.png` is **yours** too, the same day: your teeth with the empty
+rows and columns about them trimmed (the tips have to be on the bottom edge), then three times as big, 270 x 138. `tongue.png` and
+`feast_shadow.png` are **yours** as well: you drew them upright, and the slot lays them from him on the left to the tip on the right, so
+each is turned a quarter round, clockwise (its foot at the left), trimmed, and made bigger: the tongue twice (192 x 72), the shadow one
+and a half times (140 x 112), as thick as the code's were. Save over any of them to change it; drawn at its own size. Keep the jaws' picture from being exactly two (or three...) times as wide as it is tall: that shape
+is read as a strip of frames.
+
+### Doors on a map: `art/terrain/depth/`
+All yours (2026-12-11): your door (the door itself 60 x 96) and your door's edge (21 x 96), only turned and made bigger, pixel for
+pixel; nothing of mine is in them.
+- `door_shut.png` (256 x 448): your edge lying on its side as the top (256 x 41) over your door made 256 x 407.
+- `door_open.png` (256 x 233): the same top over your door turned over left to right (the ring at the left) and made 256 x 192, as a
+  door lying open along a wall is drawn (as high as a wall is lifted).
+- `door_edge.png` (41 x 448): your edge made 41 x 256 as its top, seen from above front to back, over your edge made 41 x 192 as its end.
+Still yours to draw if you like: the door's top seen from above, if the edge on its side is not it, and a broken door for a fight (the
+right half of `art/objects/door_sheet.png`, your whole door for now). Save over any of them.
 
 ### Items
 - Caltrops' icon is your own caltrop on a plain square, until the artists draw it: `art/icons/caltrops_skill.png`, 64 x 64.
@@ -72,14 +95,14 @@ Drawn at their own size. A strip of square frames side by side is played through
 
 | File | What it is |
 | --- | --- |
-| `claw_rake.png` | Claw's marks, raking down to the right; turned over when he rakes back |
-| `chomp_jaws.png` | the upper jaw, teeth pointing down along the bottom edge; the lower one is the same, upside down |
-| `tongue.png` | Gate Devour's tongue, his mouth at the left end, its tip at the right; stretched to reach |
-| `feast_shadow.png` | a Feast shadow, him at the left, whoever it crawls to at the right; stretched to reach |
 | `drain_thread.png` | the red thread health is drained along, them at the left, his belly at the right; stretched to reach |
 | `drain_mote.png` | a mote of light; draw it white, the game tints it |
 | `devoured_shard.png` | a shard of a spell he eats; draw it white, the game tints it |
 | `eye_glow.png` | one glowing eye on black: the black shows as nothing |
+| `belly_burst.png` | his belly torn open: what bursts out of it, its middle on the belly's |
+
+And an animation of his own, when he has frames: `belly_torn` in his Sprite Frames, him doubling over as his belly is torn open,
+played once (not looping).
 
 ### Walls, doors and raised ground: `art/terrain/depth/`
 `<column>_<row>` is the tile's place in `art/terrain/first_area_tiles.png`, counted from 0.
@@ -90,9 +113,6 @@ Drawn at their own size. A strip of square frames side by side is played through
 | `face.png`, or `face_<column>_<row>.png` for one kind of tile | the side of raised ground | 256 x 96 |
 | `top_<column>_<row>.png` | the top of one kind of wall, seen from above | 256 x 256 |
 | `object_<column>_<row>.png` | a thing standing alone (a barrel), its foot in the middle of the bottom edge | about 200 x 250 |
-| `door_shut.png` | a door from the front: its top edge in the top 41 pixels, its front below | 256 x 448 |
-| `door_edge.png` | a door seen edge on: its top edge in the top 256, its end below | 41 x 448 |
-| `door_open.png` | a door open in a side wall: its top edge in the top 41, its face below, the ring at the left | 256 x 233 |
 
 ### Small effects: `art/fx/`
 
