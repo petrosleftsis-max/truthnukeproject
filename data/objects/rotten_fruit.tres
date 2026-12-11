@@ -9,7 +9,7 @@
 script = ExtResource("4_skill")
 name = "Rotten Fruit"
 description = "Thrown to be eaten."
-max_range = 8
+max_range = 16
 icon = ExtResource("1_icon")
 can_be_copied = false
 damage_type = 5

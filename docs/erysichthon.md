@@ -249,7 +249,8 @@ no bag, and none is left after the fight.
 
 - **Throwing it** is Use, from beside it: Cyrus's secondary action, through his Quick Hands, and a main action for the other three.
   Picking it up and throwing it is the one action. The first click is the fruit and spends nothing, the second is him; Escape or a
-  right click puts it back. It goes 8 tiles, over whatever is in the way (PROPOSAL), and never misses. It is no spell, so Gate Devour
+  right click puts it back. It goes 16 tiles (the designer, 2026-12-11: "double the range that the fruits can be thrown"; it was 8), over whatever is in the
+  way, and never misses. It is no spell, so Gate Devour
   does not answer it, nor does any other reaction of his.
 - **What it does**, whoever throws it:
 

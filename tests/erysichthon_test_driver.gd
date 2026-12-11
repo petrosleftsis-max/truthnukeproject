@@ -1145,6 +1145,8 @@ func feast():
 	ok(boss.belly.inside.any(func(record): return record.kind == "item"), "  with the items in it all the same")
 	ok(heard("Rotten Meal - and it does not sit well") and not boss.belly.inside.any(func(record): return record.get("key", "") == "rotten_meal"),
 		"Cyrus's Rotten Meal eaten - not kept")
+	ok(heard("The [color=orange]Rotten Meal[/color] deals") and not said.any(func(line): return " dealt " in line and line.count("Erysichthon") >= 2),
+		"  and the log says the meal hurt him, not that he hit himself", "%s" % [said.filter(func(line): return "Rotten Meal" in line)])
 	log_line("    Erysichthon: %d -> %d (healed by what he drained, less the meal)" % [boss_before, boss.hp])
 	# Three drains of 30 and Cyrus's 15 heal him 105; the Rotten Meal is poison, and he is weak to it (-50): 25 lands as 38.
 	var poisoned: int = combat.resisted_damage(boss, Damage.Type.POISON, 25)

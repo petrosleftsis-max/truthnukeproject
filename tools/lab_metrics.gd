@@ -285,7 +285,7 @@ func _on_metric(event: String, data: Dictionary):
 				_belly_whole += 1 if whole else 0
 				when += ", its belly %s" % ("whole (%d / %d)" % [int(data.belly), int(data.belly_most)] if whole else "empty or just torn open")
 				_staggered_as.append("Round %d: %s" % [_round, when.trim_prefix("round %d, " % _round)])
-			_event("staggered", _name(who), _side(who), "", data.turns_lost, "turns lost; %s" % when)
+			_event("staggered", _name(who), _side(who), "", data.turns_lost, "%s; %s" % ["turns lost" if int(data.turns_lost) > 0 else "its turns kept", when])
 			if who.has("boss"):
 				_boss(who).story.append("Round %d: staggered (%s) - %s" % [_round, when,
 					"%d turn(s) lost" % data.turns_lost if int(data.turns_lost) > 0 else "its turns kept"])

@@ -8487,6 +8487,12 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 		update_information.emit("[color=yellow]%s[/color] used %s on [color=red]%s[/color], dealing [color=%s]%d %s[/color].\n" % [
 			attacker.name, skill.name, target.name, damage_colour(element), damage, flavour
 		])
+	elif skill is ItemDefinition and is_same(attacker, target):
+		# Something eaten that hurts whoever ate it (the Rotten Meal, devoured by a Feast) is what deals it, as a thrown Rotten
+		# Fruit is: not "Erysichthon dealt ... to Erysichthon" (the designer, 2026-12-11, from a recording).
+		update_information.emit("The [color=orange]%s[/color] deals [color=%s]%d %s[/color] to [color=red]%s[/color].\n" % [
+			skill.name, damage_colour(element), damage, flavour, target.name
+		])
 	else:
 		update_information.emit("[color=yellow]%s[/color] dealt [color=%s]%d %s[/color] to [color=red]%s[/color].\n" % [
 			attacker.name, damage_colour(element), damage, flavour, target.name
@@ -25171,7 +25177,7 @@ func _starving_turn_begins(comb: Dictionary):
 ## _drops_from). It is a thing on the map like any other: nothing hurts it, nobody picks it up, and it lies there until it is
 ## used or the fight ends. Use (the Interact skill, so Cyrus's secondary action through his Quick Hands, anybody else's main one)
 ## on one beside you picks it up and throws it, all in that one action: the first click is the fruit, the second him
-## (CController.throwing_to_eat), up to its own reach (thrown_as: 8 tiles, over whatever is in the way - PROPOSAL). It is
+## (CController.throwing_to_eat), up to its own reach (thrown_as: 16 tiles, over whatever is in the way; the designer, 2026-12-11, twice the 8 it was). It is
 ## no spell, so Gate Devour has nothing to answer, and nothing else does either; it never misses.
 ##
 ## Whoever Eats What Is Thrown swallows it (_eats_what_is_thrown). What that comes to is the same whoever threw it

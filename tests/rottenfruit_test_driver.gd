@@ -369,18 +369,22 @@ func thrown():
 	combat.lose_hp(boss, 400, Damage.Type.PHYSICAL, cyrus)
 	fruit = fruit_from(0, cyrus)
 	var far := Vector2i(-99999, -99999)
-	for y in range(-26, -4):
-		for x in range(42, 58):
+	# Sixteen tiles, twice the eight it was (the designer, 2026-12-11: "double the range that the fruits can be thrown").
+	ok(fruit.object.thrown_as.max_range == 16, "it goes 16 tiles", "%d" % fruit.object.thrown_as.max_range)
+	for y in range(-60, 30):
+		for x in range(10, 90):
 			var tile := Vector2i(x, y)
-			if combat.rect_gap(combat.rect_of(boss), Rect2i(tile, Vector2i.ONE)) >= 11 and combat.room_for(cyrus, tile) and combat.get_combatant_at(tile).is_empty():
+			if far.x == -99999 and combat.rect_gap(combat.rect_of(boss), Rect2i(tile, Vector2i.ONE)) >= 19 and combat.room_for(cyrus, tile) and combat.get_combatant_at(tile).is_empty() \
+					and [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(func(way): return combat.room_for(cyrus, tile + way) and combat.get_combatant_at(tile + way).is_empty()):
 				far = tile
+	ok(far.x != -99999, "somewhere on the field nineteen tiles from him")
 	if far.x == -99999:
-		log_line("    (nowhere in the room is eleven tiles from him)")
+		pass
 	else:
 		put(fruit, far)
 		beside(cyrus, fruit)
 		turn_of(cyrus)
-		ok("within 8 tiles" in combat.refusal_for(cyrus, use, fruit.position), "out of its reach: refused, and why", combat.refusal_for(cyrus, use, fruit.position))
+		ok("within 16 tiles" in combat.refusal_for(cyrus, use, fruit.position), "out of its reach: refused, and why", combat.refusal_for(cyrus, use, fruit.position))
 		await combat.use_skill("use", cyrus, fruit.position, true, true)
 		ok(fruit.alive and not cyrus.secondary_used_this_turn, "  nothing spent")
 	await close(game)
