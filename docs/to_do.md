@@ -83,6 +83,17 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 - [ ] Multiplayer's open values: the ping button, the 10-tile leash, the 12-tile cone, which enemies Protect Their Own, the camera's
       glide to a conversation.
 
+## From the artwork audit (2026-12-11; `docs/art_audit_2026-12-11/`, the ZIP in `export/`)
+
+- [ ] Hand the ZIP on (to ChatGPT for the artist's guide, or to the artist).
+- [ ] Phantom Soldier: only Alithia's image (as the data has it), or also an enemy in the lower chapel (as the dungeon's draft says)?
+- [ ] The original tileset and the first icons are marked REVIEW: keep them, or have them redone?
+- [ ] The party's other animations are 192 x 192 beside Cyrus's 384 x 384 idle: redrawn, or re-exported bigger from the artist's
+      sources if she has them?
+- [ ] Your own drawings (Erysichthon, the tree, the fruit, the door, the claws, teeth, tongue and shadow, the flame, the caltrop) are
+      marked as placeholders by your word: for the artist to redraw, or to keep?
+- [ ] The 25 GIFs of Prometheus's idle, three icons nothing uses and five icons that are another's exact copy: delete, or keep?
+
 ## Things to make (yours)
 
 **Sounds** (`docs/sound_slots.md` has every one and what fills it now)
