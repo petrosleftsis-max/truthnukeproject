@@ -24,8 +24,8 @@ there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 ground somebody can stand on, barrels included; a barrel broken under them takes those on it with it. On a map he strews them from the moves
 panel and picks them up again. What it all does, and which parts are mine: `docs/proposals_2026-12-04_elements.md`. Suites `caltrops`, `aimed`.
 
-**Erysichthon** stood still in the designer's recording because his own Gnawers had walled him in and he made for Cyrus in a straight line. The small ones
-get out from under a big one's feet now, and whoever closes in takes the way there is (`docs/erysichthon.md`, "Finding his way"). Every creature
+**Erysichthon** stood still in the designer's recording because his own Gnawers had walled him in and he made for Cyrus in a straight line. He passes
+over them now and stands over them, as over barrels, seen through where they are (the designer's way; my first had them step aside), and whoever closes in takes the way there is (`docs/erysichthon.md`, "Finding his way"). Every creature
 does. The Gnawers come out of a tree from its second turn on.
 
 **Two things that changed for everybody besides:** a walk takes the way clear of ground that hurts, when it is no longer than the other; and

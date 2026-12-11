@@ -2338,10 +2338,12 @@ draws it over its square (or, sharing a tile, in a cluster round its middle -
 `drawing_offset`) and `Sizes.draw_scale` scales it. Anything that moves a sprite back "home" returns
 it to `size_offset`, not zero.
 
-**The small ones get out from under the big ones** (Combat section of that name; `erysichthon`; the designer's recording of 2026-12-11, Erysichthon walled in by
-his own Gnawers; PROPOSAL): somebody Large or bigger walks where the Tiny and Small of its own side stand, two sizes smaller and able to move
-(`gets_out_from_under`, `tiles_underfoot`, read by `room_for`, CController `_is_underfoot` and `_fit_points_to_big`); `_out_from_under`, first thing in `sync_zones`,
-moves whoever is under it to the nearest free tile. A shove is still stopped by them. And whoever closes in with nobody in reach goes by **the way round**
+**Over the small ones** (Combat section of that name; `erysichthon`; the designer, 2026-12-11, of Erysichthon walled in by his own Gnawers: "he could just pass
+over them, similar to how he does for the barrels"): somebody Large or bigger walks, stands and is shoved over the Tiny and Small of its own side two sizes
+smaller (`stands_over`; `tiles_underfoot`, read by `room_for`, CController `_is_underfoot` and `_fit_points_to_big`), and they stay under it. So two can be on a tile:
+`get_combatant_at` gives the big one; ask `combatants_at`, or `choices_at` for an aim. A small one walks under it and never stops there: `tiles_to_pass` (that,
+and `illusions_to_pass`) is what a walk asks for what it goes through without stopping. DepthView `_who_is_under` draws the big one over them, seen through where
+they are (`CombatantSprite.let_through`, FIGURE_SHADER's `under_them`). And whoever closes in with nobody in reach goes by **the way round**
 (`_ai_way_to`, a flood of what is left to walk in the shape it has; `_ai_left_to_walk`), never by the straight distance, which led him into a dead end.
 
 **Declared moves keep their marks.** `SkillDefinition.declared`: `use_skill` calls

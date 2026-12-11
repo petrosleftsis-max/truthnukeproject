@@ -1344,7 +1344,7 @@ func his_turn():
 
 ## In the designer's recording of 2026-12-11 he stood two turns still in the gap by the drain with his own Gnawers round his feet and
 ## Cyrus in plain sight ("erysichton stopped trrying to go to cyrus after a while"). The board as it was then: they are no wall to him
-## (Combat "Out from under the big ones"), and he goes by the way there is, not into the dead end nearest Cyrus ("The way round").
+## (Combat "Over the small ones"), and he goes by the way there is, not into the dead end nearest Cyrus ("The way round").
 func past_his_own():
 	log_line("======== past his own Gnawers, and round to somebody ========")
 	var game = await open_fresh()
@@ -1376,15 +1376,17 @@ func past_his_own():
 	put(cyrus, Vector2i(54, -21))
 	combat.controller.refresh_occupancy()
 	var gnawer: Dictionary = gnawers[0]
-	ok(combat.gets_out_from_under(gnawer, boss) and not combat.gets_out_from_under(boss, gnawer) and not combat.gets_out_from_under(cyrus, boss)
-		and not combat.gets_out_from_under(gnawer, cyrus), "a Gnawer is no wall to him; he is to it, and Cyrus is to him")
+	ok(combat.stands_over(boss, gnawer) and not combat.stands_over(gnawer, boss) and not combat.stands_over(boss, cyrus)
+		and not combat.stands_over(cyrus, gnawer), "a Gnawer is no wall to him; he is to it, and Cyrus is to him")
 	combat.put_condition(gnawer, load("res://data/conditions/crystallised.tres"), 3, "")
-	ok(not combat.gets_out_from_under(gnawer, boss), "one that cannot move is in his way")
+	ok(combat.stands_over(boss, gnawer), "nor is one that cannot move")
 	gnawer.status_effects.clear()
 	var way: Dictionary = combat._ai_way_to(boss, cyrus)
 	ok(way.get(Vector2i(46, -14), 0) > 0 and way.values().has(0), "there is a way from there to Cyrus", "%d to walk" % way.get(Vector2i(46, -14), -1))
-	# Played: wherever Cyrus goes, he comes; and nobody is left under him.
+	# Played: wherever Cyrus goes, he comes, over them and not through them: each stays where it stood.
 	var plays := 0
+	var stood_over := 0
+	var moved := 0
 	var struck := 0
 	var still := 0
 	for spot in [Vector2i(54, -21), Vector2i(48, -23), Vector2i(43, -25), Vector2i(57, -14)]:
@@ -1395,17 +1397,83 @@ func past_his_own():
 		var from: Vector2i = boss.position
 		var gap: int = combat.rect_gap(combat.rect_of(boss), combat.rect_of(cyrus))
 		var before: int = cyrus.hp
+		var stand := {}
+		for other in all_of("gnawer"):
+			stand[other.id] = other.position
 		await play_his_turn(boss, cyrus)
+		moved += all_of("gnawer").filter(func(other): return stand.has(other.id) and stand[other.id] != other.position).size()
+		stood_over += all_of("gnawer").filter(func(other): return combat.covers(boss, other.position)).size()
 		var now: int = combat.rect_gap(combat.rect_of(boss), combat.rect_of(cyrus))
 		plays += 1
 		struck += int(cyrus.hp < before)
 		still += int(cyrus.hp >= before and now >= gap)
-		ok(all_of("gnawer").all(func(other): return not combat.covers(boss, other.position)), "Cyrus at %s: %s -> %s, nobody left under him" % [cyrus.position, from, boss.position],
-			"%d tiles off, %d lost" % [now, before - cyrus.hp])
+		log_line("    Cyrus at %s: %s -> %s, %d tiles off, %d lost" % [cyrus.position, from, boss.position, now, before - cyrus.hp])
+	ok(moved == 0, "and no Gnawer is moved by it", "%d moved, %d stood over" % [moved, stood_over])
 	ok(still == 0 and struck >= 3, "he never stands and does nothing", "struck in %d of %d turns, %d with nothing done" % [struck, plays, still])
+	await under_his_feet(boss, cyrus)
 	game.queue_free()
 	await settle()
 	log_line("")
+
+
+## Standing over them (the designer, 2026-12-11: "I was thinking he could just pass over them, similar to how he does for the barrels").
+func under_his_feet(boss: Dictionary, cyrus: Dictionary):
+	var gnawers := all_of("gnawer")
+	var spot := Vector2i(-99999, -99999)
+	for y in range(boss.position.y - 8, boss.position.y + 9):
+		for x in range(boss.position.x - 8, boss.position.x + 9):
+			var rect := Rect2i(Vector2i(x, y), Vector2i(4, 4))
+			if spot.x == -99999 and combat.room_for(boss, rect.position) and combat.room_for(boss, rect.position + Vector2i(1, 0)) and not rect.grow(2).has_point(cyrus.position):
+				var floor_under := true
+				for tile in combat.tiles_of(boss, rect.position):
+					floor_under = floor_under and not combat.controller.is_tile_blocking(tile, 0)
+				if floor_under:
+					spot = rect.position
+	ok(spot.x != -99999, "open floor to stand on", "%s" % spot)
+	if spot.x == -99999:
+		return
+	for i in gnawers.size():
+		put(gnawers[i], spot + Vector2i(-6 - i, 12))
+	var edge: Dictionary = gnawers[0]
+	var deep: Dictionary = gnawers[1]
+	put(boss, spot + Vector2i(0, 0))
+	edge.position = spot
+	deep.position = spot + Vector2i(1, 2)
+	combat.controller.refresh_occupancy()
+	ok(combat.room_for(boss, spot) and combat.room_for(boss, spot + Vector2i(1, 0)), "he stands over two of them, and can go on over them")
+	combat.sync_zones()
+	ok(edge.position == spot and deep.position == spot + Vector2i(1, 2), "  and they stay there")
+	ok(is_same(combat.get_combatant_at(spot), boss) and combat.combatants_at(spot).size() == 2, "on their tile it is him first")
+	# Aimed at: one of the two, or both.
+	var gun: SkillDefinition = SkillDatabase.skills["gun"]
+	var choices: Array = []
+	for way in [Vector2i(-3, 0), Vector2i(0, -3), Vector2i(-3, -3), Vector2i(-4, 0), Vector2i(0, -4), Vector2i(-2, 0), Vector2i(0, -2)]:
+		if choices.is_empty() and combat.room_for(cyrus, spot + way):
+			put(cyrus, spot + way)
+			choices = combat.choices_at(cyrus, gun, spot)
+	ok(choices.size() == 2, "a shot at that tile asks which of them", "%s" % [choices.map(func(choice): return choice.name)])
+	var caught: Array = combat.get_targets_in_tiles([spot + Vector2i(1, 2)], cyrus, false)
+	ok(caught.size() == 2, "and a blast on one's tile catches both", "%s" % [caught.map(func(one): return one.name)])
+	# Their own walk: out from under him, or through, never to stop there.
+	put(cyrus, spot + Vector2i(6, 1))
+	combat.current_combatant = combat.combatants.find(deep)
+	combat.controller.set_controlled_combatant(deep)
+	var reach: Dictionary = combat.controller.get_reachable_tiles(deep.position, deep.movement_class, 7, deep)
+	ok(reach.keys().any(func(tile): return not combat.covers(boss, tile)), "from under his middle it walks out", "%d tiles" % reach.size())
+	ok(reach.keys().all(func(tile): return tile == deep.position or not combat.covers(boss, tile)), "  and stops nowhere else under him")
+	var outside: Vector2i = spot + Vector2i(-1, 1)
+	put(edge, outside)
+	var across: Dictionary = combat.controller.get_reachable_tiles(outside, edge.movement_class, 5, edge)
+	ok(across.has(spot + Vector2i(4, 1)), "one beside him runs through between his feet to the other side", "%s" % [across.keys().filter(func(tile): return tile.y == outside.y)])
+	ok(not combat.room_for(edge, spot + Vector2i(0, 1)), "and is never put down under him")
+	# Shoved: he goes over them, and one of them under him comes out of it on its own.
+	put(edge, spot + Vector2i(4, 1))
+	var shoved: Dictionary = combat._shoved_to(boss, Vector2i(1, 0), 1)
+	ok(shoved.to == spot + Vector2i(1, 0) and shoved.into.is_empty(), "a shove carries him over them", "%s" % [shoved])
+	# Come to be on the other side while under him, it can still get out.
+	deep.side = 0
+	ok(combat.controller.get_reachable_tiles(deep.position, deep.movement_class, 7, deep).size() > 1, "one that changes sides under him can still get out")
+	deep.side = 1
 
 
 ## Plays his turn after `player`'s.

@@ -471,6 +471,9 @@ uniform vec2 wind_wave = vec2(0.0);
 // Going under: how far down the world the surface is, and over how much further nothing more of them is seen (sink).
 uniform float surface = 10000000.0;
 uniform float seen_under = 128.0;
+// Whoever is under somebody big, each a place in the world and a reach: seen through there (let_through).
+uniform int under_count = 0;
+uniform vec3 under_them[16];
 varying vec2 world;
 varying float up;
 varying vec4 vertex_colour;
@@ -567,8 +570,35 @@ void fragment() {
 		COLOR.rgb = mix(COLOR.rgb, vec3(0.13, 0.3, 0.38), 0.5 + 0.4 * under);
 		COLOR.a *= 0.6 * (1.0 - under);
 	}
+	float through = 0.0;
+	for (int i = 0; i < under_count; i++) {
+		through = max(through, 1.0 - smoothstep(0.65, 1.0, distance(world, under_them[i].xy) / max(under_them[i].z, 1.0)));
+	}
+	COLOR.a *= 1.0 - through * 0.72;
 }
 """
+## The most places somebody big is seen through at once (FIGURE_SHADER's `under_them`).
+const MOST_UNDER := 16
+## Where they are now, for whoever is under them (DepthView._who_is_under).
+var seen_through_at := PackedVector3Array()
+
+
+## Lets whoever is at `places` - each (x, y, reach) in the world - be seen through them: who they stand over (Combat "Over the small
+## ones"). Only looked at; none for nobody.
+func let_through(places: PackedVector3Array):
+	if places.is_empty() and seen_through_at.is_empty():
+		return
+	seen_through_at = places
+	if _figure_material == null:
+		return
+	var count := mini(places.size(), MOST_UNDER)
+	_figure_material.set_shader_parameter("under_count", count)
+	if count > 0:
+		var padded := places.duplicate()
+		padded.resize(MOST_UNDER)
+		_figure_material.set_shader_parameter("under_them", padded)
+
+
 ## Everything that is on from when a place is lit at all (LightView, Combat, the map): off, the figures are as drawn.
 static var figures_lit := false
 ## How dark each tile is, for half in the dark: the shade's own picture, and where it lies.

@@ -311,9 +311,12 @@ grove" (`_called_out_of_things`, from the turn's start after `_starving_turn_beg
 
 The designer, of a recording: "erysichton stopped trrying to go to cyrus after a while". Two things did it. Each Gnawer was a wall to him, and
 they had closed him in; and with nobody in reach he made for the tile nearest Cyrus in a straight line, which was a dead end beside the drain.
-Now the small ones of his own side get out from under his feet: he walks where they stand, and whoever is under him as he arrives steps out to
-the nearest free tile (Combat "Out from under the big ones"; anybody Large or bigger, over Tiny or Small ones of its own side, two sizes smaller,
-unless they are held or rooted). And whoever closes in goes by the way there is, round walls and water, not by the straight line ("The way
+Now he passes over the small ones of his own side, and stands over them, as he does over barrels: they stay where they are (the designer, the
+same day: "instead of Erysichton pushing them out of their way, I was thinking he could just pass over them, similar to how he does for the
+barrels"). He is drawn over them and seen through where they are. On their own turns they run out between his feet, or through to the other
+side, but do not stop under him. A blow aimed at a tile he shares with them asks which, and an area catches them all. A shove carries him over
+them too, and Gnawers frozen round him no longer hold him in (Combat "Over the small ones"; anybody Large or bigger, over Tiny or Small ones of
+its own side two sizes smaller). And whoever closes in goes by the way there is, round walls and water, not by the straight line ("The way
 round"). Both are for every creature, not only him. Suite `erysichthon`, on the recording's own board: he strikes in each of four turns.
 
 ## His last lunge (2026-12-07)

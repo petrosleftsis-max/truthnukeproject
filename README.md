@@ -623,7 +623,11 @@ bigger: **Gigantic Span** says how many tiles a side.
   square fits.
 - **Monstrous and up ignore the map.** Walls, holes and cover don't stop them.
   They move and see as a flier would, so only what stops a flier stops them.
-  They still can't walk through anybody.
+  They still can't walk through anybody, but for the next line.
+- **Big ones pass over the small ones of their side.** Large or bigger, over
+  anybody Small or Tiny two sizes smaller: it walks and stands over them, and they
+  stay under it, seen through it. They can run out between its feet, or through,
+  but not stop there. A single-target skill at a tile they share asks which.
 - **Bodies are cover by size.** Somebody blocks the view of anybody up to one
   size bigger than they are. A Human sees over rats, but an imp doesn't. Nobody
   Human sees past an ogre, but a behemoth does. A body is no cover to itself,

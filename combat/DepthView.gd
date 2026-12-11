@@ -924,11 +924,16 @@ static func cut_shape_of(figure: CombatantSprite, reach: float) -> Vector2:
 
 ## Somebody bigger than a tile sorts from their top-left tile, as ever, so a barrel or raised ground among their feet - the big step
 ## over high ground (Combat.steps_over_size) - would be drawn over their legs. While any lies in the rows they cover below their
-## first, they are drawn over everything in the figures' layer instead; and back as they were once none does.
+## first, or somebody small is under them (Combat "Over the small ones"), they are drawn over everything in the figures' layer
+## instead; and back as they were once none does.
 func _keep_the_big_over(figure: CombatantSprite):
 	var wide := roundi(absf(figure.scale.x))
 	var deep := roundi(absf(figure.scale.y))
 	var over := false
+	if deep >= 2:
+		var under := _who_is_under(figure, Vector2(wide, deep))
+		over = not under.is_empty()
+		figure.let_through(under)
 	if deep >= 2 and not (_objects.is_empty() and _lifts.is_empty()):
 		var first := _tile_map.local_to_map(_tile_map.to_local(figure.global_position))
 		for dy in range(1, deep):
@@ -943,6 +948,25 @@ func _keep_the_big_over(figure: CombatantSprite):
 		figure.remove_meta("depth_over")
 		if figure.z_index == 2:
 			figure.z_index = 1
+
+
+## The small ones drawn under `figure`, `size` tiles across and down, that can be seen at all: each (x, y, reach) in the world, for it
+## to be seen through there (CombatantSprite.let_through), so that nobody is lost under somebody big.
+const UNDER_TILES := 0.34
+
+
+func _who_is_under(figure: CombatantSprite, size: Vector2) -> PackedVector3Array:
+	var found := PackedVector3Array()
+	var tile := float(Grid.TILE_SIZE)
+	var square := Rect2(figure.global_position - Vector2.ONE * tile * 0.5, size * tile)
+	for other in get_tree().get_nodes_in_group(Depth.FIGURES):
+		if not is_instance_valid(other) or other == figure or not other is CombatantSprite or other.get_parent() != _layer \
+				or absf(other.scale.x) > 0.75 or not Depth.opens_a_cutaway(other.is_visible_in_tree(), other._shown_alpha):
+			continue
+		var middle := body_middle(other)
+		if square.has_point(middle):
+			found.append(Vector3(middle.x, middle.y, UNDER_TILES * tile))
+	return found
 
 
 ## The middle of what is drawn of `figure`, in the world: its node, and for somebody bigger or smaller than a tile where their

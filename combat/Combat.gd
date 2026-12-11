@@ -1847,6 +1847,11 @@ class _SightGrid:
 	func stand_aside(comb: Dictionary):
 		for tile in Combat.tiles_of(comb):
 			_set_body(tile, 0)
+		# Somebody small leaves whoever it shared the tile with, or stood under, where they are.
+		if Sizes.shares(comb.get("size", Sizes.Size.HUMAN)) and _controller.combat != null:
+			for other in _controller.combat.combatants_at(comb.position):
+				if not is_same(other, comb) and not other.get("hidden", false):
+					stand_back(other)
 
 	func stand_back(comb: Dictionary):
 		# An image is a body only to the other side's mind (Combat.believes_illusion).
@@ -5266,14 +5271,20 @@ func _up_to_a_total(attacker: Dictionary, skill: SkillDefinition, targets: Array
 ## the tile is unoccupied.
 func get_combatant_at(position: Vector2i) -> Dictionary:
 	var illusion := {}
+	var small := {}
 	for comb in combatants:
 		if comb.alive and covers(comb, position):
 			# Somebody caught partway through a Phantom Wall is who is there, not the wall.
 			if comb.has("object") and comb.get("illusion", false):
 				illusion = comb
 				continue
-			return comb
-	return illusion
+			# Somebody big standing over a small one is who is there ("Over the small ones").
+			if Sizes.shares(comb.get("size", Sizes.Size.HUMAN)):
+				if small.is_empty():
+					small = comb
+			elif small.is_empty() or footprint(comb) != Vector2i.ONE:
+				return comb
+	return small if not small.is_empty() else illusion
 
 
 ## --- Size and room ---
@@ -5388,7 +5399,8 @@ func room_for(comb: Dictionary, anchor: Vector2i, ground: bool = true, passing: 
 			continue
 		var used := 0
 		for other in combatants_at(tile):
-			if other == comb or gets_out_from_under(other, comb):
+			# Who they stand over, and whoever they are under already, is nothing to them ("Over the small ones").
+			if other == comb or stands_over(comb, other) or _is_under(comb, other):
 				continue
 			if not sharing or other.side != comb.get("side", -1) or not Sizes.shares(other.get("size", Sizes.Size.HUMAN)):
 				return false
@@ -5398,34 +5410,69 @@ func room_for(comb: Dictionary, anchor: Vector2i, ground: bool = true, passing: 
 	return true
 
 
-## --- Out from under the big ones ---
+## --- Over the small ones ---
 ##
 ## Nobody could step over anybody, and a Gnawer is somebody: in the designer's recording of 2026-12-11 Erysichthon, four tiles a
-## side, stood two turns still with a dozen of his own Gnawers round his feet and Cyrus in plain sight. Now what shares a tile (Tiny
-## and Small) is no wall to somebody of its own side bigger than a tile and at least two sizes bigger: they walk as if it were not
-## there, and wherever they tread it gets out from under them to the nearest free tile, off their way if it can - no walk of its own,
-## so it costs nothing and provokes nothing. One that cannot move, held or rooted, is in the way as before: freezing his Gnawers
-## round him still hems him in. What shoves somebody big is still stopped by it (_shoved_to). PROPOSAL; `erysichthon` covers it.
+## side, stood two turns still with a dozen of his own Gnawers round his feet and Cyrus in plain sight. Now somebody bigger than a
+## tile walks and stands over what shares a tile (Tiny and Small) of its own side, two sizes smaller at least, as it does over a
+## barrel: they stay where they are, under it, held or rooted or not (the designer, the same day: "instead of Erysichton pushing them
+## out of their way, I was thinking he could just pass over them, similar to how he does for the barrels"). A shove carries it over
+## them too. The small ones walk under it as freely, out between its feet or through to the other side, but do not stop there
+## (tiles_to_pass); whoever it comes to stand over stays under it until they walk. A blow at a tile they share asks which
+## ("Several on one tile"), and an area catches both. Only its own side: PROPOSAL, as the sizes are. `erysichthon` covers it.
 
-## Whether `small` is no wall to `big`, and gets out from under them.
-func gets_out_from_under(small: Dictionary, big: Dictionary) -> bool:
+## Whether `big` walks and stands over `small`.
+func stands_over(big: Dictionary, small: Dictionary) -> bool:
 	var size: int = big.get("size", Sizes.Size.HUMAN)
 	var its: int = small.get("size", Sizes.Size.HUMAN)
 	return size >= Sizes.Size.LARGE and Sizes.shares(its) and size - its >= 2 and small.get("side", -1) == big.get("side", -2) \
-		and not small.has("object") and not small.has("riding") and not small.get("illusion", false) and small.has("movement") \
-		and not is_held(small) and movement_budget_of(small) > 0
+		and not small.has("object") and not small.has("riding") and not small.get("illusion", false) \
+		and not big.has("object") and not big.get("illusion", false)
 
 
-## The tiles with somebody on them and nobody who would stop `big` ("Out from under the big ones"), as {tile: true}.
+## Whether `small` is under `big` now.
+func _is_under(small: Dictionary, big: Dictionary) -> bool:
+	return stands_over(big, small) and not big.has("riding") and covers(big, small.get("position", NO_AREA))
+
+
+## The tiles with somebody on them and nobody who would stop `big` ("Over the small ones"), as {tile: true}.
 func tiles_underfoot(big: Dictionary) -> Dictionary:
-	var tiles := {}
 	if big.get("size", Sizes.Size.HUMAN) < Sizes.Size.LARGE:
+		return {}
+	var nothing := func(other): return stands_over(big, other)
+	return _tiles_of_only(big, nothing)
+
+
+## The tiles `mover` can walk through but not stop on: an illusion that is nothing to them (illusions_to_pass), and for a small one
+## the ground under somebody who stands over it - or under whoever it is under now, of whatever side it has come to be on.
+func tiles_to_pass(mover: Dictionary) -> Dictionary:
+	var tiles := illusions_to_pass(mover)
+	if mover.is_empty() or mover.has("riding") or not mover.has("side") or not Sizes.shares(mover.get("size", Sizes.Size.HUMAN)):
 		return tiles
+	var at: Vector2i = mover.get("position", NO_AREA)
+	var over := func(other): return footprint(other) != Vector2i.ONE and (stands_over(other, mover) \
+		or (covers(other, at) and not other.has("object") and not other.has("riding")))
+	if not combatants.any(func(other): return other.get("alive", false) and over.call(other)):
+		return tiles
+	# Others as small there are nothing to stop for, going through.
+	var nothing := func(other): return over.call(other) or (other.get("side", -1) == mover.side and Sizes.shares(other.get("size", Sizes.Size.HUMAN)) and not other.has("object"))
+	var under := _tiles_of_only(mover, nothing)
+	for other in combatants:
+		if other.get("alive", false) and over.call(other):
+			for tile in tiles_of(other):
+				if under.has(tile):
+					tiles[tile] = true
+	return tiles
+
+
+## Every tile somebody `nothing` says yes to is on, but for those with somebody else on them too; `mover` aside. tile -> true.
+func _tiles_of_only(mover: Dictionary, nothing: Callable) -> Dictionary:
+	var tiles := {}
 	var others := []
 	for other in combatants:
-		if not other.get("alive", false) or is_same(other, big):
+		if not other.get("alive", false) or is_same(other, mover):
 			continue
-		if gets_out_from_under(other, big):
+		if nothing.call(other):
 			for tile in tiles_of(other):
 				tiles[tile] = true
 		else:
@@ -5437,59 +5484,11 @@ func tiles_underfoot(big: Dictionary) -> Dictionary:
 	return tiles
 
 
-## Everybody somebody big is standing over gets out from under them (from sync_zones, so after every step, move and turn).
-func _out_from_under():
-	var moved := false
-	for big in combatants:
-		if not big.get("alive", false) or big.has("object") or big.has("riding") or big.get("size", Sizes.Size.HUMAN) < Sizes.Size.LARGE:
-			continue
-		for small in combatants:
-			if not small.get("alive", false) or not covers(big, small.get("position", NO_AREA)) or not gets_out_from_under(small, big):
-				continue
-			var from: Vector2i = small.position
-			var to := _way_out_from_under(small, big)
-			if to == NO_AREA:
-				continue
-			small.position = to
-			_carried_off(small, from)
-			moved = true
-	if moved and controller != null:
-		controller.reposition_combatant(NO_AREA, NO_AREA)
-
-
-## The free tile nearest `small` it could get to on its own feet, not through a wall - off `big`'s way, walking, if there is one.
-func _way_out_from_under(small: Dictionary, big: Dictionary) -> Vector2i:
-	var ahead := {}
-	if controller != null and controller.has_method("path_ahead") and is_same(big, get_current_combatant()):
-		for anchor in controller.path_ahead():
-			for tile in tiles_of(big, anchor):
-				ahead[tile] = true
-	var frontier: Array = [small.position]
-	var visited := {small.position: true}
-	var in_the_way := NO_AREA
-	var at := 0
-	while at < frontier.size() and at < 300:
-		var tile: Vector2i = frontier[at]
-		at += 1
-		if room_for(small, tile):
-			if not ahead.has(tile):
-				return tile
-			if in_the_way == NO_AREA:
-				in_the_way = tile
-		for step in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
-			var next: Vector2i = tile + step
-			# Between the barrels somebody big stands over, but not through what stops it.
-			if not visited.has(next) and controller.is_in_bounds(next) and (not blocks_for(small, next) or covers(big, next)):
-				visited[next] = true
-				frontier.append(next)
-	return in_the_way
-
-
 ## The first of anybody but `comb` on a tile `comb` would cover at `anchor`.
 func _first_other_in(comb: Dictionary, anchor: Vector2i) -> Dictionary:
 	for tile in tiles_of(comb, anchor):
 		for other in combatants_at(tile):
-			if other != comb:
+			if other != comb and not stands_over(comb, other) and not _is_under(comb, other):
 				return other
 	return {}
 
@@ -5793,7 +5792,7 @@ func _shoved_to(target: Dictionary, direction: Vector2i, max_steps: int) -> Dict
 		# has to fit (room_for), and what stops it is whoever is in the way
 		# there, or else the ground.
 		if footprint(target) != Vector2i.ONE or Sizes.shares(target.get("size", Sizes.Size.HUMAN)):
-			if room_for(target, candidate) and (footprint(target) == Vector2i.ONE or _first_other_in(target, candidate).is_empty()):
+			if room_for(target, candidate):
 				final_position = candidate
 				continue
 			bumped = _first_other_in(target, candidate)
@@ -19449,8 +19448,6 @@ func _zone_holds(zone: Dictionary, comb: Dictionary) -> bool:
 ## Everybody has the conditions of the zones they stand in, and none of those
 ## they do not.
 func sync_zones():
-	# Whoever somebody big has trodden on is out from under them first ("Out from under the big ones").
-	_out_from_under()
 	# One that goes with its caster (Restorative Aura), or on somebody's weapon (Daylight), is round them now.
 	for zone in zones:
 		if zone.get("follows", false):

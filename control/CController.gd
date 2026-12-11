@@ -991,7 +991,7 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 	# anywhere, wherever they fit - squeezed, if they can.
 	if _height_pathing(movement_class, mover):
 		var found: Dictionary = _height_search(start, movement_class, movement_budget, {}, Vector2i(-99999, -99999), mover)
-		var through: Dictionary = combat.illusions_to_pass(mover) if combat != null else {}
+		var through: Dictionary = combat.tiles_to_pass(mover) if combat != null else {}
 		for anchor in found.keys():
 			if anchor != start and _in_an_illusion(mover, anchor, through):
 				found.erase(anchor)
@@ -1007,8 +1007,8 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 	# Twice as dear wherever the walk pays twice: near anybody hemming them in, wading, deep snow, a costly zone or thing.
 	var hemmed: Dictionary = combat.twice_as_dear(mover) if combat != null else {}
 	var refused: Dictionary = combat.false_ground_for(mover) if combat != null else {}
-	# Walked through, not stopped on (Combat "Seen through, one by one").
-	var passing: Dictionary = combat.illusions_to_pass(mover) if combat != null else {}
+	# Walked through, not stopped on (Combat "Seen through, one by one", "Over the small ones").
+	var passing: Dictionary = combat.tiles_to_pass(mover) if combat != null else {}
 	# Walked straight through, broken or shoved as they come (Combat "Things that break").
 	var bursts: Dictionary = combat.bursts_for(mover) if combat != null else {}
 	var costs = {start: 0}
@@ -1052,7 +1052,7 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 	return costs
 
 
-## Whether `mover` anchored at `anchor` would be standing on any of `passing` (Combat.illusions_to_pass).
+## Whether `mover` anchored at `anchor` would be standing on any of `passing` (Combat.tiles_to_pass).
 func _in_an_illusion(mover: Dictionary, anchor: Vector2i, passing: Dictionary) -> bool:
 	if passing.is_empty():
 		return false
@@ -1061,13 +1061,13 @@ func _in_an_illusion(mover: Dictionary, anchor: Vector2i, passing: Dictionary) -
 	return Combat.tiles_of(mover, anchor).any(func(tile): return passing.has(tile))
 
 
-## A walk that would end on an illusion they are only going through, or run out of movement on one, stops at
-## the last tile before it (Combat "Seen through, one by one"). Worked out the same on both machines.
+## A walk that would end on an illusion they are only going through, or under somebody standing over them, or run out of movement
+## there, stops at the last tile before it (Combat "Seen through, one by one", "Over the small ones"). Worked out the same on both machines.
 func _stop_short_of_illusions():
 	if _path.size() < 2 or combat == null:
 		return
 	var walker: Dictionary = combat.get_current_combatant()
-	var passing: Dictionary = combat.illusions_to_pass(walker)
+	var passing: Dictionary = combat.tiles_to_pass(walker)
 	if passing.is_empty():
 		return
 	var left: int = movement
@@ -1354,8 +1354,8 @@ func _fits_as(mover: Dictionary, anchor: Vector2i, size: int, shape: Vector2i, s
 	return room
 
 
-## The tiles whoever _height_search is walking for treads on with nobody there to stop them (Combat "Out from under the big
-## ones"); null outside a search, when each is asked for itself.
+## The tiles whoever _height_search is walking for treads on with nobody there to stop them (Combat "Over the
+## small ones"); null outside a search, when each is asked for itself.
 var _underfoot = null
 
 
@@ -1467,7 +1467,7 @@ func _height_search(start: Vector2i, movement_class: int, budget: int, parents: 
 	# Twice as dear near anybody hemming them in - read by _add_step.
 	_hemmed = combat.twice_as_dear(mover) if combat != null else {}
 	_refused = combat.false_ground_for(mover) if combat != null else {}
-	_passing = combat.illusions_to_pass(mover) if combat != null else {}
+	_passing = combat.tiles_to_pass(mover) if combat != null else {}
 	_hurting = combat.tiles_that_hurt(mover) if combat != null else {}
 	_underfoot = combat.tiles_underfoot(mover) if combat != null else {}
 	# What she walks straight through, burning (Combat "Things that break").
@@ -1545,7 +1545,7 @@ func _looks_longer(from: Vector2i, to: Vector2i, high: Dictionary) -> float:
 func _height_path(from: Vector2i, to: Vector2i, movement_class: int, mover: Dictionary = {}) -> Array:
 	var parents := {}
 	# Nobody stops on an illusion they can walk through: as for a tile with somebody on it.
-	var through: Dictionary = combat.illusions_to_pass(mover) if combat != null else {}
+	var through: Dictionary = combat.tiles_to_pass(mover) if combat != null else {}
 	var stops_there: bool = not _in_an_illusion(mover, to, through)
 	var costs := _height_search(from, movement_class, 999, parents, to if stops_there else Vector2i(-99999, -99999), mover)
 	var end := to
@@ -1859,7 +1859,7 @@ func settle_undo_point():
 	if board == _turn_start_board:
 		return
 	# Partway through an illusion is no place to walk back to: the next step will do.
-	if combat.illusions_to_pass(comb).has(comb.position):
+	if combat.tiles_to_pass(comb).has(comb.position):
 		return
 	_turn_start_position = comb.position
 	_turn_start_movement = movement
@@ -2047,7 +2047,7 @@ func update_points_weight():
 				_astargrid.set_point_weight_scale(Vector2i(x, y), 1)
 		_big_fitted = false
 	# What is nothing to them they walk through (Combat "Seen through, one by one").
-	var passing: Dictionary = combat.illusions_to_pass(current_comb)
+	var passing: Dictionary = combat.tiles_to_pass(current_comb)
 	#Update occupied spaces for flying units
 	for point in _occupied_spaces:
 		if point == current_comb.position:
@@ -2588,7 +2588,7 @@ func find_path(tile_position: Vector2i):
 			func(tile): return tile_map.map_to_local(tile)))
 		queue_redraw()
 		return
-	if _astargrid.get_point_weight_scale(tile_position) > 999999 or (combat != null and combat.illusions_to_pass(walker).has(tile_position)):
+	if _astargrid.get_point_weight_scale(tile_position) > 999999 or (combat != null and combat.tiles_to_pass(walker).has(tile_position)):
 		# The destination is occupied or blocked (e.g. clicking directly on
 		# a combatant to move adjacent to them instead) - step back one tile
 		# from it, along the actual direction from current_position, rather
@@ -4699,7 +4699,7 @@ func _fit_points_to_big(comb: Dictionary):
 	# A flier passes over others; something only too big for the walls does not.
 	var flier: bool = comb.movement_class == 1
 	var ground: int = Combat.terrain_class(comb)
-	var passing: Dictionary = combat.illusions_to_pass(comb)
+	var passing: Dictionary = combat.tiles_to_pass(comb)
 	passing.merge(combat.tiles_underfoot(comb))
 	# blocked[y][x] in a flat array, then summed so any square's count is four
 	# reads.
@@ -4735,7 +4735,7 @@ func _fit_points_to_big(comb: Dictionary):
 func _fit_points_to_small(comb: Dictionary):
 	if comb.movement_class == 1:
 		return
-	var passing: Dictionary = combat.illusions_to_pass(comb)
+	var passing: Dictionary = combat.tiles_to_pass(comb)
 	for tile in _occupied_spaces:
 		if tile == comb.position or is_tile_blocking(tile, comb.movement_class):
 			continue
@@ -4754,7 +4754,7 @@ func _reachable_by_size(mover: Dictionary, start: Vector2i, budget: int) -> Dict
 	]
 	var hemmed: Dictionary = combat.twice_as_dear(mover)
 	var refused: Dictionary = combat.false_ground_for(mover)
-	var passing: Dictionary = combat.illusions_to_pass(mover)
+	var passing: Dictionary = combat.tiles_to_pass(mover)
 	var costs := {start: 0}
 	var frontier := [start]
 	while not frontier.is_empty():
