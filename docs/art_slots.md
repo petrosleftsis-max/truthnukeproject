@@ -58,6 +58,7 @@ left, broken on the right).
 | `door_*` | a door in a fight | placeholder |
 
 ### Items
+- Caltrops' icon is your own caltrop on a plain square, until the artists draw it: `art/icons/caltrops_skill.png`, 64 x 64.
 - Thirty-four of the 88 items share one picture, `art/icons/consumable__skill.png`. An item's own goes in its Icon
   (`data/items/<name>.tres`), 256 x 256. It is also how the item looks lying on the ground in a fight
   (a Gate Nade out of Erysichthon's belly).
@@ -98,6 +99,7 @@ Drawn at their own size. A strip of square frames side by side is played through
 | File | What it is | Size |
 | --- | --- | --- |
 | `tether_thread.png` | a tether's thread, running left to right; repeated along it, tinted the gate's colour | any that repeats left to right |
+| `caltrops.png` | one caltrop on the ground, strewn five to a tile, turned and flipped (yours is there, a placeholder until the artists draw it) | 96 x 96 |
 | `figure_shadow.png` | the dark patch under everybody's feet | drawn 128 x 41 |
 | `ground_fire.png` | fire on the ground, a tile of it; a strip of frames is played through | 256 x 256 a frame |
 | `water.png` | the surface of water, repeated over it | any that repeats both ways |

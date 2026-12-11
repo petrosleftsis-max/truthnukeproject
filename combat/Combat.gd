@@ -542,6 +542,7 @@ func _nearest_foe_of(who: Dictionary) -> Dictionary:
 ## Sets the battle actually running. Separate from _ready because deployment
 ## sits in between.
 func start_first_turn():
+	_lay_the_maps_caltrops()
 	SpeechBubbles.somebody_says(self, &"fight_starts")
 	if opener_due():
 		_open_the_ambush.call_deferred()
@@ -5387,7 +5388,7 @@ func room_for(comb: Dictionary, anchor: Vector2i, ground: bool = true, passing: 
 			continue
 		var used := 0
 		for other in combatants_at(tile):
-			if other == comb:
+			if other == comb or gets_out_from_under(other, comb):
 				continue
 			if not sharing or other.side != comb.get("side", -1) or not Sizes.shares(other.get("size", Sizes.Size.HUMAN)):
 				return false
@@ -5395,6 +5396,93 @@ func room_for(comb: Dictionary, anchor: Vector2i, ground: bool = true, passing: 
 		if sharing and used + Sizes.share(comb.size) > Sizes.SPACE_IN_A_TILE:
 			return false
 	return true
+
+
+## --- Out from under the big ones ---
+##
+## Nobody could step over anybody, and a Gnawer is somebody: in the designer's recording of 2026-12-11 Erysichthon, four tiles a
+## side, stood two turns still with a dozen of his own Gnawers round his feet and Cyrus in plain sight. Now what shares a tile (Tiny
+## and Small) is no wall to somebody of its own side bigger than a tile and at least two sizes bigger: they walk as if it were not
+## there, and wherever they tread it gets out from under them to the nearest free tile, off their way if it can - no walk of its own,
+## so it costs nothing and provokes nothing. One that cannot move, held or rooted, is in the way as before: freezing his Gnawers
+## round him still hems him in. What shoves somebody big is still stopped by it (_shoved_to). PROPOSAL; `erysichthon` covers it.
+
+## Whether `small` is no wall to `big`, and gets out from under them.
+func gets_out_from_under(small: Dictionary, big: Dictionary) -> bool:
+	var size: int = big.get("size", Sizes.Size.HUMAN)
+	var its: int = small.get("size", Sizes.Size.HUMAN)
+	return size >= Sizes.Size.LARGE and Sizes.shares(its) and size - its >= 2 and small.get("side", -1) == big.get("side", -2) \
+		and not small.has("object") and not small.has("riding") and not small.get("illusion", false) and small.has("movement") \
+		and not is_held(small) and movement_budget_of(small) > 0
+
+
+## The tiles with somebody on them and nobody who would stop `big` ("Out from under the big ones"), as {tile: true}.
+func tiles_underfoot(big: Dictionary) -> Dictionary:
+	var tiles := {}
+	if big.get("size", Sizes.Size.HUMAN) < Sizes.Size.LARGE:
+		return tiles
+	var others := []
+	for other in combatants:
+		if not other.get("alive", false) or is_same(other, big):
+			continue
+		if gets_out_from_under(other, big):
+			for tile in tiles_of(other):
+				tiles[tile] = true
+		else:
+			others.append(other)
+	if not tiles.is_empty():
+		for other in others:
+			for tile in tiles_of(other):
+				tiles.erase(tile)
+	return tiles
+
+
+## Everybody somebody big is standing over gets out from under them (from sync_zones, so after every step, move and turn).
+func _out_from_under():
+	var moved := false
+	for big in combatants:
+		if not big.get("alive", false) or big.has("object") or big.has("riding") or big.get("size", Sizes.Size.HUMAN) < Sizes.Size.LARGE:
+			continue
+		for small in combatants:
+			if not small.get("alive", false) or not covers(big, small.get("position", NO_AREA)) or not gets_out_from_under(small, big):
+				continue
+			var from: Vector2i = small.position
+			var to := _way_out_from_under(small, big)
+			if to == NO_AREA:
+				continue
+			small.position = to
+			_carried_off(small, from)
+			moved = true
+	if moved and controller != null:
+		controller.reposition_combatant(NO_AREA, NO_AREA)
+
+
+## The free tile nearest `small` it could get to on its own feet, not through a wall - off `big`'s way, walking, if there is one.
+func _way_out_from_under(small: Dictionary, big: Dictionary) -> Vector2i:
+	var ahead := {}
+	if controller != null and controller.has_method("path_ahead") and is_same(big, get_current_combatant()):
+		for anchor in controller.path_ahead():
+			for tile in tiles_of(big, anchor):
+				ahead[tile] = true
+	var frontier: Array = [small.position]
+	var visited := {small.position: true}
+	var in_the_way := NO_AREA
+	var at := 0
+	while at < frontier.size() and at < 300:
+		var tile: Vector2i = frontier[at]
+		at += 1
+		if room_for(small, tile):
+			if not ahead.has(tile):
+				return tile
+			if in_the_way == NO_AREA:
+				in_the_way = tile
+		for step in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP, Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+			var next: Vector2i = tile + step
+			# Between the barrels somebody big stands over, but not through what stops it.
+			if not visited.has(next) and controller.is_in_bounds(next) and (not blocks_for(small, next) or covers(big, next)):
+				visited[next] = true
+				frontier.append(next)
+	return in_the_way
 
 
 ## The first of anybody but `comb` on a tile `comb` would cover at `anchor`.
@@ -5705,7 +5793,7 @@ func _shoved_to(target: Dictionary, direction: Vector2i, max_steps: int) -> Dict
 		# has to fit (room_for), and what stops it is whoever is in the way
 		# there, or else the ground.
 		if footprint(target) != Vector2i.ONE or Sizes.shares(target.get("size", Sizes.Size.HUMAN)):
-			if room_for(target, candidate):
+			if room_for(target, candidate) and (footprint(target) == Vector2i.ONE or _first_other_in(target, candidate).is_empty()):
 				final_position = candidate
 				continue
 			bumped = _first_other_in(target, candidate)
@@ -6536,6 +6624,7 @@ func _advance_turn():
 		# (Cat Burglar) - "Progression".
 		comb.erase("moved_this_turn")
 		comb.erase("struck_this_turn")
+		comb.erase("has_called")
 		comb["started_in_cover"] = in_cover(comb)
 		_mend_at_turn_start(comb)
 		_kindled_at_turn_start(comb)
@@ -7074,6 +7163,7 @@ func combat_finish():
 	_give_back_everything()
 	# Nor does anything the party put down to make room ("Lying on the ground").
 	_pick_up_what_was_put_down()
+	_leave_the_caltrops()
 	# Whatever comes after is everybody's again (Coop).
 	Coop.fight_turn(Coop.ANYONE)
 	var enemies_alive = groups[Group.ENEMIES].size() > 0
@@ -8514,7 +8604,10 @@ func combatant_die(combatant: Dictionary):
 	if combatant.has("object"):
 		if combatant.alive:
 			set_off(combatant)
+			var stood_on: Array = tiles_of(combatant)
 			_object_gone(combatant, "breaks")
+			for tile in stood_on:
+				_strewn_is_destroyed(tile)
 			_metric("thing_broken", {"who": combatant, "by": combatant.get("broken_by", {})})
 			_drops_from(combatant)
 		return
@@ -9546,7 +9639,8 @@ func _ai_lash_out(comb: Dictionary, target: Dictionary):
 			await advance_turn()
 		return
 	# Nothing reaches: they go at them.
-	var closer := find_best_reachable_tile(comb, budget, func(tile): return -float(get_position_distance(tile, target.position)))
+	var way := _ai_way_to(comb, target)
+	var closer := find_best_reachable_tile(comb, budget, func(tile): return -_ai_left_to_walk(way, tile, target.position))
 	if closer != comb.position:
 		await controller.ai_move(closer)
 	if still_running() and current_combatant == acting:
@@ -10338,6 +10432,7 @@ func add_mid_round(arrival: Dictionary, side: int, tile: Vector2i):
 		if best >= 0:
 			turn = best
 	if arrival.has("object"):
+		_came_up_in_a_turn(combatants.back())
 		_offer_interact()
 	_announce_boss(arrival)
 	update_turn_queue.emit(combatants, turn_queue)
@@ -11334,6 +11429,7 @@ func break_tile(tile: Vector2i, by: Dictionary = {}, told: bool = false):
 	if not told:
 		update_information.emit("%s\n" % ("[color=yellow]%s[/color] smashes the [color=orange]%s[/color] to pieces." % [by.name, what] if not by.is_empty() \
 			else "The [color=orange]%s[/color] breaks apart." % what))
+	_strewn_is_destroyed(tile)
 	update_combatants.emit(combatants)
 
 
@@ -11427,12 +11523,14 @@ func burst_through(mover: Dictionary, tile: Vector2i, heading: Vector2i = Vector
 		return
 	var thing := breakable_thing_at(tile)
 	if not thing.is_empty():
+		_treads_on_the_strewn(mover, tile)
 		update_information.emit("[color=yellow]%s[/color] bursts through the [color=orange]%s[/color]!\n" % [mover.name, thing.name])
 		thing.hp = 0
 		thing["broken_by"] = mover
 		combatant_die(thing)
 		return
 	if is_breakable_tile(tile):
+		_treads_on_the_strewn(mover, tile)
 		update_information.emit("[color=yellow]%s[/color] bursts straight through the [color=orange]%s[/color]!\n" % [mover.name, breakable_name(tile)])
 		break_tile(tile, mover, true)
 
@@ -11730,6 +11828,7 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 			_firebrand(charger, there)
 		if blocked:
 			break
+		_treads_on_the_strewn(charger, tile)
 		if not thing.is_empty():
 			update_information.emit("[color=yellow]%s[/color] smashes through the [color=orange]%s[/color]!\n" % [charger.name, thing.name])
 			thing.hp = 0
@@ -11817,10 +11916,11 @@ func _charge_wins(charger: Dictionary, there: Dictionary, skill: SkillDefinition
 
 ## What `charger`'s charge with `skill` at `aimed` would come to, as it stands, for the aim preview - the same walk as
 ## _charge_through, nobody moved: {"aside": [whoever is driven aside], "stopper": who stops it and takes all of it, "held": who holds
-## against it and is grazed, "ends": the tile it ends on, "smashed": [tiles of what it would break]}. Whoever would be stepped
+## against it and is grazed, "ends": the tile it ends on, "smashed": [tiles of what it would break], "strewn": what the Caltrops
+## along the way do to them}. Whoever would be stepped
 ## round, or driven aside, is taken as having somewhere to go if there is somewhere now.
 func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i) -> Dictionary:
-	var outcome := {"aside": [], "stopper": {}, "held": {}, "ends": charger.get("position", aimed), "smashed": []}
+	var outcome := {"aside": [], "stopper": {}, "held": {}, "ends": charger.get("position", aimed), "smashed": [], "strewn": 0}
 	var from: Vector2i = charger.get("position", aimed)
 	if not on_a_straight_line(from, aimed) or footprint(charger) != Vector2i.ONE or controller == null:
 		return outcome
@@ -11856,6 +11956,7 @@ func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i
 			break
 		if not thing.is_empty() or is_breakable_tile(tile):
 			outcome.smashed.append(tile)
+		outcome.strewn += strewn_damage_at(charger, tile)
 		outcome.ends = tile
 	return outcome
 
@@ -12734,6 +12835,114 @@ func can_shoot_from_anywhere_reachable(comb: Dictionary, target_position: Vector
 ## retreat would forbid the disengage on exactly the turns it matters most.
 ## The lethality check still applies, so retreating never walks into a
 ## reaction that could kill.
+## --- The way round ---
+##
+## Nobody in reach this turn, and whoever the AI plays goes towards somebody for the next. It used to take the tile nearest them as
+## the crow flies: round a corner, or past a row of barrels somebody big does not fit between, that is a dead end they walk into and
+## stand in for good, since every way out of it is further off first (Erysichthon in the gap by the drain, with Cyrus the other side
+## of the barrels: the designer's recording of 2026-12-11). Now it is the tile with the least left to walk, by the way somebody
+## of their size and shape would go. Who stands in that way is left out of it, since they move; what stands there is not, nor walls
+## and what they will not tread on. With no way there at all, it is the way to the place nearest them that they can get to. Nothing
+## is rolled and nothing is kept.
+
+## How much is left to walk to `target` from everywhere `comb` could stand, as {anchor: cost}; {} when they are on another floor,
+## or nowhere on the board, for going by the straight distance as before.
+func _ai_way_to(comb: Dictionary, target: Dictionary) -> Dictionary:
+	var at: Vector2i = target.get("position", NO_AREA)
+	if at == NO_AREA or not comb.has("position") or not controller.is_in_bounds(at) or (_floored and floor_of(at) != floor_of(comb.position)):
+		return {}
+	var shut := false_ground_for(comb).duplicate()
+	for thing in combatants:
+		if thing.get("alive", false) and thing.has("object") and not is_same(thing, target) and not (thing.get("illusion", false) and not_fooled_by(comb, thing)):
+			for tile in tiles_of(thing):
+				shut[tile] = true
+	var dear := twice_as_dear(comb)
+	var shapes := fold_shapes(comb)
+	var climber := footprint(comb) == Vector2i.ONE and shapes.size() == 1
+	var anywhere := climber and climbs_anywhere(comb)
+	var open := {}
+	var opens := func(tile: Vector2i) -> bool:
+		if not open.has(tile):
+			open[tile] = not shut.has(tile) and controller.is_in_bounds(tile) and (not blocks_for(comb, tile) or (climber and is_high(tile)))
+		return open[tile]
+	# The shape they would stand in at each place, ZERO for none.
+	var stands := {comb.position: footprint(comb)}
+	var stance := func(anchor: Vector2i) -> Vector2i:
+		if not stands.has(anchor):
+			var found := Vector2i.ZERO
+			for shape in shapes:
+				var fits := true
+				for dy in shape.y:
+					for dx in shape.x:
+						if not opens.call(anchor + Vector2i(dx, dy)):
+							fits = false
+							break
+					if not fits:
+						break
+				if fits:
+					found = shape
+					break
+			stands[anchor] = found
+		return stands[anchor]
+	# Up onto high ground only from stairs or along it, for anybody a tile big; down anywhere.
+	var steps := func(from: Vector2i, to: Vector2i) -> bool:
+		return not climber or not is_high(to) or is_high(from) or climb_tiles.has(from) or anywhere
+	# Everywhere they can get to, and the nearest to them of it.
+	var there := rect_of(target)
+	var nearest := 1 << 30
+	var ends := []
+	var reached := {comb.position: true}
+	var frontier: Array = [comb.position]
+	var next_up := 0
+	while next_up < frontier.size():
+		var tile: Vector2i = frontier[next_up]
+		next_up += 1
+		var gap := maxi(rect_gap(Rect2i(tile, stands[tile]), there), 1)
+		if gap < nearest:
+			nearest = gap
+			ends.clear()
+		if gap == nearest:
+			ends.append(tile)
+		for dy in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var next := tile + Vector2i(dx, dy)
+				if not reached.has(next) and stance.call(next) != Vector2i.ZERO and steps.call(tile, next):
+					reached[next] = true
+					frontier.append(next)
+	# And back from there, by what each step costs.
+	var left := {}
+	var buckets := {0: ends}
+	for tile in ends:
+		left[tile] = 0
+	var level := 0
+	while not buckets.is_empty():
+		var here: Array = buckets.get(level, [])
+		buckets.erase(level)
+		for tile in here:
+			if left[tile] != level:
+				continue
+			var cost: int = level + maxi(controller.get_tile_cost_for_class(tile, terrain_class(comb)), 1) * (2 if dear.has(tile) else 1) \
+				* (2 if stands[tile] != shapes[0] else 1)
+			for dy in [-1, 0, 1]:
+				for dx in [-1, 0, 1]:
+					var before: Vector2i = tile + Vector2i(dx, dy)
+					if reached.has(before) and cost < left.get(before, 1 << 30) and steps.call(before, tile):
+						left[before] = cost
+						if not buckets.has(cost):
+							buckets[cost] = []
+						buckets[cost].append(before)
+		level += 1
+	return left
+
+
+## What is left to walk from `tile` by `way` (_ai_way_to), to somebody at `goal`; of two alike, the nearer as the crow flies.
+func _ai_left_to_walk(way: Dictionary, tile: Vector2i, goal: Vector2i) -> float:
+	var straight := float(get_position_distance(tile, goal))
+	if way.is_empty():
+		return straight
+	return float(way.get(tile, 100000)) + straight * 0.05
+
+
 ## Spends whatever movement is left getting nearer to `target`, taking the
 ## safest of the tiles that get equally near.
 ##
@@ -12753,11 +12962,12 @@ func approach_with_remaining_movement(comb: Dictionary, target: Dictionary):
 	if target.is_empty():
 		return
 	var goal = target.position
+	var way := _ai_way_to(comb, target)
 	var ward := _ai_ward_of(comb)
 	var ward_at: Vector2i = ward.get("position", NO_AREA)
 	var within: int = comb.get("ai_guards_within", 3)
 	var closer = find_best_reachable_tile(comb, controller.movement, func(tile):
-		var score: float = -float(get_position_distance(tile, goal)) * APPROACH_WEIGHT + score_tile_safety(tile)
+		var score: float = -_ai_left_to_walk(way, tile, goal) * APPROACH_WEIGHT + score_tile_safety(tile)
 		# A bodyguard goes no further than its charge lets it.
 		if not ward.is_empty():
 			score -= float(maxi(get_position_distance(tile, ward_at) - within, 0)) * APPROACH_WEIGHT * 4.0
@@ -13614,8 +13824,9 @@ func ai_hit_and_explode(comb: Dictionary):
 		if wasted_on(comb, SkillDatabase.skills.get("run")) == "":
 			await use_skill("run", comb, comb.position, false)
 		if comb.alive and controller.movement > 0:
+			var way := _ai_way_to(comb, target)
 			var approach_tile = find_best_reachable_tile(comb, controller.movement, func(tile):
-				return -float(get_position_distance(tile, target.position))
+				return -_ai_left_to_walk(way, tile, target.position)
 			)
 			if approach_tile != comb.position:
 				await controller.ai_move(approach_tile)
@@ -14805,8 +15016,9 @@ func _plan_intent(comb: Dictionary) -> Dictionary:
 ## A read turn with nobody to reach: as near to `wanted` as `budget` takes them.
 func _plan_closing_in(comb: Dictionary, wanted: Dictionary, budget: int) -> Dictionary:
 	var goal: Vector2i = wanted.position
+	var way := _ai_way_to(comb, wanted)
 	var closer := find_best_reachable_tile(comb, budget, func(tile):
-		return -float(get_position_distance(tile, goal)))
+		return -_ai_left_to_walk(way, tile, goal))
 	return {"skill": "", "tile": closer, "aim": closer, "tiles": [], "target": wanted.id}
 
 
@@ -15458,8 +15670,12 @@ func _ai_ground_map(comb: Dictionary) -> Dictionary:
 				continue
 			var worth := _ai_zone_worth(comb, zone) * caution
 			if worth != 0.0:
+				# What only hurts to walk is no reason to leave, only not to go there.
+				var effect: EffectDefinition = zone.get("effect")
+				var underfoot: Array = tiles_of(comb) if effect != null and effect.zone_only_steps else []
 				for tile in zone.tiles:
-					map[tile] = map.get(tile, 0.0) + worth
+					if not tile in underfoot:
+						map[tile] = map.get(tile, 0.0) + worth
 			# A cloud that can be moved: not too near it.
 			if zone.get("moves", false) and zone.side != side and worth < 0.0:
 				for tile in get_diamond_tiles(zone.centre, zone.radius + AI_CLOUD_TILES):
@@ -15498,7 +15714,8 @@ func _ai_zone_worth(comb: Dictionary, zone: Dictionary) -> float:
 	if not theirs and (effect == null or not effect.zone_hurts_everybody):
 		return 0.0
 	var worth := 0.0
-	if effect != null and (effect.zone_turn_damage > 0.0 or effect.zone_hurts_each_step or effect.zone_blows_out):
+	if effect != null and (effect.zone_turn_damage > 0.0 or effect.zone_hurts_each_step or effect.zone_blows_out) \
+			and not (effect.zone_harm_spares_fliers and comb.get("movement_class", 0) == 1):
 		worth -= AI_BAD_GROUND
 	var condition: ConditionDefinition = zone.get("condition")
 	if condition != null:
@@ -16542,6 +16759,10 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 				return "%s cannot be talked down" % shaken_one.name
 			if float(shaken(shaken_one)) < float(shaken_one.get("nerve", 60)) * skill.needs_nerve_shaken:
 				return "%s's nerve still holds" % shaken_one.name
+	# Caltrops lie where somebody can stand: not on a wall alone, or in deep water.
+	if strews(skill) and floor_to_strew(get_impact_tiles(skill, attacker.get("position", impact), impact, attacker.get("movement_class", 0),
+			attacker.get("size", Sizes.Size.HUMAN), attacker)).is_empty():
+		return "%s %s ground somebody can stand on" % [skill.name, "need" if _said_as_many(skill.name) else "needs"]
 	if skill.only_in_shadow:
 		if not tile_in_shadow(attacker.position):
 			return "%s only goes from a Dim or Dark Area" % skill.name
@@ -19124,8 +19345,15 @@ func lay_zone(caster: Dictionary, effect: EffectDefinition, tiles: Array, skill:
 			return
 		tiles = dry
 		turns = fire_turns(effect.zone_turns, tiles)
+	if effect.zone_litter != EffectDefinition.ZoneLitter.NOTHING:
+		tiles = floor_to_strew(tiles)
 	if tiles.is_empty():
 		return
+	# One of it at a time: the one before is taken up (Caltrops).
+	if effect.zone_one_at_a_time:
+		for before in zones.duplicate():
+			if before.owner_id == caster.get("id", -1) and before.get("effect") == effect:
+				_zone_fades(before, "%s taken up" % ("are" if _said_as_many(before.name) else "is"))
 	zones.append({"id": _next_zone_id, "tiles": tiles.duplicate(), "condition": effect.zone_condition,
 		"for": effect.zone_for, "turns": turns, "owner_id": caster.get("id", -1),
 		"side": caster.get("side", 0), "name": skill.name if skill != null else effect.zone_condition.display_name,
@@ -19161,10 +19389,25 @@ func lay_zone(caster: Dictionary, effect: EffectDefinition, tiles: Array, skill:
 	MoveFeel.zone_spreads(self, _next_zone_id, _landing_at if _landing_at != NO_AREA else tiles[0], tiles)
 	_next_zone_id += 1
 	_zones_laid = true
-	update_information.emit("[color=yellow]%s[/color]'s %s stays on the ground.\n" % [caster.name, skill.name if skill != null else "zone"])
+	var laid: String = skill.name if skill != null else "zone"
+	update_information.emit("[color=yellow]%s[/color]'s %s %s on the ground.\n" % [caster.name, laid, "stay" if _said_as_many(laid) else "stays"])
 	sync_zones()
 	if controller != null:
 		controller.queue_redraw()
+
+
+## Whether `skill` strews something over the ground (an effect's Zone Litter).
+static func strews(skill: SkillDefinition) -> bool:
+	return skill != null and skill.all_effects().any(func(effect): return effect != null and effect.type == EffectDefinition.EffectType.ZONE \
+		and effect.zone_litter != EffectDefinition.ZoneLitter.NOTHING)
+
+
+## Those of `tiles` something strewn can lie on: wherever somebody can stand, raised ground and barrels too (the designer,
+## 2026-12-11: "since it is possible to go on barrels, the caltrops could be on them. any walkable area should be able to have
+## caltrops on it") - not a wall, and not deep water.
+func floor_to_strew(tiles: Array) -> Array:
+	return tiles.filter(func(tile): return controller == null \
+		or (controller.is_in_bounds(tile) and (not controller.is_tile_blocking(tile, 0) or is_high(tile))))
 
 
 ## The ids of everybody of the other side from `caster` standing on `tiles`.
@@ -19206,6 +19449,8 @@ func _zone_holds(zone: Dictionary, comb: Dictionary) -> bool:
 ## Everybody has the conditions of the zones they stand in, and none of those
 ## they do not.
 func sync_zones():
+	# Whoever somebody big has trodden on is out from under them first ("Out from under the big ones").
+	_out_from_under()
 	# One that goes with its caster (Restorative Aura), or on somebody's weapon (Daylight), is round them now.
 	for zone in zones:
 		if zone.get("follows", false):
@@ -19315,8 +19560,15 @@ func _zones_round_begins():
 	sync_zones()
 
 
+## Whether a zone called `called` is said as several things: the Caltrops fade, the Grease fades.
+static func _said_as_many(called: String) -> bool:
+	return called.ends_with("s") and not called.ends_with("ss")
+
+
 ## `zone` is gone from the ground - its time up, or dispelled.
-func _zone_fades(zone: Dictionary, how: String = "fades from the ground"):
+func _zone_fades(zone: Dictionary, how: String = ""):
+	if how == "":
+		how = "fade from the ground" if _said_as_many(zone.name) else "fades from the ground"
 	zones.erase(zone)
 	_leaves_it_burnt(zone)
 	update_information.emit("The %s %s.\n" % [zone.name, how])
@@ -19345,6 +19597,7 @@ func zone_tiles() -> Array:
 				tiles = tiles.filter(func(tile): return not _won_from_the_dark.has(tile))
 			return {"tiles": tiles, "hostile": zone.side != 0, "colour": zone.get("colour", Color(0, 0, 0, 0)),
 				"cloud": zone.centre if zone.get("moves", false) and not lights else NO_AREA,
+				"litter": effect.zone_litter if effect != null else EffectDefinition.ZoneLitter.NOTHING,
 				"bare": effect != null and effect.zone_bare, "lights": zone_light_points(zone) if lights else []})
 
 
@@ -19387,7 +19640,7 @@ func _zones_on_their_turn(comb: Dictionary):
 			continue
 		if effect == null or skill == null or caster.is_empty():
 			continue
-		if effect.zone_turn_damage > 0.0 and (effect.zone_hurts_everybody or comb.get("side", -1) != zone.side):
+		if effect.zone_turn_damage > 0.0 and not effect.zone_only_steps and zone_harms(zone, comb):
 			_zone_strikes(zone, comb)
 		elif effect.zone_heals and comb.get("side", -1) == zone.side:
 			do_heal(caster, comb, effect, skill, false)
@@ -19434,13 +19687,12 @@ func _zone_strikes_as(zone: Dictionary, comb: Dictionary, effect: EffectDefiniti
 					_apply_effect_by_type(caster, comb, leaving, skill, false, 1.0)
 		update_combatants.emit(combatants)
 		return
-	var raw := Stats.final_damage(power_behind(caster, skill) * effect.zone_turn_damage, damage_taken_multiplier(comb, element), stat_of(comb, Stats.Type.DEFENSE))
-	var amount := _burden_share(comb, resisted_damage(comb, element, raw), element, caster)
+	var amount := _burden_share(comb, _zone_damage(comb, effect, skill, caster, element), element, caster)
 	flash_target({}, comb, Damage.type_colour(element), comb.position)
 	lose_hp(comb, amount, element, caster, zone.name)
 	show_damage(comb, amount, element)
-	update_information.emit("The %s deals [color=%s]%d %s damage[/color] to [color=red]%s[/color].\n" % [
-		zone.name, damage_colour(element), amount, Damage.type_name(element).to_lower(), comb.name])
+	update_information.emit("The %s %s [color=%s]%d %s damage[/color] to [color=red]%s[/color].\n" % [
+		zone.name, "deal" if _said_as_many(zone.name) else "deals", damage_colour(element), amount, Damage.type_name(element).to_lower(), comb.name])
 	if effect.zone_leaves_conditions:
 		for leaving in skill.effects:
 			if leaving != null and leaving.type == EffectDefinition.EffectType.CONDITION and not leaving.applies_to_caster:
@@ -19450,17 +19702,105 @@ func _zone_strikes_as(zone: Dictionary, comb: Dictionary, effect: EffectDefiniti
 		combatant_die(comb)
 
 
+## What ground laid by `caster`'s `skill` does to `comb` each time, after their Defense and resistance.
+func _zone_damage(comb: Dictionary, effect: EffectDefinition, skill: SkillDefinition, caster: Dictionary, element: int) -> int:
+	var raw := Stats.final_damage(power_behind(caster, skill) * effect.zone_turn_damage, damage_taken_multiplier(comb, element), stat_of(comb, Stats.Type.DEFENSE))
+	return resisted_damage(comb, element, raw)
+
+
+## --- Something strewn, and what breaks under it ---
+##
+## The designer, 2026-12-11: "If for example there are caltrops on a barrel and then enfina breaks it, then in this example she takes the
+## damage but then destroys the caltrops on the same tile as the barrel she just destroyed." Whatever breaks takes what was strewn on
+## its tile with it, however it was broken. Whoever breaks it by going through it - a walk (burst_through) or a charge - treads on
+## them first; from beside it or from afar, nobody does. A charge treads on what is strewn over the floor along its way, too.
+
+## The ones strewn on `tile`.
+func _strewn_at(tile: Vector2i) -> Array:
+	return zones.filter(func(zone): return tile in zone.tiles and strews(zone.skill)) if _zones_laid else []
+
+
+## `mover`, going through or over `tile` any way but a step, treads on what is strewn there.
+func _treads_on_the_strewn(mover: Dictionary, tile: Vector2i):
+	for zone in _strewn_at(tile):
+		if mover.get("alive", false) and zone_harms(zone, mover):
+			_zone_strikes(zone, mover)
+
+
+## How much that would be, for the aim preview.
+func strewn_damage_at(mover: Dictionary, tile: Vector2i) -> int:
+	var total := 0
+	for zone in _strewn_at(tile):
+		var owner := _combatant_by_id(zone.owner_id)
+		if not owner.is_empty() and zone_harms(zone, mover):
+			total += _zone_damage(mover, zone.effect, zone.skill, owner, zone.effect.damage_type)
+	return total
+
+
+## What was strewn on `tile` is destroyed with what broke there.
+func _strewn_is_destroyed(tile: Vector2i):
+	for zone in _strewn_at(tile):
+		var are := "are" if _said_as_many(zone.name) else "is"
+		zone.tiles.erase(tile)
+		if zone.tiles.is_empty():
+			_zone_fades(zone, "%s destroyed" % are)
+		else:
+			update_information.emit("The %s on it %s destroyed.\n" % [zone.name, are])
+		if controller != null:
+			controller.queue_redraw()
+
+
 ## `mover` has just stepped onto `tile`: whatever hurts each step hurts them, again for
 ## each one (the designer, 2026-11-05: "For each tile of movement inside the area, they
-## take the damage again"). CController._handle_step_arrival.
-func zones_under_step(mover: Dictionary, tile: Vector2i):
+## take the damage again"). CController._handle_step_arrival. Several lying there each hurt them (the designer, 2026-12-11,
+## of Caltrops: "they can co exist with other zones like elemental ones"). Somebody bigger than a tile, come `from` another
+## anchor, treads on every tile they were not on before, and is hurt once a step by each zone.
+func zones_under_step(mover: Dictionary, tile: Vector2i, from: Vector2i = NO_AREA):
 	if not _zones_laid:
 		return
+	var trodden: Array = [tile]
+	var shape := footprint(mover)
+	if shape != Vector2i.ONE and from != NO_AREA:
+		var before := Rect2i(from, shape)
+		trodden = []
+		for dx in shape.x:
+			for dy in shape.y:
+				if not before.has_point(tile + Vector2i(dx, dy)):
+					trodden.append(tile + Vector2i(dx, dy))
 	for zone in zones.duplicate():
 		var effect: EffectDefinition = zone.get("effect")
-		if effect != null and effect.zone_hurts_each_step and tile in zone.tiles and mover.get("alive", false) \
-				and (effect.zone_hurts_everybody or mover.get("side", -1) != zone.side):
+		if effect != null and effect.zone_hurts_each_step and mover.get("alive", false) and zone_harms(zone, mover) \
+				and trodden.any(func(each): return each in zone.tiles):
 			_zone_strikes(zone, mover)
+
+
+## Whether what `zone` does to whoever is in it is done to `comb`: to the other side, or to anybody, as it says; and not to
+## somebody flying over one that only lies on the ground.
+func zone_harms(zone: Dictionary, comb: Dictionary) -> bool:
+	var effect: EffectDefinition = zone.get("effect")
+	if effect == null or (not effect.zone_hurts_everybody and comb.get("side", -1) == zone.side):
+		return false
+	return not (effect.zone_harm_spares_fliers and comb.get("movement_class", 0) == 1)
+
+
+## The tiles `mover` would be hurt by stepping onto, as far as they know of it: of two ways as long, a walk takes the one that keeps
+## off them (CController's walking grid and its walk by heights). What it costs to walk is not changed. The player sees it on the
+## board, but for what the other side keeps hidden; a creature has to know its ground (AiKnows.GROUND). tile -> true.
+func tiles_that_hurt(mover: Dictionary) -> Dictionary:
+	var found := {}
+	if not _zones_laid or mover.is_empty() or (ai_plays(mover) and not _ai_knows(mover, CombatantDefinition.AiKnows.GROUND)):
+		return found
+	for zone in zones:
+		var effect: EffectDefinition = zone.get("effect")
+		if effect == null or not effect.zone_hurts_each_step or not zone_harms(zone, mover):
+			continue
+		if zone.get("unseen", false) and zone.side != mover.get("side", -1):
+			continue
+		if is_fire(zone) and walks_through_fire(mover):
+			continue
+		for tile in zone.tiles:
+			found[tile] = true
+	return found
 
 
 ## As `comb`'s turn ends in a zone that blows them out of it.
@@ -20798,6 +21138,7 @@ func _on_the_maps_ground(terrain: Node) -> bool:
 ## BurningGround where no map has been there before. Called from _begin_light, once the water is read.
 func _begin_fires(terrain: Node, tile_map: TileMap):
 	burnt_out = {}
+	_on_our_maps_ground = _on_the_maps_ground(terrain)
 	var kept: Dictionary = Campaign.map_elements.get(Campaign.current_map, {}) if _on_the_maps_ground(terrain) else {}
 	var fires := {}
 	if kept.get("placed", false):
@@ -20815,6 +21156,52 @@ func _begin_fires(terrain: Node, tile_map: TileMap):
 			for tile in ground.covers(tile_map):
 				fires[tile] = MapElements.FOREVER if ground.feeds_itself else BURNS_ROUNDS
 	lay_fire_of_the_place(fires)
+
+
+## --- Caltrops, on the map and back ---
+##
+## What Cyrus strewed on a map (Campaign.strewn, StrewnPatch) is there in a fight on that map's own ground, for three of his turns like
+## any other; and what still lies there once it is won is there on the map, for him to pick up. Taken up or faded meanwhile, he has
+## them by him again. PROPOSAL.
+var _on_our_maps_ground := false
+## Looked for already: an ambush comes through start_first_turn twice.
+var _maps_caltrops_seen_to := false
+
+
+func _lay_the_maps_caltrops():
+	var lying: Dictionary = Campaign.strewn
+	if _maps_caltrops_seen_to:
+		return
+	_maps_caltrops_seen_to = true
+	if not _on_our_maps_ground or lying.is_empty() or lying.map != Campaign.current_map or not SkillDatabase.skills.has(lying.move):
+		return
+	var skill: SkillDefinition = SkillDatabase.skills[lying.move]
+	for comb in combatants:
+		if comb.get("combatant_key", "") == lying.key and comb.get("alive", false) and comb.get("side", -1) == 0 and not comb.get("illusion", false):
+			for effect in skill.all_effects():
+				if effect != null and effect.type == EffectDefinition.EffectType.ZONE:
+					var landing := _landing_at
+					_landing_at = lying.at
+					lay_zone(comb, effect, lying.tiles, skill)
+					_landing_at = landing
+			return
+
+
+func _leave_the_caltrops():
+	# An arena stage is on no map, whatever ground it shares with one a run was left on.
+	if not _on_our_maps_ground or Campaign.current_map == "":
+		return
+	for comb in combatants:
+		if comb.get("side", -1) != 0 or comb.has("object") or comb.get("illusion", false) or comb.get("combatant_key", "") == "":
+			continue
+		var whose: String = comb.combatant_key
+		if Campaign.strewn.get("key", "") == whose:
+			Campaign.strewn = {}
+		for zone in zones:
+			if zone.owner_id == comb.get("id", -1) and strews(zone.skill):
+				for move in comb.get("skill_list", []):
+					if SkillDatabase.skills.get(move) == zone.skill:
+						Campaign.strewn = {"map": Campaign.current_map, "key": whose, "move": move, "at": zone.centre, "tiles": zone.tiles.duplicate()}
 
 
 ## Lays `fires` - tile -> rounds, MapElements.FOREVER for one that feeds itself - as fire nobody cast.
@@ -21139,6 +21526,10 @@ func zone_lines(zone: Dictionary) -> Array:
 	# What it does to whoever starts a turn in it (and steps onto it, for some): the damage, and what it leaves on them.
 	var when := "Starting a turn in it%s, %s" % [" or stepping onto it" if effect.zone_hurts_each_step else "",
 		"anybody" if effect.zone_hurts_everybody else "the other side"]
+	if effect.zone_only_steps:
+		when = "At each step onto it, %s" % ("anybody" if effect.zone_hurts_everybody else "the other side")
+	if effect.zone_harm_spares_fliers:
+		when += " not flying"
 	var does := []
 	var harm := ""
 	if zone.get("of_the_place", false):
@@ -25330,6 +25721,18 @@ func _count_the_nade(thrower: Dictionary, nade: SkillDefinition, as_secondary: b
 ## "have 1 appear every erysichton's turn from each sacred tree when erysichton reaches 75% of its hp"). They come at the
 ## caller's level, on the caller's side, on the free tile nearest the thing, and are seen coming as any late arrival is.
 ## A tree felled or burnt calls nobody. Nothing here is rolled.
+##
+## Nobody comes out of a thing before the caller's turn `calls_from_turn` with it standing (the designer, 2026-12-11: "Make it so
+## that the turn the trees appear, the gnawers don't spawn. they start spawning from the second turn a tree exists"). A thing's
+## `turns_stood` counts them: each of the caller's turns that begins with it up, and the one it came up in the middle of
+## (_came_up_in_a_turn), whether or not the caller is hurt enough to call yet - so a tree there from the start calls at once.
+
+## A thing that came up in the middle of its caller's own turn: that turn is the first it stood through.
+func _came_up_in_a_turn(thing: Dictionary):
+	var caller: Dictionary = get_current_combatant()
+	if caller.get("has_called", false) and things_called_from(caller).any(func(other): return is_same(other, thing)):
+		thing["turns_stood"] = 1
+
 
 ## The key a thing on the map was made from: its spawn's key, else its definition's file name.
 static func thing_key(thing: Dictionary) -> String:
@@ -25362,13 +25765,21 @@ func things_called_from(comb: Dictionary) -> Array:
 
 
 func _called_out_of_things(comb: Dictionary):
+	# One more of their turns each of those has stood through (calls_from_turn), whether or not they call yet.
+	var things := things_called_from(comb)
+	for thing in things:
+		thing["turns_stood"] = thing.get("turns_stood", 0) + 1
+	if not things.is_empty():
+		comb["has_called"] = true
 	if not calls_now(comb):
 		return
 	var definition: CombatantDefinition = CombatantDatabase.combatants[comb.combatant_key]
 	if not CombatantDatabase.combatants.has(definition.calls_creature):
 		push_warning("%s calls '%s' out of its things, which is not a combatant." % [comb.name, definition.calls_creature])
 		return
-	for thing in things_called_from(comb):
+	for thing in things:
+		if thing.turns_stood < definition.calls_from_turn:
+			continue
 		for i in definition.calls_each:
 			var spawn := SpawnDefinition.new()
 			spawn.combatant_key = definition.calls_creature

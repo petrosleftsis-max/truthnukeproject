@@ -1,6 +1,6 @@
 # The headless harness
 
-187 suites that boot the real game without a window, play something out and
+188 suites that boot the real game without a window, play something out and
 write down what happened.
 
 ```bash

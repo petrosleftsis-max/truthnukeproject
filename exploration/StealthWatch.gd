@@ -1352,6 +1352,38 @@ func _spot_fades(spot: HidingSpot):
 		scene.log_message("The illusory cover fades.\n")
 
 
+## --- Caltrops underfoot ---
+##
+## A guard who walks onto Caltrops lying on the map (Campaign.strewn, StrewnPatch) stops to pull them out: HOBBLE_SECONDS
+## of seeing nothing else (Guard.Mood.HOBBLED), and his cry turns whoever is near to him. Once for each time they are strewn: after
+## that he knows where they lie. Nobody is hurt by it, since nothing has health on a map. PROPOSAL.
+const HOBBLE_SECONDS := 8.0
+const HOBBLE_CRY_TILES := 4.0
+## Who has trodden on the ones lying there now, and which those are.
+var _trodden := {}
+var _trodden_of := 0
+
+
+func _caltrops_underfoot():
+	var lying: Dictionary = Campaign.strewn
+	if lying.is_empty() or lying.map != Campaign.current_map:
+		_trodden_of = 0
+		return
+	if _trodden_of != hash(lying.at):
+		_trodden_of = hash(lying.at)
+		_trodden.clear()
+	for guard in guards:
+		if not is_instance_valid(guard) or _trodden.has(guard) or guard.knocked_out or not guard.moves() or guard.mood in Guard.ABSORBED \
+				or not tile_of(guard.global_position) in lying.tiles:
+			continue
+		_trodden[guard] = true
+		guard.send_on_errand(Guard.Mood.HOBBLED, guard.global_position, HOBBLE_SECONDS)
+		_seen_key.erase(guard)
+		if scene.has_method("log_message"):
+			scene.log_message("[color=yellow]%s[/color] treads on the caltrops, and stops to pull them out.\n" % _name_of(guard))
+		make_noise(guard.global_position, HOBBLE_CRY_TILES, false)
+
+
 ## A trap laid on a map (OutsideMoves) has `guard`: down where he stands, a body
 ## like any other - and heard, as a takedown is.
 func caught_in_trap(guard) -> bool:
@@ -5085,6 +5117,7 @@ func _process(delta):
 		if _lace_left <= 0.0:
 			_finish_lacing()
 	_update_doors()
+	_caltrops_underfoot()
 	_drag_along()
 	_check_framed(delta)
 	_set_pace()
@@ -6223,6 +6256,8 @@ class _Meters extends Node2D:
 					Color(0.8, 0.88, 1.0, 0.8 - rise * 0.8))
 			Guard.Mood.RETCHING:
 				draw_string(font, over + Vector2(-16, 20), "~", HORIZONTAL_ALIGNMENT_LEFT, -1, 72, Color(0.55, 0.85, 0.35))
+			Guard.Mood.HOBBLED:
+				draw_string(font, over + Vector2(-16, 40), "*", HORIZONTAL_ALIGNMENT_LEFT, -1, 84, Color(0.85, 0.87, 0.92))
 			Guard.Mood.SICK:
 				draw_string(font, over + Vector2(-14, 20), "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, Color(0.95, 0.6, 0.6))
 

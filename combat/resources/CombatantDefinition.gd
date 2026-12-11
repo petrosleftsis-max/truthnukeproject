@@ -205,6 +205,9 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 @export_range(1, 4, 1) var calls_each: int = 1
 ## The weapon base of whoever comes: 0 for a spawn's own default.
 @export_range(0, 100, 1) var calls_weapon_base: int = 0
+## From which of their turns that began with a thing standing somebody comes out of it: 1 for the very first, 2 for not at the first
+## after it came up (the designer, 2026-12-11: "Make it so that the turn the trees appear, the gnawers don't spawn").
+@export_range(1, 10, 1) var calls_from_turn: int = 1
 
 @export_group("Turns")
 ## Turns they get each round, spread through it. A boss facing a whole party

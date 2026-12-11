@@ -287,6 +287,9 @@ func _build_map():
 	_gather_climbing()
 	_interactables = []
 	_collect_interactables(map)
+	# Caltrops left on another map stay behind: he has more by him (StrewnPatch).
+	if not Campaign.strewn.is_empty() and Campaign.strewn.map != Campaign.current_map:
+		Campaign.strewn = {}
 	_collect_walls(map)
 	_collect_doors(map)
 	# What breaks near the party, marked for whoever sees weak points (Things that break, on a map).
@@ -1584,6 +1587,7 @@ func _process(delta):
 		for group in all_groups():
 			group.underfoot = elements.pace_at(group.position_of_leader())
 	_bring_the_called(delta)
+	_keep_the_strewn()
 	# Over a network the host's map springs the traps, whoever steps on them;
 	# here, one sprung there goes dark (Net).
 	if Net.follows():
@@ -1598,6 +1602,49 @@ func _process(delta):
 		_offer_paths()
 	elif _store_due != "":
 		_open_store()
+
+
+const StrewnPatch := preload("res://exploration/StrewnPatch.gd")
+## What shows the Caltrops lying on this map, or null, and what it was made from (Campaign.strewn).
+var strewn_patch: Interactable = null
+var _strewn_key := 0
+
+
+## What broke on `tile` takes the Caltrops on it with it, as in a fight (Combat "Something strewn, and what breaks under it").
+func _strewn_is_destroyed(tile: Vector2i):
+	if Campaign.strewn.get("map", "") != Campaign.current_map or not Campaign.strewn.get("tiles", []).has(tile):
+		return
+	Campaign.strewn.tiles.erase(tile)
+	log_message("The caltrops on it are destroyed.\n")
+	if Campaign.strewn.tiles.is_empty():
+		Campaign.strewn = {}
+
+
+func _keep_the_strewn():
+	var key := hash(Campaign.strewn)
+	if key == _strewn_key:
+		return
+	_strewn_key = key
+	if strewn_patch != null and is_instance_valid(strewn_patch):
+		_interactables.erase(strewn_patch)
+		if _current_target == strewn_patch:
+			_current_target = null
+		strewn_patch.queue_free()
+	strewn_patch = null
+	if Campaign.strewn.is_empty() or Campaign.strewn.map != Campaign.current_map or _tile_map == null:
+		_update_prompt()
+		return
+	strewn_patch = StrewnPatch.new()
+	strewn_patch.name = "StrewnPatch"
+	strewn_patch.scene = self
+	strewn_patch.key = Campaign.strewn.key
+	strewn_patch.move = Campaign.strewn.move
+	strewn_patch.tiles = Campaign.strewn.tiles.duplicate()
+	strewn_patch.position = _tile_map.to_global(_tile_map.map_to_local(Campaign.strewn.at))
+	add_child(strewn_patch)
+	_interactables.append(strewn_patch)
+	# In reach as he strews them, without anybody having to take a step.
+	_update_prompt()
 
 
 ## Puts the choice up for the first of the party with a path still to choose.
@@ -2887,6 +2934,7 @@ func break_thing(tile: Vector2i):
 		return
 	_tile_map.set_cell(0, tile, ground.source, ground.atlas, ground.alternative)
 	Campaign.set_flag(BROKEN_THING_FLAG % [map_path(), tile.x, tile.y])
+	_strewn_is_destroyed(tile)
 	_build_blocking()
 	map_sight().retile(tile)
 	Actors.refresh_tile(tile)

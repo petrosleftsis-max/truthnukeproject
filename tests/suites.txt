@@ -1,6 +1,7 @@
 elementup
 upgraded
 fire
+caltrops
 mapelements
 stuck
 gate

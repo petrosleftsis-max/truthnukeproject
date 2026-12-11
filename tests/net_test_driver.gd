@@ -687,6 +687,42 @@ func joiners_familiar():
 	log_line("")
 
 
+## Caltrops strewn on the host's map from the joiner's screen, and picked up with a press there (StrewnPatch). Alithia's here, since
+## whoever strewed them is who picks them up and she is the joiner's.
+func hosts_caltrops():
+	log_line("======== Caltrops, across ========")
+	say("strew them")
+	ok(await until(func(): return Campaign.strewn.get("key", "") == "alithia", 15.0), "strewn from the joiner's screen, they lie on the host's map", "%s" % [Campaign.strewn])
+	var scene: ExplorationScene = get_tree().current_scene
+	await settle(3)
+	ok(scene.strewn_patch != null, "  and are shown there")
+	ok(await until(func(): return Campaign.strewn.is_empty(), 15.0), "E pressed on the joiner's side picks them up")
+	await hear("caltrops gone")
+	log_line("")
+
+
+func joiners_caltrops():
+	log_line("======== Caltrops, across ========")
+	var scene: ExplorationScene = get_tree().current_scene
+	await hear("strew them")
+	var skill := OutsideMoves.definition_of("caltrops")
+	var from := OutsideMoves.member_tile(scene, "alithia")
+	var beside: Array = OutsideMoves.reach_tiles(scene, "alithia", skill).filter(func(tile): return tile != from and tile.distance_to(from) <= 1.1 \
+		and not OutsideMoves.strew_tiles(scene, "alithia", skill, tile).is_empty())
+	ok(not beside.is_empty(), "somewhere beside her to strew them")
+	if beside.is_empty():
+		return
+	Net.do_on_host("strike", ["alithia", "caltrops", beside[0]])
+	ok(await until(func(): return scene.strewn_patch != null, 15.0), "strewn from here, they lie here as well")
+	ok(OutsideMoves.refusal(scene, "alithia", "caltrops").contains("pick them up"), "  and there is only the one lot")
+	scene._update_prompt()
+	ok(scene._current_target == scene.strewn_patch, "  offered to be picked up", "%s" % scene._current_target)
+	get_viewport().push_input(key_event(KEY_E))
+	ok(await until(func(): return Campaign.strewn.is_empty() and scene.strewn_patch == null, 15.0), "E pressed here: the host has them picked up, and they are gone here too")
+	say("caltrops gone")
+	log_line("")
+
+
 ## Preparing spells, across (Campaign "Preparing spells"; the designer, 2026-11-05): each
 ## machine sees only the window for its own player's casters, and waits named for the other.
 func hosts_preparing():
@@ -2080,6 +2116,7 @@ func hosts_half():
 	log_line("")
 
 	await hosts_familiar()
+	await hosts_caltrops()
 	await hosts_preparing()
 	await hosts_quests()
 	await played_there()
@@ -2450,6 +2487,7 @@ func joiners_half():
 	log_line("")
 
 	await joiners_familiar()
+	await joiners_caltrops()
 	await joiners_preparing()
 	await joiners_quests()
 	await played_here()

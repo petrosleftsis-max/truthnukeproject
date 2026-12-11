@@ -1330,6 +1330,7 @@ func restart_stealth():
 	quests.hush()
 	cleared_triggers = back.cleared_triggers.duplicate()
 	stealth_state.erase(back.map)
+	strewn = {}
 	current_map = back.map
 	current_encounter = null
 	_pending_trigger = ""
@@ -1354,7 +1355,7 @@ const SAVED := ["party_level", "party_state", "subclasses", "path_change_open", 
 	"meditated", "free_familiar_used", "parley", "chapter", "levels_unveiled", "sheets_revealed", "learned_spells", "containers", "stacks",
 	"controllers", "prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due",
 	"time_of_day", "map_ambient", "map_no_moon", "map_climate", "calendar_minutes", "map_sky_tint", "weather_fixed", "moon_fixed",
-	"exploration", "rest_spots", "lost_clues", "run_blessing", "map_elements"]
+	"exploration", "rest_spots", "lost_clues", "run_blessing", "map_elements", "strewn"]
 
 
 ## Everything to save, standing at `at` on `map` ("" for a dungeon's fight with
@@ -1373,6 +1374,7 @@ func snapshot(map: String, at: Vector2) -> Dictionary:
 		for key in ["party_level", "party_state", "inventories", "flags", "cleared_triggers"]:
 			state[key] = back[key].duplicate(true) if back[key] is Dictionary else back[key]
 		state.stealth_state.erase(map)
+		state.strewn = {}
 	return state
 
 
@@ -1873,6 +1875,7 @@ func reset():
 	lost_clues.clear()
 	run_blessing = ""
 	map_elements = {}
+	strewn = {}
 	quests.hush()
 
 
@@ -1934,6 +1937,9 @@ var run_blessing := ""
 
 ## What the elements have done to each map: fires burning, ground burnt out, water frozen (MapElements, which says how). By map.
 var map_elements := {}
+
+## The Caltrops lying on a map, or {}: {"map", "key" (whose), "move", "at", "tiles"} (OutsideMoves.Use.STREW; StrewnPatch).
+var strewn := {}
 
 
 ## --- For the things that talk (TalkingThing; the proposals of 2026-11-19, "Friendly oddities") ---

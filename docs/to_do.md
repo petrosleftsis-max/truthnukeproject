@@ -55,7 +55,10 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 **Proposals waiting for a pick** (each doc has its own questions)
 - [x] Elements, conditions and weather: all answered, and built where wanted (2026-12-10). To try it: Stealth Stages, "The Elements".
-- [ ] The elements' leftovers: Corroded's numbers and the metal moves (my suggestions: `docs/proposals_2026-12-04_elements.md`, "Still to pick"); where Prometheus
+- [x] Corroded's numbers (25% and 40% of their Defense off) and Caltrops, one of the five metal moves (2026-12-11).
+- [ ] Try Caltrops (Cyrus from level 8, a secondary action; on a map from the moves panel) and say whether its numbers stay: three turns, 0.3 of
+      his damage a step, five tiles, one patch at a time, friends hurt too; and on a map, whether a guard stopped for 8 seconds is right.
+- [ ] The elements' leftovers: the other four metal moves (`docs/proposals_2026-12-04_elements.md`, "Metal moves still to pick"); where Prometheus
       finds the Element Up book; the numbers that are mine (the ledger's rows of 2026-12-10).
 - [ ] Paint them on real maps: ground that burns (the TileSet's Burns), a cliff or lava that kills whoever is shoved on to it (Deadly), shallow
       water (Water). The TileSet's tiles for the first and the last are placeholders of mine, and there is none for the second.

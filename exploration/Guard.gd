@@ -154,6 +154,7 @@ enum Mood {
 	BEWILDERED,     ## Bewildered by one: wanders off a little way, slowly, his mind on nothing.
 	RELIGHTING,     ## His light put out from afar (the dart): off to light it again at the nearest lamp, walking dark.
 	LEAVING_SHIFT,  ## His shift over (an Hours under him): off to where it changes, to be gone from there (StealthWatch "Shifts").
+	HOBBLED,        ## Trodden on Caltrops: stopped where he is, pulling them out of his feet, seeing nothing else.
 }
 var mood: Mood = Mood.PATROLLING
 ## Knocked out: lying where they fell, watching nothing, fighting nobody -
@@ -323,7 +324,8 @@ func is_awake() -> bool:
 ## Whether they see nothing whatever right now: out cold, asleep, being sick,
 ## under a spell (SPELLBOUND), or - a ward or a sensor - switched off.
 func sees_nothing() -> bool:
-	return minds_his_own_business or knocked_out or mood == Mood.ASLEEP or mood == Mood.RETCHING or mood in SPELLBOUND or switched_off()
+	return minds_his_own_business or knocked_out or mood == Mood.ASLEEP or mood == Mood.RETCHING or mood == Mood.HOBBLED \
+		or mood in SPELLBOUND or switched_off()
 
 
 ## --- Switched off ---
@@ -413,11 +415,12 @@ func is_free() -> bool:
 
 ## The moods that are errands: walked to, stayed at, then left for the beat.
 const ERRANDS := [Mood.CHATTING, Mood.EATING, Mood.RETCHING, Mood.SICK, Mood.TENDING, Mood.REPORTING, Mood.WAKING,
-	Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED, Mood.RELIGHTING, Mood.LEAVING_SHIFT]
+	Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED, Mood.RELIGHTING, Mood.LEAVING_SHIFT, Mood.HOBBLED]
 ## The moods nothing draws them out of: being sick, too unwell to stand, or
 ## asleep. Somebody running to tell a guard what they saw has no mind for
 ## anything else either, and nor has anybody a spell is working on.
-const ABSORBED := [Mood.RETCHING, Mood.SICK, Mood.ASLEEP, Mood.REPORTING, Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED]
+const ABSORBED := [Mood.RETCHING, Mood.SICK, Mood.ASLEEP, Mood.REPORTING, Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED,
+	Mood.HOBBLED]
 ## The moods a spell puts them in - what they see nothing in.
 const SPELLBOUND := [Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED]
 
@@ -686,7 +689,7 @@ func _process(delta):
 				sprite.play_idle()
 			return
 		Mood.CHATTING, Mood.EATING, Mood.RETCHING, Mood.SICK, Mood.TENDING, Mood.REPORTING, Mood.WAKING, \
-				Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED, Mood.RELIGHTING, Mood.LEAVING_SHIFT:
+				Mood.BLINDED, Mood.FRIGHTENED, Mood.BEWILDERED, Mood.RELIGHTING, Mood.LEAVING_SHIFT, Mood.HOBBLED:
 			_run_errand(delta)
 			return
 		Mood.WATCHING, Mood.SUSPICIOUS:

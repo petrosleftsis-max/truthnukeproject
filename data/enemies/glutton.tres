@@ -100,6 +100,7 @@ eats_what_is_thrown = true
 calls_creature = "gnawer"
 calls_out_of = "sacred_tree"
 calls_weapon_base = 8
+calls_from_turn = 2
 ai_function = "ai_attack_sets"
 ai_smarts = 2
 ai_never_knows = 4

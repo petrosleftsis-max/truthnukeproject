@@ -173,6 +173,7 @@ every move gets one of a few shared behaviours, built once.
 | Read a guard | his patrol route known | Study, Intuition |
 | Switch off magic | a sensor or ward silent for a while | Dispel Magic, InstaHack |
 | Trap | catches a guard who walks into it | Snare, Tripwire |
+| Strew | lies on the ground until picked up again; a guard who walks onto it stops to pull it out | Caltrops |
 | Ambush / break | the damaging moves (decision 2) | every move that deals damage |
 | None | greyed, "only in a fight" | Guard, Growth |
 

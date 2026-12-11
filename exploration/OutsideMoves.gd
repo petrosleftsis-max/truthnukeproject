@@ -33,7 +33,7 @@ class_name OutsideMoves
 
 enum Use { NONE, MEND, REVIVE, SPEED, INVISIBILITY, FAMILIAR, BLIND, SCARE, CONFUSE, READ, SWITCH_OFF_MAGIC,
 	AMBUSH, BLINK, FLY, LURE, HIDING_SPOT, TRAP, COUNTER_TRAP, COMPANY, SEEMING, MISLEAD, SUGGEST, DETECT_MAGIC, ARCANE_EYE, FLARE, SHRINK,
-	BECKON, STOP_TIME, LOOK_BACK, FIND_THE_WAY }
+	BECKON, STOP_TIME, LOOK_BACK, FIND_THE_WAY, STREW }
 
 const USE_NAMES := {
 	Use.NONE: "Only in a fight",
@@ -66,12 +66,14 @@ const USE_NAMES := {
 	Use.STOP_TIME: "Holds whoever is near still a moment",
 	Use.LOOK_BACK: "Shows the marks of how a place was",
 	Use.FIND_THE_WAY: "Glowing prints lead the way to a pin",
+	Use.STREW: "Aimed: strewn on the ground, to slow a guard, and picked up again",
 }
 
 ## SkillDefinition.outside_use, as a Use - -1 for Automatic.
 const FROM_FIELD := [-1, Use.NONE, Use.MEND, Use.REVIVE, Use.SPEED, Use.BLIND, Use.SCARE, Use.CONFUSE, Use.READ,
 	Use.SWITCH_OFF_MAGIC, Use.BLINK, Use.FLY, Use.LURE, Use.HIDING_SPOT, Use.TRAP, Use.COUNTER_TRAP, Use.COMPANY, Use.SEEMING, Use.MISLEAD,
-	Use.SUGGEST, Use.DETECT_MAGIC, Use.ARCANE_EYE, Use.FLARE, Use.SHRINK, Use.BECKON, Use.STOP_TIME, Use.LOOK_BACK, Use.FIND_THE_WAY]
+	Use.SUGGEST, Use.DETECT_MAGIC, Use.ARCANE_EYE, Use.FLARE, Use.SHRINK, Use.BECKON, Use.STOP_TIME, Use.LOOK_BACK, Use.FIND_THE_WAY,
+	Use.STREW]
 
 ## How long each lasts when the move gives no Outside Seconds - PROPOSAL test
 ## values, as are the rest below.
@@ -456,6 +458,9 @@ static func refusal(scene: Node, key: String, move: String) -> String:
 		Use.LURE, Use.TRAP, Use.SEEMING, Use.MISLEAD:
 			if watch == null:
 				return "Only where guards watch"
+		Use.STREW:
+			if not Campaign.strewn.is_empty():
+				return "They are lying on the ground: pick them up first"
 		Use.HIDING_SPOT:
 			if watch == null:
 				return "Only where guards watch"
@@ -475,7 +480,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 	if watch != null and not is_instance_valid(watch):
 		watch = null
 	# Aimed first, on this machine's own screen, whichever machine this is.
-	if kind == Use.AMBUSH or kind == Use.TRAP:
+	if kind == Use.AMBUSH or kind == Use.TRAP or kind == Use.STREW:
 		return scene.take_aim(key, move)
 	# On a joiner the host's map is where it is used, as this player's - but for
 	# whom it hides, chosen here (Net; the picker's choice goes there too).
@@ -803,6 +808,8 @@ static func aim_refusal(scene: Node, key: String, skill: SkillDefinition, aim: V
 		return "Out of reach"
 	if use_of(skill) == Use.TRAP:
 		return "" if not scene.map_sight().stops_sight(aim) else "Not there"
+	if use_of(skill) == Use.STREW:
+		return "" if not strew_tiles(scene, key, skill, aim).is_empty() else "Not there"
 	var struck := struck_at(scene, key, skill, aim)
 	if not struck.guards.is_empty() or struck.placed != null:
 		return ""
@@ -872,6 +879,8 @@ static func fire_at(scene: Node, key: String, move: String, aim: Vector2i) -> bo
 		watch = null
 	if kind == Use.TRAP:
 		return _lay_trap(scene, watch, key, move, skill, aim)
+	if kind == Use.STREW:
+		return _strew(scene, key, move, skill, aim)
 	if kind != Use.AMBUSH:
 		return false
 	var struck := struck_at(scene, key, skill, aim)
@@ -970,6 +979,41 @@ static func _lay_trap(scene: Node, watch, key: String, move: String, skill: Skil
 		scene._refresh_party_panel()
 	sound(scene, key, skill)
 	return true
+
+
+## Where `skill` strewn by `key` at `aim` would lie: wherever in it somebody can stand, raised ground too (as Combat.floor_to_strew).
+static func strew_tiles(scene: Node, key: String, skill: SkillDefinition, aim: Vector2i) -> Array:
+	var tile_map: TileMap = scene.get("_tile_map")
+	return strike_tiles(scene, key, skill, aim).filter(func(tile): return scene.is_walkable(tile_map.to_global(tile_map.map_to_local(tile))))
+
+
+## `key`'s Caltrops on the ground at `aim`, until they are picked up (StrewnPatch) or the party leaves the map.
+static func _strew(scene: Node, key: String, move: String, skill: SkillDefinition, aim: Vector2i) -> bool:
+	var paid := pay(key, skill)
+	if paid.is_empty():
+		return false
+	Campaign.strewn = {"map": Campaign.current_map, "key": key, "move": move, "at": aim, "tiles": strew_tiles(scene, key, skill, aim)}
+	if scene.has_method("log_message"):
+		scene.log_message("[color=yellow]%s[/color] strews %s over the ground.\n" % [Campaign.display_name_of(key), skill.name])
+	sound(scene, key, skill)
+	if scene.has_method("_refresh_party_panel"):
+		scene._refresh_party_panel()
+	return true
+
+
+## What lies strewn on the map is picked up again by whoever strewed it.
+static func pick_up_the_strewn(scene: Node):
+	if Campaign.strewn.is_empty():
+		return
+	var lying: Dictionary = Campaign.strewn
+	Campaign.strewn = {}
+	var skill := definition_of(lying.move)
+	if scene.has_method("log_message"):
+		scene.log_message("[color=yellow]%s[/color] picks up the %s.\n" % [Campaign.display_name_of(lying.key), skill.name if skill != null else "caltrops"])
+	MapFeel.sound(&"pickup")
+	var panel = scene.get("moves_panel")
+	if panel != null and is_instance_valid(panel):
+		panel.refresh()
 
 
 ## What `key`'s `skill` (as `kind`) does to `target` - paying is the caller's -

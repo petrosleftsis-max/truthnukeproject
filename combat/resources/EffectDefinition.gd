@@ -353,6 +353,16 @@ enum DispelScope {
 @export var zone_hurts_everybody: bool = false
 ## Every step onto it hurts as starting a turn in it does, each tile again (Burner).
 @export var zone_hurts_each_step: bool = false
+## Only walking it hurts: standing there, or starting a turn there, does nothing (Caltrops). With Zone Hurts Each Step.
+@export var zone_only_steps: bool = false
+## What it does to whoever is in it spares anybody flying over it (Caltrops).
+@export var zone_harm_spares_fliers: bool = false
+## One of it to a caster: laying another takes up the one before, as with the Trapper's traps (Caltrops).
+@export var zone_one_at_a_time: bool = false
+## What lies about on its tiles, drawn over its tint and over any other zone's there: nothing, or iron spikes (a stand-in,
+## control/CController.gd _draw_caltrops; the slot art/fx/caltrops.png). Append at the end, always.
+enum ZoneLitter { NOTHING, CALTROPS }
+@export var zone_litter: ZoneLitter = ZoneLitter.NOTHING
 ## What hurts them there leaves on them what the skill's own effects leave: Burner's Burn.
 @export var zone_leaves_conditions: bool = false
 ## Anybody a melee blow lands on while standing in it is carried to its edge, the way the
@@ -470,7 +480,7 @@ const FIELDS_BY_TYPE := {
 	EffectType.CATALYST: ["catalyst_times"],
 	EffectType.ZONE: ["zone_condition", "zone_for", "zone_turns", "zone_unseen", "zone_costly", "zone_cost_spares_fliers", "zone_turn_damage", "damage_type",
 		"zone_heals", "heal_modifier", "heal_flat", "heal_per_stat", "heal_per_weapon", "zone_follows_caster", "zone_moves",
-		"zone_hurts_everybody", "zone_hurts_each_step", "zone_leaves_conditions", "zone_melee_sweeps", "zone_blows_out", "zone_colour", "zone_light_tiles", "zone_lights", "zone_light_colour", "zone_light_steady", "zone_beats_darkness", "zone_on_a_weapon", "zone_bare", "zone_at_destination", "zone_moved_by", "zone_false_ground"],
+		"zone_hurts_everybody", "zone_hurts_each_step", "zone_only_steps", "zone_harm_spares_fliers", "zone_one_at_a_time", "zone_litter", "zone_leaves_conditions", "zone_melee_sweeps", "zone_blows_out", "zone_colour", "zone_light_tiles", "zone_lights", "zone_light_colour", "zone_light_steady", "zone_beats_darkness", "zone_on_a_weapon", "zone_bare", "zone_at_destination", "zone_moved_by", "zone_false_ground"],
 	# Nothing to configure: how deep it reaches is the gate it is cast through.
 	EffectType.DISPEL_MAGIC: [],
 	EffectType.FAMILIAR: [],

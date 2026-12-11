@@ -1121,6 +1121,8 @@ var _up_tiles := {}
 var _hemmed := {}
 ## And what they will not step on at all, read the same way (Combat "False Ground").
 var _refused := {}
+## And the ones that would hurt them to step on, so that of two ways as dear the one clear of them is taken (Combat.tiles_that_hurt).
+var _hurting := {}
 ## And what they may walk through but not stop on, while a walk is being searched (Combat "Seen through, one by one").
 var _passing := {}
 ## Tiles the walker goes straight through, breaking or shoving what is there (Combat.bursts_for): ground to them.
@@ -1338,7 +1340,7 @@ func _fits_as(mover: Dictionary, anchor: Vector2i, size: int, shape: Vector2i, s
 			for dx in shape.x:
 				var tile: Vector2i = anchor + Vector2i(dx, dy)
 				if _occupied_spaces.has(tile) and (mover.is_empty() or not combat.covers(mover, tile)) and not _passing.has(tile) \
-						and not _bursts.has(tile):
+						and not _bursts.has(tile) and not _is_underfoot(mover, tile):
 					return false
 		return true
 	# Small enough to share: as many as fit, of their own side.
@@ -1350,6 +1352,17 @@ func _fits_as(mover: Dictionary, anchor: Vector2i, size: int, shape: Vector2i, s
 	mover.size = was_size
 	mover.span = was_span
 	return room
+
+
+## The tiles whoever _height_search is walking for treads on with nobody there to stop them (Combat "Out from under the big
+## ones"); null outside a search, when each is asked for itself.
+var _underfoot = null
+
+
+func _is_underfoot(mover: Dictionary, tile: Vector2i) -> bool:
+	if _underfoot != null:
+		return _underfoot.has(tile)
+	return combat != null and not mover.is_empty() and combat.tiles_underfoot(mover).has(tile)
 
 
 ## Whether every tile of `shape` (tiles across and down) anchored at `anchor` is
@@ -1455,6 +1468,8 @@ func _height_search(start: Vector2i, movement_class: int, budget: int, parents: 
 	_hemmed = combat.twice_as_dear(mover) if combat != null else {}
 	_refused = combat.false_ground_for(mover) if combat != null else {}
 	_passing = combat.illusions_to_pass(mover) if combat != null else {}
+	_hurting = combat.tiles_that_hurt(mover) if combat != null else {}
+	_underfoot = combat.tiles_underfoot(mover) if combat != null else {}
 	# What she walks straight through, burning (Combat "Things that break").
 	_bursts = combat.bursts_for(mover) if combat != null else {}
 	var costs := {start: 0}
@@ -1473,12 +1488,13 @@ func _height_search(start: Vector2i, movement_class: int, budget: int, parents: 
 			settled[current] = true
 			if current == goal:
 				_passing = {}
+				_underfoot = null
 				return costs
 			for step in _height_steps(current, movement_class, start, mover, stances):
 				var cost: int = at + step[1]
 				if cost > budget:
 					continue
-				var length: float = lengths[current] + _looks_longer(current, step[0], high)
+				var length: float = lengths[current] + _looks_longer(current, step[0], high) + (HURTING_LOOKS if _hurting.has(step[0]) else 0.0)
 				if costs.has(step[0]) and (cost > costs[step[0]] or settled.has(step[0])):
 					continue
 				if costs.has(step[0]) and cost == costs[step[0]]:
@@ -1495,7 +1511,14 @@ func _height_search(start: Vector2i, movement_class: int, budget: int, parents: 
 				buckets[cost].append(step[0])
 		at += 1
 	_passing = {}
+	_underfoot = null
 	return costs
+
+
+## How much longer a step onto ground that hurts looks (Combat.tiles_that_hurt): more than any way round that costs the same.
+const HURTING_LOOKS := 10.0
+## And its weight on the walking grid, over one: so little that all of a walk's together never make a longer way look shorter.
+const HURTING_WEIGHT := 0.02
 
 
 ## How long a step from `from` to `to` looks, for choosing between ways that cost
@@ -2084,6 +2107,17 @@ func _weigh_hemmed_tiles(current_comb: Dictionary):
 		if is_in_bounds(tile) and not _astargrid.is_point_solid(tile):
 			_astargrid.set_point_weight_scale(tile, 2)
 			_hem_weighted.append(tile)
+	# Of two ways as dear, the one clear of fire and spikes: every anchor with a tile of theirs on it.
+	var shape: Vector2i = Combat.footprint(current_comb)
+	var weighed := {}
+	for tile in combat.tiles_that_hurt(current_comb):
+		for dy in shape.y:
+			for dx in shape.x:
+				var anchor: Vector2i = tile - Vector2i(dx, dy)
+				if not weighed.has(anchor) and is_in_bounds(anchor) and not _astargrid.is_point_solid(anchor):
+					weighed[anchor] = true
+					_astargrid.set_point_weight_scale(anchor, _astargrid.get_point_weight_scale(anchor) + HURTING_WEIGHT)
+					_hem_weighted.append(anchor)
 
 
 ## Closes off the ground they take for deadly (Combat "False Ground"), as Fear closes tiles off: the
@@ -2198,6 +2232,7 @@ var _step_arrival_finished := false
 
 func _process(delta):
 	_keep_the_threads()
+	_keep_raised_caltrops()
 	_keep_other_pointing(delta)
 	_fade_the_grid(delta)
 	_play_early_click()
@@ -2365,7 +2400,7 @@ func _handle_step_arrival():
 	combat.illusions_stepped_through(mover)
 	# Onto ground that hurts whoever treads it, each step again.
 	combat.blaze_where_they_walk(mover, new_position)
-	combat.zones_under_step(mover, new_position)
+	combat.zones_under_step(mover, new_position, Vector2i(old_position))
 	# Somebody who looks dead, walking (Combat "Unnoticed until they act").
 	combat.step_gives_away(mover)
 	# Onto a trap of the other side's (Combat "Traps"): held fast, and the walk is over.
@@ -3610,6 +3645,56 @@ func _tile_rect(tile: Vector2i) -> Rect2:
 	return Rect2(tile_map.map_to_local(tile) - Grid.HALF_TILE, Grid.HALF_TILE * 2.0)
 
 
+const StrewnCaltrops := preload("res://control/StrewnCaltrops.gd")
+## The caltrops on raised ground and barrels, as {tile: the node that draws them}, and what they were made from.
+var _raised_caltrops := {}
+var _raised_caltrops_key := 0
+
+
+## Caltrops over those of `tiles` that are floor: what lies on raised ground or a barrel is drawn over its top (_keep_raised_caltrops).
+func _draw_caltrops(tiles: Array):
+	for tile in tiles:
+		if not _raised_caltrops.has(tile):
+			StrewnCaltrops.strew(self, _tile_rect(tile).get_center(), tile)
+
+
+## Every frame: a node in the figures' layer for each raised tile or barrel with caltrops on it, over its top and under whoever stands
+## up there. None with no depth drawn (headless).
+func _keep_raised_caltrops():
+	if combat == null or combat.depth_view == null or not is_instance_valid(combat.depth_view):
+		return
+	var wanted := {}
+	if combat.zones.any(func(zone): return zone.effect != null and zone.effect.zone_litter == EffectDefinition.ZoneLitter.CALTROPS):
+		for zone in combat.zone_tiles():
+			if zone.litter == EffectDefinition.ZoneLitter.CALTROPS:
+				for tile in zone.tiles:
+					var lift: float = combat.depth_view.height_at(tile)
+					if lift > 0.0:
+						wanted[tile] = lift
+	var key := hash(wanted)
+	if key == _raised_caltrops_key:
+		return
+	_raised_caltrops_key = key
+	for tile in _raised_caltrops:
+		if is_instance_valid(_raised_caltrops[tile]):
+			_raised_caltrops[tile].queue_free()
+	_raised_caltrops.clear()
+	for tile in wanted:
+		var strewn := StrewnCaltrops.new()
+		strewn.tile = tile
+		strewn.on_a_thing = combat.depth_view.objects().has(tile)
+		var middle: Vector2 = tile_map.map_to_local(tile)
+		# After the row it lies on (DepthView: its north edge), and before whoever stands there (the tile's middle).
+		strewn.position = middle - Vector2(0.0, Grid.HALF_TILE.y * 0.5)
+		strewn.above = middle - Vector2(0.0, wanted[tile]) - strewn.position
+		if strewn.on_a_thing:
+			strewn.above.y += (DepthView.FEET_AT - 0.5) * Grid.TILE_SIZE
+		strewn.z_index = 1
+		combat.combatant_layer().add_child(strewn)
+		_raised_caltrops[tile] = strewn
+	queue_redraw()
+
+
 ## A skull, `size` across, at `centre` - drawn rather than a picture, so it
 ## needs nothing shipped.
 func _draw_skull(centre: Vector2, size: float):
@@ -4313,6 +4398,9 @@ func _draw_board():
 			else:
 				_draw_area(zone.tiles, ZONE_FOE_FILL if zone.hostile else ZONE_ALLY_FILL,
 					ZONE_FOE_EDGE if zone.hostile else ZONE_ALLY_EDGE)
+			# What lies about on it, over every tint: fire and all may lie there too.
+			if zone.litter == EffectDefinition.ZoneLitter.CALTROPS:
+				_draw_caltrops(zone.tiles)
 			# A cloud that can be moved: a puff over where it hangs.
 			if zone.cloud != Combat.NO_AREA:
 				var over := _tile_rect(zone.cloud).get_center()
@@ -4612,6 +4700,7 @@ func _fit_points_to_big(comb: Dictionary):
 	var flier: bool = comb.movement_class == 1
 	var ground: int = Combat.terrain_class(comb)
 	var passing: Dictionary = combat.illusions_to_pass(comb)
+	passing.merge(combat.tiles_underfoot(comb))
 	# blocked[y][x] in a flat array, then summed so any square's count is four
 	# reads.
 	var sums := PackedInt32Array()

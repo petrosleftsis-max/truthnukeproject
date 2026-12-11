@@ -121,6 +121,7 @@ func run_test():
 	await the_trees()
 	await the_grove()
 	await his_turn()
+	await past_his_own()
 	await readings()
 	await feast_fells()
 	await not_the_wall()
@@ -1174,6 +1175,10 @@ func the_grove():
 		"%.2f" % SkillDatabase.skills.ravenous_bite.ability_modifier)
 	var most: int = combat.get_effective_stat(boss, "max_hp")
 	var trees: Array = all_of("sacred_tree")
+	ok(definition.calls_from_turn == 2 and trees.all(func(tree): return int(tree.get("turns_stood", 0)) == 0), "  from the second turn a tree is there")
+	boss.hp = int(floor(most * 0.75))
+	combat._called_out_of_things(boss)
+	ok(all_of("gnawer").is_empty(), "his first turn with them up: nobody, hurt as he is", "%d of %d" % [boss.hp, most])
 	boss.hp = int(floor(most * 0.75)) + 1
 	combat._called_out_of_things(boss)
 	ok(all_of("gnawer").is_empty(), "above three quarters: nobody", "%d of %d" % [boss.hp, most])
@@ -1198,6 +1203,22 @@ func the_grove():
 	combat._called_out_of_things(boss)
 	ok(all_of("gnawer").size() == gnawers.size() + trees.size() - 1, "the next turn, one out of each tree still standing",
 		"%d" % all_of("gnawer").size())
+	# A tree that comes up in the middle of his turn has stood that one.
+	for already in [false, true]:
+		var spawn := SpawnDefinition.new()
+		spawn.combatant_key = "sacred_tree"
+		spawn.side = 1
+		spawn.level = 8
+		var tree: Dictionary = combat.create_combatant(CombatantDatabase.combatants["sacred_tree"], "sacred_tree", "", spawn)
+		tree["side"] = 1
+		boss.erase("has_called")
+		if already:
+			boss["has_called"] = true
+		combat.current_combatant = combat.combatants.find(boss)
+		combat.add_mid_round(tree, 1, combat._free_tile_for(tree, felled.position))
+		ok(int(combat.combatants.back().get("turns_stood", 0)) == (1 if already else 0),
+			"a tree up %s: that turn %s" % [["before he has called, as his turn begins", "later in his turn"][int(already)], ["is still to count", "is counted"][int(already)]],
+			"%d" % int(combat.combatants.back().get("turns_stood", 0)))
 	game.queue_free()
 	await settle()
 	# And as his turn begins, played.
@@ -1212,14 +1233,13 @@ func the_grove():
 			comb.max_hp = maxi(comb.max_hp, 400)
 			comb.hp = comb.max_hp
 	var standing: int = all_of("sacred_tree").size()
-	var p: int = combat.combatants.find(player)
-	combat.turn_queue = [p, combat.combatants.find(boss), p]
-	combat.turn = 0
-	combat.current_combatant = p
-	await combat.advance_turn()
-	await settle(4)
+	await play_his_turn(boss, player)
+	ok(all_of("gnawer").is_empty() and not heard("crawls out of"), "his first turn played: none yet", "%d" % all_of("gnawer").size())
+	standing = all_of("sacred_tree").size()
+	said.clear()
+	await play_his_turn(boss, player)
 	ok(all_of("gnawer").size() + said.filter(func(line): return "Gnawer" in line and "knocked out" in line).size() >= standing,
-		"his turn played: they come as it begins", "%d Gnawers for %d trees" % [all_of("gnawer").size(), standing])
+		"his second: they come as it begins", "%d Gnawers for %d trees" % [all_of("gnawer").size(), standing])
 	game.queue_free()
 	await settle()
 	log_line("")
@@ -1317,6 +1337,72 @@ func his_turn():
 	ok(cyrus.hp < cyrus_hp and enfina.hp < enfina_hp, "a set at each of two", "%d -> %d, %d -> %d" % [cyrus_hp, cyrus.hp, enfina_hp, enfina.hp])
 	ok(heard("lunges at") or boss.position == from, "springing at the far one when there is room", "%s -> %s" % [from, boss.position])
 	ok(not boss.has("set_reach") or int(boss.set_reach) == 0, "and the long reach gone again with the turn")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## In the designer's recording of 2026-12-11 he stood two turns still in the gap by the drain with his own Gnawers round his feet and
+## Cyrus in plain sight ("erysichton stopped trrying to go to cyrus after a while"). The board as it was then: they are no wall to him
+## (Combat "Out from under the big ones"), and he goes by the way there is, not into the dead end nearest Cyrus ("The way round").
+func past_his_own():
+	log_line("======== past his own Gnawers, and round to somebody ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	for key in ["enfina", "alithia", "prometheus"]:
+		var other := who(key)
+		other.hp = 0
+		combat.combatant_die(other)
+	for tree in all_of("sacred_tree"):
+		tree.alive = false
+	await settle()
+	boss.skill_list = ["claw", "chomp", "gate_devour"]
+	boss.hp = 258
+	combat.controller.move_speed = 4000.0
+	for tile in [Vector2i(45, -16), Vector2i(48, -13), Vector2i(49, -11)]:
+		for i in 2:
+			var spawn := SpawnDefinition.new()
+			spawn.combatant_key = "gnawer"
+			spawn.side = 1
+			spawn.level = 8
+			var arrival: Dictionary = combat.create_combatant(CombatantDatabase.combatants["gnawer"], "gnawer", "", spawn)
+			arrival["side"] = 1
+			combat.add_mid_round(arrival, 1, tile)
+	var gnawers := all_of("gnawer")
+	ok(gnawers.size() == 6, "six Gnawers about him", "%s" % [gnawers.map(func(gnawer): return gnawer.position)])
+	# The gap by the drain, as he stood in it.
+	put(boss, Vector2i(46, -14))
+	put(cyrus, Vector2i(54, -21))
+	combat.controller.refresh_occupancy()
+	var gnawer: Dictionary = gnawers[0]
+	ok(combat.gets_out_from_under(gnawer, boss) and not combat.gets_out_from_under(boss, gnawer) and not combat.gets_out_from_under(cyrus, boss)
+		and not combat.gets_out_from_under(gnawer, cyrus), "a Gnawer is no wall to him; he is to it, and Cyrus is to him")
+	combat.put_condition(gnawer, load("res://data/conditions/crystallised.tres"), 3, "")
+	ok(not combat.gets_out_from_under(gnawer, boss), "one that cannot move is in his way")
+	gnawer.status_effects.clear()
+	var way: Dictionary = combat._ai_way_to(boss, cyrus)
+	ok(way.get(Vector2i(46, -14), 0) > 0 and way.values().has(0), "there is a way from there to Cyrus", "%d to walk" % way.get(Vector2i(46, -14), -1))
+	# Played: wherever Cyrus goes, he comes; and nobody is left under him.
+	var plays := 0
+	var struck := 0
+	var still := 0
+	for spot in [Vector2i(54, -21), Vector2i(48, -23), Vector2i(43, -25), Vector2i(57, -14)]:
+		cyrus.max_hp = 9000
+		cyrus.hp = 9000
+		cyrus.erase("drained")
+		put(cyrus, combat._free_tile_for(cyrus, spot))
+		var from: Vector2i = boss.position
+		var gap: int = combat.rect_gap(combat.rect_of(boss), combat.rect_of(cyrus))
+		var before: int = cyrus.hp
+		await play_his_turn(boss, cyrus)
+		var now: int = combat.rect_gap(combat.rect_of(boss), combat.rect_of(cyrus))
+		plays += 1
+		struck += int(cyrus.hp < before)
+		still += int(cyrus.hp >= before and now >= gap)
+		ok(all_of("gnawer").all(func(other): return not combat.covers(boss, other.position)), "Cyrus at %s: %s -> %s, nobody left under him" % [cyrus.position, from, boss.position],
+			"%d tiles off, %d lost" % [now, before - cyrus.hp])
+	ok(still == 0 and struck >= 3, "he never stands and does nothing", "struck in %d of %d turns, %d with nothing done" % [struck, plays, still])
 	game.queue_free()
 	await settle()
 	log_line("")

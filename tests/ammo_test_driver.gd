@@ -307,7 +307,7 @@ func frost_and_ice():
 
 
 func corrosion():
-	log_line("======== Corrosive Round: a tenth less Defense while Corroded, and only then ========")
+	log_line("======== Corrosive Round: a quarter less Defense while Corroded, and only then ========")
 	# At 40: from 41 it is Deep Corrosion, Deeply Corroded in place of Corroded
 	# (the disarm suite).
 	var cyrus := who("cyrus")
@@ -319,10 +319,10 @@ func corrosion():
 	var plain: int = combat.stat_of(foe, Stats.Type.DEFENSE)
 	combat.apply_effect(cyrus, foe, round.effects[0], round, false)
 	ok(has_condition(foe, "corroded"), "it lands Corroded")
-	ok(combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.9), "a tenth less Defense", "%d -> %d" % [plain, combat.stat_of(foe, Stats.Type.DEFENSE)])
+	ok(combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.75), "a quarter less Defense", "%d -> %d" % [plain, combat.stat_of(foe, Stats.Type.DEFENSE)])
 	combat.apply_effect(cyrus, foe, round.effects[0], round, false)
-	ok(entries_of(foe, "corroded").size() == 1 and combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.9),
-		"a second round refreshes it - one Corroded, still a tenth", "%d of it, %d Defense" % [entries_of(foe, "corroded").size(), combat.stat_of(foe, Stats.Type.DEFENSE)])
+	ok(entries_of(foe, "corroded").size() == 1 and combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.75),
+		"a second round refreshes it - one Corroded, still a quarter", "%d of it, %d Defense" % [entries_of(foe, "corroded").size(), combat.stat_of(foe, Stats.Type.DEFENSE)])
 	var lasts: int = entries_of(foe, "corroded")[0].duration
 	ok(lasts == 5 + combat.lingering_turns(cyrus), "Corroded lasts its 5 turns (the condition proposal of 2026-10-25), and DoT Master's one more",
 		"%d (DoT Master adds %d)" % [lasts, combat.lingering_turns(cyrus)])
@@ -331,7 +331,7 @@ func corrosion():
 		combat.start_of_turn_effects(foe)
 		if not has_condition(foe, "corroded"):
 			break
-		ok(combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.9), "  turn %d: Corroded, and a tenth down" % (i + 1))
+		ok(combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.75), "  turn %d: Corroded, and a quarter down" % (i + 1))
 		down += 1
 		combat.end_of_turn_effects(foe)
 	ok(combat.stat_of(foe, Stats.Type.DEFENSE) == plain, "gone with it, Defense is whole again", "%d" % combat.stat_of(foe, Stats.Type.DEFENSE))

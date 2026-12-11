@@ -2588,7 +2588,7 @@ func _build_skill_tooltip(skill: SkillDefinition) -> String:
 			"Everyone else takes it with 50% Damage Mitigation, and none of the rest." if hurts
 				else "Everyone else shrugs it off entirely."
 		])
-	else:
+	elif not _only_lies_there(skill):
 		lines.append("Hit chance: %d%%" % skill.accuracy)
 	# Which attribute the numbers on this skill are worked out from, so the
 	# panel says why the same Wildfire is worth more in one pair of hands than
@@ -2608,7 +2608,7 @@ func _build_skill_tooltip(skill: SkillDefinition) -> String:
 		lines.append("Scales with: %s%s" % [Stats.stat_name(_scaling_stat(skill)), through])
 	if skill.deals_damage and skill.ignores_defense > 0:
 		lines.append("Ignores %d%% of the target's Defense" % mini(skill.ignores_defense, 100))
-	lines.append("Targets: %s" % ("Everyone caught in it" if skill.affects_both_sides else ("Allies" if skill.targets_ally else "Enemies")))
+	lines.append("Targets: %s" % ("The ground" if _only_lies_there(skill) else "Everyone caught in it" if skill.affects_both_sides else ("Allies" if skill.targets_ally else "Enemies")))
 	# A melee blow's area is as big as whoever swings it (Combat.aoe_radius_of).
 	var radius: int = skill.aoe_radius
 	var shape: int = skill.aoe_shape
@@ -2652,6 +2652,14 @@ func _tether_line(skill: SkillDefinition) -> String:
 	return wear + ". Only one at a time. Right click what it holds to end it"
 
 
+## Whether all `skill` does is leave something on the ground, a zone or a trap: aimed at nobody, with nothing to miss. Whom it then
+## does it to is said with its effects.
+static func _only_lies_there(skill: SkillDefinition) -> bool:
+	var effects: Array = skill.all_effects()
+	return not skill.deals_damage and not skill.uses_stat_contest and not effects.is_empty() and effects.all(func(effect):
+		return effect != null and effect.type in [EffectDefinition.EffectType.ZONE, EffectDefinition.EffectType.TRAP])
+
+
 ## Whether any of `skill`'s numbers are worked out from the caster's scaling
 ## stat - damage, a heal, a tick, or the slam at the end of a shove.
 ##
@@ -2671,6 +2679,10 @@ func _scales_off_the_caster(skill: SkillDefinition) -> bool:
 			EffectDefinition.EffectType.PUSH:
 				# A shove that does not hurt is just a shove.
 				if effect.damage_modifier > 0.0:
+					return true
+			EffectDefinition.EffectType.ZONE:
+				# Ground that hurts or mends does it by whoever laid it.
+				if effect.zone_turn_damage > 0.0 or effect.zone_heals:
 					return true
 			EffectDefinition.EffectType.CONDITION:
 				# Stunned and Blinded burn nobody; Burn and Poisoned do, and
@@ -2914,11 +2926,15 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 				does.append("%s standing in it is %s" % [whose, effect.zone_condition.display_name.to_lower()])
 			if effect.zone_costly:
 				does.append("every step in it costs twice" + (", but not for fliers" if effect.zone_cost_spares_fliers else ""))
-			if effect.zone_turn_damage > 0.0:
+			# Only walking it hurts (Caltrops).
+			if effect.zone_only_steps:
+				does.append("%s x%s %s damage at each step onto it%s" % ["anybody takes" if effect.zone_hurts_everybody else "the other side take",
+					String.num(effect.zone_turn_damage, 2), Damage.type_name(effect.damage_type).to_lower(), ", but not fliers" if effect.zone_harm_spares_fliers else ""])
+			elif effect.zone_turn_damage > 0.0:
 				does.append("%s %s damage as their turn starts in it" % ["anybody takes" if effect.zone_hurts_everybody else "the other side take", Damage.type_name(effect.damage_type).to_lower()])
 			if effect.zone_heals:
 				does.append("your side are mended as their turn starts in it")
-			if effect.zone_hurts_each_step:
+			if effect.zone_hurts_each_step and not effect.zone_only_steps:
 				does.append("and at every step anybody takes in it")
 			if effect.zone_leaves_conditions:
 				does.append("what it hurts it leaves burning")
@@ -2930,6 +2946,8 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 				does.append("it goes where you go")
 			if effect.zone_moves:
 				does.append("you can move it with a secondary action")
+			if effect.zone_one_at_a_time:
+				does.append("only one at a time")
 			var how_long := "for as long as the tether holds" if skill != null and skill.tethered else "for %d of your turns" % effect.zone_turns
 			return "Stays on the ground %s: %s" % [how_long, ", ".join(does)]
 		EffectDefinition.EffectType.UNVEIL:
@@ -3440,7 +3458,7 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	# A barrel or a crate of the map under the blow or in the blast (Combat "Things that break"), told as somebody is.
 	var breakables: Array = combat.breakables_if_aimed(caster, skill, aim) if cannot_get_there == "" and charge.is_empty() else []
 	var smashed: Array = charge.get("smashed", [])
-	if targets.is_empty() and breakables.is_empty() and smashed.is_empty():
+	if targets.is_empty() and breakables.is_empty() and smashed.is_empty() and charge.get("strewn", 0) <= 0:
 		hide_hit_preview()
 		return
 	for row in _hit_rows.get_children():
@@ -3506,6 +3524,10 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		if not shove.into.is_empty() and shove.bump > 0 and not targets.has(shove.into) and _shove_of(shoves, shove.into).is_empty():
 			_hit_rows.add_child(_bystander_row(caster, shove.into, _hit_label("Run into: %d damage" % shove.bump, 12, HIT_PREVIEW_LOSES)))
 			_show_ghost(shove.into, -shove.bump)
+	# Caltrops along a charge's way: what they do to whoever charges.
+	if charge.get("strewn", 0) > 0:
+		_hit_rows.add_child(_hit_label("%s treads on the caltrops: %d damage" % [caster.get("name", "?"), charge.strewn], 12, HIT_PREVIEW_LOSES))
+		_show_ghost(caster, -int(charge.strewn))
 	# What breaks under it: each with its health, and what is left after (the designer, 2026-12-04: "Allow the player to see the
 	# hp of breakable objects as well as the damage preview").
 	for thing in breakables.slice(0, THINGS_LISTED):

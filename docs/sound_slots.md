@@ -429,6 +429,7 @@ and by element.
 | Move | Launch | Travel | Impact |
 | --- | --- | --- | --- |
 | Burning Shot | yours | stand-in | stand-in |
+| Caltrops | stand-in | stand-in | stand-in |
 | Catalyst | stand-in | stand-in | stand-in |
 | Deceive | stand-in | stand-in | stand-in |
 | Gun | yours | stand-in | stand-in |

@@ -6,13 +6,13 @@
 script = ExtResource("1_cond")
 display_name = "Corroded"
 tag = "Cd"
-description = "Poisoned, upgraded to acid: too sick to react to anything, and -10% Defense while it lasts."
+description = "Poisoned, upgraded to acid: too sick to react to anything, and -25% Defense while it lasts."
 duration = 5
 dot_type = 11
 dot_strength = 3
 dot_modifier = 1.0
 prevents_reactions = true
-defense_change = -0.1
+defense_change = -0.25
 dot_min = 3
 dot_max = 4
 figure_tint = Color(0.7, 0.5, 0.3, 0.35)

@@ -850,7 +850,10 @@ what the skill leaves, mend its own side, follow its caster, be moved with the M
 secondary action, carry anybody hit in melee to its edge, or blow out whoever starts or ends a turn
 in it. Zone Colour is its tint on the board for now. **Zone False Ground** makes it ground the other
 side takes for deadly: whoever the AI plays will not step on it, and if one of them ends up on it some
-other way it is seen for what it is and gone.
+other way it is seen for what it is and gone. **Zone Only Steps** hurts whoever steps onto it and nobody
+for standing there, **Zone Harm Spares Fliers** leaves out whoever flies over, **Zone One At A Time** takes
+up the one before as another is laid, and **Zone Litter** strews something over it that lies only where
+somebody can stand, barrels included, and is destroyed with what breaks under it: Caltrops.
 
 ### Illusions
 

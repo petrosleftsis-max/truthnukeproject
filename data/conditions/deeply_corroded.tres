@@ -8,14 +8,14 @@
 script = ExtResource("1_cond")
 display_name = "Deeply Corroded"
 tag = "DC"
-description = "Corroded to the bone: too sick to react to anything, and -20% Defense while it lasts."
+description = "Corroded to the bone: too sick to react to anything, and -40% Defense while it lasts."
 duration = 5
 dot_type = 11
 dot_strength = 3
 dot_modifier = 1.0
 prevents_reactions = true
 outranks = Array[ExtResource("1_cond")]([ExtResource("2_corroded"), ExtResource("3_poisoned")])
-defense_change = -0.2
+defense_change = -0.4
 dot_min = 3
 dot_max = 4
 figure_tint = Color(0.6, 0.35, 0.2, 0.45)

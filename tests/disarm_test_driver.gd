@@ -2,7 +2,7 @@ extends Node
 ## The designer's handoff of 2026-10-25 (docs/handoff_0.1/disarm_deep_corrosion_light_swing.md):
 ## Enfina's Armor Shred is Disarm - x0.8, and the target's next weapon attack
 ## deals half damage; Cyrus's Exposing Shot is gone, and Corrosive Round has a
-## Deep Corrosion rank at 41 - x1.0 and Deeply Corroded (-20% Defense) in place of
+## Deep Corrosion rank at 41 - x1.0 and Deeply Corroded (-40% Defense) in place of
 ## Corroded; Light Swing mends 5 / 7 / 9 / 12 / 15% of her own health, twice that
 ## the first time in a fight it strikes a foe at half their health or less.
 
@@ -198,8 +198,8 @@ func kits():
 		and is_equal_approx(deep[0].ability_modifier, 1.0), "Corrosive Round has a Deep Corrosion rank at 41: x1.0 and Deeply Corroded")
 	var deeply: ConditionDefinition = load(DEEPLY_CORRODED)
 	var corroded: ConditionDefinition = load(CORRODED)
-	ok(is_equal_approx(deeply.defense_change, -0.2) and is_equal_approx(corroded.defense_change, -0.1),
-		"Deeply Corroded takes 20% of their Defense, Corroded 10%")
+	ok(is_equal_approx(deeply.defense_change, -0.4) and is_equal_approx(corroded.defense_change, -0.25),
+		"Deeply Corroded takes 40% of their Defense, Corroded 25%")
 	log_line("")
 
 
@@ -301,7 +301,7 @@ func deep_corrosion():
 	await use("corrosive_round", cyrus, foe)
 	ok(has(foe, DEEPLY_CORRODED) and not has(foe, CORRODED), "his round at 41: Deeply Corroded in place of Corroded, never both")
 	var deep: int = combat.stat_of(foe, Stats.Type.DEFENSE)
-	ok(deep == roundi(defense * 0.8) or deep == int(defense * 0.8), "  their Defense down 20%", "%d -> %d" % [defense, deep])
+	ok(deep == roundi(defense * 0.6) or deep == int(defense * 0.6), "  their Defense down 40%", "%d -> %d" % [defense, deep])
 	await use("corrosive_round", cyrus, foe)
 	var count: int = foe.status_effects.filter(func(entry): return (entry.get("stat", "") == "condition" and entry.get("condition") != null
 		and entry.condition.resource_path == DEEPLY_CORRODED)).size()

@@ -1973,6 +1973,8 @@ static func facts_of(skill: SkillDefinition, comb: Dictionary) -> Array:
 				facts.append(shown.condition.display_name)
 			else:
 				facts.append("%s %d turn%s" % [shown.condition.display_name, turns, "" if turns == 1 else "s"])
+		elif effect.type == EffectDefinition.EffectType.ZONE and effect.zone_only_steps:
+			facts.append("x%s %s a step" % [_figure(effect.zone_turn_damage), Damage.type_name(effect.damage_type)])
 	if Combat.is_spell(skill):
 		facts.append(Stats.short_gate_name(skill.spell_slot_level))
 	if skill.tethered:

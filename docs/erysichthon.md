@@ -241,7 +241,7 @@ One Wildfire, the spell or the Gate Nade, destroys all three of a group, from 10
 northern, and none reaches both. He can come beside every one of them to eat from it. A tile somebody is standing on, or walking over just
 then, is passed over for the nearest free one. The log says so. The places are mine (PROPOSAL), for this map only: the real arena is still to be made.
 The trees themselves are as they were, below, and so are the Gnawers' rules: one a tree, so with all eight standing he calls eight a turn (it was
-six). The laboratory's Stage C keeps the four of before: (43, -23), (51, -24), (43, -5) and (53, -5).
+six), though none out of a tree on the first of his turns it stands (below). The laboratory's Stage C keeps the four of before: (43, -23), (51, -24), (43, -5) and (53, -5).
 
 **Rotten Fruit** (`data/objects/rotten_fruit.tres`). Every tree destroyed drops one where it stood, whoever destroys it and however: a
 blow, a fire, a fall of anything, him eating it down. It lies there until it is thrown or the fight is over. It is no item: it goes in
@@ -296,7 +296,9 @@ Defense 0. A character bursting through one needs 39 Physical, so Enfina cannot 
 
 The designer: "change the gnawers' damage modifier to 0.4, have 1 appear every erysichton's turn from each sacred tree when
 erysichton reaches 75% of its hp". From the turn he begins at three quarters of his health or under, a Gnawer crawls out of every
-sacred tree still standing as each of his turns begins - one a tree (two trees at first, eight once he is at half), none out of a tree felled or burnt. They
+sacred tree still standing as each of his turns begins - one a tree (two trees at first, eight once he is at half), none out of a tree felled or burnt, and
+none out of one on the first of his turns it stands (2026-12-11: "Make it so that the turn the trees appear, the gnawers don't spawn. they start
+spawning from the second turn a tree exists"; `calls_from_turn`, 2; a tree that comes up in the middle of his turn has that turn for its first). They
 come at his level (18), weapon base 8 as the waves had, on the free tile nearest their tree, seen coming as anybody arriving late
 is, and the log says "Gnawer crawls out of the Sacred Tree". Their Ravenous Bite is x0.4 (it was x1.2); nobody else has it. A bite on Enfina in her stage armour: 5 (about 15 before). The
 waves that came before are gone from both stages (I took them out, reading "from each tree" as how they come now; they are three
@@ -304,6 +306,15 @@ spawns each to put back if not). So the trees are worth burning for a second rea
 things" (`calls_creature`, `calls_out_of`, `calls_below_health`, `calls_each`, `calls_weapon_base`), Combat "Called out of the
 grove" (`_called_out_of_things`, from the turn's start after `_starving_turn_begins`; `calls_now`, `things_called_from`,
 `thing_key`). Anybody can have it. Numbers past the designer's: PROPOSAL.
+
+## Finding his way (2026-12-11)
+
+The designer, of a recording: "erysichton stopped trrying to go to cyrus after a while". Two things did it. Each Gnawer was a wall to him, and
+they had closed him in; and with nobody in reach he made for the tile nearest Cyrus in a straight line, which was a dead end beside the drain.
+Now the small ones of his own side get out from under his feet: he walks where they stand, and whoever is under him as he arrives steps out to
+the nearest free tile (Combat "Out from under the big ones"; anybody Large or bigger, over Tiny or Small ones of its own side, two sizes smaller,
+unless they are held or rooted). And whoever closes in goes by the way there is, round walls and water, not by the straight line ("The way
+round"). Both are for every creature, not only him. Suite `erysichthon`, on the recording's own board: he strikes in each of four turns.
 
 ## His last lunge (2026-12-07)
 

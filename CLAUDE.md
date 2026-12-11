@@ -44,7 +44,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 187 suites and takes a while. Each one boots the real game
+A full run is 188 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -865,6 +865,20 @@ A raised cast puts on `raised_condition`. Never both: `_lift_weaker`, `_upgraded
 `is_or_raises_to`, so an immunity, a cure or Enfina's burning counts the upgraded one. Deadly ground: the TileSet's **Deadly** (layer 10), `_over_the_edge`; no tile
 is painted with it. Frost or ice underfoot doubles every shove (`is_slippery`, `SLIPPERY_FROST`). Element Up is Prometheus's spell (Hermes, secondary; learned
 from a book) and a potion. `weather_notes` says in the aim prompt what is raised, takes another's place, slides or is shoved twice as far.
+
+**Caltrops** (`data/skills/cyrus/caltrops.tres`; `caltrops`, `aimed`; the designer, 2026-12-11; numbers PROPOSAL; `docs/proposals_2026-12-04_elements.md`). Cyrus's
+secondary action: a ZONE with `zone_only_steps` (nothing at a turn's start), `zone_harm_spares_fliers`, `zone_one_at_a_time` (`lay_zone` takes up the one before) and
+`zone_litter` (`ZoneLitter`, append only), which makes it something strewn (`strews`): `floor_to_strew` keeps it to where somebody can stand, raised ground and
+barrels too, and `control/StrewnCaltrops.gd` (preloaded, no class_name) draws it, five to a tile from `art/fx/caltrops.png` - the floor's in CController
+`_draw_caltrops`, a raised tile's a node in the figures' layer (`_keep_raised_caltrops`). Ask `zone_harms` for whom ground hurts and `tiles_that_hurt` for where
+somebody would be: of two walks as long the one clear of it is taken, never a longer one. `zones_under_step(mover, tile, from)` counts every tile somebody big
+newly treads on, once a step for each zone. What breaks takes what is strewn on its tile with it (Combat "Something strewn, and what breaks under it":
+`_strewn_is_destroyed`, from `break_tile` and a thing's `combatant_die`); going through it, walking (`burst_through`) or charging, they tread on it first
+(`_treads_on_the_strewn`; a charge on the floor's too, `strewn_damage_at` in `charge_outcome`). **On a map** (`OutsideMoves.Use.STREW`, aimed as a trap):
+`Campaign.strewn` ({"map", "key", "move", "at", "tiles"}, saved, the host's over a network) is all there is of it, one lot; `ExplorationScene._keep_the_strewn` shows it
+as a `StrewnPatch` (`exploration/StrewnPatch.gd`, an Interactable, preloaded), which the interact key picks up with whoever strewed it near; leaving the map, he has
+them by him again. A guard on it is `Guard.Mood.HOBBLED` (appended; ERRANDS, ABSORBED, sees nothing) once (StealthWatch "Caltrops underfoot"). Into a fight on
+the map's own ground and back: Combat "Caltrops, on the map and back" (`_lay_the_maps_caltrops` from `start_first_turn`, `_leave_the_caltrops` from `combat_finish`).
 
 **Fire on the ground** (Combat section of that name; `fire`; the designer, 2026-12-10). Fire is any zone `is_fire` says yes to. Never on water (`_takes_fire`,
 `_fire_off_the_water`), nor does Grease there catch. A wind or pressure move whose area touches it sets that whole area burning (`_fan_the_fire`); a strong wind
@@ -2324,6 +2338,12 @@ draws it over its square (or, sharing a tile, in a cluster round its middle -
 `drawing_offset`) and `Sizes.draw_scale` scales it. Anything that moves a sprite back "home" returns
 it to `size_offset`, not zero.
 
+**The small ones get out from under the big ones** (Combat section of that name; `erysichthon`; the designer's recording of 2026-12-11, Erysichthon walled in by
+his own Gnawers; PROPOSAL): somebody Large or bigger walks where the Tiny and Small of its own side stand, two sizes smaller and able to move
+(`gets_out_from_under`, `tiles_underfoot`, read by `room_for`, CController `_is_underfoot` and `_fit_points_to_big`); `_out_from_under`, first thing in `sync_zones`,
+moves whoever is under it to the nearest free tile. A shove is still stopped by them. And whoever closes in with nobody in reach goes by **the way round**
+(`_ai_way_to`, a flood of what is left to walk in the shape it has; `_ai_left_to_walk`), never by the straight distance, which led him into a dead end.
+
 **Declared moves keep their marks.** `SkillDefinition.declared`: `use_skill` calls
 `declare` instead of resolving, which stores `comb.declared` (skill, aim, tiles)
 and spends nothing, along with `waiting`: the ids of every opponent that takes
@@ -2818,7 +2838,8 @@ one section each, and every rule is a per-creature switch:
   does Choking Ash, the Ash Warden's (the designer, 2026-12-07: "Remove choking ash"). The glossary still reaches a condition a
   passive guards against (`conditions_from_combatants`), should one name a condition nothing inflicts.
   **Out of the grove** (the designer, 2026-12-06): `CombatantDefinition` "Called out of things" (`calls_creature`, `calls_out_of`,
-  `calls_below_health`, `calls_each`, `calls_weapon_base`): from three quarters of his health one Gnawer out of each standing sacred
+  `calls_below_health`, `calls_each`, `calls_weapon_base`, `calls_from_turn` - his 2: none on the first of his turns a tree stands, the designer, 2026-12-11; a
+  thing's `turns_stood`, `_came_up_in_a_turn`): from three quarters of his health one Gnawer out of each standing sacred
   tree as each of his turns begins (Combat "Called out of the grove", `_called_out_of_things` after `_starving_turn_begins`;
   `calls_now`, `things_called_from`, `thing_key`); his stages' three waves are gone, and since 2026-12-11 two trees stand at first and more
   come on the cue `phase:Famished`: in Arena Mode six, three to the south and three to the north, each three within one Wildfire and no two groups

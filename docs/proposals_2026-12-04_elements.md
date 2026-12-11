@@ -22,34 +22,51 @@ their previous versions." Built (Combat "The upgraded conditions", suite `upgrad
 - 1.7 built ("Correct"). 1.8 built ("Sounds cool"): a Sluice node, its water seen going down. 2.1, 2.2, 2.3 and 5.5: no.
 - 2.4 built, changed: a wind or pressure attack touching fire sets its whole area burning; fire goes the way a strong wind blows; out of a
   fight it spreads every 10 seconds, and Water Spike puts it out with the flames joined to it within 3 tiles.
-- 2.5 built ("Sure"): the TileSet's Burns. 2.6: Corroded's numbers, answered in chat.
+- 2.5 built ("Sure"): the TileSet's Burns. 2.6: Corroded's numbers, picked on 2026-12-11 (below).
 - 3.1 built, changed: Element Up is a secondary action of Prometheus's through the Gate of Hermes, and there is a potion of it. 3.3: metal moves
   suggested in chat. 3.4: when a whole chapter is finished.
 - 4.1 and 3.2 are the conditions above. 4.2 and 5.1: Chapter III or later. 5.2: if an eclipse comes up in the story.
 - 5.3 (half duration), 5.4 ("Double the tiles") and 5.6 built. Section 6, all of it, and section 7 built (suites `fire`, `mapelements`; the try-it
   stage "The Elements" on the title screen).
 
-### Still to pick: Corroded's numbers (2.6) and the metal moves (3.3)
+### Corroded's numbers (2.6), picked, and the metal moves (3.3), one picked
 
-Suggestions of mine, all PROPOSAL; nothing of this is in the game.
+The designer, 2026-12-11: "I like the new suggested corroded values, go ahead. do caltrops too, they can co exist with other zones like
+elemental ones". So Corroded takes a quarter of their Defense off and Deeply Corroded two fifths, and Cyrus has Caltrops (below). The other
+four metal moves are still suggestions of mine; none of them is in the game.
 
 **Corroded.** Damage is taken times 40 / (40 + Defense), so less Defense does less than it sounds:
 
 | Defense taken off | At Defense 15 | At 26 | At 36 |
 |---|---|---|---|
-| 10% (Corroded now) | +3% damage | +4% | +5% |
-| 20% (Deeply Corroded now) | +6% | +9% | +10% |
-| 25% (my suggestion for Corroded) | +7% | +11% | +13% |
-| 40% (my suggestion for Deeply Corroded) | +12% | +19% | +23% |
+| 10% (Corroded before) | +3% damage | +4% | +5% |
+| 20% (Deeply Corroded before) | +6% | +9% | +10% |
+| **25% (Corroded now)** | +7% | +11% | +13% |
+| **40% (Deeply Corroded now)** | +12% | +19% | +23% |
 
 It ticks for as much as Poisoned (0.2 to 0.25 of the user's power), three turns from an ordinary move and five from Corrosive Round,
 so the Defense is what sets it apart from Poisoned and the party wants to hit hard while it lasts.
 
-**Metal moves** (Sealed: they cannot move, and their range is 1):
+**Caltrops** (`data/skills/cyrus/caltrops.tres`; suites `caltrops` and `aimed`). Cyrus's, a secondary action, from level 8: strewn on a tile up to
+five away and the four round it, for three of his turns. Each step onto them is metal damage at 0.3 of his, to friend and foe, but nobody
+flying; standing on them does nothing, and being shoved over them neither. One patch at a time: a second takes up the first. They lie beside
+fire, grease and whatever else is there, and each does its own. Everything here but that they exist and sit beside other zones is mine.
+
+- **Wherever somebody can stand** (the designer, the same day: "any walkable area should be able to have caltrops on it"): raised ground and
+  the tops of barrels too, never walls or deep water. A barrel still has to be climbed ("you still need to somehow climb the barrels").
+- **What breaks takes them with it** ("if for example there are caltrops on a barrel and then enfina breaks it, then in this example she takes
+  the damage but then destroys the caltrops on the same tile as the barrel she just destroyed"). The rest of the patch stays. Going through it,
+  on foot or charging, she treads on them first; breaking it from beside it or from afar, nobody is hurt by them (that last is my reading).
+  A Breakthrough over caltrops on the floor treads on them as well, and its prompt says how much.
+- **Outside a fight** ("Allow cyrus to pick up his caltrops outside of combat"): strewn from the moves panel as a trap is aimed, they lie
+  there until he picks them up with the interact key, near them, or leaves the map. He has the one lot: until then the move is greyed. A
+  guard who walks onto them stops for 8 seconds to pull them out, seeing nothing, and his cry turns whoever is within 4 tiles; he does it
+  once. A fight on that map's own ground has them lying there, and what still lies when it is won is there to be picked up. All but the picking up is mine.
+
+**Metal moves still to pick** (Sealed: they cannot move, and their range is 1):
 
 - **Shackle**, Enfina's: a thrown chain, a Physical contest, Sealed for a turn.
 - **Scrap Shot**, Cyrus's: a cone three tiles long, close to; metal damage, Sealed on a failed contest.
-- **Caltrops**, Cyrus's, a secondary action: a patch that hurts for each step taken in it.
 - **Lodestone**, Prometheus's, through Pandora: everybody within three tiles of a point is pulled two tiles to it, whoever wears metal further.
 - **Quicksilver**, Prometheus's: a patch dear to cross; whoever ends a turn in it is Sealed.
 

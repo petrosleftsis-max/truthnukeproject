@@ -216,9 +216,15 @@ func the_trees_come():
 	for i in 3:
 		combat._bring_in_arrivals(true)
 	ok(all_of("sacred_tree").size() == 8, "healed and hurt past half again, and past a quarter: no more of them", "%d, %s" % [all_of("sacred_tree").size(), boss.phase_name])
-	# The Gnawers as they were: one out of every tree standing, at his turns from three quarters down.
+	# The Gnawers: one out of every tree standing at his turns from three quarters down, but not at the first since it came up (the
+	# designer, 2026-12-11).
+	for tree in all_of("sacred_tree"):
+		if not new_ones.any(func(other): return is_same(other, tree)):
+			tree["turns_stood"] = 3
 	combat._called_out_of_things(boss)
-	ok(all_of("gnawer").size() == 8, "a Gnawer out of each one standing, as before", "%d" % all_of("gnawer").size())
+	ok(all_of("gnawer").size() == 2, "his first turn with the six up: a Gnawer out of the first two only", "%d" % all_of("gnawer").size())
+	combat._called_out_of_things(boss)
+	ok(all_of("gnawer").size() == 10, "  and his next, one out of all eight", "%d" % all_of("gnawer").size())
 	await close(game)
 
 
