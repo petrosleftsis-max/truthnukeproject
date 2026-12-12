@@ -35,6 +35,8 @@ func run_sections():
 	await open_fight()
 	await a_wall_in_one_line()
 	await open_fight()
+	await study_and_reaction_cues()
+	await open_fight()
 	await the_size_of_it()
 	await close_fight()
 	MoveFeel.plays_headless = false
@@ -398,6 +400,78 @@ func a_wall_in_one_line():
 	ok(going.size() == 1, "and one as it goes", "%s" % [going])
 	combat.update_information.disconnect(listen)
 	log_line("")
+
+
+func study_and_reaction_cues():
+	log_line("======== Study, aim and melee reactions ========")
+	var hero := who("enfina")
+	var enemy: Dictionary = foes()[0]
+	await their_turn(hero)
+	var open: Array = combat.get_diamond_tiles(hero.position, 4).filter(func(tile):
+		return combat.distance_to(hero, tile) > 0 and controller.is_on_map(tile) \
+			and combat.can_land_on(hero, tile) and combat.combatants_at(tile).is_empty() \
+			and combat.sees_tile(hero, tile))
+	var adjacent := open.filter(func(tile): return combat.distance_to(hero, tile) == 1)
+	ok(not adjacent.is_empty() and open.size() >= 3, "room for an enemy and two objects")
+	if adjacent.is_empty() or open.size() < 3:
+		return
+	enemy.position = adjacent[0]
+	open.erase(enemy.position)
+	controller.refresh_occupancy()
+	enemy.skill_list = ["claw", "rib_maws", "riposte"]
+	enemy.reaction_used = false
+	var areas := combat.melee_reaction_tiles(hero)
+	ok(areas[SkillDefinition.Trigger.LEAVES_REACH].has(hero.position), "Claw shows where it can react on leaving")
+	ok(areas[SkillDefinition.Trigger.ENTERS_REACH].has(hero.position), "Rib Maws shows where it can react on entering")
+	ok(is_equal_approx(controller.reach_line_width(0.5), 6.0) and is_equal_approx(controller.reach_line_width(1.0), 3.0)
+		and is_equal_approx(controller.reach_line_width(3.0), 2.0) and is_equal_approx(controller.reach_line_width(0.0), 2.0),
+		"the reaches' edges are three pixels of the screen wide whatever the zoom, never under two units")
+	controller._reach_drawn_scale = 0.0
+	controller.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var washed: Array = controller._soft_list.filter(func(area): return area.pattern == SoftAreas.Pattern.STRIPES \
+		and area.tiles.has(hero.position) and is_equal_approx(area.fill.a, controller.REACH_WASH))
+	ok(controller._reach_drawn_scale > 0.0 and not washed.is_empty(), "  drawn: a striped wash over where they react, for the view's zoom",
+		"%s, %d washed" % [controller._reach_drawn_scale, washed.size()])
+	var attack: SkillDefinition = SkillDatabase.skills.greatsword_attack
+	ok(not combat.melee_counters_for(hero, attack, "greatsword_attack", [enemy]).is_empty(), "a melee counter is warned about while aiming")
+	enemy.reaction_used = true
+	ok(combat.melee_reaction_tiles(hero)[SkillDefinition.Trigger.LEAVES_REACH].is_empty(), "spent reactions have no reach mark")
+	ok(combat.melee_counters_for(hero, attack, "greatsword_attack", [enemy]).is_empty(), "no counter warning for a spent reaction")
+	enemy.reaction_used = false
+	combat.put_condition(enemy, load("res://data/conditions/poisoned.tres"), 1, "test", true)
+	areas = combat.melee_reaction_tiles(hero)
+	ok(areas[SkillDefinition.Trigger.LEAVES_REACH].is_empty() and areas[SkillDefinition.Trigger.ENTERS_REACH].is_empty(), "Poisoned suppresses both reach marks")
+	ok(combat.melee_counters_for(hero, attack, "greatsword_attack", [enemy]).is_empty(), "Poisoned also suppresses the warning")
+	controller._selected_skill = "greatsword_attack"
+	controller.begin_target_selection()
+	controller._refresh_target_cues()
+	ok(controller._target_cues.get(enemy.id, 0) > 0, "a creature this attack can hit is marked")
+	controller._preview_hits(enemy.position)
+	controller._refresh_target_cues()
+	ok(controller._target_cues.get(enemy.id, 0) == 2, "the current aim gets the stronger mark")
+	await settle()
+	ok(enemy.sprite._aim_weight == 2, "the figure gets the stronger outline")
+	ok(controller.health_bars().any(func(bar): return bar.who == enemy.id), "the board health bar is shown")
+	ok(hud._queue_faces_for(enemy).any(func(face): return face._aim_weight == 2), "the turn-order portrait is marked")
+	controller.cancel_skill_selection()
+	controller._refresh_target_cues()
+	ok(controller._target_cues.is_empty(), "cancelling aim clears all target marks")
+	var door: Dictionary = combat.create_combatant(load("res://data/objects/door.tres"), "door")
+	combat.add_combatant(door, hero.side, open[0])
+	var barrel: Vector2i = open[1]
+	controller.tile_map.set_cell(0, barrel, 0, Vector2i(5, 2))
+	combat._breakables_read = false
+	var sheet: CharacterSheet = game.get_node("CharacterSheet")
+	await combat.use_skill("study", hero, door.position, false, true)
+	ok(door.get("studied", false) and sheet._open and sheet._title.text == door.name, "Study opens the exact friendly-side object's sheet")
+	sheet.close()
+	hero.secondary_used_this_turn = false
+	await combat.use_skill("study", hero, barrel, false, true)
+	ok(sheet._open and sheet._title.text == combat.breakable_name(barrel), "Study opens the terrain barrel's sheet")
+	ok(combat.studied_terrain().any(func(prop): return prop.terrain_tile == barrel and prop.max_hp > 0), "the barrel can be read again after closing the sheet")
+	sheet.close()
 
 
 func the_size_of_it():

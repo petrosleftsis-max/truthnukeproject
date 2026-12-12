@@ -2367,7 +2367,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			# saw coming, and had a turn to get off.
 			tiles = attacker.landing_tiles
 		# Confused, they hit whoever is there, friend or foe; deceived, their own.
-		var targets = get_targets_in_tiles(tiles, attacker, skill.targets_ally,
+		var targets = targets_for_skill(tiles, attacker, skill,
 			skill.affects_both_sides or has_restriction(attacker, "confuses") or has_restriction(attacker, "turns_on_own_side")
 			or _grabs_a_friend(attacker, get_combatant_at(impact_position), skill))
 		if skill.targets_fallen:
@@ -2380,9 +2380,11 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		# (aim_choice: the player chooses as they let it go, CController.confirm_skill_target), or else the first of them; the
 		# barrel only when it is the one picked ("Several on one tile").
 		var on_one_tile := lands_on_one(attacker, skill)
+		var reads_tile := studies_with(skill) and is_breakable_tile(impact_position) \
+			and (aim_choice == AIM_AT_THE_TILE or targets.is_empty())
 		var at_the_tile: bool = on_one_tile and aim_choice == AIM_AT_THE_TILE and tile_blow(attacker, skill) > 0 \
 			and is_breakable_tile(impact_position)
-		if at_the_tile:
+		if at_the_tile or reads_tile:
 			targets = []
 		elif on_one_tile and targets.size() > 1:
 			var picked = targets.filter(func(each): return each.get("id", -1) == aim_choice)
@@ -2445,6 +2447,10 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		_summoned_now = []
 		_zones_now = []
 		var trapped_ground := false
+		if reads_tile:
+			_studied_tiles[impact_position] = {"name": breakable_name(impact_position),
+				"max_hp": breakable_health(impact_position), "physical": physical_on(controller.tile_map, impact_position)}
+			combatant_studied.emit(studied_tile(impact_position))
 		for effect in skill.all_effects():
 			if effect != null and effect.type == EffectDefinition.EffectType.SUMMON and effect.summons != "":
 				_summon_all(attacker, effect, impact_position, skill)
@@ -2849,31 +2855,19 @@ func check_reactive_skills(mover: Dictionary, previous_position: Vector2i, new_p
 	if in_cover(mover) and active_passives(mover).any(func(passive): return passive.slips_into_cover):
 		return
 	for reactor in _by_initiative(combatants):
-		if not reactor.alive or reactor == mover or reactor.reaction_used or is_inside(reactor):
-			continue
-		if has_restriction(reactor, "prevents_reactions"):
-			# Poisoned - too sick to seize the opening.
-			continue
-		if is_hidden(reactor) or hidden_from(reactor, mover):
-			# Nobody strikes at what they cannot see, and nobody hidden gives
-			# themselves away by striking.
+		if not _can_react_as_they_leave(reactor, mover):
 			continue
 		# Every reaction of theirs this move sets off - a swing, or a grab
 		# (Holding on) - offered together, so the player picks which.
 		var offered := []
 		for skill_key in reactor.skill_list:
 			var skill: SkillDefinition = SkillDatabase.skills[skill_key]
-			if not skill.reacts_to(SkillDefinition.Trigger.LEAVES_REACH):
-				continue
-			if not can_afford_skill(reactor, skill) or not meets_level_for(reactor, skill):
-				# Out of slots for it, or not learned yet - either way there is
-				# nothing to offer and nothing to ask the player about.
+			if not _reaction_skill_ready(reactor, mover, skill, Trigger.LEAVES_REACH):
 				continue
 			# Somebody its Set Off By lets set it off, and somebody it is for: a
 			# skill that hurts is never used on an ally, nor one for allies on an
 			# enemy.
-			var valid_side = SkillDefinition.sets_off(Trigger.LEAVES_REACH, skill.set_off_by, reactor.side, mover.side) \
-				and (reactor.side == mover.side) == skill.targets_ally
+			var valid_side = (reactor.side == mover.side) == skill.targets_ally
 			if not valid_side:
 				continue
 			# Across floors only for what reaches through a gap ("Heights").
@@ -3477,6 +3471,20 @@ func get_targets_in_tiles(tiles: Array, caster: Dictionary, targets_ally: bool, 
 		elif tiles_of(comb).any(func(tile): return tile in tiles):
 			result.append(comb)
 	return result
+
+
+## Study accepts battlefield objects on either side while keeping its usual creature targeting.
+static func studies_with(skill: SkillDefinition) -> bool:
+	return skill != null and skill.all_effects().any(func(effect):
+		return effect != null and effect.type == EffectDefinition.EffectType.REVEAL)
+
+
+func targets_for_skill(tiles: Array, caster: Dictionary, skill: SkillDefinition, both_sides: bool) -> Array:
+	if not studies_with(skill):
+		return get_targets_in_tiles(tiles, caster, skill.targets_ally, both_sides)
+	return get_targets_in_tiles(tiles, caster, skill.targets_ally, true).filter(func(target):
+		return (target.has("object") or both_sides or (target.side == caster.side) == skill.targets_ally) \
+			and (target.side == caster.side or not hidden_from(caster, target)))
 
 
 ## Applies one EffectDefinition from a skill to a target. This is the single
@@ -5534,6 +5542,8 @@ func choices_at(caster: Dictionary, skill: SkillDefinition, aim: Vector2i) -> Ar
 	for thing in breakables_if_aimed(caster, skill, aim):
 		if thing.tile == aim:
 			found.append({"id": AIM_AT_THE_TILE, "name": thing.name, "comb": {}, "tile": aim, "thing": thing})
+	if studies_with(skill) and is_breakable_tile(aim):
+		found.append({"id": AIM_AT_THE_TILE, "name": breakable_name(aim), "tile": aim, "terrain_study": true})
 	return found if found.size() > 1 else []
 
 
@@ -8248,6 +8258,8 @@ func use_up_a_reaction(comb: Dictionary):
 	comb["reactions_spent"] = spent
 	if spent >= int(comb.get("reactions_per_round", 1)):
 		comb["reaction_used"] = true
+		if is_instance_valid(controller):
+			controller.queue_redraw()
 
 
 ## Whether `thrower` can throw allies, or things.
@@ -8346,7 +8358,7 @@ func targets_if_aimed(caster: Dictionary, skill: SkillDefinition, aim: Vector2i)
 	var from = aim if skill.teleports == SkillDefinition.TeleportWho.CASTER else nearest_tile_of(caster, aim)
 	var tiles = get_impact_tiles(skill, from, aim, terrain_class(caster), caster.get("size", Sizes.Size.HUMAN), caster)
 	var found := []
-	for target in get_targets_in_tiles(tiles, caster, skill.targets_ally, skill.affects_both_sides):
+	for target in targets_for_skill(tiles, caster, skill, skill.affects_both_sides):
 		if target.side != caster.side and hidden_from(caster, target):
 			continue
 		found.append(target)
@@ -8357,7 +8369,7 @@ func targets_if_aimed(caster: Dictionary, skill: SkillDefinition, aim: Vector2i)
 ## that one tile, if the skill is for them - not the rest of a blast, since where a
 ## blast from somewhere else would spread is not known - and nobody hidden.
 func targets_if_reached(caster: Dictionary, skill: SkillDefinition, aim: Vector2i) -> Array:
-	return get_targets_in_tiles([aim], caster, skill.targets_ally, skill.affects_both_sides).filter(
+	return targets_for_skill([aim], caster, skill, skill.affects_both_sides).filter(
 		func(target): return target.side == caster.side or not hidden_from(caster, target))
 
 
@@ -10495,6 +10507,29 @@ func add_stagger(comb: Dictionary, amount: float, source: String = ""):
 	update_combatants.emit(combatants)
 
 
+## What `amount` would come to on `comb`'s stagger bar now (add_stagger's own reckoning): less while they ready something (While
+## Readying), 0 with no bar or staggered already. Not held to what is left of the bar: what is past it is lost when it goes on.
+func stagger_from(comb: Dictionary, amount: float) -> float:
+	var bar: StaggerDefinition = comb.get("stagger_def")
+	if bar == null or amount <= 0.0 or not comb.get("alive", false) or is_staggered(comb):
+		return 0.0
+	return amount * (bar.while_readying if comb.has("declared") else 1.0)
+
+
+## `amount` onto `comb`'s stagger bar from `source` (add_stagger), said in the log first as "`opening` <them> by N", with how full
+## that leaves it - so each share is said on its own line, and none is counted in another's (the designer, 2026-12-12: a Rotten
+## Fruit tearing his belly seemed to stagger by far more than its 50, the tear's 136 being said nowhere). What came of it.
+func _stagger_said(comb: Dictionary, amount: float, source: String, opening: String) -> float:
+	var comes_to := stagger_from(comb, amount)
+	if comes_to <= 0.0:
+		return 0.0
+	var after := float(comb.stagger) + comes_to
+	update_information.emit("%s [color=red]%s[/color] by %d%s.\n" % [opening, comb.name, roundi(comes_to),
+		" - that fills the bar" if after >= float(comb.stagger_max) else " (%d of %d)" % [roundi(after), roundi(comb.stagger_max)]])
+	add_stagger(comb, amount, source)
+	return comes_to
+
+
 ## A full bar: `comb` loses their next turn (or more), what they were readying
 ## goes, and they are hit harder until it is over. The bar starts again from
 ## empty, bigger by Grows By.
@@ -11202,6 +11237,19 @@ var tile_health := {}
 var broken_tiles := {}
 var _breakables := {}
 var _breakables_read := false
+var _studied_tiles := {}
+
+
+## Terrain props keep their state on the tile, including when a studied prop breaks.
+func studied_tile(tile: Vector2i) -> Dictionary:
+	var entry: Dictionary = _studied_tiles[tile].duplicate()
+	entry["terrain_tile"] = tile
+	entry["hp"] = 0 if broken_tiles.has(tile) else tile_health_of(tile)
+	return entry
+
+
+func studied_terrain() -> Array:
+	return _studied_tiles.keys().map(studied_tile)
 ## Who has been shouldered aside this turn (their ids), each hurt only once.
 var _shouldered := {}
 
@@ -14288,6 +14336,10 @@ func _say_the_sheet_changed(comb: Dictionary):
 ## every hit of somebody with studies_on_hit does (Enfina's Measured Eye). A hit
 ## that studies says so only the first time, and says nothing to an immunity.
 func study(attacker: Dictionary, target: Dictionary, by_a_hit: bool = false):
+	if target.has("object"):
+		target["studied"] = true
+		combatant_studied.emit(target)
+		return
 	# What is written on its kind for them (Enfina's, Prometheus's), or else their own lines for studying.
 	if not SpeechBubbles.says_what_it_is(self, attacker, target) and not target.get("studied", false):
 		SpeechBubbles.on_event(self, attacker, &"studies")
@@ -16762,6 +16814,9 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 		return ""
 	if skill.reaction_only:
 		return "%s only goes off as a reaction" % skill.name
+	if studies_with(skill):
+		if not is_breakable_tile(impact) and targets_if_aimed(attacker, skill, impact).is_empty():
+			return "Nobody there"
 	if skill.needs_own_burn and burn_turns_of(attacker) <= 0:
 		return "%s only while %s burns" % [skill.name, attacker.get("name", "they")]
 	if skill.charges_through and not on_a_straight_line(attacker.get("position", impact), impact):
@@ -16787,7 +16842,7 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 	# A standing breakable wall is a wall: nothing is done to it but knocking it
 	# down - by a spell, an item, or somebody who Breaks Walls (breaks_wall).
 	var aimed_at := get_combatant_at(impact)
-	if is_wall(aimed_at) and not aimed_at.get("illusion", false) and aoe_radius_of(attacker, skill) == 0:
+	if is_wall(aimed_at) and not aimed_at.get("illusion", false) and aoe_radius_of(attacker, skill) == 0 and not studies_with(skill):
 		if not skill.deals_damage:
 			return "That is a wall"
 		if not breaks_wall(attacker, skill):
@@ -23788,6 +23843,54 @@ func _can_react(reactor: Dictionary) -> bool:
 	return true
 
 
+## Leaving reach has its own existing readiness checks, shared by the board and the blow.
+func _can_react_as_they_leave(reactor: Dictionary, mover: Dictionary) -> bool:
+	return reactor.alive and not is_same(reactor, mover) and not reactor.reaction_used \
+		and not is_inside(reactor) and not has_restriction(reactor, "prevents_reactions") \
+		and not is_hidden(reactor) and not hidden_from(reactor, mover)
+
+
+func _reaction_skill_ready(reactor: Dictionary, source: Dictionary, skill: SkillDefinition, trigger: int) -> bool:
+	return skill != null and skill.reacts_to(trigger) \
+		and SkillDefinition.sets_off(trigger, skill.set_off_by, reactor.side, source.side) \
+		and can_afford_skill(reactor, skill) and meets_level_for(reactor, skill)
+
+
+## Each hostile melee movement reaction, and where that particular reaction reaches the mover.
+func melee_reaction_tiles(mover: Dictionary) -> Dictionary:
+	var areas := {Trigger.ENTERS_REACH: {}, Trigger.LEAVES_REACH: {}}
+	if mover.is_empty() or mover.get("reactions_suppressed", false) or not mover.get("alive", false):
+		return areas
+	for reactor in combatants:
+		if reactor.side == mover.side or unseen_by_party(reactor) or hidden_from(reactor, mover):
+			continue
+		for trigger in areas:
+			var leaving: bool = trigger == Trigger.LEAVES_REACH
+			if leaving:
+				if not _can_react_as_they_leave(reactor, mover):
+					continue
+			elif not _can_react(reactor):
+				continue
+			for key in (reactor.skill_list if leaving else _reactions_open_to(reactor)):
+				var skill: SkillDefinition = SkillDatabase.skills.get(key)
+				if not is_melee(skill) or skill.targets_ally or not _reaction_skill_ready(reactor, mover, skill, trigger):
+					continue
+				if _grip_refusal(reactor, skill, mover) != "":
+					continue
+				var reach := effective_max_range(reactor, skill)
+				var around := rect_of(reactor).grow(reach + maxi(footprint(mover).x, footprint(mover).y) - 1)
+				for y in range(around.position.y, around.end.y):
+					for x in range(around.position.x, around.end.x):
+						var tile := Vector2i(x, y)
+						var gap := reach_gap(reactor, mover, skill, tile)
+						if not controller.is_on_map(tile) or gap < skill.min_range or gap > reach:
+							continue
+						if skill.respects_blocking and not sees_tile(reactor, tile, mover):
+							continue
+						areas[trigger][tile] = true
+	return areas
+
+
 ## Who `skill`, as `reactor`'s reaction, lands on: `protected` for a skill aimed
 ## at allies, `enemy` for anything else - or {} when that one is beyond its
 ## reach, out of sight or not to be got hold of.
@@ -23871,11 +23974,7 @@ func _react_all(source: Dictionary, asks: Array):
 			var protected: Dictionary = protected_for.call(reactor) if protected_for.is_valid() else (source if ally else reactor)
 			for key in _reactions_open_to(reactor):
 				var skill: SkillDefinition = SkillDatabase.skills.get(key)
-				if skill == null or not skill.reacts_to(trigger):
-					continue
-				if not SkillDefinition.sets_off(trigger, skill.set_off_by, reactor.side, source.side):
-					continue
-				if not can_afford_skill(reactor, skill) or not meets_level_for(reactor, skill):
+				if not _reaction_skill_ready(reactor, source, skill, trigger):
 					continue
 				if fits.is_valid() and not fits.call(reactor, skill, {}):
 					continue
@@ -24066,6 +24165,12 @@ func _cast_cancelled(attacker: Dictionary, skill_key: String, skill: SkillDefini
 ## Before `attacker`'s `skill` lands on `targets`: a blow foreseen coming as
 ## foreseen, somebody about to be hit, an ally of theirs.
 func _react_before(attacker: Dictionary, skill: SkillDefinition, skill_key: String, targets: Array):
+	var asks := _attack_reaction_asks(attacker, skill, skill_key, targets)
+	if not asks.is_empty() and attacker.get("alive", false):
+		await _react_all(attacker, asks)
+
+
+func _attack_reaction_asks(attacker: Dictionary, skill: SkillDefinition, skill_key: String, targets: Array) -> Array:
 	var foreseen: Dictionary = attacker.get("acting_foreseen", {})
 	var victims: Array = targets.filter(func(target): return target.get("side", -1) != attacker.get("side", -1) \
 		and not target.has("object") and not target.get("illusion", false))
@@ -24095,8 +24200,40 @@ func _react_before(attacker: Dictionary, skill: SkillDefinition, skill_key: Stri
 				and victims.any(func(victim): return victim.get("side", -1) == reactor.get("side", -1))
 		asks.append({"trigger": Trigger.ALLY_ATTACKED, "why": "%s is about to hit %s" % [attacker.name,
 			", ".join(victims.map(func(victim): return victim.name))], "protected_for": victim_of, "fits": not_them})
-	if not asks.is_empty() and attacker.get("alive", false):
-		await _react_all(attacker, asks)
+	return asks
+
+
+## Visible hostile melee reactions that this aim could set off. An on-hit counter
+## is conditional on the blow landing and its target surviving.
+func melee_counters_for(attacker: Dictionary, skill: SkillDefinition, key: String, targets: Array) -> Array[String]:
+	var found: Array[String] = []
+	if skill.throws or targets.is_empty():
+		return found
+	var asks := _attack_reaction_asks(attacker, skill, key, targets)
+	for reactor in combatants:
+		if reactor.side == attacker.side or unseen_by_party(reactor) or not _can_react(reactor) or hidden_from(reactor, attacker):
+			continue
+		for reactive_key in _reactions_open_to(reactor):
+			var reacting: SkillDefinition = SkillDatabase.skills.get(reactive_key)
+			if not is_melee(reacting):
+				continue
+			var matches := false
+			for ask in asks:
+				if not _reaction_skill_ready(reactor, attacker, reacting, ask.trigger):
+					continue
+				var fits: Callable = ask.fits
+				var protected_for: Callable = ask.protected_for
+				var protected: Dictionary = protected_for.call(reactor) if protected_for.is_valid() else reactor
+				if (not fits.is_valid() or fits.call(reactor, reacting, {})) \
+						and not _reaction_target(reactor, reacting, attacker, protected).is_empty():
+					matches = true
+					break
+			if not matches and reactor in targets and predict_hit(attacker, reactor, skill).damage > 0 \
+					and _reaction_skill_ready(reactor, attacker, reacting, Trigger.STRUCK):
+				matches = not _reaction_target(reactor, reacting, attacker, reactor).is_empty()
+			if matches:
+				found.append("%s · %s" % [reactor.name, reacting.name])
+	return found
 
 
 ## After `attacker`'s skill has hit `struck` (whoever it hurt).
@@ -24821,6 +24958,29 @@ func aims_at_parts(attacker: Dictionary, skill: SkillDefinition) -> bool:
 	return skill != null and aoe_radius_of(attacker, skill) == 0
 
 
+## Whether `skill` used by `attacker` strikes a part of whoever it lands on - what the aim prompt and the board may say is aimed at
+## (the designer, 2026-12-12: "don't show the 'aimed at [body part]' if the selected skill doesn't actually aim/hit it"): aimed at
+## one tile (aims_at_parts), with damage of its own, and landing as a blow does, in _use_skill's loop where _aimed_tile is set. Not
+## a charge (charges_through), a throw (throws) or a hack, which reach whoever they reach some other way and leave their parts be.
+func strikes_parts(attacker: Dictionary, skill: SkillDefinition) -> bool:
+	if not aims_at_parts(attacker, skill) or skill.throws or skill.charges_through or _hacks(skill):
+		return false
+	return skill.all_effects().any(func(effect): return effect != null and not effect.applies_to_caster and effect.type == EffectDefinition.EffectType.DAMAGE)
+
+
+## Where a blow by `attacker` aimed at `aim` lands on `target`, as far as their parts go: the tile aimed at, or, from inside them,
+## the part that frees them whatever was aimed at (_aim_from_inside).
+func blow_lands_at(attacker: Dictionary, target: Dictionary, aim: Vector2i) -> Vector2i:
+	return _aim_from_inside(attacker, target, aim)
+
+
+## Which of `target`'s parts `skill` by `attacker`, aimed at `aim`, would strike, or -1 (strikes_parts, blow_lands_at).
+func part_struck_by(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, aim: Vector2i) -> int:
+	if not target.has("parts") or not strikes_parts(attacker, skill):
+		return -1
+	return part_index_at(target, blow_lands_at(attacker, target, aim))
+
+
 ## Which of `comb`'s parts covers `tile`, or -1 - the newest first, so a part
 ## grown in a later phase covers one there before it.
 func part_index_at(comb: Dictionary, tile: Vector2i) -> int:
@@ -24940,19 +25100,20 @@ func _break_part(target: Dictionary, index: int, by: Dictionary = {}, left: int 
 		if _part_absent(target, index):
 			return
 		update_information.emit("[color=red]%s[/color]'s %s is torn open!\n" % [target.name, part.name.to_lower()])
-		float_number(target, "%s broken!" % part.name, PART_COLOUR)
-		# Seen to burst (the designer, 2026-12-11): green out of it, a rip, the world slowed a beat and shaken, him doubling over.
-		MoveFeel.belly_torn(self, target)
-		# What it held, before it is gone: its bar fills by that (StaggerDefinition.per_belly).
+		# What it held, before it is gone: its bar fills by that (StaggerDefinition.per_belly), said with it.
 		var held := belly_fed(target)
 		var staggers_by := belly_stagger(target, held)
+		var comes_to := stagger_from(target, staggers_by)
+		float_number(target, "%s broken!%s" % [part.name, " +%d stagger" % roundi(comes_to) if comes_to > 0.0 else ""], PART_COLOUR)
+		# Seen to burst (the designer, 2026-12-11): green out of it, a rip, the world slowed a beat and shaken, him doubling over.
+		MoveFeel.belly_torn(self, target)
 		_metric("belly_broken", {"who": target, "by": by, "most": held, "left": left, "stagger": staggers_by,
 			"phase": target.get("phase_name", ""), "hp": target.hp, "max_hp": get_effective_stat(target, "max_hp")})
 		# Whoever it swallowed falls out through it, alive.
 		_free_the_swallowed(target, true, "falls out of the torn belly, alive")
 		give_back_all(target, "heaves", by)
 		cue("broke:%s" % part.name)
-		add_stagger(target, staggers_by, "its belly torn open")
+		_stagger_said(target, staggers_by, "its belly torn open", "Tearing its %s open staggers" % part.name.to_lower())
 		update_combatants.emit(combatants)
 		return
 	var broken: Array = target.get("parts_broken", [])
@@ -25032,7 +25193,7 @@ func part_marks() -> Array:
 			if showing.is_empty():
 				continue
 			marks.append({"tiles": showing.map(func(offset): return comb.position + offset), "broken": part_broken(comb, i),
-				"name": part.name, "kind": part.when_broken, "id": comb.get("id", -1)})
+				"name": part.name, "kind": part.when_broken, "id": comb.get("id", -1), "index": i})
 	return marks
 
 
@@ -25409,9 +25570,7 @@ func _eats_what_is_thrown(eater: Dictionary, thing: Dictionary, thrower: Diction
 	var steady: bool = had_a_bar and not is_staggered(eater)
 	if not felled and object.swallowed_stagger > 0.0 and had_a_bar:
 		if steady:
-			update_information.emit("The [color=orange]%s[/color] staggers [color=red]%s[/color] by %d (%d of %d).\n" % [object.name, eater.name, roundi(object.swallowed_stagger),
-				roundi(minf(float(eater.stagger) + object.swallowed_stagger, float(eater.stagger_max))), roundi(eater.stagger_max)])
-			add_stagger(eater, object.swallowed_stagger, object.name)
+			_stagger_said(eater, object.swallowed_stagger, object.name, "The [color=orange]%s[/color] staggers" % object.name)
 		else:
 			update_information.emit("[color=red]%s[/color] is staggered already: the [color=orange]%s[/color] cannot stagger it further.\n" % [eater.name, object.name])
 	_metric("thrown_eaten", {"who": eater, "by": thrower, "thing": thing, "secondary": as_secondary, "damage": comes_to.damage,

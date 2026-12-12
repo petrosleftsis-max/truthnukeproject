@@ -244,6 +244,8 @@ func run_test():
 	ok(stab != "" and combat.refusal_for(cyrus, SkillDatabase.skills[stab], glutton.position) == "", "a blow at it, though, he can", stab)
 	ok(combat.get_range_tiles(SkillDatabase.skills[stab], cyrus.position, 0, cyrus) == combat.tiles_of(glutton), "all of it in reach")
 	ok(combat.part_index_at(glutton, combat._aim_from_inside(cyrus, glutton, glutton.position)) == belly, "and what he hits is the belly")
+	ok(combat.part_struck_by(cyrus, glutton, SkillDatabase.skills[stab], glutton.position) == belly,
+		"  and the prompt and the board say so, whatever of it is pointed at (Combat.part_struck_by)")
 	ok(not combat._can_react(cyrus), "no reactions from in there")
 	combat._digest(glutton)
 	ok(cyrus.alive and cyrus.digest_left == 1, "a turn digested, still alive")

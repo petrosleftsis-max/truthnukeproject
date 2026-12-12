@@ -14,7 +14,8 @@ script = ExtResource("3_skill")
 sound = ExtResource("sfx_sound")
 name = "Study"
 outside_use = 8
-description = "Take the measure of an enemy: their health, attributes, movement, what they resist, what they are weak to, and everything they can do. Read it all on the character sheet, under C. What is learned lasts the battle."
+; PROPOSAL wording, docs/wording_2026-12-10.md.
+description = "Take the measure of an enemy: their health, attributes, movement, what they resist, what they are weak to, and everything they can do. Study can also read battlefield objects and breakable props. Read it all on the character sheet, under C. What is learned lasts the battle."
 min_range = 1
 max_range = 40
 icon = ExtResource("2_icon")

@@ -876,18 +876,54 @@ func draining():
 	ui.combat = combat
 	combat.controller.set_controlled_combatant(cyrus)
 	var aimed_at := on_it
+	var aimed_way := Vector2i.ZERO
 	for mark in combat.part_marks().filter(func(one): return one.id == boss.id):
 		for tile in mark.tiles:
 			for way in [Vector2i.LEFT, Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP]:
 				if combat.get_combatant_at(tile + way).is_empty() and combat.room_for(cyrus, tile + way):
 					put(cyrus, tile + way)
 					aimed_at = tile
+					aimed_way = way
 	ui.show_hit_preview("rapier", aimed_at)
 	var prompt := ""
 	for label in ui._hit_rows.find_children("*", "Label", true, false):
 		prompt += label.text + " | "
 	ok("Aimed at the Belly - 10 / 10 to break" in prompt and "this breaks it" in prompt, "  aimed at, the aim prompt does, and that this blow breaks it", prompt)
 	ui.hide_hit_preview()
+	# Only the part a move strikes is said to be aimed at (the designer, 2026-12-12): not by a charge, a throw, an area or a move
+	# that does no damage, which leave his parts be.
+	ok(combat.part_struck_by(cyrus, boss, SkillDatabase.skills["rapier"], aimed_at) == boss.belly.index, "  a blow at one tile strikes the part it is aimed at")
+	for key in ["breakthrough", "hurl", "sweep_strike", "study"]:
+		ok(combat.part_struck_by(cyrus, boss, SkillDatabase.skills[key], aimed_at) == -1, "  %s strikes no part, so none is said to be aimed at" % key)
+	var enfina := who("enfina")
+	if enfina.is_empty():
+		ok(false, "  Enfina in the fight, to charge him")
+	else:
+		put(cyrus, near(boss, cyrus, 6))
+		# Where her charge at that tile reaches him (Combat.charge_outcome), a few tiles out along the way Cyrus stood.
+		var breakthrough: SkillDefinition = SkillDatabase.skills["breakthrough"]
+		var reaches := false
+		var walk := {}
+		for tiles_out in [2, 3, 4, 5]:
+			var from: Vector2i = aimed_at + aimed_way * tiles_out
+			if not combat.get_combatant_at(from).is_empty() or not combat.room_for(enfina, from):
+				continue
+			put(enfina, from)
+			walk = combat.charge_outcome(enfina, breakthrough, aimed_at)
+			if is_same(walk.get("held", {}), boss) or is_same(walk.get("stopper", {}), boss) or walk.get("aside", []).has(boss):
+				reaches = true
+				break
+		ok(reaches, "  Enfina where a Breakthrough at his belly reaches him", "%s" % [walk.keys()])
+		combat.controller.set_controlled_combatant(enfina)
+		combat.controller._aim_caster = enfina   # her aim, though the turn is Cyrus's (aiming_caster)
+		ui.show_hit_preview("breakthrough", aimed_at)
+		prompt = ""
+		for label in ui._hit_rows.find_children("*", "Label", true, false):
+			prompt += label.text + " | "
+		ok("Belly - 10 / 10 to break" in prompt and not "Aimed at" in prompt, "  a Breakthrough at his belly lists his parts and aims at none", prompt)
+		ui.hide_hit_preview()
+		combat.controller._aim_caster = {}
+		combat.controller.set_controlled_combatant(cyrus)
 	put(cyrus, near(boss, cyrus, 2))
 	var main: int = cyrus.main_stat
 	var had: int = combat.stat_of(cyrus, main)

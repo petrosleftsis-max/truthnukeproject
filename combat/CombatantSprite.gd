@@ -1037,6 +1037,61 @@ func current_frame() -> Dictionary:
 	return {}
 
 
+var _aim_outline: Node2D
+var _aim_weight := 0
+static var _aim_shader: Shader
+
+
+## A silhouette of the live frame behind the figure, so the highlight
+## follows animation and preserves the figure's lighting material. PROPOSAL weights.
+func set_aim_outline(weight: int, ink: Color):
+	_aim_weight = weight
+	var picture := _drawn()
+	if picture == null:
+		return
+	if _aim_outline == null:
+		if weight == 0:
+			return
+		if _aim_shader == null:
+			_aim_shader = Shader.new()
+			_aim_shader.code = """
+shader_type canvas_item;
+render_mode unshaded;
+uniform vec4 ink : source_color;
+void fragment() {
+	COLOR = vec4(ink.rgb, ink.a * COLOR.a);
+}
+"""
+		_aim_outline = Node2D.new()
+		_aim_outline.show_behind_parent = true
+		var paint := ShaderMaterial.new()
+		paint.shader = _aim_shader
+		_aim_outline.material = paint
+		picture.add_child(_aim_outline)
+		_aim_outline.draw.connect(_draw_aim_outline)
+		if _animated != null:
+			_animated.frame_changed.connect(_aim_outline.queue_redraw)
+			_animated.animation_changed.connect(_aim_outline.queue_redraw)
+	_aim_outline.visible = weight > 0
+	if weight > 0:
+		var paint := _aim_outline.material as ShaderMaterial
+		paint.set_shader_parameter("ink", Color(ink, 0.88 if weight == 2 else 0.46))
+		_aim_outline.queue_redraw()
+
+
+func _draw_aim_outline():
+	var frame := current_frame()
+	if frame.is_empty():
+		return
+	var region: Rect2 = frame.region
+	var rect := Rect2(Vector2(frame.offset) - region.size * 0.5, region.size)
+	var width := 3.0 if _aim_weight == 2 else 1.5
+	if frame.flip:
+		rect.size.x = -rect.size.x
+	for direction in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:
+		_aim_outline.draw_texture_rect_region(frame.texture, Rect2(rect.position + direction * width, rect.size), region)
+
+
 ## Shifts the sprite's drawn position upward via `offset` - which only
 ## affects rendering, unlike `position`, which movement/knockback/etc. all
 ## depend on being the exact tile centre - by however much its frame height

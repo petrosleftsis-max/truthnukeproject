@@ -126,7 +126,18 @@ func _ready():
 ## the player go and look: the skill costs an action, and its whole payoff is
 ## the reading.
 func _on_combatant_studied(combatant: Dictionary):
-	open_on(combatant.name)
+	if combatant.has("object") or combatant.has("terrain_tile"):
+		open(true)
+		if not _open:
+			return
+		for i in _entries.size():
+			var entry: Dictionary = _entries[i]
+			if (combatant.has("terrain_tile") and entry.get("terrain_tile") == combatant.terrain_tile) \
+					or (combatant.has("object") and is_same(entry.get("combatant"), combatant)):
+				_on_member_pressed(i)
+				return
+	else:
+		open_on(combatant.name)
 
 
 ## Opens the sheet on a named combatant, falling back to the usual choice when
@@ -452,6 +463,11 @@ func _gather() -> Array:
 	var found: Array = []
 	if combat != null and is_instance_valid(combat) and not combat.combatants.is_empty():
 		for comb in combat.combatants:
+			if comb.has("object"):
+				if comb.get("studied", false):
+					found.append({"name": comb.name, "hp": comb.hp, "max_hp": comb.max_hp, "object_sheet": true,
+						"combatant": comb, "in_battle": true, "map_sprite": comb.get("icon")})
+				continue
 			if not comb.alive:
 				continue
 			# The player's own, plus any enemy Study has opened up. An enemy
@@ -492,6 +508,10 @@ func _gather() -> Array:
 				# the reason to read their sheet at all.
 				"combatant": comb,
 			})
+		for prop in combat.studied_terrain():
+			prop["object_sheet"] = true
+			prop["in_battle"] = true
+			found.append(prop)
 		return found
 	for member in Campaign.party_members():
 		var entry := map_entry_of(member)
@@ -578,7 +598,12 @@ func _show_entry():
 		also = path.name + "    "
 	elif faction != null:
 		also = faction.name + (" (known)" if entry.get("known_faction", false) else "") + "    "
-	_subtitle.text = "Level %d    %s%d / %d HP" % [entry.level, also, entry.hp, entry.max_hp]
+	if entry.get("object_sheet", false):
+		# PROPOSAL wording, docs/wording_2026-12-10.md.
+		var thing: Dictionary = entry.get("combatant", {})
+		_subtitle.text = "%d / %d HP" % [entry.hp, entry.max_hp] if thing.is_empty() or thing.object.breakable else "Object"
+	else:
+		_subtitle.text = "Level %d    %s%d / %d HP" % [entry.level, also, entry.hp, entry.max_hp]
 	# A path to choose, or - after a long rest, until the next fight - to change.
 	var key: String = entry.get("key", "")
 	var changing: bool = not Campaign.needs_path(key) and Campaign.can_change_path(key)
@@ -588,7 +613,7 @@ func _show_entry():
 	_show_tabs(entry)
 	_show_portrait(entry)
 	# The moves and the levels want the width the portrait would take.
-	_portrait.visible = _page == 0
+	_portrait.visible = _page == 0 and (not entry.get("object_sheet", false) or entry.get("map_sprite") != null)
 	_clear_toolbar()
 	_scroll_target = null
 	_section.visible = _page != 0
@@ -601,9 +626,14 @@ func _show_entry():
 		3:
 			_show_prepared(entry)
 		_:
-			_show_stats(entry)
+			if entry.get("object_sheet", false):
+				_show_object(entry)
+			else:
+				_show_stats(entry)
 	_show_members()
 	_fit_to_screen()
+	if entry.get("object_sheet", false):
+		return
 	if _page == 0:
 		_maybe_reveal(entry)
 	_maybe_reveal_again(entry)
@@ -891,6 +921,69 @@ func _show_stats(entry: Dictionary):
 	_show_phase(entry)
 	# Their moves are the Moves page's - an ally's or a studied enemy's alike.
 	_show_passives(entry)
+
+
+## What can be done with a studied battlefield object or terrain prop.
+## Labels and descriptions here are PROPOSAL.
+func _show_object(entry: Dictionary):
+	_clear_rows()
+	if entry.has("terrain_tile"):
+		_object_detail("Damage", "Can be damaged by attacks.")
+		_object_detail("Break", "Clears the obstacle.")
+		var needed: int = entry.physical
+		if needed > 0:
+			_object_detail("Burst through", "%d Physical" % needed)
+		return
+	var thing: Dictionary = entry.combatant
+	var object: BattleObjectDefinition = thing.object
+	if not object.glossary_text.is_empty():
+		var glossary := _value_label(object.glossary_text)
+		glossary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_stat_rows.add_child(glossary)
+	var damage := "Can be damaged by attacks."
+	if not object.breakable:
+		damage = "Cannot be damaged."
+	elif object.wall:
+		damage = Combat.WALL_HOLDS
+	_object_detail("Damage", damage)
+	if object.physical_to_burst > 0:
+		_object_detail("Burst through", "%d Physical" % object.physical_to_burst)
+	var drops := ""
+	if not object.drops.is_empty():
+		var drop = CombatantDatabase.combatants.get(object.drops)
+		if drop != null:
+			drops = "Drops %s." % drop.name
+	var result: Array[String] = []
+	if object.blast_radius > 0:
+		result.append("Affects tiles within %d." % object.blast_radius)
+	if object.stagger > 0.0:
+		result.append("Adds %s stagger to bosses." % str(object.stagger))
+	if not object.set_off_line.is_empty():
+		result.append(object.set_off_line)
+	var outcome := " ".join(result)
+	if object.interactable:
+		var use := outcome
+		if object.hack != null:
+			use = "Requires hacking. " + use
+		if object.used_becomes != null:
+			use = "Becomes %s." % object.used_becomes.name
+		elif object.thrown_as != null:
+			use = "Can be thrown at a creature that swallows thrown objects."
+		if use.strip_edges().is_empty():
+			use = "Can be used from beside it."
+		if object.uses > 0:
+			use += " Uses left: %d." % thing.get("uses_left", object.uses)
+		_object_detail("Use", use.strip_edges())
+	if object.breakable:
+		var on_break := (outcome + " " + drops).strip_edges()
+		_object_detail("Break", on_break if not on_break.is_empty() else "Clears the obstacle.")
+
+
+func _object_detail(label: String, description: String):
+	var row := _stat_row(label, description)
+	var value := row.get_child(1) as Label
+	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stat_rows.add_child(row)
 
 
 ## --- What has changed since they were studied ---
@@ -1730,6 +1823,8 @@ func _has_levels(entry: Dictionary) -> bool:
 
 ## How many pages `entry` has.
 func _pages_of(entry: Dictionary) -> int:
+	if entry.get("object_sheet", false):
+		return 1
 	if not _has_levels(entry):
 		return 2
 	return 4 if Campaign.has_readied(entry.get("key", "")) else 3

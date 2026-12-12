@@ -711,7 +711,10 @@ func _preview_shoves(caster: Dictionary, skill: SkillDefinition, tile: Vector2i)
 ## Somebody it only cannot get to is told all the same, saying so (the designer,
 ## 2026-11-05: "not that they can be hit as is. but what damage would they take if
 ## the player character could have reached them").
-func _preview_hits(tile: Vector2i):
+func _preview_hits(tile: Vector2i, subject: int = -1):
+	_last_cue_aim = tile
+	_cue_subject = subject
+	queue_redraw()
 	var hud = combat.game_ui if combat != null else null
 	if hud == null or not hud.has_method("show_hit_preview"):
 		return
@@ -2235,6 +2238,7 @@ func _process(delta):
 	_keep_raised_caltrops()
 	_keep_other_pointing(delta)
 	_fade_the_grid(delta)
+	_keep_reach_lines_wide()
 	_play_early_click()
 	# The floor on the screen changed (the view moved): who is on another one is
 	# drawn afresh.
@@ -2837,6 +2841,8 @@ func aiming_caster() -> Dictionary:
 
 func begin_target_selection():
 	_skill_selected = true
+	_hittable_dirty = true
+	_last_cue_aim = NO_HOVER
 	_card_for(null)
 	var skill = SkillDatabase.skills[_selected_skill]
 	var caster = aiming_caster()
@@ -3099,6 +3105,8 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 			# Thrown: anywhere in the throw's reach, somebody to throw them at
 			# included - not the reach they were grabbed from.
 			_range_preview_positions = combat.throw_destinations(aiming_caster(), skill, subject_comb)
+			_hittable_dirty = true
+			_last_cue_aim = NO_HOVER
 		elif not subject_comb.is_empty():
 			_range_preview_positions = landable_tiles(_range_preview_positions, subject_comb)
 		queue_redraw()
@@ -3269,6 +3277,10 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 		if comb.side != caster.side:
 			return "%s is only for allies" % skill.name
 	var radius: int = combat.aoe_radius_of(caster, skill)
+	if Combat.studies_with(skill):
+		if tile not in _range_preview_positions:
+			return OUT_OF_REACH
+		return combat.refusal_for(caster, skill, tile)
 	# A trap: bare ground in reach, not anybody (Combat "Traps").
 	if Combat.sets_traps(skill):
 		if tile not in _range_preview_positions:
@@ -3398,7 +3410,7 @@ func preview_aim_at_combatant(comb: Dictionary):
 			_attack_target_position = tile_map.map_to_local(aim)
 			_preview_blast(caster, skill, comb)
 		_preview_shoves(caster, skill, aim)
-		_preview_hits(aim)
+		_preview_hits(aim, comb.id)
 	queue_redraw()
 
 
@@ -3412,6 +3424,7 @@ func clear_aim_preview():
 
 
 func _clear_aim_marks():
+	_last_cue_aim = NO_HOVER
 	_attack_target_position = null
 	_ally_target_position = null
 	_blocked_target_position = null
@@ -3454,7 +3467,7 @@ func cancel_skill_selection():
 func is_valid_skill_target(target: Dictionary, tile = null) -> bool:
 	var skill = SkillDatabase.skills[_selected_skill]
 	var caster = aiming_caster()
-	if not skill.affects_both_sides:
+	if not skill.affects_both_sides and not (target.has("object") and Combat.studies_with(skill)):
 		# A skill that affects both sides can be aimed at anyone; otherwise
 		# targets_ally decides which side is legal.
 		var right_side = target.side == caster.side if skill.targets_ally else target.side != caster.side
@@ -3886,7 +3899,8 @@ func health_bars() -> Array:
 		if combat.unseen_by_party(comb):
 			continue
 		var hurt: bool = comb.hp < comb.get("max_hp", comb.hp)
-		if not hurt and not _showing_danger and not (_hover_tile != NO_HOVER and combat.covers(comb, _hover_tile)):
+		if not hurt and not _showing_danger and not _target_cues.has(comb.id) \
+				and not (_hover_tile != NO_HOVER and combat.covers(comb, _hover_tile)):
 			continue
 		var most: float = maxf(float(comb.get("max_hp", 1)), 1.0)
 		var share: float = clampf(float(comb.hp) / most, 0.0, 1.0)
@@ -3943,7 +3957,12 @@ func _draw_health():
 	for bar in health_bars():
 		var whole: Rect2 = bar.rect
 		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
-		draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)), bar.fill)
+		var cue: int = _target_cues.get(bar.who, 0)
+		var fill: Color = bar.fill
+		if cue > 0:
+			fill = fill.lerp(HITTING, 0.65 if cue == 2 else 0.35)
+			draw_rect(whole.grow(2.0), HITTING, false, 2.0 if cue == 2 else 1.0)
+		draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)), fill)
 		# Lit green a moment, mended by eating (flash_healed).
 		var mended := _healed_flash_now(bar.who)
 		if mended > 0.0:
@@ -4062,13 +4081,16 @@ func _draw_bellies():
 ## the previews, not written here (Combat.parts_said; the designer, 2026-12-10).
 func _draw_parts():
 	var pointed = get_combatant_at_position(_hover_tile)
-	# Aiming something with an area, no part is aimed at (Combat.aims_at_parts):
-	# they are all shown, none lit.
-	var aims_at_one: bool = not _skill_selected or combat.aims_at_parts(aiming_caster(), SkillDatabase.skills.get(_selected_skill))
+	# Aiming, only the part the move would strike is lit (Combat.part_struck_by): none for an area, a charge, a throw or a move
+	# that does no damage, and from inside him the belly, whatever is pointed at. They are all shown.
+	var struck := -1
+	if _skill_selected and pointed != null:
+		struck = combat.part_struck_by(aiming_caster(), pointed, SkillDatabase.skills.get(_selected_skill), _hover_tile)
 	for mark in combat.part_marks():
 		if not _skill_selected and (pointed == null or pointed.get("id", -1) != mark.id):
 			continue
-		var under: bool = aims_at_one and _hover_tile in mark.tiles
+		var under: bool = _hover_tile in mark.tiles if not _skill_selected \
+				else pointed != null and pointed.get("id", -1) == mark.id and mark.index == struck
 		var colour: Color = PART_BROKEN_COLOUR if mark.broken else PART_COLOURS.get(mark.kind, Color.WHITE)
 		var fill := Color(colour, 0.4 if under else 0.16)
 		var edge := Color(colour, 1.0 if under else 0.8)
@@ -4228,6 +4250,7 @@ func _light_their_face(tile: Vector2i):
 
 
 func _board_changed(_list: Array = []):
+	_hittable_dirty = true
 	queue_redraw()
 
 
@@ -4355,10 +4378,178 @@ func _draw():
 	# Whoever is hurt shows it as it happens.
 	if _soft_fills != null and combat != null and not combat.update_combatants.is_connected(_board_changed):
 		combat.update_combatants.connect(_board_changed)
+	if _soft_fills != null and combat != null:
+		_refresh_target_cues()
 	_draw_board()
 	if _soft_fills != null:
 		_soft_fills.show_list(_soft_list)
 		_soft_edges.show_list(_soft_list)
+
+
+## The ring, outline and health and queue marks use the same target ids.
+## Their colours, line weights and emphasis are PROPOSAL.
+const HITTING := Color(0.94, 0.88, 0.57)
+const REACTS_AS_YOU_ENTER := Color(1.0, 0.55, 0.28, 1.0)
+const REACTS_AS_YOU_LEAVE := Color(0.93, 0.45, 0.61, 1.0)
+## Made easier to see (the designer, 2026-12-12, of the dashed edges alone: "the range isn't that easily visible"): a faint striped
+## wash over the tiles a reaction reaches, in its colour (`REACH_WASH` of it), and the dashed edge at least `REACH_LINE_PIXELS` of the
+## screen wide whatever the zoom, over a dark backing (`REACH_BACKING`, `REACH_BACKING_PIXELS` wider) so it reads on any floor; the
+## board is drawn again when the zoom changes by `REACH_REDRAW_SHARE` (_keep_reach_lines_wide). All PROPOSAL.
+const REACH_WASH := 0.14
+const REACH_LINE_PIXELS := 3.0
+const REACH_BACKING := Color(0.05, 0.03, 0.05, 0.62)
+const REACH_BACKING_PIXELS := 2.0
+const REACH_REDRAW_SHARE := 0.15
+var _reach_drawn_scale := 0.0
+var _last_cue_aim := NO_HOVER
+var _cue_subject := -1
+var _hittable_dirty := true
+var _hittable := {}
+var _target_cues := {}
+
+
+func _creatures_caught(caster: Dictionary, skill: SkillDefinition, tile: Vector2i) -> Array:
+	if skill.throws:
+		var thrown: Dictionary = combat.get_combatant_at(_teleport_subject if picking_a_landing_tile() else tile)
+		if thrown.is_empty() or combat._thrown_as_a_friend(caster, thrown):
+			return []
+		if picking_a_landing_tile():
+			return [thrown] + combat._thrown_into(thrown, caster, tile)
+		return [] if combat.throw_destinations(caster, skill, thrown).is_empty() else [thrown]
+	if skill.charges_through:
+		var charge: Dictionary = combat.charge_outcome(caster, skill, tile)
+		var reached: Array = charge.get("aside", []).duplicate()
+		for target in [charge.get("held", {}), charge.get("stopper", {})]:
+			if not target.is_empty() and not reached.has(target):
+				reached.append(target)
+		return reached
+	return combat.targets_if_aimed(caster, skill, tile)
+
+
+func _refresh_target_cues():
+	var marks := {}
+	if _skill_selected:
+		var skill: SkillDefinition = SkillDatabase.skills.get(_selected_skill)
+		var caster := aiming_caster()
+		if skill != null and skill.deals_damage and not caster.is_empty() and (not aimed_twice(skill) or skill.throws):
+			if _hittable_dirty:
+				_hittable.clear()
+				if combat.lands_on_one(caster, skill) and not skill.charges_through and not skill.throws:
+					for target in combat.combatants:
+						if not _visible_creature(caster, target):
+							continue
+						for tile in combat.tiles_of(target):
+							if refusal_at(tile, target) == "" and combat.targets_if_aimed(caster, skill, tile).has(target):
+								_hittable[target.id] = 1
+								break
+				else:
+					for tile in _range_preview_positions:
+						if refusal_at(tile, aim_subject_at(tile)) != "":
+							continue
+						for target in _creatures_caught(caster, skill, tile):
+							if _visible_creature(caster, target):
+								_hittable[target.id] = 1
+				_hittable_dirty = false
+			marks = _hittable.duplicate()
+			var subject := cue_subject_at(_last_cue_aim) if _last_cue_aim != NO_HOVER else {}
+			if _last_cue_aim != NO_HOVER and refusal_at(_last_cue_aim, subject) == "":
+				var caught := _creatures_caught(caster, skill, _last_cue_aim)
+				if combat.lands_on_one(caster, skill) and not skill.charges_through and not skill.throws and caught.size() > 1:
+					var target_id: int = _lit_choice if picking_a_target else subject.get("id", -1)
+					var chosen := caught.filter(func(target): return target.id == target_id)
+					caught = chosen if not chosen.is_empty() else [caught[0]]
+				for target in caught:
+					if marks.has(target.id):
+						marks[target.id] = 2
+	if marks != _target_cues:
+		_target_cues = marks
+		_apply_target_cues.call_deferred()
+
+
+func cue_subject_at(tile: Vector2i) -> Dictionary:
+	if tile == _last_cue_aim and _cue_subject >= 0:
+		return combat.combatant_with_id(_cue_subject)
+	return aim_subject_at(tile)
+
+
+func _visible_creature(caster: Dictionary, target: Dictionary) -> bool:
+	return target.alive and not target.has("object") and not combat.unseen_by_party(target) \
+		and not combat.hidden_from(caster, target)
+
+
+func _apply_target_cues():
+	if not is_instance_valid(combat):
+		return
+	for target in combat.combatants:
+		var figure = target.get("sprite")
+		if is_instance_valid(figure) and figure.has_method("set_aim_outline"):
+			figure.set_aim_outline(_target_cues.get(target.id, 0), HITTING)
+	if is_instance_valid(combat.game_ui) and combat.game_ui.has_method("mark_hittable_faces"):
+		combat.game_ui.mark_hittable_faces(_target_cues, HITTING)
+
+
+func _draw_target_cues():
+	for target in combat.combatants:
+		var cue: int = _target_cues.get(target.id, 0)
+		if cue <= 0:
+			continue
+		var bar := _bar_rect_of(target)
+		var centre := bar.get_center() - Vector2(0.0, bar.size.y * 1.8)
+		var radius := bar.size.x * 0.60
+		var ring := PackedVector2Array()
+		for i in range(41):
+			var angle := TAU * float(i) / 40.0
+			ring.append(centre + Vector2(cos(angle) * radius, sin(angle) * radius * 0.36))
+		draw_polyline(ring, Color(HITTING, 1.0 if cue == 2 else 0.7), 4.0 if cue == 2 else 2.0, true)
+
+
+func _draw_melee_reaction_reach():
+	if combat.combatants.is_empty() or combat.combat_over:
+		return
+	var mover: Dictionary = combat.get_current_combatant()
+	var areas: Dictionary = combat.melee_reaction_tiles(mover)
+	var px := CameraController.pixels_per_unit(combat.camera) if combat.camera != null else 0.0
+	_reach_drawn_scale = px
+	var width := reach_line_width(px)
+	var backing := width + (REACH_BACKING_PIXELS / px if px > 0.0 else REACH_BACKING_PIXELS)
+	# The wash: what a reaction meets on entering in its colour, what only one on leaving does in the other.
+	var entered: Dictionary = areas.get(SkillDefinition.Trigger.ENTERS_REACH, {})
+	var left_only: Array = areas.get(SkillDefinition.Trigger.LEAVES_REACH, {}).keys().filter(func(tile): return not entered.has(tile))
+	_draw_area(entered.keys(), Color(REACTS_AS_YOU_ENTER, REACH_WASH), Color(REACTS_AS_YOU_ENTER, 0.0), EDGE_WIDTH, SoftAreas.Pattern.STRIPES)
+	_draw_area(left_only, Color(REACTS_AS_YOU_LEAVE, REACH_WASH), Color(REACTS_AS_YOU_LEAVE, 0.0), EDGE_WIDTH, SoftAreas.Pattern.STRIPES)
+	for trigger in areas:
+		var entering: bool = trigger == SkillDefinition.Trigger.ENTERS_REACH
+		var ink := REACTS_AS_YOU_ENTER if entering else REACTS_AS_YOU_LEAVE
+		# Entering's edge a line's width further in than leaving's, so the two side by side are both seen.
+		var inset := backing * (1.5 if entering else 0.5)
+		var tiles: Dictionary = areas[trigger]
+		for pass_ink in [REACH_BACKING, ink]:
+			for tile in tiles:
+				var rect := _tile_rect(tile)
+				for side in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
+					if tiles.has(tile + side):
+						continue
+					var normal := Vector2(side)
+					var centre := rect.get_center() + normal * (rect.size * 0.5 - Vector2.ONE * inset)
+					var half := normal.orthogonal() * rect.size * 0.5
+					draw_dashed_line(centre - half, centre + half, pass_ink, backing if pass_ink == REACH_BACKING else width,
+						Grid.TILE_SIZE * 0.16, false, true)
+
+
+## How wide the reaches' dashed edges are in the world's units, for the view drawn at `px` screen pixels a unit
+## (CameraController.pixels_per_unit): `REACH_LINE_PIXELS` of the screen, never under 2 units. 0 is "not known": 2 units.
+static func reach_line_width(px: float) -> float:
+	return maxf(REACH_LINE_PIXELS / px, 2.0) if px > 0.0 else 2.0
+
+
+## The reaches' edges were drawn for another zoom: draw the board again, so they keep their width on the screen.
+func _keep_reach_lines_wide():
+	if _reach_drawn_scale <= 0.0 or combat == null or combat.camera == null:
+		return
+	var px := CameraController.pixels_per_unit(combat.camera)
+	if px > 0.0 and absf(px - _reach_drawn_scale) > _reach_drawn_scale * REACH_REDRAW_SHARE:
+		_reach_drawn_scale = 0.0
+		queue_redraw()
 
 
 func _draw_board():
@@ -4487,6 +4678,7 @@ func _draw_board():
 		_draw_bellies()
 		_draw_tether()
 		_draw_health()
+		_draw_target_cues()
 		_draw_lit_choice()
 	# Where to climb, and who is on another floor (Combat "Heights").
 	if combat != null and combat.heights_in_play():
@@ -4514,6 +4706,8 @@ func _draw_board():
 		# the rest of the turn is planned on rather than a choice being made.
 		if not _watched_tiles.is_empty():
 			_draw_area(_watched_tiles, WATCHED_FILL, WATCHED_EDGE)
+		if _soft_fills != null:
+			_draw_melee_reaction_reach()
 		if _skill_selected:
 			_draw_area(_range_preview_positions, RANGE_FILL, RANGE_EDGE)
 		else:

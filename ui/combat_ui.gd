@@ -1555,6 +1555,19 @@ func update_turn_queue(combatants: Array, turn_queue: Array):
 			_set_ready_badge(faces[-1], comb.has("readied"))
 	# The faces are new: summons go back beside whoever called them.
 	_refresh_summon_faces(combatants)
+	mark_hittable_faces(_hittable_faces, _hittable_colour)
+
+
+var _hittable_faces := {}
+var _hittable_colour := Color.WHITE
+
+
+## Hittable portraits have a light border, strongest on whoever the current aim catches. PROPOSAL weights.
+func mark_hittable_faces(marks: Dictionary, colour: Color):
+	_hittable_faces = marks
+	_hittable_colour = colour
+	for face in $TurnQueue/Queue.get_children():
+		face.set_aim_mark(marks.get(face.get_meta("combatant_id", -1), 0), colour)
 
 
 func combatant_died(combatant):
@@ -3464,7 +3477,8 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	# A barrel or a crate of the map under the blow or in the blast (Combat "Things that break"), told as somebody is.
 	var breakables: Array = combat.breakables_if_aimed(caster, skill, aim) if cannot_get_there == "" and charge.is_empty() else []
 	var smashed: Array = charge.get("smashed", [])
-	if targets.is_empty() and breakables.is_empty() and smashed.is_empty() and charge.get("strewn", 0) <= 0:
+	var study_prop: bool = Combat.studies_with(skill) and combat.is_breakable_tile(aim) and cannot_get_there == ""
+	if targets.is_empty() and breakables.is_empty() and smashed.is_empty() and charge.get("strewn", 0) <= 0 and not study_prop:
 		hide_hit_preview()
 		return
 	for row in _hit_rows.get_children():
@@ -3472,6 +3486,16 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		row.queue_free()
 	var heading := _hit_label(skill.name + ("  -  Tether %d" % skill.tether_strength if skill.tethered else ""), 13, TAB_OFF)
 	_hit_rows.add_child(heading)
+	if study_prop:
+		_hit_rows.add_child(_hit_label(combat.breakable_name(aim), 13, HIT_PREVIEW_THING))
+	if cannot_get_there == "":
+		var counter_targets: Array = targets
+		if controller != null and combat.lands_on_one(caster, skill) and not skill.charges_through and targets.size() > 1:
+			var subject: Dictionary = controller.cue_subject_at(aim)
+			counter_targets = [subject] if targets.has(subject) else [targets[0]]
+		for counter in combat.melee_counters_for(caster, skill, skill_key, counter_targets):
+			# PROPOSAL wording, docs/wording_2026-12-10.md.
+			_hit_rows.add_child(_hit_label("Melee reaction possible: %s" % counter, 12, HIT_PREVIEW_LOSES))
 	if _looking_only():
 		_hit_rows.add_child(_hit_label("%s's - just looking, can't be used now" % caster.name, 12, TAB_OFF))
 	if cannot_get_there != "":
@@ -3509,11 +3533,12 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		if not shove.is_empty():
 			row.add_child(_shove_line(shove, int(hit.damage), target))
 		# The parts of somebody big, each in its colour on the board: the one aimed at, and what breaking it does (the designer,
-		# 2026-12-10: here, not written on the map).
+		# 2026-12-10: here, not written on the map). "Aimed at" only the part this blow would strike, if any (Combat.part_struck_by;
+		# the designer, 2026-12-12): not under an area, a charge or a throw, and from inside him the belly, whatever is pointed at.
 		if hit.deals_damage:
-			var aims_at_one: bool = combat.aims_at_parts(caster, skill)
-			for part in combat.parts_said(target, aim):
-				var aimed: bool = part.at and aims_at_one
+			var struck: int = combat.part_struck_by(caster, target, skill, aim)
+			for part in combat.parts_said(target, combat.blow_lands_at(caster, target, aim)):
+				var aimed: bool = part.index == struck
 				var said: String = ("Aimed at the " if aimed else "") + part.text
 				if aimed and not part.broken and int(hit.damage) >= part.left:
 					said += " - this breaks it"
@@ -3665,6 +3690,8 @@ func target_picker() -> Control:
 
 ## One of the picker's rows: {id, text, colour}.
 func _choice_row(caster: Dictionary, skill: SkillDefinition, choice: Dictionary) -> Dictionary:
+	if choice.get("terrain_study", false):
+		return {"id": choice.id, "colour": HIT_PREVIEW_THING, "text": choice.name}
 	if choice.has("thing"):
 		var thing: Dictionary = choice.thing
 		return {"id": choice.id, "colour": HIT_PREVIEW_THING, "text": "%s   %d / %d   -   %d damage%s" % [thing.name, int(thing.health),

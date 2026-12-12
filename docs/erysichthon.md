@@ -273,6 +273,10 @@ no bag, and none is left after the fight.
 
   Both count in full, so a belly of 100 torn by a fruit gives 75 + 50 = 125. Whichever of the two fills the bar staggers him, once.
   Nothing is added while he is already Reeling, and what is past a full bar is lost, as it always was.
+  Each is said on its own line (2026-12-12; the designer found a fruit's stagger "more than double the normal amount" in his last
+  phase, where a tear was worth 136 and was said nowhere): `Tearing its belly open staggers Erysichthon by 136 (136 of 150).`, then
+  `The Rotten Fruit staggers Erysichthon by 50 - that fills the bar.`; over him, `Belly broken! +136 stagger`. A belly torn by
+  anything else says its share the same way (`Combat._stagger_said`, `stagger_from`).
 - **What says so**: pointing at a tree says it drops a fruit; pointing at a fruit, or aiming it, gives its numbers on him as he is at
   that moment, and whether it tears the belly or staggers him; the log says each step; the glossary has a page for each. Nothing
   is written under his stagger bar (the designer, 2026-12-11: "Remove the explanation under the stagger bar. The player should be able to learn

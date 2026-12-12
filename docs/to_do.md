@@ -6,6 +6,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 ## Start here (my suggestion of what unblocks the most)
 
+- [ ] Try Study on a battlefield object and on a breakable terrain prop, the three ways a hittable creature is marked, and the
+      boundaries and aim warnings for melee reactions. The new words are in `docs/wording_2026-12-10.md`, section 13.
 - [x] Play Erysichthon with the Rotten Fruit (Arena Mode): "honestly i feel like we are getting there" (2026-12-11).
 - [ ] Play him again with the Rotten Fruit at 50 to his belly and 50 stagger (it was 30 and 30; the poison 25 and the 16 tiles as they
       were): does the party now recover after a Feast, or is it too easy? Experimental until you say (`docs/erysichthon.md`).
@@ -156,6 +158,8 @@ not exist yet, so there is nothing to find until you save one there.)
 ## Releasing and the house
 
 - [ ] When to publish publicly on itch. The playtest build goes to the restricted page whenever you ask (`tools/release.sh --publish`).
+- [ ] Before a public release: what to say about AI-made content on itch (graphics, sound, text, code) and, later, Steam. My answer of
+      2026-12-11 is in `docs/handoff_2026-12-12.md` "Context that is written down nowhere else"; nothing is decided.
 - [ ] Before the game is ever sold (a price, maybe even pay-what-you-want): Lappy's three tracks are free only when it isn't
       commercial, so ask Lappy then, or replace them. A free download, as now, fits their terms.
 - [ ] Whether to ship the music as Ogg Vorbis (smaller), and whether to notarize the Mac build (needs an Apple developer account).

@@ -460,6 +460,18 @@ func tearing_it_open():
 	ok(boss.hp == his_hp - 38, "  38 off his health still, the 25 not told twice", "%d" % [his_hp - boss.hp])
 	ok(combat.stat_of(prometheus, prometheus.main_stat) == before, "  Prometheus has back what was devoured", "%d, %d" % [before, combat.stat_of(prometheus, prometheus.main_stat)])
 	ok(is_equal_approx(boss.stagger, 50.0 + share), "  the bar has both: three quarters of the belly and the fruit's 50", "%s" % boss.stagger)
+	# Each said on its own line (the designer, 2026-12-12: the tear's share was said nowhere, so the fruit seemed to stagger by it all).
+	var torn_at := -1
+	var fruit_at := -1
+	for i in said.size():
+		if "Tearing its belly open staggers" in said[i]:
+			torn_at = i
+		if "Rotten Fruit[/color] staggers" in said[i]:
+			fruit_at = i
+	ok(torn_at >= 0 and ("by %d (%d of %d)" % [roundi(share), roundi(share), roundi(boss.stagger_max)]) in said[torn_at],
+		"  the log says the tear's share on a line of its own", "%s" % [said])
+	ok(fruit_at > torn_at and ("by 50 (%d of %d)" % [roundi(50.0 + share), roundi(boss.stagger_max)]) in said[fruit_at],
+		"  then the fruit's line, with only its own 50", "%s" % [said])
 	# Both at once, the bar filled only by the two together: staggered once, and nothing over.
 	combat.lose_hp(boss, 1, Damage.Type.PHYSICAL, cyrus)
 	fruit = fruit_from(0, cyrus)
@@ -472,6 +484,7 @@ func tearing_it_open():
 	await combat.use_skill("use", cyrus, fruit.position, true, true)
 	await settle()
 	ok(tears[0] == 2 and boss.get("staggers", 0) == 1 and combat.is_staggered(boss), "  the belly's share, then the fruit's: staggered, once")
+	ok(heard("by 50 - that fills the bar"), "  and the fruit's line says it fills the bar", "%s" % [said])
 	ok(is_zero_approx(boss.stagger) and boss.get("reeling_until", -1) == cyrus.id, "  the bar empty, Reeling until Cyrus's next turn", "%s" % boss.stagger)
 	ok(not combat.has_restriction(boss, "skips_turn"), "  and he keeps his turn")
 	await close(game)

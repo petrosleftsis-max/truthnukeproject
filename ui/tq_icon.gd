@@ -34,6 +34,8 @@ var _is_current := false
 var _side := 0
 var _taken := false
 var _hovered := false
+var _aim_weight := 0
+var _aim_colour := Color.WHITE
 
 ## Asked for the tooltip each time one is about to show, so it can say what a
 ## click on the face would do right now. Unset, it is tooltip_text.
@@ -59,6 +61,14 @@ func set_hovered(on: bool):
 
 func is_hovered() -> bool:
 	return _hovered
+
+
+## A hittable face stays legible after its turn. The opacity is a PROPOSAL.
+func set_aim_mark(weight: int, colour: Color):
+	_aim_weight = weight
+	_aim_colour = colour
+	set_side(_side)
+	_apply_alpha()
 
 
 func set_max_hp(max_hp: int, devoured: int = 0):
@@ -102,6 +112,8 @@ func set_side(side: int):
 	_side = side
 	if _hovered:
 		$Border.modulate = HOVER_EDGE
+	elif _aim_weight > 0:
+		$Border.modulate = Color(_aim_colour, 1.0 if _aim_weight == 2 else 0.72)
 	else:
 		$Border.modulate = CURRENT_RING if _is_current else (SIDE_PLAYER if side == 0 else SIDE_ENEMY)
 
@@ -120,7 +132,10 @@ func set_turn_taken(taken: bool):
 
 
 func _apply_alpha():
-	modulate.a = SPENT_ALPHA if _taken and not _is_current and not _hovered else 1.0
+	if not _taken or _is_current or _hovered or _aim_weight == 2:
+		modulate.a = 1.0
+	else:
+		modulate.a = 0.72 if _aim_weight == 1 else SPENT_ALPHA
 
 
 ## Marks this as the combatant currently acting. Scaled up as well as ringed,

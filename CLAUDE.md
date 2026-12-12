@@ -304,6 +304,20 @@ first creature there. The prompt says how many are there. With no move chosen, t
 the designer, 2026-12-05), and what the parts of somebody big are is said there and in the aim prompt, never written on the board (`Combat.parts_said`,
 `part_text`; the designer, 2026-12-10; `CController._draw_parts` only outlines them). `hitpreview` covers it.
 
+**Studied things, who an aim can hit, and melee reactions on the board** (built by Codex for the designer, 2026-12-12: "1. Do all",
+"2. I want to try all of these", "3. I like these do them as well"; every look and word PROPOSAL; suites `hudlook`, `reaction`). Study
+(`Combat.studies_with`: any move with a REVEAL effect; `targets_for_skill`) reads a battlefield object or a breakable map prop too,
+`studied_tile`/`studied_terrain` keeping a prop's state on its tile, and the sheet shows it (`CharacterSheet._show_object`). While a
+move is aimed, whoever it can catch is marked four ways from one table (CController `_refresh_target_cues` -> `_target_cues`, id -> 1
+in reach, 2 caught by this aim): a ring on the board (`_draw_target_cues`), an outline round the figure
+(`CombatantSprite.set_aim_outline`), the board's health bar and the turn queue's face (`combat_ui.mark_hittable_faces`,
+`tq_icon.set_aim_mark`), all in `HITTING`. Where the other side's melee reactions would meet the one whose turn it is
+(`Combat.melee_reaction_tiles`: by trigger, ENTERS_REACH and LEAVES_REACH, only reactions that could go off now -
+`_reaction_skill_ready`, `_can_react_as_they_leave`, shared with the blow itself) is drawn by `CController._draw_melee_reaction_reach`:
+a striped wash and dashed edges, orange for entering and pink for leaving, the edges `reach_line_width` - three pixels of the screen
+whatever the zoom, redrawn as it changes (`_keep_reach_lines_wide`; the designer, 2026-12-12: "the range isn't that easily visible").
+The aim prompt warns of a counter a blow could set off (`melee_counters_for`).
+
 **Prone** (Combat "Prone", `data/conditions/prone.tres`; the designer, 2026-11-05).
 Free to lie down on one's own turn (`lie_down`, `lie_down_refusal`); getting up takes
 `getting_up_share` of their movement, rounded up (`get_up`, `get_up_cost`,
@@ -2668,11 +2682,14 @@ one section each, and every rule is a per-creature switch:
   first) and to late arrivals.
 - **"Body parts".** `_aimed_tile` is the impact tile, set only around each
   target's effects in `use_skill`. `do_damage` → `_hit_part`. Drawn by
-  `CController._draw_parts` from `part_marks()` (whose `id`, `name`, `kind`),
+  `CController._draw_parts` from `part_marks()` (whose `id`, `name`, `kind`, `index`),
   coloured by `PART_COLOURS`; `_note_hover` redraws as the pointer moves. Only
   a blow at one tile aims at a part (`aims_at_parts`: `aoe_radius_of` 0); an
-  area - a grown blow's cone too - lands on the whole of them, and neither the
-  aim prompt nor the board lights a part for it.
+  area - a grown blow's cone too - lands on the whole of them. What the aim prompt
+  says and the board lights as aimed at is `part_struck_by` alone (the designer,
+  2026-12-12): `strikes_parts` also leaves out a charge, a throw, a hack and a move
+  with no damage of its own, which never reach `_aimed_tile`, and from inside
+  somebody it is the part that frees them, whatever is pointed at (`blow_lands_at`).
 - **Turn-start ticks.** `advance_turn` awaits `start_of_turn_effects(comb, true)`:
   each tick plays the entry's `sound` (the inflicting skill's, stored when it
   landed) with a `TICK_BEAT` after it, input locked meanwhile. It walks a
