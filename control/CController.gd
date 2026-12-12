@@ -4483,14 +4483,14 @@ func _apply_target_cues():
 	for target in combat.combatants:
 		var figure = target.get("sprite")
 		if is_instance_valid(figure) and figure.has_method("set_aim_outline"):
-			figure.set_aim_outline(_target_cues.get(target.id, 0), HITTING)
+			figure.set_aim_outline(_target_cues.get(target.get("id", -1), 0), HITTING)
 	if is_instance_valid(combat.game_ui) and combat.game_ui.has_method("mark_hittable_faces"):
 		combat.game_ui.mark_hittable_faces(_target_cues, HITTING)
 
 
 func _draw_target_cues():
 	for target in combat.combatants:
-		var cue: int = _target_cues.get(target.id, 0)
+		var cue: int = _target_cues.get(target.get("id", -1), 0)
 		if cue <= 0:
 			continue
 		var bar := _bar_rect_of(target)

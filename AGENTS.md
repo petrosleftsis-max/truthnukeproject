@@ -1,0 +1,18 @@
+# For coding assistants
+
+This project's working rules are in `CLAUDE.md`. It was written for Claude Code, but it holds the project's rules for anybody who
+works on it: read it as if it were addressed to you. Start with `docs/handoff_2026-12-12.md`, which says where things stand and in
+what order to read the rest (`CLAUDE.md`, `docs/where_we_are.md`, `docs/to_do.md`, `tests/README.md`).
+
+The rules that cost the most when missed (each is explained in `CLAUDE.md`):
+
+- Godot 4.7.2, GDScript. Run the tests with `tests/run.sh <suites>` (all 188 with no arguments); on Windows Godot's `_console` build.
+- Only what the designer approves is built. Every number or word you invent is a PROPOSAL: say so in the code's comment and in
+  `docs/design_status_ledger.csv` (13 columns, append only).
+- `.tres` files: never give a new `@export` a non-default value, never rename one, append to enums only, and put `script =` first in
+  a `[sub_resource]`.
+- No byte-order mark in any file, LF line endings. Import after adding a script or a picture and commit the `.uid` / `.import` files.
+- Fight code takes every roll from `Combat.rng`; read stats through `Combat.stat_of`; never call anything "Strength" (it is Physical).
+- The designer's own wording files are never rewritten; new wording goes into `docs/wording_2026-12-10.md`, each line ending "Yours:".
+- Leave `project.godot` uncommitted while it carries the editor's own change; commit and push everything else when a piece is done.
+- Keep `docs/where_we_are.md` and `docs/to_do.md` current at the end of a session.
