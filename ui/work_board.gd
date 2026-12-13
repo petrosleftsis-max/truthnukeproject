@@ -86,7 +86,11 @@ func _refresh():
 		none.text = "Nothing but old nails."
 		none.add_theme_color_override("font_color", MUTED)
 		_rows.add_child(none)
+	var section := ""
 	for notice in notices:
+		if section != notice.state:
+			section = notice.state
+			FieldGuide.note(_rows, {"ready":"Pay to collect", "taken":"In progress", "open":"Offered", "done":"Finished"}[section], 18)
 		_rows.add_child(_notice(notice.key, notice.state))
 
 

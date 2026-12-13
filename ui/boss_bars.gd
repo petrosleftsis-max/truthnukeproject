@@ -214,6 +214,10 @@ func _fill(row: VBoxContainer, comb: Dictionary, combat):
 		return
 	var staggered: bool = combat != null and combat.is_staggered(comb)
 	var gauge: Gauge = stagger_row.get_node("StaggerBar")
+	if gauge.get_meta("broken", false) and not staggered and not FieldGuide.still and is_inside_tree():
+		gauge.modulate = Color.SKY_BLUE
+		gauge.create_tween().tween_property(gauge, "modulate", Color.WHITE, 0.75)
+	gauge.set_meta("broken", staggered)
 	gauge.value = 1.0 if staggered else comb.get("stagger", 0.0) / maxf(comb.get("stagger_max", 1.0), 1.0)
 	gauge.fill = STAGGERED_FILL if staggered else STAGGER_FILL
 	gauge.tooltip_text = TooltipText.wrap(bar.describe())

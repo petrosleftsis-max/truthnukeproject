@@ -212,6 +212,12 @@ func _show_panel(panel: Control, buttons: Array):
 		# if it doesn't get it back.
 		_focus_before = get_viewport().gui_get_focus_owner()
 	MenuPause.hold(self)
+	if Coop.on() and panel == $PausePanel:
+		var paused := $PausePanel/VBox.get_node_or_null("WhoPaused") as Label
+		if paused == null:
+			paused = FieldGuide.note($PausePanel/VBox, "")
+			paused.name = "WhoPaused"
+		paused.text = "P%d · %s" % [Coop.player_here() + 1, "World paused" if get_tree().paused else "Menu open · world running"]
 	$PausePanel.visible = panel == $PausePanel
 	$OptionsPanel.visible = panel == $OptionsPanel
 	if _glossary_panel != null:
@@ -249,6 +255,8 @@ func _close():
 ## Escape opens it and closes it - on a pad, Menu opens it and B or Menu close
 ## it, B alone being "back" and not "pause".
 func _unhandled_input(event):
+	if FieldGuide.up():
+		return
 	if event.is_action_pressed(&"glossary_lookup") and not event.is_echo():
 		if _look_it_up(event):
 			get_viewport().set_input_as_handled()

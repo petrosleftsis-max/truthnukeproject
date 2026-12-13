@@ -68,6 +68,11 @@ func open(card: Dictionary, done: Callable):
 		tally.add_child(_label(line[0], 18, MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 		tally.add_child(_label(line[1], 18, INK, HORIZONTAL_ALIGNMENT_RIGHT))
 	rows.add_child(tally)
+	if not card.get("incidents", []).is_empty():
+		var inspect := Button.new()
+		inspect.text = "Review incidents"
+		inspect.pressed.connect(func(): FieldGuide.instance.show_page(inspect, "Incidents", "\n".join(card.incidents), true))
+		rows.add_child(inspect)
 	var objectives: Array = card.get("objectives", [])
 	if not objectives.is_empty():
 		rows.add_child(HSeparator.new())

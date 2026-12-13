@@ -894,6 +894,8 @@ func offer_letting_go(tile: Vector2i, player: int, at: Vector2) -> bool:
 	for key in keys:
 		var asks: bool = Coop.on() and player >= 0 and Coop.controller_of(key) != player
 		choice.entries.append(("Ask %s to end %s" % [Coop.name_of(Coop.controller_of(key)), outside_tethers[key].name]) if asks else "End %s" % outside_tethers[key].name)
+		var left := float(outside_tethers[key].bar) / OutsideMoves.TETHER_PER_SECOND
+		choice.entries[-1] += "   ·   %s   ·   %s left" % [_display_name(key), StealthBar.clock(left)]
 	choice.chosen.connect(func(index: int): ask_to_let_go_outside(keys[index], player))
 	add_child(choice)
 	return true
@@ -2874,6 +2876,7 @@ func scorecard() -> Dictionary:
 		"says": RANK_SAYS[rank()],
 		"seconds": stats.seconds,
 		"noticed": stats.noticed,
+		"incidents": incidents.duplicate(),
 		"fights": stats.caught + stats.ambushes,
 		"takedowns": stats.takedowns,
 		"poisoned": stats.poisoned,
@@ -3217,6 +3220,10 @@ var _step_in := {}
 var _stood := {}
 ## Who has creeping on - by player, -1 alone (toggle_creep).
 var _creep_on := {}
+var last_seen_key := ""
+var last_cause := ""
+var last_seen_until := 0
+var incidents := []
 
 
 func _collect_floors():
@@ -3931,7 +3938,8 @@ func _draw_ghosts():
 			draw_circle(centre, Grid.tiles(0.3), GHOST_TINT)
 			continue
 		var size: Vector2 = frame.region.size
-		draw_set_transform(centre + frame.offset, 0.0, Vector2(-1.0 if frame.flip else 1.0, 1.0))
+		var calibration: Vector2 = frame.get("art_scale", Vector2.ONE)
+		draw_set_transform(centre + frame.offset * calibration, 0.0, calibration * Vector2(-1.0 if frame.flip else 1.0, 1.0))
 		draw_texture_rect_region(frame.texture, Rect2(-size / 2.0, size), frame.region, GHOST_TINT)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
@@ -4071,9 +4079,9 @@ func guard_shown(guard: Guard) -> bool:
 	# Or the familiar can - which is what seeing through its eyes is for.
 	if familiar != null:
 		var eyes := tile_of(familiar.global_position)
-		if Vector2(to - eyes).length() <= REACH_TILES or sight.clear(eyes, to):
+		if Vector2(to - eyes).length() <= REACH_TILES or sight.terrain_clear(eyes, to):
 			return true
-	return Vector2(to - from).length() <= REACH_TILES or sight.clear(from, to)
+	return Vector2(to - from).length() <= REACH_TILES or sight.terrain_clear(from, to)
 
 
 func _update_what_is_shown():
@@ -5142,6 +5150,8 @@ func _process(delta):
 		var seen_at := Vector2.ZERO
 		var seen_disguised := false
 		var caught_at_it := false
+		var noticed_key := ""
+		var reason := ""
 		for someone in standing:
 			if not can_perceive(guard, someone) and not notices_walking(guard, someone):
 				# His look on them all the same, close by: the world holds its breath (Stealth, felt).
@@ -5152,6 +5162,8 @@ func _process(delta):
 			# is no doubt at all who he is - whatever he has on.
 			if someone.key == leader_key() and caught_red_handed():
 				caught_at_it = true
+				noticed_key = someone.key
+				reason = "Caught"
 				seen_at = someone.sprite.global_position
 				break
 			# In plain view, but in a disguise this guard takes at face value.
@@ -5163,8 +5175,16 @@ func _process(delta):
 				this_rate *= DISGUISE_EXPOSED
 			if this_rate > rate:
 				rate = this_rate
+				noticed_key = someone.key
+				reason = "Disguise" if worn != "" else ("Footsteps" if notices_walking(guard, someone) else "Seen")
 				seen_at = someone.sprite.global_position
 				seen_disguised = worn != ""
+		if noticed_key != "":
+			last_seen_key = noticed_key
+			last_cause = reason
+			last_seen_until = Time.get_ticks_msec() + 1800
+			if suspicion.get(guard, 0.0) <= 0.0:
+				incidents.append("%ds · %s · %s" % [int(stats.seconds), Campaign.display_name_of(noticed_key), reason])
 		if caught_at_it:
 			if guard.kind == Guard.Kind.CIVILIAN:
 				_run_to_tell(guard, seen_at)
@@ -5935,6 +5955,8 @@ func build_fight(ambushed: bool = false) -> EncounterDefinition:
 			var shut := _spawn(DOOR, 1, tile, maxi(Campaign.party_level, 1))
 			shut.set_meta("wall_flag", door.broken_flag_for(scene.map_path()))
 			spawns.append(shut)
+	if spawns.any(func(spawn): return _battle_terraces.has(spawn.position)):
+		fight.set_meta("terrace_start", true)
 	fight.spawns = spawns
 	fight.fighters = fighters
 	return fight
@@ -5959,7 +5981,7 @@ func threatens(guard: Guard, targets: Array) -> bool:
 		for target in targets:
 			var apart = absi(tile.x - target.x) + absi(tile.y - target.y)
 			for span in ranges:
-				if apart >= span[0] and apart <= span[1] and (apart <= 1 or sight.clear(tile, target)):
+				if apart >= span[0] and apart <= span[1] and (apart <= 1 or sight.terrain_clear(tile, target)):
 					return true
 		if steps_to[tile] >= definition.movement:
 			continue
@@ -6053,6 +6075,11 @@ func _spawn(key: String, side: int, tile: Vector2i, level: int) -> SpawnDefiniti
 ## The nearest tile to `around` somebody can stand on and nobody has claimed.
 ## Two people caught mid-stride can be on one tile; the fight needs them on two.
 func _free_tile_near(around: Vector2i, taken: Dictionary) -> Vector2i:
+	# Preserve a raised start only at the occupied position. A search for a
+	# replacement must never lift a ground-level character onto a ledge.
+	_battle_blocking()
+	if not taken.has(around) and _battle_terraces.has(around):
+		return around
 	var frontier := [around]
 	var visited := {around: true}
 	while not frontier.is_empty():
@@ -6084,6 +6111,7 @@ func _standable(tile: Vector2i) -> bool:
 
 var _battle_blocked = null
 var _battle_region := Rect2i()
+var _battle_terraces := {}
 
 
 ## The tiles nobody on foot can stand on in the battle terrain, read the way
@@ -6106,8 +6134,11 @@ func _battle_blocking():
 		for x in range(_battle_region.position.x, _battle_region.end.x):
 			for y in range(_battle_region.position.y, _battle_region.end.y):
 				var data = tiles.get_cell_tile_data(0, Vector2i(x, y))
+				var tile := Vector2i(x, y)
+				if Depth.terrace_at(tiles, tile):
+					_battle_terraces[tile] = true
 				if data == null or 0 in data.get_custom_data("Blocks"):
-					_battle_blocked[Vector2i(x, y)] = true
+					_battle_blocked[tile] = true
 	terrain.free()
 	return _battle_blocked
 

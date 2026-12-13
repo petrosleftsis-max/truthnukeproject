@@ -31,6 +31,31 @@ func _ready():
 	_card_fast.toggled.connect(func(on: bool): Comfort.set_card_fast(on))
 	_card_fast.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	add_child(_card_fast)
+	# PROPOSAL shared reading and motion preferences.
+	var options := HFlowContainer.new()
+	options.alignment = FlowContainer.ALIGNMENT_CENTER
+	add_child(options)
+	for option in [["large", "Large print", FieldGuide.reading], ["contrast", "High contrast", FieldGuide.contrast], ["still", "Still menus", FieldGuide.still], ["steady", "Steady camera", FieldGuide.steady]]:
+		var toggle := CheckButton.new()
+		toggle.text = option[1]
+		toggle.button_pressed = option[2]
+		toggle.tooltip_text = "Inspect with F2 or LB + Y. Back returns to the same selection."
+		toggle.toggled.connect(func(on): FieldGuide.setting(option[0], on))
+		options.add_child(toggle)
+	var sample := Button.new()
+	sample.text = "Preview reading size   ·   F2 / LB + Y"
+	sample.pressed.connect(func(): FieldGuide.instance.show_page(sample, "Reading size", "Alithia   ◆◇   Devotion\n\nHeal and Dread Visage share these castings.\n\nA spell can be prepared even when its Gate has been spent."))
+	add_child(sample)
+	var reset := Button.new()
+	reset.text = "Restore comfort defaults"
+	reset.pressed.connect(func():
+		for slider in find_children("*", "HSlider", true, false):
+			slider.value = 1.0
+		_slow.button_pressed = true
+		_card_fast.button_pressed = false
+		for option in options.get_children():
+			option.button_pressed = false)
+	add_child(reset)
 
 
 func _row(dial: Dictionary) -> Control:

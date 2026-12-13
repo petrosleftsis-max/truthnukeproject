@@ -81,6 +81,10 @@ var _codex_read_before := {}
 ## in which since it was last looked at here.
 var _quests := false
 var _quest_key := ""
+var _map: MapScreen
+var _read: Button
+var _place: Button
+var _picture: Button
 var _quest_box: VBoxContainer = null
 var _quests_button: Button = null
 var _follow: Button = null
@@ -343,6 +347,15 @@ func _build():
 	_detail_from.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_from.add_theme_color_override("font_color", MUTED)
 	detail.add_child(_detail_from)
+	_read = _button("Plain text", func(): FieldGuide.instance.show_page(_read, _detail_title.text, quest_text()))
+	_read.hide()
+	detail.add_child(_read)
+	_place = _button("View tracked objective", func(): _map.open(true))
+	_place.hide()
+	detail.add_child(_place)
+	_picture = _button("Revisit picture", func(): Pictures.review(_picked.back().key))
+	_picture.hide()
+	detail.add_child(_picture)
 	_quest_box = VBoxContainer.new()
 	_quest_box.name = "Quest"
 	_quest_box.add_theme_constant_override("separation", 8)
@@ -455,6 +468,7 @@ func _entry(key: String, label: String, icon: Texture2D, deduced: bool) -> Butto
 
 ## The newest thing picked, written out on the right.
 func _show_detail():
+	_picture.hide()
 	_show_built_around(null)
 	if _picked.is_empty():
 		_detail_title.text = ""
@@ -464,6 +478,7 @@ func _show_detail():
 	var entry: Dictionary = _picked.back()
 	if entry.kind == "clue":
 		var clue: ClueDefinition = ClueBook.clue(entry.key)
+		_picture.visible = Campaign.flags.has("picture_clue:" + entry.key)
 		_detail_title.text = clue.title if clue != null else entry.key
 		_detail_text.text = ClueBook.shown_text(clue.text) if clue != null else ""
 		_detail_from.text = ""
@@ -613,6 +628,8 @@ func toasts() -> Array:
 
 
 func _input(event):
+	if Pictures.reviewing() or FieldGuide.up() or (is_instance_valid(_map) and _map.is_open()):
+		return
 	if not is_open():
 		return
 	if event.is_action_pressed("ui_cancel") \
@@ -697,6 +714,9 @@ func _dress_for_the_page():
 	for label in [_detail_text, _detail_from]:
 		label.visible = not _quests
 	_quest_box.visible = _quests
+	_read.visible = _quests
+	_place.hide()
+	_picture.hide()
 
 
 ## Between the quests and the clues.
@@ -749,6 +769,9 @@ func _rebuild_quests():
 	if _connect != null:
 		_connect.disabled = _picked.size() != 2
 	_follow.visible = quests.is_under_way(_quest_key) and quest.kind != QuestDefinition.Kind.RUMOUR
+	var scene := get_tree().current_scene as ExplorationScene
+	_map = scene.memory.screen if scene and scene.memory else null
+	_place.visible = _map != null and quests.followed() == _quest_key and not scene.memory.quest_marks().is_empty()
 	_follow.text = "Stop following" if quests.followed() == _quest_key else "Follow"
 	_let_go.visible = quests.is_under_way(_quest_key) and quest.can_be_let_go
 	_let_go.text = "Sure? Let it go" if _let_go_sure else "Let it go"

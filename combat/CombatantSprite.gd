@@ -384,6 +384,14 @@ class _Casting extends Node2D:
 		var height: float = region.size.y * absf(scale_of.y) * size_share
 		var width: float = region.size.x * absf(scale_of.x) * size_share
 		var way: Vector2 = cast.way
+		if figure._calibrated:
+			# Cast from the authored foot line. Exclude padding below it and
+			# keep an off-centre foot on the ground when the figure turns.
+			var anchor := figure._art_anchor
+			height *= anchor.y
+			region.size.y *= anchor.y
+			var across := Vector2(-way.y, way.x * CombatantSprite.FLOOR_SLANT) * (-1.0 if way.y > 0.0 else 1.0)
+			feet += across * width * (0.5 - anchor.x)
 		# The floor is seen at a slant: a shadow coming down the screen looks shorter, one going across it flatter.
 		var whole: float = height * cast.length * lerpf(1.0, CombatantSprite.FLOOR_SLANT, absf(way.y))
 		var length: float = shadow.as_far_as_a_wall(feet, way, whole)
@@ -904,7 +912,9 @@ func _fall_of_light():
 	if _animated != null:
 		material.set_shader_parameter("feet_y", _animated.offset.y + height * 0.5)
 	else:
-		material.set_shader_parameter("feet_y", height * 0.5)
+		if _calibrated and _static:
+			height = _static.texture.get_height()
+		material.set_shader_parameter("feet_y", height * 0.5 + (_static.offset.y if _static else 0.0))
 	material.set_shader_parameter("figure_height", height)
 	material.set_shader_parameter("shade_on", 1.0 if shade_map != null else 0.0)
 	if shade_map != null:
@@ -949,11 +959,57 @@ func set_tint(colour: Color):
 func set_still(texture: Texture2D):
 	if _static != null and texture != null:
 		_static.texture = texture
+		_fit_canvas()
 
 
 ## The height of this sprite's frames, measured once when it was set up. Zero
 ## for a static sprite, which has no frames to measure.
 var _frame_height := 0.0
+
+
+var _art_owner: CombatantDefinition
+var _native_scale := 1.0
+var _art_scale := Vector2.ONE
+var _art_top := 0.0
+var _art_anchor := Vector2(0.5, 1.0)
+var _calibrated := false
+var _swell_share := 0.0
+
+
+func set_art_owner(definition: CombatantDefinition, combat_scale := 1.0):
+	_art_owner = definition
+	_native_scale = maxf(combat_scale, 0.001)
+	_fit_canvas()
+
+
+func _fit_canvas() -> bool:
+	if not _art_owner or laid:
+		return false
+	var canvas := _art_owner.canvas_for(showing())
+	var frame := current_frame()
+	if frame.is_empty():
+		return false
+	var source: Vector2 = frame.region.size
+	var extent := canvas.dimensions(source) if canvas else Vector2.ZERO
+	var drawn := _drawn()
+	if extent == Vector2.ZERO and not _calibrated:
+		return false
+	_calibrated = extent != Vector2.ZERO
+	var next_scale := extent / source / _native_scale if _calibrated else Vector2.ONE
+	if _art_scale != next_scale:
+		_art_scale = next_scale
+		_rest_scale = _art_scale * Vector2(1.0 + _swell_share, 1.0 + _swell_share * 0.5)
+		drawn.scale = _rest_scale
+	if not _calibrated:
+		drawn.set("offset", Vector2.ZERO)
+		return false
+	var anchor := canvas.anchor(frame.flip)
+	_art_anchor = anchor
+	var origin := (Vector2.ONE * 0.5 - anchor) * source
+	origin.y += Grid.HALF_TILE.y / _art_scale.y
+	drawn.set("offset", origin)
+	_art_top = anchor.y * extent.y / _native_scale
+	return true
 
 
 func setup(combatant_sprite_frames: SpriteFrames, map_sprite: Texture2D, facing_flip: bool):
@@ -1029,10 +1085,10 @@ func current_frame() -> Dictionary:
 		var texture = _animated.sprite_frames.get_frame_texture(_animated.animation, _animated.frame)
 		if texture != null:
 			return {"texture": texture, "region": Rect2(Vector2.ZERO, texture.get_size()),
-				"offset": _animated.offset, "flip": _animated.flip_h}
+				"offset": _animated.offset, "flip": _animated.flip_h, "art_scale": _art_scale}
 	if _static != null and _static.texture != null:
 		var size = _static.texture.get_size()
-		return {"texture": _static.texture, "region": Rect2(0, 0, size.x / 2.0, size.y), "offset": Vector2.ZERO,
+		return {"texture": _static.texture, "region": Rect2(0, 0, size.x / 2.0, size.y), "offset": _static.offset, "art_scale": _art_scale,
 			"flip": _static.flip_h}
 	return {}
 
@@ -1085,7 +1141,7 @@ func _draw_aim_outline():
 		return
 	var region: Rect2 = frame.region
 	var rect := Rect2(Vector2(frame.offset) - region.size * 0.5, region.size)
-	var width := 3.0 if _aim_weight == 2 else 1.5
+	var width := Vector2.ONE * (3.0 if _aim_weight == 2 else 1.5) / _art_scale
 	if frame.flip:
 		rect.size.x = -rect.size.x
 	for direction in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:
@@ -1113,6 +1169,8 @@ func _fit_feet():
 	if lying and not _animated.sprite_frames.has_animation(LYING_ANIMATION):
 		_animated.offset.y = 0.0
 		return
+	if _fit_canvas():
+		return
 	var height = _height_of(_animated.animation)
 	if height <= 0.0:
 		height = _frame_height
@@ -1135,6 +1193,8 @@ func _height_of(animation_name: StringName) -> float:
 ## Zero for a sprite no taller than its tile, which is where a floating number
 ## has always gone - so nothing moves until somebody is actually drawn taller.
 func head_height() -> float:
+	if _calibrated:
+		return maxf(_art_top - Grid.TILE_SIZE, 0.0)
 	return maxf(_frame_height - Grid.TILE_SIZE, 0.0)
 
 
@@ -1342,7 +1402,8 @@ var _swell_tween: Tween = null
 func set_swell(share: float):
 	if laid:
 		return
-	_rest_scale = Vector2(1.0 + share, 1.0 + share * 0.5)
+	_swell_share = share
+	_rest_scale = _art_scale * Vector2(1.0 + share, 1.0 + share * 0.5)
 	var drawn := _drawn()
 	if drawn == null:
 		return
@@ -1425,6 +1486,8 @@ func set_facing(flip: bool):
 		_animated.flip_h = flip
 	elif _static != null:
 		_static.flip_h = flip
+	if _calibrated and not lying:
+		_fit_canvas()
 	if lying and _drawn() != null and not (_animated != null and _animated.sprite_frames.has_animation(LYING_ANIMATION)):
 		_drawn().rotation = _lying_angle()
 
@@ -2420,7 +2483,7 @@ class _Eyes extends Node2D:
 			return
 		var size: Vector2 = animated.sprite_frames.get_frame_texture(&"idle", 0).get_size()
 		var flicker := 0.85 + 0.15 * sin(_clock * (6.0 + 3.0 * _shown)) * sin(_clock * 2.3)
-		var radius := 2.2 + 0.7 * _shown
+		var radius := (2.2 + 0.7 * _shown) / sprite._art_scale.y
 		for share: Vector2 in sprite.glowing_eyes:
 			var across := share.x - 0.5
 			if animated.flip_h:

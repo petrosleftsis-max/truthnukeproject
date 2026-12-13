@@ -48,6 +48,7 @@ func _ready():
 	balloon.theme = look
 	balloon.gui_input.connect(_on_balloon_input)
 	add_child(balloon)
+	FieldGuide.transcript(balloon)
 	var along_the_bottom := MarginContainer.new()
 	along_the_bottom.anchor_top = 1.0
 	along_the_bottom.anchor_right = 1.0
@@ -112,6 +113,7 @@ func _ready():
 ## Shows `text`, said by `character` - their portrait by `tags`, as the balloon
 ## finds it - with `answers` ([text, allowed] each) - chosen here when `is_mine`.
 func show_line(character: String, text: String, answers: Array, is_mine: bool, tags: Array = []):
+	_commit_line()
 	mine = is_mine
 	_name.visible = character != ""
 	_name.text = tr(character, "dialogue")
@@ -150,13 +152,25 @@ func _type_out(text: String):
 		_typing.kill()
 	_text.visible_ratio = 0.0
 	_typing = create_tween()
+	_pending_line = true
 	_typing.tween_property(_text, "visible_ratio", 1.0, maxf(text.length() * SECONDS_A_LETTER, 0.01))
+	_typing.tween_callback(_commit_line)
+
+
+var _pending_line := false
+
+
+func _commit_line():
+	if _pending_line:
+		_pending_line = false
+		FieldGuide.record_line($Balloon, _name.get_parsed_text(), _text.get_parsed_text())
 
 
 func _finish_typing():
 	if _typing != null and _typing.is_valid():
 		_typing.kill()
 	_text.visible_ratio = 1.0
+	_commit_line()
 
 
 ## Which answers may be picked at all, by number.
@@ -164,6 +178,9 @@ var _allowed: Array = []
 
 
 func _pick(index: int):
+	_commit_line()
+	if index >= 0 and index < _answers.get_child_count():
+		FieldGuide.record_line($Balloon, "›", _answers.get_child(index).text)
 	Net.answer_line(index)
 	show_pick_note("Waiting for the other player to choose...", true)
 

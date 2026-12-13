@@ -40,11 +40,13 @@ func is_open() -> bool:
 	return _layer != null
 
 
-func open():
-	if is_open() or not _may_open():
+func open(from_diary := false):
+	if is_open() or (not from_diary and not _may_open()):
 		return
 	MenuPause.hold(self)
 	_build()
+	if from_diary:
+		_layer.layer = 90
 	MapFeel.sound(&"mark_seen", -10.0)
 
 
@@ -170,6 +172,16 @@ func _build():
 		choices.add_child(choice)
 		if which == GuideChoice.What.QUESTS:
 			_quest_choice = choice
+	var resume := Button.new()
+	resume.text = "Follow quest again"
+	resume.tooltip_text = "Remove route pins and return to quest guidance"
+	resume.pressed.connect(func():
+		memory.pins().clear()
+		memory.scout_marks.clear()
+		memory.forget_the_way()
+		_refresh())
+	choices.add_child(resume)
+	_resume = resume
 	_drawing = _Drawing.new()
 	_drawing.screen = self
 	_drawing.clip_contents = true
@@ -184,13 +196,22 @@ func _build():
 	_refresh()
 
 
+var _resume: Button
+
+
 func _refresh():
+	if _resume != null:
+		_resume.visible = not memory.pins().is_empty() and Campaign.quests.followed() != ""
 	if _secrets != null:
 		var all := memory.secrets()
 		_secrets.text = "Secrets found: %d of %d    Seen: %d%%" % [memory.secrets_found(), all.size(), roundi(memory.share_seen() * 100.0)] \
 				if not all.is_empty() else "Seen: %d%%" % roundi(memory.share_seen() * 100.0)
 	if _quest_line != null:
 		_quest_line.text = quest_line()
+		if not memory.pins().is_empty():
+			_quest_line.text = "Route · " + str(memory.scout_marks.get(memory.pins()[-1], "Latest pin")) + "     " + _quest_line.text
+		elif _quest_line.text != "":
+			_quest_line.text += "    · Following"
 		_quest_choice.visible = Campaign.quests.followed() != ""
 	if memory.path != null:
 		memory.path.think_again()
@@ -306,9 +327,16 @@ class _Drawing extends Control:
 			_star(point_of(at), maxf(cell * 1.2, 8.0), MapScreen.GOAL)
 		for pin in memory.pins():
 			var at: Vector2 = point_of(pin)
+			if memory.scout_marks.has(pin):
+				draw_string(get_theme_default_font(), at + Vector2(8, 0), memory.scout_marks[pin], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapScreen.PIN)
 			var r := maxf(cell * 0.9, 7.0)
 			draw_colored_polygon(PackedVector2Array([at, at + Vector2(-r * 0.6, -r * 1.6), at + Vector2(r * 0.6, -r * 1.6)]), MapScreen.PIN)
 			draw_circle(at + Vector2(0, -r * 1.6), r * 0.6, MapScreen.PIN)
+		if memory.scene is ExplorationScene:
+			for key in memory.scene.staying:
+				var spot := point_of(memory.scene._tile_of(memory.scene.staying[key]))
+				draw_arc(spot, 6, 0, TAU, 18, MapScreen.PIN, 2)
+				draw_string(get_theme_default_font(), spot + Vector2(8, -4), Campaign.display_name_of(key), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MapScreen.PIN)
 		# The party: a bright arrowhead, the way the leader faces.
 		var leader := point_of(memory.leader_tile())
 		var r := maxf(cell * 1.1, 8.0)

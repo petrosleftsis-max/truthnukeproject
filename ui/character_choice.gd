@@ -61,6 +61,7 @@ func _ready():
 		pick.name = key
 		pick.toggle_mode = true
 		pick.text = Campaign.display_name_of(key)
+		pick.tooltip_text = "P1 · %s → P%d · %s" % [Coop.name_of(0), Coop.player_here() + 1, Coop.name_of(Coop.player_here())]
 		pick.custom_minimum_size = Vector2(120, 40)
 		pick.toggled.connect(_on_toggled.bind(key))
 		row.add_child(pick)

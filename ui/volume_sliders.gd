@@ -34,6 +34,13 @@ func _ready():
 	add_theme_constant_override("separation", 12)
 	for row in ROWS:
 		add_child(_row(row.label, row.bus))
+	var reset := Button.new()
+	reset.text = "Restore volume"
+	reset.pressed.connect(func():
+		for slider in sliders():
+			slider.value = 1.0
+		GameSounds.play(&"menu_press"))
+	add_child(reset)
 
 
 ## One slider, with what it controls on the left and where it currently sits on

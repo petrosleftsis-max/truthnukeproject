@@ -35,6 +35,9 @@ func _ready():
 	_label.add_theme_font_size_override("font_size", 13)
 	_label.add_theme_color_override("font_color", INK)
 	row.add_child(_label)
+	gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			FieldGuide.instance.show_page(self, "Weather", tooltip_text + "\n" + str(preload("res://ui/calendar_panel.gd").WEATHER_SAYS.get(Campaign.weather_today(), ""))))
 	Campaign.clock_moved.connect(_show)
 	_show()
 

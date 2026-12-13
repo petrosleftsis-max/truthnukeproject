@@ -112,7 +112,9 @@ func _card(subclass: String) -> Control:
 	teaches.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	teaches.custom_minimum_size = Vector2(CARD_WIDTH - 24, 0)
 	teaches.add_theme_color_override("font_color", GOLD)
-	teaches.text = "\n".join(what_it_brings(path))
+	var lines := what_it_brings(path)
+	lines.sort_custom(func(a, b): return int(a.get_slice("level ", 1)) < int(b.get_slice("level ", 1)))
+	teaches.text = "\n".join(lines.map(func(line): return ("✓ " if int(line.get_slice("level ", 1)) <= Campaign.party_level else "◇ ") + line))
 	column.add_child(teaches)
 	var choose := Button.new()
 	choose.name = "Choose"
@@ -152,6 +154,14 @@ static func what_it_brings(path: SubclassDefinition) -> Array:
 func _on_choose(subclass: String):
 	picking = subclass
 	_confirm_text.text = ("Turn to the path of the %s?" if changing else "Take the path of the %s? It holds until a long rest.") % SubclassDefinition.named(subclass).name
+	if changing:
+		var old := SubclassDefinition.named(Campaign.subclass_of(key))
+		if old:
+			var before := what_it_brings(old)
+			var after := what_it_brings(SubclassDefinition.named(subclass))
+			_confirm_text.tooltip_text = "Lose\n" + "\n".join(before.filter(func(line): return not after.has(line))) + "\nGain\n" + "\n".join(after.filter(func(line): return not before.has(line)))
+			_confirm_text.mouse_filter = Control.MOUSE_FILTER_STOP
+			_confirm_text.text += "   ·   F2 to compare"
 	_confirm_row.visible = true
 	_take.grab_focus.call_deferred()
 

@@ -33,7 +33,7 @@ static var seen := {}
 
 
 static func shown() -> bool:
-	return plays_headless or DisplayServer.get_name() != "headless"
+	return plays_headless or (not FieldGuide.still and DisplayServer.get_name() != "headless")
 
 
 static func _note(what: StringName):
@@ -53,6 +53,7 @@ static func _on_node_added(node: Node):
 		return
 	node.set_meta(&"_feel_on", true)
 	if node is BaseButton:
+		FieldGuide.decorate(node)
 		node.mouse_entered.connect(_hover.bind(node, true))
 		node.mouse_exited.connect(_hover.bind(node, false))
 		node.button_down.connect(_press.bind(node, true))

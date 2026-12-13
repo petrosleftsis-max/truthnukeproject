@@ -112,12 +112,16 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 ## for ("idle", "walk", "skill", "dead") and how to build one. Leave empty
 ## to keep using map_sprite as a plain static sprite.
 @export var sprite_frames: SpriteFrames
+## Optional art calibration. Never changes combat size or footprint.
+@export var figure_canvas: FigureCanvas
 ## Tints their sprite on the map - white is as drawn. For a creature borrowing
 ## somebody else's art until it has its own.
 @export var tint: Color = Color.WHITE
 ## How it looks while its belly holds something to be torn out (Combat "Devouring", `belly_open`), in place of Sprite Frames:
 ## Erysichthon swollen, the designer's drawing (2026-12-11). Empty, it looks the same either way.
 @export var belly_frames: SpriteFrames
+## Defaults to the normal calibration for a matching swollen canvas.
+@export var belly_canvas: FigureCanvas
 @export_group("Skills")
 @export var skills: Array[String]
 ## Skills this combatant can additionally use in their secondary slot, on top
@@ -640,6 +644,15 @@ func map_still() -> Texture2D:
 
 
 ## The animations they are drawn with.
+func canvas_for(frames_shown: SpriteFrames) -> FigureCanvas:
+	if frames_shown != null and frames_shown == belly_frames and belly_canvas != null:
+		return belly_canvas
+	var worn := look()
+	if worn != null and worn.figure_canvas != null and worn.sprite_frames == frames_shown:
+		return worn.figure_canvas
+	return figure_canvas
+
+
 func frames() -> SpriteFrames:
 	var worn := look()
 	return worn.sprite_frames if worn != null and worn.sprite_frames != null else sprite_frames

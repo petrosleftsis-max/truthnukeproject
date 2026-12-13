@@ -152,6 +152,8 @@ func save_and_load():
 	# Keys from before a rename (Campaign.OLD_KEYS): Turn Aside is Minor Forcefield since 2026-12-05.
 	Campaign.learned_spells["prometheus"] = ["flare", "turn_aside"]
 	Campaign.prepared_spells["prometheus"] = ["turn_aside"]
+	Campaign.spell_presets["prometheus"] = {"turn_aside": ["turn_aside"]}
+	Campaign.seen_spells["prometheus"] = ["turn_aside"]
 	Campaign.flags["saves_test_old_keys"] = {"turn_aside_spellbook": ["turn_aside"]}
 	var standing: Vector2 = scene.party_position()
 	ok(SaveGame.why_not(get_tree()) == "", "on a map, it can be saved", SaveGame.why_not(get_tree()))
@@ -167,6 +169,8 @@ func save_and_load():
 	Campaign.spend_gold(300)
 	Campaign.unequip("cyrus", "weapon")
 	Campaign.clear_flag("saves_test_flag")
+	Campaign.spell_presets.clear()
+	Campaign.seen_spells.clear()
 	Campaign.set_inventory("alithia", [])
 	ok(SaveGame.load_slot("slot_2"), "loading it")
 	scene = await arrived()
@@ -174,6 +178,8 @@ func save_and_load():
 	ok(Campaign.party_level == 24 and Campaign.subclass_of("cyrus") == "trapper", "the level and the path as they were",
 		"%d %s" % [Campaign.party_level, Campaign.subclass_of("cyrus")])
 	ok(Campaign.gold == 321, "the purse", "%d" % Campaign.gold)
+	ok(Campaign.spell_presets.get("prometheus", {}).get("turn_aside", []) == ["minor_forcefield"]
+		and Campaign.seen_spells.get("prometheus", []) == ["minor_forcefield"], "preset name stays, spell keys migrate")
 	ok(Campaign.equipped_in("cyrus", "weapon") == "fencers_rapier" and Campaign.gear == ["padded_jacket"], "the gear, worn and in the stash")
 	ok(Campaign.inventory_of("alithia").slice(0, 3) == ["medicine", "", "cure_potion"], "the bags, slot for slot")
 	ok(Campaign.flag_value("saves_test_flag") == "remembered" and Campaign.is_trigger_cleared("saves_test_trigger"),

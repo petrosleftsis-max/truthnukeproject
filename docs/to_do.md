@@ -6,6 +6,17 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 
 ## Start here (my suggestion of what unblocks the most)
 
+- [ ] Try the [Evergrove tools](evergrove_editor.md) on spare terrain. Check a side approach to stairs, a
+      raised guard behind low and tall cover, a separated party entering combat and the fruit message.
+- [ ] Review the interface and camera on keyboard and pad, especially F2, passive summaries, Devotion,
+      scouting and regrouping, boss cues, steady camera and co-op. See wording section 15.
+- [ ] When replacement art arrives, compare feet, eyes, belly, effects, shadow and outline in both facings
+      and both forms before assigning a FigureCanvas to production content.
+
+- [ ] Try the new spellbook at a long rest or at Dungeon Demo entry. Check the categories, open-ground preview,
+      swapping a spell at capacity, loading a preset after locking a spell, and reviewing a co-op partner's choices.
+      New wording is in section 14 of `docs/wording_2026-12-10.md`.
+
 - [ ] Try Study on a battlefield object and on a breakable terrain prop, the three ways a hittable creature is marked, and the
       boundaries and aim warnings for melee reactions. The new words are in `docs/wording_2026-12-10.md`, section 13.
 - [x] Play Erysichthon with the Rotten Fruit (Arena Mode): "honestly i feel like we are getting there" (2026-12-11).

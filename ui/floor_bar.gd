@@ -37,6 +37,7 @@ func setup(combat):
 		button.tooltip_text = "Show this floor"
 		button.pressed.connect(func(): _combat.controller.show_floor(i))
 		button.set_meta(&"floor", i)
+		button.set_meta(&"base", button.text)
 		add_child(button)
 		_buttons.append(button)
 
@@ -56,6 +57,12 @@ func _process(_delta):
 	for button in _buttons:
 		var lit: bool = button.get_meta(&"floor") == shown
 		button.add_theme_color_override("font_color", LIT if lit else UNLIT)
-		button.text = button.text.trim_prefix("> ")
+		var index: int = button.get_meta(&"floor")
+		button.text = button.get_meta(&"base")
+		if not lit and shown >= 0:
+			var delta_height: int = _combat.floors[index].level - _combat.floors[shown].level
+			var possible: bool = _combat.combatants.any(func(unit): return _combat.controller._target_cues.has(unit.get("id", -1)) and _combat.floor_of(unit.position) == index)
+			if possible:
+				button.text += "  ◆ %+d" % delta_height
 		if lit:
 			button.text = "> " + button.text

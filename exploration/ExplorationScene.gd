@@ -48,6 +48,8 @@ var _current_target: Interactable = null
 var _blocking_interaction := false
 ## The guards' side of a stealth map, or null on any other map.
 var stealth: StealthWatch = null
+var scouting
+var _nearby_choice := {}
 ## What is remembered of this map: its screen, its pins and secrets, the arrow at the screen's edge (MapMemory).
 var memory: MapMemory = null
 ## What the elements do out here - fire, ice, lamps, sensors, snow underfoot (MapElements).
@@ -156,6 +158,8 @@ func _ready():
 		moves_panel.scene = self
 		game_ui.show_outside_moves(moves_panel)
 	_back_from_the_fight()
+	scouting = preload("res://exploration/scout_tools.gd").new()
+	add_child(scouting)
 	_refresh_party_panel()
 	_update_prompt()
 	# Anything automatic the party has arrived standing on fires now rather than
@@ -572,7 +576,7 @@ func _build_blocking():
 			if SMALL_GAP in blocks:
 				_small_gaps[tile] = true
 			# Raised ground, climbed onto (Climbing): what stops walkers but not fliers, not a thing standing, not water.
-			if Depth.kind_of_blocks(blocks) == Depth.Kind.HIGH and not data.get_custom_data("Stands") and float(data.get_custom_data("Lift")) >= 0.0:
+			if Depth.terrace_at(_tile_map, tile):
 				_climbable[tile] = true
 
 
@@ -607,6 +611,7 @@ func is_walkable(world_position: Vector2) -> bool:
 ## Raised ground; the tiles a ladder stands on; ground given over a while (_opened).
 var _climbable := {}
 var _ladder_tiles := {}
+var _terrace_steps := {}
 var _opened := {}
 
 
@@ -676,7 +681,7 @@ func climbs_up(a: Vector2i, b: Vector2i) -> bool:
 
 ## Whether a ladder stands at either end of a step from `a` to `b`.
 func by_ladder(a: Vector2i, b: Vector2i) -> bool:
-	return _ladder_tiles.has(a) or _ladder_tiles.has(b)
+	return _ladder_tiles.has(a) or _ladder_tiles.has(b) or TerraceEdge.connects(_terrace_steps, a, b)
 
 
 ## The leader of `walker` climbs up alone: whoever follows stays below where they stand, out of the line as if told to Stay Here,
@@ -699,6 +704,7 @@ func _climbs_alone(walker: ExplorationParty):
 ## Reads the map's ladders (Ladder): the tile each stands on.
 func _gather_climbing():
 	_ladder_tiles.clear()
+	_terrace_steps = TerraceEdge.links(_tile_map)
 	var map := get_node_or_null(MAP_NODE)
 	if map == null or _tile_map == null:
 		return
@@ -1101,6 +1107,7 @@ func _nearest_interactable(group: ExplorationParty = null) -> Interactable:
 	var leader_position = group.position_of_leader() if group != null else party_position()
 	var best: Interactable = null
 	var best_distance := INF
+	var candidates := []
 	for interactable in _interactables:
 		if not is_instance_valid(interactable) or not interactable.is_available():
 			continue
@@ -1110,10 +1117,17 @@ func _nearest_interactable(group: ExplorationParty = null) -> Interactable:
 			# arrival scene got replayed by standing on the spot and pressing E.
 			continue
 		var distance = interactable.global_position.distance_to(leader_position)
+		if distance <= interactable.interaction_radius:
+			candidates.append(interactable)
 		if distance <= interactable.interaction_radius and distance < best_distance:
 			best_distance = distance
 			best = interactable
-	return best
+	var id := group.player if group else party.player
+	var current: Dictionary = _nearby_choice.get(id, {})
+	if current.get("list", []) != candidates:
+		current = {"list": candidates}
+		_nearby_choice[id] = current
+	return current.get("chosen", best)
 
 
 ## --- In reach, it shows ---
@@ -1149,7 +1163,8 @@ func _update_prompt():
 	elif _current_target == null or _blocking_interaction or controlling_familiar():
 		game_ui.set_interaction_prompt("")
 	else:
-		game_ui.set_interaction_prompt("Press %s to %s" % [Pad.key(&"interact"), _current_target.prompt.to_lower()])
+		var cycle := "   ·   F3 next" if _nearby_choice.get(party.player, {}).get("list", []).size() > 1 else ""
+		game_ui.set_interaction_prompt("Press %s to %s%s" % [Pad.key(&"interact"), _current_target.prompt.to_lower(), cycle])
 
 
 func _unhandled_input(event):
@@ -1186,6 +1201,18 @@ func _unhandled_input(event):
 	if stealth == null and Pad.went_down(event, &"outside_spell"):
 		get_viewport().set_input_as_handled()
 		outside_spell()
+		return
+	if event is InputEventKey and event.keycode == KEY_F3 and party != null:
+		var nearest := _nearest_interactable(party)
+		var options: Dictionary = _nearby_choice.get(party.player, {})
+		if options.get("list", []).size() > 1:
+			options.chosen = options.list[(options.list.find(nearest) + 1) % options.list.size()]
+			_update_prompt()
+			get_viewport().set_input_as_handled()
+			return
+	if stealth == null and scouting != null and Pad.went_down(event, &"creep"):
+		get_viewport().set_input_as_handled()
+		scouting.toggle()
 		return
 	if Pad.went_down(event, &"stay_here"):
 		get_viewport().set_input_as_handled()
@@ -2263,6 +2290,8 @@ func _pick_up_stayers(leader_position: Vector2, group: ExplorationParty = null):
 		var sprite = group.own_sprite_for(key)
 		if sprite == null or not group.stayers.has(sprite):
 			continue
+		if scouting != null and scouting.waiting.has(key):
+			continue
 		var gap: float = staying[key].distance_to(leader_position)
 		# Whoever took over starts right beside them: only coming back counts, once the
 		# lead has been away (the designer, 2026-11-05).
@@ -2485,6 +2514,10 @@ func can_call_party() -> bool:
 
 ## Calls those staying who can reach the leader over to them (see "Called over"). False, and nobody moved, with nobody to call.
 func call_party() -> bool:
+	if scouting != null and not scouting.waiting.is_empty() and party == _group_of("cyrus"):
+		if not party.puppet:
+			scouting.plan("call")
+		return true
 	if party == null or party.leader == null or is_holding() or controlling_familiar():
 		return false
 	_call_checked_ms = -1000000

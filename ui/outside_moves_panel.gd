@@ -428,6 +428,18 @@ func _freshen(button: Button, key: String):
 			lines.append("The first since a long rest is free")
 		lines.append("Once it is out, %s goes to it and back, and %s, steering it, sends it to %s's shoulder" % [
 			Pad.key(&"familiar"), Pad.key(&"interact"), Campaign.display_name_of(key)])
+	if skill.spell_slot_level > 0:
+		var price := OutsideMoves.payment(key, skill)
+		var gate := int(price.get("gate", 0))
+		var iris := int(price.get("iris", 0))
+		var payment := Stats.outside_gate_name(iris) if iris > 0 else (Stats.gate_name(gate) if gate > 0 else "")
+		if OutsideMoves.use_of(skill) == OutsideMoves.Use.INVISIBILITY:
+			payment = Stats.outside_gate_name(skill.outside_gate)
+			iris = skill.outside_gate
+			gate = 0
+		if payment != "":
+			lines.insert(1, payment)
+		FieldGuide.badge(button, "MapGate", Stats.short_gate_name(gate) if gate > 0 else (Stats.short_outside_gate_name(iris) if iris else ""), false, Stats.gate_colour(gate) if gate > 0 else (Stats.outside_gate_colour(iris) if iris else FieldGuide.IVORY))
 	if skill.description != "":
 		lines.append("")
 		lines.append(skill.description)

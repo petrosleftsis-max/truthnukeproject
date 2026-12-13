@@ -133,7 +133,15 @@ static func fill(box: VBoxContainer, key: String, picked_clues: Array, on_clue: 
 			_line(box, "Your word was %s." % QuestLog.WORDS[word], GREEN if word == QuestEnding.Word.KEPT else RED)
 		var given := given_text(quest, ending)
 		if given != "":
-			_line(box, given, GOLD)
+			var reward := _line(box, given, GOLD)
+			var comparisons := []
+			for piece in ending.gear:
+				var gear := EquipmentDefinition.named(piece)
+				if gear:
+					comparisons.append(FieldGuide.compare(gear))
+			if not comparisons.is_empty():
+				reward.mouse_filter = Control.MOUSE_FILTER_STOP
+				reward.tooltip_text = "\n\n".join(comparisons)
 	else:
 		_still_open(box, key, quest)
 	_clues(box, key, quest, picked_clues, on_clue)

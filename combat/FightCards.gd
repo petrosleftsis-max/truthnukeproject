@@ -156,6 +156,12 @@ func _play_opening():
 		await _freeze_and_shatter()
 	# Carried in from the map: on to the party, the board drawn out from them (Combat "The map becomes the board").
 	await combat.go_on_from_carried()
+	if not _skipped and combat.still_running() and CameraController.moves() and not FieldGuide.steady:
+		if _survivors(false):
+			# Let the party framing finish before the next glide takes its return point.
+			await _wait(FACE_GLIDE_SECONDS)
+			if not is_instance_valid(combat) or not combat.still_running():
+				return
 	var subject := _reveal_subject()
 	if combat.encounter.boss_reveal and not subject.is_empty():
 		# The music gives way for the reveal (SoundFollows).
@@ -250,7 +256,57 @@ func _reveal_subject() -> Dictionary:
 	return {}
 
 
+# PROPOSAL P1/P3/P7. Authored locations only. A brief fall of leaves at a
+# visible tree, or a coloured wake drawn from the boss's own signature.
+func _survivors(closing: bool) -> bool:
+	var box := Rect2()
+	var found := false
+	for who in combat.combatants:
+		if who.get("alive", false) and who.get("side") == Combat.Group.PLAYERS and who.has("position") and not who.has("object"):
+			var at := combat.sprite_point(who) + combat.drawing_offset(who)
+			box = box.expand(at) if found else Rect2(at, Vector2.ZERO)
+			found = true
+	if not found or not combat.camera is CameraController:
+		return false
+	var view: CameraController = combat.camera
+	var room := view.get_viewport_rect().size
+	box = box.grow(Grid.tiles(2))
+	var level := minf(view.zoom.x * (0.85 if closing else 1.0), minf(room.x / box.size.x, room.y / box.size.y))
+	if not closing and view.position.distance_to(box.get_center()) < Grid.TILE_SIZE and level >= view.zoom.x:
+		return false
+	view.glide_over(box.get_center(), level, FACE_GLIDE_SECONDS)
+	return view.is_gliding()
+
+
+func _omen(subject: Dictionary):
+	if FieldGuide.still or combat.unseen_by_party(subject):
+		return
+	var origin := combat.sprite_point(subject)
+	var leaves := false
+	if subject.get("combatant_key") == "erysichthon" or subject.name == "Erysichthon":
+		for tree in combat.combatants:
+			if tree.get("name", "").begins_with("Sacred Tree") and tree.get("alive", false) and not combat.unseen_by_party(tree):
+				origin = combat.sprite_point(tree)
+				leaves = true
+				GameSounds.play(&"thing_breaks")
+				break
+	var hue := float(absi(hash(subject.name)) % 360) / 360.0
+	for i in 12:
+		var mote := Polygon2D.new()
+		mote.polygon = PackedVector2Array([Vector2(-12, 0), Vector2(0, -5), Vector2(12, 0), Vector2(0, 5)])
+		mote.color = Color("d7b557") if leaves else Color.from_hsv(hue, 0.6, 1)
+		mote.z_index = 80
+		combat.add_child(mote)
+		mote.global_position = origin + Vector2(Grid.tiles(sin(i * 3.2)), -Grid.tiles(1.2))
+		var fall := mote.create_tween().set_parallel(true)
+		fall.tween_property(mote, "position", mote.position + Vector2(Grid.tiles(cos(i)), Grid.tiles(2.0 if leaves else -1.0)), 1.0)
+		fall.tween_property(mote, "rotation", i * 0.6, 1.0)
+		fall.tween_property(mote, "modulate:a", 0.0, 0.55).set_delay(0.45)
+		fall.chain().tween_callback(mote.queue_free)
+
+
 func _reveal(subject: Dictionary):
+	_omen(subject)
 	var flag: String = "reveal_seen:%s" % combat.encounter.display_name
 	var again: bool = Campaign.flag(flag)
 	Campaign.set_flag(flag)
@@ -447,6 +503,8 @@ static func closing(on: Combat, kind: String):
 
 
 func _play_closing(kind: String):
+	if kind == "victory" and not FieldGuide.steady:
+		_survivors(true)
 	var bosses: Array = []
 	for comb in combat.combatants:
 		if comb.has("boss"):

@@ -50,7 +50,7 @@ static func save(slot: String, tree: SceneTree) -> bool:
 
 ## The moment before a fight starts, into whichever automatic slot is empty or
 ## oldest. `state` is Campaign.snapshot of where the fight was started from.
-static func autosave_before_fight(state: Dictionary) -> String:
+static func autosave_before_fight(state: Dictionary, fight: EncounterDefinition = null) -> String:
 	var slot: String = AUTO_SLOTS[0]
 	var oldest := INF
 	for each in AUTO_SLOTS:
@@ -61,17 +61,19 @@ static func autosave_before_fight(state: Dictionary) -> String:
 		if when < oldest:
 			oldest = when
 			slot = each
-	return slot if write(slot, state, "auto") else ""
+	return slot if write(slot, state, "auto", fight) else ""
 
 
 ## Writes `state` to `slot`, with what the load list shows about it.
-static func write(slot: String, state: Dictionary, kind: String) -> bool:
+static func write(slot: String, state: Dictionary, kind: String, fight: EncounterDefinition = null) -> bool:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var file := FileAccess.open(path_of(slot), FileAccess.WRITE)
 	if file == null:
 		push_warning("SaveGame: could not write %s (%s)." % [path_of(slot), error_string(FileAccess.get_open_error())])
 		return false
 	var data := {"version": VERSION, "meta": _meta_for(state, kind), "state": state}
+	if fight != null:
+		data.meta["fight"] = fight.display_name
 	file.store_string(var_to_str(data))
 	file.close()
 	return true
@@ -87,6 +89,7 @@ static func _meta_for(state: Dictionary, kind: String) -> Dictionary:
 			place = "%s - %s" % [dungeon.display_name, place] if place != "" else dungeon.display_name
 	return {
 		"kind": kind,
+		"party": ", ".join(order.map(func(key): return Campaign.display_name_of(key))),
 		"saved_at": Time.get_unix_time_from_system(),
 		"when": Time.get_datetime_string_from_system(false, true),
 		"leader": Campaign.display_name_of(order[0]) if not order.is_empty() else "",
@@ -158,4 +161,6 @@ static func describe(slot: String) -> String:
 	var bits := ["%s, level %d" % [meta.get("leader", "?"), meta.get("level", 1)]]
 	if meta.get("place", "") != "":
 		bits.append(meta.place)
+	if meta.get("fight", "") != "":
+		bits.append("Before " + meta.fight)
 	return "%s - %s - %s" % [title, ", ".join(bits), meta.get("when", "")]

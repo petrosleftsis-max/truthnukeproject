@@ -68,6 +68,7 @@ func choose(reactor: Dictionary, target: Dictionary, skills: Array, happening: S
 		var button := Button.new()
 		button.custom_minimum_size = use_button.custom_minimum_size
 		button.text = labels[i] if i < labels.size() else skills[i].name
+		button.tooltip_text = "%s → %s\nReaction · back next turn\n%s" % [reactor.name, target.name, skills[i].description]
 		button.pressed.connect(func(): _choose(i))
 		row.add_child(button)
 		row.move_child(button, skip_button.get_index())
@@ -150,7 +151,7 @@ func _ask_here(decider: int, title: String, detail: String, first: Control) -> b
 		Coop.take_focus(decider, self)
 		if Coop.on():
 			title = "%s - %s" % [title, Coop.name_of(decider)]
-	$Panel/VBox/Title.text = title
+	$Panel/VBox/Title.text = ("P%d   ·   " % (decider + 1) if Coop.on() and decider >= 0 else "") + title
 	$Panel/VBox/Detail.text = detail
 	$Panel.visible = true
 	first.grab_focus()

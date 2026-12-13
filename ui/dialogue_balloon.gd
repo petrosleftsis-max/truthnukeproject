@@ -116,6 +116,7 @@ func _ready() -> void:
 	mutation_cooldown.timeout.connect(_on_mutation_cooldown_timeout)
 	add_child(mutation_cooldown)
 	_build_skip_button()
+	FieldGuide.transcript(balloon)
 
 	if auto_start:
 		if not is_instance_valid(dialogue_resource):
@@ -230,6 +231,7 @@ func apply_dialogue_line() -> void:
 	if _skipping:
 		return
 
+	FieldGuide.record_line(balloon, tr(dialogue_line.character, "dialogue"), dialogue_label.get_parsed_text())
 	# Wait for next line
 	if dialogue_line.has_tag("voice"):
 		audio_stream_player.stream = load(dialogue_line.get_tag_value("voice"))
@@ -318,6 +320,7 @@ func _on_balloon_gui_input(event: InputEvent) -> void:
 
 
 func _on_responses_menu_response_selected(response: DialogueResponse) -> void:
+	FieldGuide.record_line(balloon, "›", response.text)
 	# Over a network an answer is both players' to choose, and waits for the
 	# other's (Net; the designer, 2026-10-30).
 	var net = get_node_or_null("/root/Net")

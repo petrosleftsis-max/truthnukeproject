@@ -42,7 +42,7 @@ func _init():
 
 
 func setup(title: String, tip: String) -> CardPile:
-	_name_label.text = title
+	_name_label.text = ("▤ " if title.to_lower().contains("draw") else ("↘ " if title.to_lower().contains("discard") else "× ")) + title
 	tooltip_text = tip
 	return self
 

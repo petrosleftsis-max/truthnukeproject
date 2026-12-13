@@ -28,6 +28,7 @@ var _row: HBoxContainer = null
 ## The second row: what he could do right here, right now.
 var _here: HBoxContainer = null
 var _status: Label = null
+var _noticed: Label
 var _alert: Label = null
 var _ghost: Label = null
 var _throw: Button = null
@@ -79,7 +80,13 @@ func _ready():
 	_here.add_theme_constant_override("separation", 10)
 	_here.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.add_child(_here)
-	_status = _label()
+	var state := VBoxContainer.new()
+	_row.add_child(state)
+	_status = Label.new()
+	state.add_child(_status)
+	_noticed = Label.new()
+	_noticed.add_theme_color_override("font_color", Color.SALMON)
+	state.add_child(_noticed)
 	_alert = _label()
 	_ghost = _label()
 	_ghost.add_theme_color_override("font_color", GHOST)
@@ -183,6 +190,9 @@ func refresh():
 		if watch.leader_in_shadow():
 			_status.text += " in the dark"
 	_creep.set_pressed_no_signal(watch.creeping())
+	_noticed.visible = watch.last_seen_until > Time.get_ticks_msec()
+	if _noticed.visible:
+		_noticed.text = Campaign.display_name_of(watch.last_seen_key) + " · " + watch.last_cause
 	_name_keys()
 	# Lit while time is running fast, whichever way it is held.
 	_patience.set_pressed_no_signal(watch.hurried())
@@ -302,7 +312,7 @@ func refresh():
 			button.disabled = false
 		# Stealth mode is for whoever can (StealthWatch.stealthing).
 		_creep.disabled = not watch.can_creep_here()
-		_creep.tooltip_text = "Only Cyrus, or somebody invisible, can go unnoticed: anybody else walking near a guard is noticed, walls or no walls. Standing still, nobody is." if _creep.disabled else _creep_tip
+		_creep.tooltip_text = "Only Cyrus, or somebody invisible, can go unnoticed: anybody else walking near a guard is noticed, walls or no walls. Standing still, nobody is." if _creep.disabled else _creep_tip + "\nCompanions on foot may still give you away."
 
 
 ## Minutes and seconds - "9:58".

@@ -86,7 +86,33 @@ func mixed_sizes():
 	log_line("")
 
 
+func calibrated():
+	var owner := CombatantDefinition.new()
+	owner.figure_canvas = FigureCanvas.new()
+	owner.figure_canvas.world_size = Vector2(480, 360)
+	owner.figure_canvas.ground_anchor = Vector2(0.25, 0.75)
+	owner.sprite_frames = frames_of_height(384)
+	owner.belly_frames = frames_of_height(768)
+	var figure := CombatantSprite.new()
+	add_child(figure)
+	figure.setup(owner.sprite_frames, null, false)
+	figure.set_art_owner(owner, 2.0)
+	figure.scale = Vector2.ONE * 2
+	for alternate in [false, true, false]:
+		figure.show_as(owner.belly_frames if alternate else null)
+		for flipped in [false, true]:
+			figure.set_facing(flipped)
+			var frame := figure.current_frame()
+			var size: Vector2 = frame.region.size
+			var factor: Vector2 = figure._animated.scale * figure.scale
+			ok((size * factor).is_equal_approx(Vector2(480, 360)), "Rectangular canvas has a fixed world size at either resolution")
+			var point: Vector2 = frame.offset + size * (owner.figure_canvas.anchor(flipped) - Vector2.ONE * 0.5)
+			ok((point * factor).is_equal_approx(Vector2(0, Grid.TILE_SIZE)), "The shared ground point survives a turn or a swollen frame")
+	figure.free()
+
+
 func run_test():
+	calibrated()
 	await mixed_sizes()
 	log_line("======== feet land on the tile, whatever the frame height ========")
 	# Worked out from Grid rather than from the numbers that happen to be right

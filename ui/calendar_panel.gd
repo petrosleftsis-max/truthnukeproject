@@ -320,7 +320,7 @@ func _say_about():
 	if _picked_day >= 1 and _picked_day != today:
 		_go.visible = true
 		_go.disabled = _picked_day < today
-		_go.text = "Go to this day" if _picked_day > today else "The clock never runs back"
+		_go.text = "Go forward %d day(s) · %s today" % [_picked_day - today, Campaign.weather_today()] if _picked_day > today else "The clock never runs back"
 
 
 func _go_to_picked():

@@ -614,6 +614,10 @@ var prepared_spells := {}
 var locked_spells := {}
 ## combatant key -> what they had before the last long rest, to prepare the same.
 var last_prepared := {}
+## Per caster. Presets are suggestions only. The book checks them against today's choices.
+var spell_presets := {}
+## Choices at last confirmation, for marking newly available spells on the next visit.
+var seen_spells := {}
 ## combatant key -> true, for whoever has finished preparing for this rest.
 var spells_readied := {}
 ## Whether the party has yet to prepare, for the map to ask.
@@ -856,6 +860,12 @@ const OLD_KEYS := {
 func _carry_old_keys():
 	for key in SAVED:
 		var value = get(key)
+		# Preset names are player text, even when they happen to match an old key.
+		if key == "spell_presets":
+			for presets in spell_presets.values():
+				for spells in presets.values():
+					_rename_old_keys(spells)
+			continue
 		if value is Dictionary or value is Array:
 			_rename_old_keys(value)
 
@@ -1195,7 +1205,7 @@ var map_levers: Array = []
 ## exploration, so the trigger can be retired and the map restored afterwards.
 func begin_battle_from_exploration(encounter: EncounterDefinition, map_path: String, party_position: Vector2, trigger_id: String):
 	# The moment before the fight, for an automatic save to go back to.
-	SaveGame.autosave_before_fight(snapshot(map_path, party_position))
+	SaveGame.autosave_before_fight(snapshot(map_path, party_position), dungeon_fight_for(encounter, map_path))
 	# In a dungeon the map is the story's own, but the fight at the end of it
 	# is the dungeon's.
 	current_encounter = dungeon_fight_for(encounter, map_path)
@@ -1354,6 +1364,7 @@ const SAVED := ["party_level", "party_state", "subclasses", "path_change_open", 
 	"gold", "flags", "cleared_triggers", "stealth_state", "dungeon_stage", "gate_recoveries_left", "gates_spent_outside", "outside_spent",
 	"meditated", "free_familiar_used", "parley", "chapter", "levels_unveiled", "sheets_revealed", "learned_spells", "containers", "stacks",
 	"controllers", "prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due",
+	"spell_presets", "seen_spells",
 	"time_of_day", "map_ambient", "map_no_moon", "map_climate", "calendar_minutes", "map_sky_tint", "weather_fixed", "moon_fixed",
 	"exploration", "rest_spots", "lost_clues", "run_blessing", "map_elements", "strewn"]
 
@@ -1822,6 +1833,7 @@ func take_encounter_answer() -> EncounterAnswer:
 
 
 func reset():
+	FieldGuide.rest_report = ""
 	knows_every_spell_here = false
 	calendar_minutes = calendar().first_hour * 60
 	time_of_day = Light.hour_at(calendar_minutes)
@@ -1857,6 +1869,8 @@ func reset():
 	prepared_spells.clear()
 	locked_spells.clear()
 	last_prepared.clear()
+	spell_presets.clear()
+	seen_spells.clear()
 	spells_readied.clear()
 	prepare_due = false
 	subclasses.clear()
@@ -2480,7 +2494,7 @@ func _go_to_dungeon_stage(autosave: bool = true):
 		# Straight into a fight: the moment before it, for an automatic save -
 		# unless this is a save being loaded, which is that moment already.
 		if autosave:
-			SaveGame.autosave_before_fight(snapshot("", Vector2.ZERO))
+			SaveGame.autosave_before_fight(snapshot("", Vector2.ZERO), stage.encounter)
 		current_map = ""
 		return_to_position = false
 		current_encounter = stage.encounter
@@ -2500,6 +2514,7 @@ func _go_to_dungeon_stage(autosave: bool = true):
 ## to full health - and, if the dungeon says so, back on their feet - with
 ## what is spent until a rest back too. What they carry is left as it is.
 func rest_party():
+	FieldGuide.begin_rest()
 	if dungeon != null and dungeon.short_rests:
 		short_rest()
 		return
@@ -2539,6 +2554,8 @@ const SHORT_REST_MENDS := 0.5
 
 
 func short_rest():
+	if FieldGuide.before_rest.is_empty():
+		FieldGuide.begin_rest()
 	advance_clock(SHORT_REST_HOURS)
 	for key in party_state:
 		var state: Dictionary = party_state[key]
@@ -2549,6 +2566,7 @@ func short_rest():
 			state["spent_until_rest"] = {"spare_spent": spare}
 		if state.get("alive", false):
 			_mend_for_short_rest(state)
+	FieldGuide.end_rest(false)
 
 
 ## Short Rest Mends of what `state` has lost.
@@ -2569,6 +2587,7 @@ func spares_back_at_short_rest(key: String) -> int:
 
 
 func long_rest():
+	FieldGuide.begin_rest()
 	for key in party_state:
 		var state: Dictionary = party_state[key]
 		state.erase("spent_until_rest")
@@ -2588,6 +2607,7 @@ func long_rest():
 	clock_to(calendar_minutes + (to_dawn if to_dawn > 0 else Light.MINUTES_A_DAY))
 	# And the spells to prepare again ("Preparing spells").
 	_rest_prepared()
+	FieldGuide.end_rest(true)
 	# And the paths open to change until the next fight (path_change_open).
 	path_change_open = true
 	if living_party().any(func(key): return subclass_of(key) != ""):

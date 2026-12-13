@@ -631,6 +631,11 @@ func _page_for_passive(family: String):
 	_read(family, "\n".join(lines))
 
 
+func _studied(key: String, title: String, words: String):
+	_saw("codex:" + key)
+	_read(title, _linked(words))
+
+
 func _page_for_term(word: String):
 	_saw("term:" + word)
 	_read(word, _linked(str(_terms().get(word, "")), "term:" + word))
@@ -1033,6 +1038,14 @@ func _found_everywhere(looked_for: String) -> Array:
 	var terms := _terms()
 	for word in terms:
 		place.call(word, terms[word], _page_for_term.bind(word), "term:" + word, "Term")
+	for key in Campaign.codex_enemies():
+		if Campaign.codex_pages(key) > 0:
+			var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
+			if definition != null:
+				var words := CodexPage.first_page(definition)
+				if Campaign.codex_pages(key) > 1:
+					words += "\n\n" + CodexPage.second_page(definition, Campaign.codex_phases_seen(key))
+				place.call(definition.name, words, _studied.bind(key, definition.name, words), "codex:" + key, "Codex")
 	var found := by_name + by_words
 	return found.slice(0, MOST_FOUND)
 

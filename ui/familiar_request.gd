@@ -35,6 +35,7 @@ func _ready():
 	who.text = "%s, %s's familiar is yours to give." % [Coop.name_of(asked), Campaign.display_name_of(keeper.caster) if keeper != null else "Alithia"]
 	who.add_theme_color_override("font_color", Coop.colour_of(asked))
 	column.add_child(who)
+	FieldGuide.note(column, "Control · P%d → P%d   ·   Same caster" % [asked + 1, asker + 1])
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)

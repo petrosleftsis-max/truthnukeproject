@@ -1158,7 +1158,8 @@ func _build_frame():
 	_challenge_button.pressed.connect(next_challenge)
 	bar.add_child(_challenge_button)
 	_deck_button = Button.new()
-	_deck_button.focus_mode = Control.FOCUS_NONE
+	_deck_button.focus_mode = Control.FOCUS_ALL
+	_deck_button.tooltip_text = "Compare your deck · close to resume this choice"
 	_deck_button.pressed.connect(_show_deck)
 	bar.add_child(_deck_button)
 	var leave := Button.new()
@@ -2313,7 +2314,9 @@ func _card_choice_row(keys: Array, on_choice: Callable) -> Control:
 		holder.add_child(shown)
 		# A button under it for the keys and a pad.
 		var pick := Button.new()
-		pick.text = "Take"
+		var copies := run.deck.filter(func(entry): return entry.key == key).size()
+		pick.text = "Take" if copies == 0 else "Take · ×%d" % copies
+		pick.tooltip_text = "%d owned → %d" % [copies, copies + 1]
 		pick.position = Vector2(CardView.SIZE.x / 2.0 - 40.0, CardView.SIZE.y + 6.0)
 		pick.size = Vector2(80, 30)
 		pick.pressed.connect(func(): on_choice.call(key))

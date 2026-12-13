@@ -334,6 +334,13 @@ func _build_root() -> Control:
 	resume.name = "Continue"
 	resume.visible = has_saves
 	buttons.add_child(resume)
+	if has_saves:
+		var latest := SaveGame.latest()
+		var saved := SaveGame.summary(latest)
+		resume.tooltip_text = SaveGame.describe(latest) + "\n" + saved.get("party", saved.get("leader", ""))
+		var context := FieldGuide.note(buttons, resume.tooltip_text, 14)
+		context.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		context.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var load_game := _menu_button("Load Game", func(): _show("load"))
 	load_game.name = "LoadGame"
 	load_game.visible = has_saves
@@ -492,6 +499,12 @@ func _build_credits() -> Control:
 	var list := VBoxContainer.new()
 	list.name = "List"
 	_credit_list = list
+	var search := LineEdit.new()
+	search.placeholder_text = "Find a credit or notice"
+	search.text_changed.connect(func(query):
+		for choice in list.get_children():
+			choice.visible = query == "" or choice.text.findn(query) >= 0 or credit_notice(choice.name).findn(query) >= 0)
+	holder.add_child(search)
 	list.add_theme_constant_override("separation", 8)
 	list.custom_minimum_size = Vector2(230, 0)
 	for credit in CREDITS:
@@ -741,7 +754,13 @@ func _box(fill: Color, edge: Color = CARD_EDGE) -> StyleBoxFlat:
 
 ## Shows one panel and remembers the way back, so Back always means "the panel I
 ## came from" rather than a fixed destination.
+var _prior_focus := {}
+
+
 func _show(key: String, remember: bool = true):
+	var focus := get_viewport().gui_get_focus_owner()
+	if remember and focus != null and not _stack.is_empty():
+		_prior_focus[_stack.back()] = weakref(focus)
 	if remember and not _stack.is_empty() and _stack.back() == key:
 		remember = false
 	if remember:
@@ -749,6 +768,10 @@ func _show(key: String, remember: bool = true):
 	for other in _panels:
 		_panels[other].visible = other == key
 	_focus_first(_panels[key])
+	if not remember and _prior_focus.has(key):
+		var prior = _prior_focus[key].get_ref()
+		if prior != null and prior.is_visible_in_tree():
+			prior.grab_focus.call_deferred()
 	_quieten_backdrop(key != "root")
 
 

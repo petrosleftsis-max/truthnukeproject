@@ -45,6 +45,7 @@ func _ready():
 	detail.add_theme_color_override("font_color", MUTED)
 	detail.text = "%s holds it on a tether. Ending it costs nothing, and it is gone for good." % holder_name
 	column.add_child(detail)
+	FieldGuide.note(column, "P%d asks   ·   P%d decides   ·   Spell ends" % [asker + 1, asked + 1])
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)

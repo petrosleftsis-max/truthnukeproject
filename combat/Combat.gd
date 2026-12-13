@@ -1108,6 +1108,7 @@ func add_combatant(combatant: Dictionary, side: int, position: Vector2i):
 	# Drawn to their size (Sizes.draw_scale): a quarter for Tiny, four times for
 	# Enormous.
 	var drawn := Sizes.draw_scale(combatant.get("size", Sizes.Size.HUMAN), combatant.get("span", 1))
+	new_combatant_sprite.set_art_owner(CombatantDatabase.combatants.get(combatant.get("combatant_key", "")), drawn)
 	if not is_equal_approx(drawn, 1.0):
 		new_combatant_sprite.scale *= drawn
 	if side == 1:
@@ -10329,6 +10330,7 @@ func _check_phases(comb: Dictionary):
 		return
 	var phases: Array = comb.boss.phases_in_order()
 	var most := float(maxi(get_effective_stat(comb, "max_hp"), 1))
+	var prior_count := combatants.size()
 	var began: BossPhase = null
 	while comb.phase < phases.size() and float(comb.hp) <= phases[comb.phase].at_health * most:
 		began = phases[comb.phase]
@@ -10337,6 +10339,8 @@ func _check_phases(comb: Dictionary):
 	if began != null:
 		comb.phase_name = began.name
 		_banner(comb.name, began.name, BOSS_COLOUR)
+		if game_ui != null and game_ui.has_method("phase_changed") and not unseen_by_party(comb):
+			game_ui.phase_changed(comb, combatants.slice(prior_count))
 		shake_camera(PHASE_SHAKE)
 		update_combatants.emit(combatants)
 		# What the party knew of them is out of date ("What a study read").
@@ -12948,7 +12952,7 @@ func _ai_way_to(comb: Dictionary, target: Dictionary) -> Dictionary:
 		return stands[anchor]
 	# Up onto high ground only from stairs or along it, for anybody a tile big; down anywhere.
 	var steps := func(from: Vector2i, to: Vector2i) -> bool:
-		return not climber or not is_high(to) or is_high(from) or climb_tiles.has(from) or anywhere
+		return not climber or not is_high(to) or is_high(from) or climb_tiles.has(from) or crosses_terrace(from, to) or anywhere
 	# Everywhere they can get to, and the nearest to them of it.
 	var there := rect_of(target)
 	var nearest := 1 << 30
@@ -14450,6 +14454,9 @@ func _glide_to_turn(comb: Dictionary):
 		return
 	if Net.with_another() and not Coop.is_local(player_of(comb)):
 		return
+	if camera is CameraController:
+		camera.manual = false
+		_last_enemy = Vector2.INF
 	camera.glide_to(sprite_point(comb) + drawing_offset(comb))
 
 
@@ -14651,12 +14658,24 @@ func _somebody_travelling() -> bool:
 ## On the middle of the tiles they stand on - for somebody bigger than a tile,
 ## not the corner their node is at - and, if they are bigger than the view, the
 ## view pulls back until they fit (stop_watching brings it in again).
+var _last_enemy := Vector2.INF
+
+
 func watch_combatant(comb: Dictionary):
 	if camera == null or not is_instance_valid(camera):
 		return
 	var sprite = comb.get("sprite")
 	if sprite != null and is_instance_valid(sprite):
 		var shape := footprint(comb)
+		if camera is CameraController and CameraController.moves() and not unseen_by_party(comb):
+			var here: Vector2 = sprite.global_position + drawing_offset(comb)
+			var near := _last_enemy.is_finite() and here.distance_to(_last_enemy) < Grid.tiles(7)
+			_last_enemy = here
+			if near and not comb.has("boss"):
+				var middle := camera.get_viewport_rect().size * 0.5
+				if not Rect2(camera.position - middle / camera.zoom, middle * 2.0 / camera.zoom).grow(-Grid.tiles(1)).has_point(here):
+					camera.glide_to(here)
+				return
 		camera.follow(sprite, drawing_offset(comb))
 		if camera.has_method("fit_in_view"):
 			camera.fit_in_view(Vector2(Grid.TILE_SIZE, Grid.TILE_SIZE) * maxi(shape.x, shape.y))
@@ -16929,7 +16948,7 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 	# Thrown to be eaten: somebody who would eat it, in its reach from here ("Thrown to be eaten").
 	var to_throw := thrown_to_eat_at(skill, impact)
 	if not to_throw.is_empty() and eaters_in_reach(attacker, to_throw).is_empty():
-		return "Nobody who would eat the %s is within %d tiles" % [to_throw.object.name, effective_max_range(attacker, to_throw.object.thrown_as)]
+		return "Nobody within %d tiles seems willing to eat this." % effective_max_range(attacker, to_throw.object.thrown_as)
 	return _invisibility_refusal(skill, target)
 
 
@@ -17907,6 +17926,11 @@ func choose_reaction(reactor: Dictionary, mover: Dictionary, offered: Array) -> 
 ## The encounter's floors, bottom first as written; and every tile to climb from.
 var floors: Array = []
 var climb_tiles := {}
+var _terrace_steps := {}
+
+
+func crosses_terrace(from: Vector2i, to: Vector2i) -> bool:
+	return TerraceEdge.connects(_terrace_steps, from, to)
 ## Whether there is anything high to get onto here at all, and more than one floor.
 var _heights := false
 var _floored := false
@@ -17920,7 +17944,9 @@ func _setup_heights():
 		for tile in controller.painted_climb_tiles():
 			climb_tiles[tile] = true
 	_floored = floors.size() > 1
-	_heights = _floored or not climb_tiles.is_empty()
+	if controller != null and controller.has_method("terrace_steps"):
+		_terrace_steps = controller.terrace_steps()
+	_heights = _floored or not climb_tiles.is_empty() or not _terrace_steps.is_empty() or encounter.get_meta("terrace_start", false)
 	# Whoever starts up on high ground is up from the start.
 	if _heights and controller != null:
 		controller.refresh_occupancy()
@@ -23857,7 +23883,7 @@ func _reaction_skill_ready(reactor: Dictionary, source: Dictionary, skill: Skill
 
 
 ## Each hostile melee movement reaction, and where that particular reaction reaches the mover.
-func melee_reaction_tiles(mover: Dictionary) -> Dictionary:
+func melee_reaction_tiles(mover: Dictionary, crossings: Array = []) -> Dictionary:
 	var areas := {Trigger.ENTERS_REACH: {}, Trigger.LEAVES_REACH: {}}
 	if mover.is_empty() or mover.get("reactions_suppressed", false) or not mover.get("alive", false):
 		return areas
@@ -23878,6 +23904,9 @@ func melee_reaction_tiles(mover: Dictionary) -> Dictionary:
 				if _grip_refusal(reactor, skill, mover) != "":
 					continue
 				var reach := effective_max_range(reactor, skill)
+				# Keep individual boundaries even where two visible enemies overlap.
+				var zone := {}
+				crossings.append({"tiles": zone, "leaving": leaving, "at": reactor.position, "skill": skill.name})
 				var around := rect_of(reactor).grow(reach + maxi(footprint(mover).x, footprint(mover).y) - 1)
 				for y in range(around.position.y, around.end.y):
 					for x in range(around.position.x, around.end.x):
@@ -23888,6 +23917,7 @@ func melee_reaction_tiles(mover: Dictionary) -> Dictionary:
 						if skill.respects_blocking and not sees_tile(reactor, tile, mover):
 							continue
 						areas[trigger][tile] = true
+						zone[tile] = true
 	return areas
 
 

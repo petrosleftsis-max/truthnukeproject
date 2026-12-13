@@ -42,6 +42,7 @@ func wait(seconds: float):
 
 
 func run_test():
+	terrace_sight()
 	await sight_agrees_with_combat()
 	await on_the_map()
 	await in_disguise()
@@ -49,6 +50,29 @@ func run_test():
 	await reactions()
 	log_line("FAILURES: %d" % _fail)
 	get_tree().quit(0 if _fail == 0 else 1)
+
+
+func terrace_sight():
+	var map := TileMap.new()
+	map.tile_set = load("res://maps/tilesets/terrain_tileset.tres")
+	StagePainter.paint(map, PackedStringArray(["#######", "#..b..#", "#r.b..#", "#r.#..#", "#r.b.r#", "#######"]))
+	var sight := StealthSight.new(map)
+	for y in range(1, 5):
+		var a := Vector2i(1, y)
+		var b := Vector2i(5, y)
+		var visible := y == 2 or y == 4
+		ok(sight.sees(a, Vector2.RIGHT, b) == visible and sight.sees(b, Vector2.LEFT, a) == visible,
+			"Low cover needs a raised endpoint, tall cover always hides · row %d" % y)
+		ok(sight.seen_from(a, Vector2.RIGHT).has(b) == visible, "The cone matches detection · row %d" % y)
+	var from := Vector2i(1, 2)
+	var to := Vector2i(5, 2)
+	sight.set_shut(Vector2i(3, 2), true)
+	ok(not sight.sees(from, Vector2.RIGHT, to), "A closed door stays opaque")
+	sight.set_shut(Vector2i(3, 2), false)
+	map.erase_cell(0, Vector2i(3, 2))
+	sight.retile(Vector2i(3, 2))
+	ok(not sight.sees(from, Vector2.RIGHT, to), "A missing tile never becomes low cover")
+	map.free()
 
 
 ## The same walls hide the same people in both modes.

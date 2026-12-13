@@ -97,6 +97,8 @@ signal told(text: String)
 ## or on the host what the joiner did (a deal, a picture's or a menu's
 ## changes). An open store or picture draws itself again.
 signal campaign_changed
+## Read-only party strip while the joiner's open menu retains its own draft.
+signal preparation_status(ready: Dictionary, lists: Dictionary)
 
 const PORT := 24700
 const DISCOVERY_PORT := 24701
@@ -2613,7 +2615,8 @@ func _converse(choice):
 ## (_a_menu_keeps). The host trusts the joiner with that much.
 
 const MENU_KEYS := ["inventories", "containers", "stacks", "equipped", "gear", "gold", "learned_spells",
-	"subclasses", "path_change_open", "prepared_spells", "locked_spells", "last_prepared", "spells_readied"]
+	"subclasses", "path_change_open", "prepared_spells", "locked_spells", "last_prepared", "spells_readied",
+	"spell_presets", "seen_spells"]
 
 ## The joiner: whether a menu that keeps MENU_KEYS is open here.
 var _menu_open := false
@@ -2912,6 +2915,8 @@ func _lay_over(changes: Dictionary):
 ## keeps (`keeping`), with this machine's changes on their way laid back over
 ## it, and what was changed here since the last of them went laid over that.
 func _put_on_state(state: Dictionary, keeping: bool = true):
+	if state.has("spells_readied") and preparation_status.has_connections():
+		preparation_status.emit(state.spells_readied, state.get("prepared_spells", {}))
 	var acked = state.get("acked", {})
 	if acked is Dictionary:
 		var taken := int(acked.get(multiplayer.get_unique_id(), 0))
@@ -3055,6 +3060,24 @@ func _familiar_walked(id, at, facing_left):
 	if keeper.familiar == null or not keeper.controlling or keeper.steerer != id or not keeper.familiar.can_be_at(at):
 		return
 	keeper.familiar.puppet_to(at, facing_left)
+
+
+func say_scout(id: int, separate: bool):
+	if follows():
+		_scout_order.rpc_id(1, id, separate)
+	elif is_host() and Coop.on():
+		_scout_order.rpc(id, separate)
+
+
+@rpc("any_peer", "reliable")
+func _scout_order(id, separate):
+	if typeof(id) != TYPE_INT or typeof(separate) != TYPE_BOOL or not _sent_by_whoever_plays(id):
+		return
+	var scene := _map()
+	if scene != null and scene.scouting != null:
+		scene.scouting.remote_order(id, separate)
+		if is_host():
+			_scout_order.rpc(id, separate)
 
 
 @rpc("any_peer", "unreliable_ordered")

@@ -96,7 +96,10 @@ func _row_for(prisoner: Dictionary) -> Control:
 	question.name = "Question"
 	question.text = "Question"
 	question.pressed.connect(_question.bind(row))
+	question.tooltip_text = "Ask questions without deciding their fate."
 	top.add_child(question)
+	top.add_child(VSeparator.new())
+	FieldGuide.note(top, "Final decision")
 	var release := Button.new()
 	release.name = "Release"
 	release.text = "Let go"

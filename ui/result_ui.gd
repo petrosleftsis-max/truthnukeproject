@@ -138,6 +138,22 @@ func _show_panel():
 	if dungeon_rest:
 		_rest()
 		return
+	var recap := Button.new()
+	recap.text = "Review fight"
+	recap.pressed.connect(func():
+		var lines := [_describe_party()]
+		for who in combat.combatants:
+			if who.get("side") == Combat.Group.PLAYERS and not who.has("object"):
+				lines.append("%s   HP %d   %s" % [who.name, who.get("hp", 0), FieldGuide.reserve(who.get("combatant_key", ""), who)])
+				if who.has("spell_slots") and not who.spell_slots.is_empty():
+					lines.append("Gates remaining   " + str(who.spell_slots))
+		lines.append("Prisoners · %d" % prisoners_to_question().size())
+		if _won and (Campaign.has_map_to_return_to() or Campaign.in_dungeon()) and combat.encounter:
+			lines.append("Gold +%d" % combat.encounter.gold_reward)
+		if combat.game_ui and combat.game_ui.get("_history") != null:
+			lines.append_array(combat.game_ui._history)
+		FieldGuide.instance.show_page(recap, "Fight record", "\n".join(lines), true))
+	$Panel/VBox.add_child(recap)
 	$Panel.visible = true
 	# Offered to the keyboard, not pressed into its hand - see FocusOnDemand.
 	# Whichever button is actually on the panel is where the keyboard starts.

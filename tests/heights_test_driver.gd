@@ -97,6 +97,9 @@ func run_test():
 	log_line("======== up only from a climb tile ========")
 	ok(not steps_from(Vector2i(7, 10)).has(Vector2i(7, 9)), "from beside the barrels, no way up onto them")
 	ok(steps_from(Vector2i(5, 9)).has(Vector2i(6, 9)), "from the climb tile beside them, up")
+	combat._terrace_steps[Vector4i(7, 10, 7, 9)] = true
+	ok(steps_from(Vector2i(7, 10)).has(Vector2i(7, 9)) and not steps_from(Vector2i(7, 10)).has(Vector2i(6, 9)), "A directed crossing only opens its own upper tile")
+	combat._terrace_steps.clear()
 	var along: Array = steps_from(Vector2i(6, 9))
 	ok(along.has(Vector2i(7, 9)) and along.has(Vector2i(6, 10)) and along.has(Vector2i(5, 10)), "up there: along the barrels, and down anywhere")
 	put(enfina, Vector2i(5, 12))

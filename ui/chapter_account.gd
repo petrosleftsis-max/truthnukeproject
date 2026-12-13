@@ -64,16 +64,17 @@ func _build(which: int):
 	scroll.add_child(lines)
 	var account: Dictionary = Campaign.quests.account_of(which)
 	for entry in account.settled:
-		_say(lines, entry[0], QuestPage.GOLD)
+		_record(lines, entry[0])
 		_say(lines, entry[1], INK)
 	if not account.words.is_empty():
 		_say(lines, "Your word", MUTED)
 		for entry in account.words:
+			_record(lines, entry[0])
 			_say(lines, "%s - %s" % entry, QuestPage.GREEN if entry[1] == "kept" else QuestPage.RED)
 	if not account.open.is_empty():
 		_say(lines, "Still open", MUTED)
 		for title in account.open:
-			_say(lines, title, INK)
+			_record(lines, title)
 	if not account.never.is_empty():
 		_say(lines, "What nobody ever found out", MUTED)
 		for said in account.never:
@@ -88,6 +89,22 @@ func _build(which: int):
 	on.pressed.connect(close)
 	column.add_child(on)
 	on.grab_focus.call_deferred()
+
+
+func _record(lines: VBoxContainer, title: String):
+	for key in Campaign.quests.all_begun():
+		if QuestBook.quest(key).shown_title(key) == title:
+			var link := Button.new()
+			link.text = title
+			link.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			link.pressed.connect(func():
+				var box := VBoxContainer.new()
+				QuestPage.fill(box, key, [], func(_clue): pass)
+				FieldGuide.instance.show_page(link, title, QuestPage.text_of(box))
+				box.free())
+			lines.add_child(link)
+			return
+	_say(lines, title, QuestPage.GOLD)
 
 
 func _say(lines: VBoxContainer, text: String, colour: Color):

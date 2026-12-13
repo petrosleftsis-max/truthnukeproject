@@ -23,6 +23,8 @@ const HALF_CONE_DEGREES := 80.0
 const SEE_THROUGH := 3
 
 var _stops_sight := {}
+var _terraces := {}
+var _low := {}
 var _region := Rect2i()
 var _tile_map: TileMap = null
 
@@ -35,17 +37,7 @@ func _init(tile_map: TileMap):
 	for x in range(_region.position.x, _region.end.x):
 		for y in range(_region.position.y, _region.end.y):
 			var tile := Vector2i(x, y)
-			var data = tile_map.get_cell_tile_data(0, tile)
-			if data == null:
-				# No ground there: the edge of the map, which nothing sees across -
-				# the same as combat's unpainted cells.
-				_stops_sight[tile] = true
-				continue
-			var blocks = data.get_custom_data("Blocks")
-			# Ground-level eyes: stopped by whatever stops somebody walking,
-			# unless it is painted see-through.
-			if 0 in blocks and not SEE_THROUGH in blocks:
-				_stops_sight[tile] = true
+			retile(tile)
 
 
 ## Every tile of the map, for drawing what a guard can see.
@@ -56,6 +48,8 @@ func region() -> Rect2i:
 ## Reads `tile` again, its tile changed: something smashed (ExplorationScene "Things that break, on a map").
 func retile(tile: Vector2i):
 	_stops_sight.erase(tile)
+	_terraces.erase(tile)
+	_low.erase(tile)
 	if _tile_map == null:
 		return
 	var data = _tile_map.get_cell_tile_data(0, tile)
@@ -65,6 +59,10 @@ func retile(tile: Vector2i):
 	var blocks = data.get_custom_data("Blocks")
 	if 0 in blocks and not SEE_THROUGH in blocks:
 		_stops_sight[tile] = true
+		if 1 not in blocks:
+			_low[tile] = true
+			if Depth.terrace_at(_tile_map, tile):
+				_terraces[tile] = true
 
 
 ## Tiles shut off for now - a closed door - on top of the painted walls.
@@ -87,7 +85,7 @@ func stops_sight(tile: Vector2i) -> bool:
 ## Whether a look from `from` reaches `to`. Walked from the lesser end of the
 ## pair, as Combat.has_line_of_sight does, so two people always agree about
 ## whether they can see each other.
-func clear(from: Vector2i, to: Vector2i) -> bool:
+func clear(from: Vector2i, to: Vector2i, raised := false) -> bool:
 	if to.x < from.x or (to.x == from.x and to.y < from.y):
 		var swap = from
 		from = to
@@ -109,7 +107,10 @@ func clear(from: Vector2i, to: Vector2i) -> bool:
 			y += sy
 		if x == to.x and y == to.y:
 			continue
-		if stops_sight(Vector2i(x, y)):
+		var tile := Vector2i(x, y)
+		if raised and _low.has(tile) and not _shut.has(tile):
+			continue
+		if stops_sight(tile):
 			return false
 	return true
 
@@ -120,12 +121,18 @@ func clear(from: Vector2i, to: Vector2i) -> bool:
 func sees(from: Vector2i, facing: Vector2, to: Vector2i, half_cone: float = HALF_CONE_DEGREES) -> bool:
 	if from == to:
 		return true
-	if stops_sight(to):
+	if stops_sight(to) and (not _terraces.has(to) or _shut.has(to)):
 		return false
 	var towards := Vector2(to - from)
 	if facing != Vector2.ZERO and absf(rad_to_deg(facing.angle_to(towards))) > half_cone:
 		return false
-	return clear(from, to)
+	# As in Combat.has_line_of_sight, a raised endpoint looks over low cover.
+	# Do not change spell targeting, hearing, noses or sensors.
+	return terrain_clear(from, to)
+
+
+func terrain_clear(from: Vector2i, to: Vector2i) -> bool:
+	return clear(from, to, _terraces.has(from) or _terraces.has(to))
 
 
 ## Every tile `from` sees looking along `facing` - what is drawn on the map, and

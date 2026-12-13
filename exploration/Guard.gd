@@ -273,6 +273,7 @@ func _ready():
 	sprite = CombatantSprite.new()
 	add_child(sprite)
 	sprite.setup(definition.sprite_frames, definition.map_sprite, false)
+	sprite.set_art_owner(definition)
 	sprite.z_as_relative = false
 	sprite.z_index = ExplorationParty.PARTY_Z_TOP
 	_face_sprite()

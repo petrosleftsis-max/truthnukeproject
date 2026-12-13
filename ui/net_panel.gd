@@ -194,10 +194,11 @@ func refresh():
 				lines.append("Over the internet, the other player types %s:%d." % [Net.public_address, Net.host_port])
 			Net.Router.CLOSED:
 				lines.append("The router would not open the game to the internet. To play over the internet, both install a virtual LAN app - Tailscale, ZeroTier or Radmin VPN - join the same network in it, and join by the address it gives this machine.")
+		lines.push_front("P1 · Hosting" if Net.with_another() else "P1 · Waiting for a player")
 		_status.text = "\n".join(lines)
 	elif Net.joined():
 		_leave.text = "Leave the game"
-		_status.text = "Joined the game at %s. The host's screen decides where everybody is." % Net.host_address
+		_status.text = "P%d · Joined the game at %s. The host decides where everybody is." % [Coop.player_here() + 1, Net.host_address]
 	elif Net.is_joiner():
 		_leave.text = "Stop"
 		_status.text = "Joining %s..." % Net.host_address

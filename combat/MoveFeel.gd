@@ -81,6 +81,7 @@ var on_offset := Vector2.ZERO
 var texture: Texture2D = null
 ## The part of `texture` to draw, when not all of it (a figure's frame, gulped).
 var region := Rect2()
+var art_scale := Vector2.ONE
 var text := ""
 ## The fight, for what lasts by its rounds or its marks (a mark on the ground,
 ## a declared move's glyphs, a zone spreading).
@@ -1299,9 +1300,10 @@ static func gulped(combat: Combat, swallower: Dictionary, swallowed: Dictionary)
 	var sprite = swallowed.get("sprite")
 	var frame: Dictionary = sprite.current_frame() if sprite != null and is_instance_valid(sprite) and sprite is CombatantSprite else {}
 	var size := absf(sprite.scale.x) if sprite != null and is_instance_valid(sprite) else 1.0
-	var at := middle_of(combat, swallowed) + Vector2(frame.get("offset", Vector2.ZERO)) * size
+	var calibration: Vector2 = frame.get("art_scale", Vector2.ONE)
+	var at := middle_of(combat, swallowed) + Vector2(frame.get("offset", Vector2.ZERO)) * size * calibration
 	spawn(combat, &"gulp", at, {"points": [belly_of(combat, swallower) - at], "texture": frame.get("texture"),
-		"region": frame.get("region", Rect2()), "text": "flip" if frame.get("flip", false) else "", "strength": size,
+		"region": frame.get("region", Rect2()), "art_scale": calibration, "text": "flip" if frame.get("flip", false) else "", "strength": size,
 		"colour": swallowed.get("tint", Color.WHITE)})
 	var big = swallower.get("sprite")
 	if big != null and is_instance_valid(big) and big is CombatantSprite:
@@ -2549,7 +2551,7 @@ func _draw_gulp(t: float, tile: float):
 		draw_circle(at, tile * 0.3 * size, shade)
 		return
 	var part := region if region.size.x > 0.0 else Rect2(Vector2.ZERO, texture.get_size())
-	draw_set_transform(at, 0.0, Vector2(-size if text == "flip" else size, size))
+	draw_set_transform(at, 0.0, art_scale * Vector2(-size if text == "flip" else size, size))
 	draw_texture_rect_region(texture, Rect2(-part.size / 2.0, part.size), part, shade)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

@@ -117,6 +117,15 @@ func _input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 		put_away()
 		return
+	if event is InputEventKey and event.keycode == KEY_TAB and not _buttons.is_empty():
+		var at := _buttons.find(get_viewport().gui_get_focus_owner())
+		for step in _buttons.size():
+			at = posmod(at + (-1 if event.shift_pressed else 1), _buttons.size())
+			if not _buttons[at].disabled:
+				_buttons[at].grab_focus()
+				break
+		get_viewport().set_input_as_handled()
+		return
 	# Its number, as the skills' own keys are: 1 to 9.
 	if event is InputEventKey:
 		var number: int = event.keycode - KEY_1

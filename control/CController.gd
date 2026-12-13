@@ -95,6 +95,10 @@ func end_deployment():
 
 
 func _handle_deployment_input(event):
+	if event is InputEventMouseMotion and _deployment_selection != null:
+		_note_hover(tile_map.local_to_map(_pointed_at()))
+		queue_redraw()
+		return
 	if not event is InputEventMouseButton:
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT or not event.is_released():
@@ -104,6 +108,9 @@ func _handle_deployment_input(event):
 	if _deployment_selection == null:
 		if comb != null and comb.side == 0 and not comb.get("ai_controlled", false):
 			_deployment_selection = comb
+			if combat.game_ui != null and combat.game_ui.has_method("link_faces"):
+				combat.game_ui.link_faces(comb)
+			_deploy_danger = combat.threat_map().get("threat", {}).keys()
 			queue_redraw()
 		return
 	if tile in _deployment_tiles:
@@ -112,7 +119,12 @@ func _handle_deployment_input(event):
 	elif comb != null and comb.side == 0 and not comb.get("ai_controlled", false):
 		# Clicked a different hero instead - switch who's being moved.
 		_deployment_selection = comb
+	if combat.game_ui != null and combat.game_ui.has_method("link_faces"):
+		combat.game_ui.link_faces(_deployment_selection if _deployment_selection != null else {})
 	queue_redraw()
+
+
+var _deploy_danger := []
 
 
 ## Moves `comb` onto `tile`, trading places with whoever is already standing
@@ -1148,6 +1160,10 @@ func raised_at(tile: Vector2i) -> int:
 
 
 ## Every tile the TileSet marks Climb (its "Climb" custom data), if it has such a layer.
+func terrace_steps() -> Dictionary:
+	return TerraceEdge.links(tile_map)
+
+
 func painted_climb_tiles() -> Array:
 	var found := []
 	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name("Climb") < 0:
@@ -1405,7 +1421,7 @@ func _height_steps(tile: Vector2i, movement_class: int, start: Vector2i, mover: 
 	var from_high: bool = shape_here == Vector2i.ONE and combat.is_high(tile)
 	var here: int = combat.floor_of(tile)
 	for way in _EIGHT_WAYS:
-		_add_step(found, tile + way, mover, start, movement_class, stances, from_high or climbs)
+		_add_step(found, tile + way, mover, start, movement_class, stances, from_high or climbs or combat.crosses_terrace(tile, tile + way))
 	if combat._floored and here >= 0:
 		var real: Vector2i = combat.real_of(tile)
 		# Up the stairs, if they are as big as whoever climbs them.
@@ -4312,7 +4328,12 @@ func _walk_reach_now(walker: Dictionary) -> Array:
 
 ## Where a walk would go: a curve through the tiles, a dot on each, the last one a ring. Solid while there is movement for it, and
 ## hollow past that, so it isn't colour alone that tells them apart.
+# PROPOSAL first threatened step and its source. Drawing never asks the AI to act.
+var _crossings := []
+
+
 func _draw_walk_path():
+	var warned := false
 	var walker = combat.get_current_combatant()
 	var left: int = movement
 	var tile := float(Grid.TILE_SIZE)
@@ -4328,6 +4349,17 @@ func _draw_walk_path():
 		if i > 0:
 			left -= get_tile_cost_at_point(point) * combat.drag_cost(walker) * combat.hem_cost(walker, tile_map.local_to_map(point))
 		var can: bool = left >= 0
+		if i > 0 and can and not warned:
+			var before := tile_map.local_to_map(_path[i - 1])
+			var after := tile_map.local_to_map(point)
+			for area in _crossings:
+				if area.tiles.has(before) == area.leaving and area.tiles.has(after) != area.leaving:
+					var hue := REACTS_AS_YOU_LEAVE if area.leaving else REACTS_AS_YOU_ENTER
+					draw_dashed_line(tile_map.map_to_local(area.at), point, hue, 3.0, 9.0)
+					draw_arc(point, tile * 0.32, 0, TAU, 24, hue, 4)
+					draw_string_outline(ThemeDB.fallback_font, point + Vector2(8, -9), ("Leave · " if area.leaving else "Enter · ") + area.skill, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color.BLACK)
+					draw_string(ThemeDB.fallback_font, point + Vector2(8, -9), ("Leave · " if area.leaving else "Enter · ") + area.skill, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, hue)
+					warned = true
 		if i == _path.size() - 1 and i > 0:
 			draw_arc(point, tile * 0.16, 0.0, TAU, 32, Color(0.62, 0.8, 1.0, 0.95) if can else Color(1.0, 1.0, 1.0, 0.85), tile * 0.026, true)
 		elif i > 0:
@@ -4507,7 +4539,8 @@ func _draw_melee_reaction_reach():
 	if combat.combatants.is_empty() or combat.combat_over:
 		return
 	var mover: Dictionary = combat.get_current_combatant()
-	var areas: Dictionary = combat.melee_reaction_tiles(mover)
+	_crossings.clear()
+	var areas: Dictionary = combat.melee_reaction_tiles(mover, _crossings)
 	var px := CameraController.pixels_per_unit(combat.camera) if combat.camera != null else 0.0
 	_reach_drawn_scale = px
 	var width := reach_line_width(px)
@@ -4694,7 +4727,13 @@ func _draw_board():
 		# Where the party may stand, and which of them is currently picked up.
 		_draw_area(_deployment_tiles, Color(Color.GOLD, 0.14), Color(Color.GOLD, 0.65))
 		if _deployment_selection != null:
-			_draw_aim_mark(tile_map.map_to_local(_deployment_selection.position), Color(Color.WHITE, 0.85))
+			var unit: Dictionary = _deployment_selection
+			_draw_area(_deploy_danger, WATCHED_FILL, WATCHED_EDGE)
+			var start: Vector2i = _hover_tile if _deployment_tiles.has(_hover_tile) else unit.position
+			var reach := get_reachable_tiles(start, combat.terrain_class(unit), combat.get_effective_stat(unit, "movement"), unit)
+			_draw_area(reach.keys(), MOVE_FILL, MOVE_EDGE, MOVE_EDGE_WIDTH)
+			_draw_aim_mark(tile_map.map_to_local(start), Color(Color.WHITE, 0.85))
+			_draw_aim_mark(tile_map.map_to_local(unit.position), Color(Color.WHITE, 0.85))
 		return
 	if _stepping:
 		# Where a step after striking could go (choose_step).
@@ -4824,8 +4863,10 @@ func _draw_shove_ghost(who: Dictionary, tile: Vector2i, alpha: float):
 	var frame: Dictionary = sprite.current_frame()
 	if frame.is_empty() or frame.texture == null:
 		return
-	var size: Vector2 = frame.region.size * Sizes.draw_scale(who.get("size", Sizes.Size.HUMAN))
-	var rect := Rect2(_square_middle(who, tile) - size / 2.0, size)
+	var factor: Vector2 = frame.get("art_scale", Vector2.ONE) * Sizes.draw_scale(who.get("size", Sizes.Size.HUMAN), who.get("span", 1))
+	var size: Vector2 = frame.region.size * factor
+	var offset: Vector2 = frame.offset * factor if sprite._calibrated else Vector2.ZERO
+	var rect := Rect2(_square_middle(who, tile) + offset - size / 2.0, size)
 	draw_texture_rect_region(frame.texture, rect, frame.region, Color(1, 1, 1, alpha))
 
 

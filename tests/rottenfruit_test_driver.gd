@@ -25,11 +25,23 @@ func ok(condition: bool, label: String, detail: String = ""):
 		log_line("  FAIL  %s %s" % [label, detail])
 
 
+var _orchard_line := ""
+
+
+func log_message(line: String):
+	_orchard_line = line
+
+
 func _ready():
 	_log = FileAccess.open(LOG_PATH, FileAccess.WRITE)
 	get_tree().create_timer(280.0, true, false, true).timeout.connect(func():
 		log_line("DID NOT FINISH"); get_tree().quit(2))
 	await get_tree().process_frame
+	var fruit := preload("res://exploration/OrchardFruit.gd").new()
+	var expected := "Nobody within %d tiles seems willing to eat this." % fruit.FRUIT.thrown_as.max_range
+	fruit.interact(self)
+	ok(_orchard_line.strip_edges() == expected and not fruit.only_once, "A reusable orchard clue reads the actual reach without a combat hint")
+	fruit.free()
 	await the_trees_come()
 	await before_his_first_feast()
 	await dropped()

@@ -588,6 +588,9 @@ func _show_entry():
 	if _index < 0 or _index >= _entries.size():
 		return
 	var entry = _entries[_index]
+	if _last_sheet != "":
+		_positions[_last_sheet] = _stat_scroll.scroll_vertical
+	_last_sheet = str(entry.get("key", entry.name)) + "/" + str(_page)
 	_title.text = entry.name
 	# What they are besides their level: the path they took, or the side they
 	# are on - and whether the party knows that side well enough to hit harder.
@@ -875,6 +878,7 @@ func is_revealing() -> bool:
 func _fit_to_screen():
 	# The last character's height stays until this one's is known, rather than
 	# collapsing the sheet for a frame on every step between them.
+	var restore_to: int = _positions.get(_last_sheet, 0)
 	_stat_scroll.scroll_vertical = 0
 	await get_tree().process_frame
 	if not _open:
@@ -883,6 +887,9 @@ func _fit_to_screen():
 	var room = get_viewport().get_visible_rect().size.y - SCREEN_MARGIN * 2 - around
 	_stat_scroll.custom_minimum_size.y = minf(_stat_rows.get_combined_minimum_size().y, room)
 	_follow_section()
+	if restore_to > 0:
+		_stat_scroll.scroll_vertical = restore_to
+		return
 	# Down to the row the page wants seen, once it has its place (the level they
 	# are at, on the Levels page).
 	if _scroll_target != null:
@@ -897,6 +904,14 @@ func _show_portrait(entry: Dictionary):
 		_animated.visible = true
 		_still.visible = false
 		_animated.sprite_frames = frames
+		_animated.scale = Vector2.ONE * PORTRAIT_SCALE
+		var owner: CombatantDefinition = CombatantDatabase.combatants.get(entry.get("key", ""))
+		var canvas := owner.canvas_for(frames) if owner else null
+		if canvas and frames.get_frame_count("idle") > 0:
+			var source: Vector2 = frames.get_frame_texture("idle", 0).get_size()
+			var extent := canvas.dimensions(source)
+			if extent != Vector2.ZERO:
+				_animated.scale = extent / source * minf(PORTRAIT_BOX.x / extent.x, PORTRAIT_BOX.y / extent.y)
 		_animated.play("idle")
 	else:
 		# No animation set for this one - the flat map sprite still says who
@@ -908,6 +923,20 @@ func _show_portrait(entry: Dictionary):
 
 func _show_stats(entry: Dictionary):
 	_clear_rows()
+	if entry.get("studied", false) and not entry.get("newly_read", {}).is_empty():
+		FieldGuide.note(_stat_rows, studied_again_words(entry))
+	if entry.get("studied", false):
+		var enemy: String = entry.get("combatant", {}).get("combatant_key", "")
+		if enemy != "" and Campaign.codex_pages(enemy) > 0 and CombatantDatabase.combatants.has(enemy):
+			var codex := Button.new()
+			codex.text = "Read codex"
+			codex.pressed.connect(func():
+				var definition: CombatantDefinition = CombatantDatabase.combatants[enemy]
+				var words := CodexPage.first_page(definition)
+				if Campaign.codex_pages(enemy) > 1:
+					words += "\n" + CodexPage.second_page(definition, Campaign.codex_phases_seen(enemy))
+				FieldGuide.instance.show_page(codex, definition.name, words))
+			_stat_rows.add_child(codex)
 	_show_health(entry)
 	_show_attributes(entry)
 	if entry.has("movement"):
@@ -974,9 +1003,11 @@ func _show_object(entry: Dictionary):
 		if object.uses > 0:
 			use += " Uses left: %d." % thing.get("uses_left", object.uses)
 		_object_detail("Use", use.strip_edges())
+		_stat_rows.move_child(_stat_rows.get_child(-1), 0)
 	if object.breakable:
 		var on_break := (outcome + " " + drops).strip_edges()
 		_object_detail("Break", on_break if not on_break.is_empty() else "Clears the obstacle.")
+		_stat_rows.move_child(_stat_rows.get_child(-1), 1 if object.interactable else 0)
 
 
 func _object_detail(label: String, description: String):
@@ -1113,6 +1144,15 @@ func _show_attributes(entry: Dictionary):
 		var now: int = combat.stat_of(subject, i) if live else base
 		var note := ""
 		var reading := "%s %d" % [Stats.NAMES[i], now]
+		reading += "\nBase %d   ·   Current effects %+d" % [base, now - base]
+		if not entry.get("studied", false):
+			var key: String = entry.get("key", "")
+			var armour := EquipmentDefinition.named(Campaign.equipped_in(key, "armour"))
+			if i == Stats.Type.DEFENSE and armour != null:
+				reading += "\n" + armour.name + "   " + str(armour.defense_at(Campaign.party_level))
+			var path := SubclassDefinition.named(Campaign.subclass_of(key))
+			if path != null:
+				reading += "\nPath   " + path.name
 		var lit := Color.TRANSPARENT
 		if around.get("main", -1) == i:
 			lit = MAIN_STAT_COLOUR
@@ -1387,6 +1427,10 @@ func _show_passives(entry: Dictionary):
 	var tags := _labelled_tags("Passive Skills")
 	var unread: Array = entry.get("unread", {}).get("passives", [])
 	var newly: Array = entry.get("newly_read", {}).get("passives", [])
+	var who: String = entry.get("key", entry.name)
+	var studied: bool = entry.get("studied", false)
+	_passive_tools(tags, who, reached.size(), studied)
+	var seen := 0
 	for passive in reached:
 		# Come since they were studied: "???" (Combat "What a study read").
 		if unread.has(passive.name):
@@ -1396,13 +1440,40 @@ func _show_passives(entry: Dictionary):
 		if passive.description != "":
 			reading.append_array(["", passive.description])
 		var new := newly.has(passive.name)
-		var note := _note_for(passive, subject)
+		var origin := _origin(entry, passive)
+		var favourite := _stars.has(who + "/" + Combat.passive_family(passive))
+		var note := _passive_status(passive, subject, who)
+		reading.append("Source · " + origin)
+		if passive.aura_radius > 0 and not subject.is_empty() and not studied and combat != null:
+			var nearby := []
+			for ally in combat.combatants:
+				if ally.get("alive", false) and ally.side == subject.side and combat.get_distance(subject, ally) <= passive.aura_radius:
+					nearby.append(ally.name)
+			reading.append("Within %d tiles · %s" % [passive.aura_radius, ", ".join(nearby)])
 		if new:
 			note = "New" if note == "" else "New  ·  " + note
 		var tag := _tag(passive.name, NEW_COLOUR if new else INK, note, "\n".join(reading), passive.icon)
 		if new:
 			tag.set_meta("new", true)
 		tags.add_child(tag)
+		var learned := []
+		for rank in entry.get("passives", []):
+			if not studied and rank != null and rank.required_level < passive.required_level and Combat.passive_family(rank) == Combat.passive_family(passive):
+				learned.append(rank.name + " · " + rank.description)
+		_passive_details(tag, who, passive, "\n".join(reading), learned, studied)
+		if not studied:
+			var source := Label.new()
+			source.text = origin
+			source.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			source.add_theme_font_size_override("font_size", 12)
+			source.add_theme_color_override("font_color", INK_DIM)
+			tag.get_child(0).add_child(source)
+			seen += 1
+			var filter: String = _sources.get(who, "All sources")
+			if _passive_open.get(who, false):
+				tag.visible = filter == "All sources" or filter == origin or (filter == "Favourites" and favourite)
+			else:
+				tag.visible = seen <= 3 or favourite or new or note == "Active now" or passive.spare_castings > 0
 
 
 ## Which of `ranks` (one family, in order) the sheet shows at `level`: the
@@ -1745,7 +1816,7 @@ func _show_gear(entry: Dictionary):
 		var shown: EquipmentDefinition = piece if piece != null else basic
 		button.text = "%s: %s" % [EquipmentDefinition.SLOT_NAMES[i], shown.name if shown != null else "-"]
 		if piece != null:
-			button.tooltip_text = TooltipText.wrap(piece.reading())
+			button.tooltip_text = TooltipText.wrap(piece.reading() + "\n" + FieldGuide.compare(piece, key))
 		elif basic != null:
 			button.tooltip_text = TooltipText.wrap("%s\nDefense %d for them now.\n\nTheir own, worn while nothing better is. Press to choose from the stash." % [
 				basic.reading(), basic.defense_at(Campaign.basic_armour_level(key, entry.get("level", Campaign.party_level)))])
@@ -1771,7 +1842,7 @@ func _show_gear_choices(key: String, slot: String):
 		var button := Button.new()
 		button.name = "Wear_" + piece_key
 		button.text = "Wear %s" % piece.name
-		button.tooltip_text = TooltipText.wrap(piece.reading())
+		button.tooltip_text = TooltipText.wrap(piece.reading() + "\n" + FieldGuide.compare(piece, key))
 		button.pressed.connect(func(): _wear(key, piece_key))
 		tags.add_child(button)
 	if Campaign.equipped_in(key, slot) != "":
@@ -3002,3 +3073,82 @@ func _unveil(rows: Array, veil: Control, lethe_row: Control):
 			if is_instance_valid(row):
 				_stat_scroll.ensure_control_visible(row))
 		_unveiling.tween_property(row, "modulate:a", alpha, UNVEIL_ROW_SECONDS)
+
+
+## PROPOSAL S1, S3–S8. Keep the existing Sheet page, with a folded list and
+## source filters. No fields on passive resources and no guesses about unread ranks.
+var _passive_open := {}
+var _sources := {}
+var _positions := {}
+var _last_sheet := ""
+static var _stars := {}
+
+
+func _origin(entry: Dictionary, passive: PassiveDefinition) -> String:
+	if entry.get("studied", false):
+		return "Study"
+	var path := SubclassDefinition.named(entry.get("subclass", ""))
+	if path and path.passives.has(passive):
+		return "Path"
+	var charm := EquipmentDefinition.named(Campaign.equipped_in(entry.get("key", ""), "charm"))
+	if charm and charm.passive == passive:
+		return "Gear"
+	return "Character"
+
+
+func _passive_status(passive: PassiveDefinition, subject: Dictionary, key: String) -> String:
+	if passive.spare_castings > 0:
+		var pool := FieldGuide.on_map(key) if subject.is_empty() else FieldGuide.reserve(key, subject)
+		return ("Ready " if pool.contains("◆") else "Spent ") + pool.get_slice(" ", 1)
+	if passive.blessed_in_bright > 0:
+		return "Requires a bright target"
+	if passive.mends_in_bright > 0 or passive.mends_in_bright_per_stat > 0:
+		if subject.is_empty() or combat == null:
+			return "Requires bright ground"
+		return "Active now" if combat.light_level_of(subject) == Light.Level.BRIGHT else "Not active"
+	return _note_for(passive, subject)
+
+
+func _passive_tools(tags: Control, who: String, count: int, studied: bool):
+	if count <= 3 or studied:
+		return
+	var toggle := Button.new()
+	toggle.text = "Show fewer" if _passive_open.get(who, false) else "All passives (%d)" % count
+	toggle.pressed.connect(func():
+		_passive_open[who] = not _passive_open.get(who, false)
+		_sources.erase(who)
+		_show_entry())
+	tags.add_child(toggle)
+	if _passive_open.get(who, false):
+		var picker := OptionButton.new()
+		for value in ["All sources", "Character", "Path", "Gear", "Favourites"]:
+			picker.add_item(value)
+			if value == _sources.get(who, ""):
+				picker.select(picker.item_count - 1)
+		picker.item_selected.connect(func(index):
+			_sources[who] = picker.get_item_text(index)
+			_show_entry())
+		tags.add_child(picker)
+
+
+func _passive_details(tag: Control, who: String, passive: PassiveDefinition, words: String, learned: Array, studied: bool):
+	var family := Combat.passive_family(passive)
+	var id := who + "/" + family
+	var line := tag.get_child(0)
+	var inspect := Button.new()
+	inspect.text = "i"
+	inspect.tooltip_text = words
+	inspect.pressed.connect(func(): FieldGuide.instance.show_page(tag, passive.name, words + "\n" + "\n".join(learned)))
+	line.add_child(inspect)
+	if studied:
+		return
+	var star := Button.new()
+	star.text = "★" if _stars.has(id) else "☆"
+	star.tooltip_text = "Keep on the overview"
+	star.pressed.connect(func():
+		if _stars.has(id):
+			_stars.erase(id)
+		else:
+			_stars[id] = true
+		_show_entry())
+	line.add_child(star)

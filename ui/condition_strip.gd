@@ -46,8 +46,14 @@ func show_for(comb: Dictionary, combat: Combat):
 	for child in get_children():
 		remove_child(child)
 		child.queue_free()
-	for state in states_of(comb, combat):
-		add_child(_mark(state.text, state.helpful, state.get("tag", ""), state.get("turns", 0), state.get("picture"), state.get("subject", "")))
+	var ordered := states_of(comb, combat)
+	ordered.sort_custom(func(a, b): return (a.turns if a.turns else 999) < (b.turns if b.turns else 999))
+	var summary := "\n\n".join(ordered.map(func(entry): return entry.text))
+	for state in ordered:
+		var mark := _mark(state.text, state.helpful, state.get("tag", ""), state.get("turns", 0), state.get("picture"), state.get("subject", ""))
+		if ordered.size() > 1:
+			mark.set_meta("inspection", summary)
+		add_child(mark)
 
 
 ## How many of their turns `effect` has left, for the number on its mark: 0 for one with no count of its own (on a tether, until they
@@ -276,7 +282,7 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 			lines.append("Held by %s until they break free - their main action, %d%% a try - or are let go" % [
 				holder.name, _combat.break_free_chance(comb, holder)])
 		return "\n".join(lines)
-	lines.append(_wears_off(comb, effect))
+	lines.insert(1, _wears_off(comb, effect))
 	return "\n".join(lines)
 
 

@@ -351,6 +351,10 @@ func _slot_button(key: String, index: int, item_id: String, tag: String = "") ->
 			button.tooltip_text = TooltipText.wrap("%s (%d)\n%s" % [item.name, count, item.description])
 	elif in_combat_slots:
 		button.tooltip_text = "A baldric slot - whatever is here comes into battle."
+	if not held and not _holding.is_empty():
+		var preview := FieldGuide.transfer(_holding.key, _holding.slot, key, index)
+		button.tooltip_text = preview + "\n" + button.tooltip_text
+		FieldGuide.badge(button, "Preview", preview.get_slice("\n", 0).get_slice(" ", 0))
 	button.pressed.connect(_on_slot_pressed.bind(key, index))
 	return button
 

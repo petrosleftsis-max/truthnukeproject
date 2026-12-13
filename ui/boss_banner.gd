@@ -75,7 +75,13 @@ func announce(title: String, subtitle: String, colour: Color):
 	_tween.tween_property(self, "scale", Vector2.ONE, FADE_IN * 1.4).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	_tween.chain().tween_interval(HOLD)
 	_tween.chain().tween_property(self, "modulate:a", 0.0, FADE_OUT)
-	_tween.chain().tween_callback(func(): visible = false)
+	_tween.parallel().tween_callback(func(): visible = false).set_delay(FADE_OUT)
+
+
+func dock(row: Control):
+	if visible and _tween != null and _tween.is_valid():
+		_tween.parallel().tween_property(self, "position:y", row.global_position.y - size.y * 0.5, FADE_OUT)
+		_tween.parallel().tween_property(self, "scale", Vector2.ONE * 0.35, FADE_OUT)
 
 
 ## What is on it right now - "Name | line" - or "" when it is not showing.

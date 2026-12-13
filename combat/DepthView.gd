@@ -140,6 +140,8 @@ var _tile_map: TileMap = null
 ## The fight's y-sorted layer the rows are in, or null on a map.
 var _layer: Node2D = null
 var _lifts := {}
+var _terrace_art := {}
+var _decorations := []
 ## What stands on the floor, {tile: what its row draws}, and how far everything rises over its own north edge, {tile: pixels}: what
 ## may cover whoever is behind it.
 var _objects := {}
@@ -258,6 +260,13 @@ func build():
 	if _tile_map == null:
 		return
 	_lifts = Depth.lifts_of(_tile_map)
+	_terrace_art.clear()
+	_decorations.clear()
+	for child in _tile_map.get_children():
+		if child is TerraceEdge:
+			_terrace_art[child.upper(_tile_map)] = child
+		elif child is GroundOverlay:
+			_decorations.append(child)
 	for at in _nothing_at:
 		_lifts.erase(at)
 	_gather_the_waterlines()
@@ -349,6 +358,19 @@ func _entry(at: Vector2i) -> Dictionary:
 	entry.face_picture = Depth.slot("face_%d_%d" % [atlas.x, atlas.y])
 	if entry.face_picture == null:
 		entry.face_picture = Depth.slot("wall_face" if entry.wall else "face")
+	if _terrace_art.has(at):
+		var edge: TerraceEdge = _terrace_art[at]
+		if edge.retaining_face:
+			entry.face_picture = edge.retaining_face
+		entry.cascade = edge.cascade
+	for decoration in _decorations:
+		if not decoration.visible or not decoration.enabled:
+			continue
+		var stamp: Dictionary = decoration.cell_art(at)
+		if not stamp.is_empty():
+			if not entry.has("stamps"):
+				entry.stamps = []
+			entry.stamps.append(stamp)
 	return entry
 
 
@@ -585,6 +607,8 @@ class _Row extends Node2D:
 			if alternative & TileSetAtlasSource.TRANSFORM_FLIP_V:
 				dest.size.y = -dest.size.y
 			draw_texture_rect_region(entry.texture, dest, entry.region, Color.WHITE, (alternative & TileSetAtlasSource.TRANSFORM_TRANSPOSE) != 0)
+		for stamp in entry.get("stamps", []):
+			GroundOverlay.paint(self, top, stamp)
 		if entry.face > 0.0:
 			# The edge of the top, catching the light.
 			draw_rect(Rect2(entry.x, tile - entry.lift - 4.0, tile, 4.0), Color(1, 1, 1, 0.1))
@@ -608,6 +632,8 @@ class _Row extends Node2D:
 
 	## Where the water stood against this face (Where the water stood), as much of it as is out of the water.
 	func _draw_the_waterline(entry: Dictionary, face: Rect2):
+		if entry.get("cascade"):
+			draw_texture_rect(entry.cascade, face, false)
 		if not entry.has("stain") or not is_instance_valid(entry.stain) or entry.stain.line_shown <= 0.01:
 			return
 		var high: float = entry.stain_high

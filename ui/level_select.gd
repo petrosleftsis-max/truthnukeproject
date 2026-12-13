@@ -102,6 +102,11 @@ func _build_encounter_card(encounter: EncounterDefinition) -> Button:
 	card.add_theme_color_override("font_disabled_color", MUTED)
 	if encounter.description != "":
 		card.tooltip_text = TooltipText.wrap(encounter.description)
+	var team := []
+	for spawn in encounter.spawns:
+		if spawn.side == 0:
+			team.append(Campaign.display_name_of(spawn.combatant_key))
+	card.tooltip_text += "\nArena · " + ", ".join(team) + "\nEach stage starts fresh."
 	card.pressed.connect(_on_encounter_pressed.bind(encounter))
 	_style_card(card)
 

@@ -290,6 +290,7 @@ func _end(done_in_time: bool):
 	_done = true
 	if _verdict != null:
 		_verdict.text = "Done!" if done_in_time else "Too late!" if _elapsed >= _def.time else "Missed!"
+		_verdict.text = ("✓  " if done_in_time else "×  ") + _verdict.text
 		_verdict.add_theme_color_override("font_color", GOOD if done_in_time else BAD)
 	if DisplayServer.get_name() != "headless":
 		await get_tree().create_timer(RESULT_HOLD, true, false, true).timeout
@@ -514,6 +515,9 @@ func _build():
 		_zone.position = Vector2((_zone_centre - _def.zone * 0.5) * 420.0, 0)
 		_zone.size = Vector2(_def.zone * 420.0, 28)
 		_track.add_child(_zone)
+		var bracket := FieldGuide.note(_zone, "⟨ ◆ ⟩", 18)
+		bracket.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		bracket.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_marker = ColorRect.new()
 		_marker.color = TEXT
 		_marker.size = Vector2(6, 28)
@@ -621,7 +625,7 @@ func _how_text() -> String:
 		QuickTimeDefinition.Kind.SEQUENCE:
 			return "Press quickly"
 		QuickTimeDefinition.Kind.MASH:
-			return "Press it %d times" % _def.count
+			return "Tap %s × %d · release between presses" % [_button_name(wanted()), _def.count]
 		QuickTimeDefinition.Kind.TIMING:
-			return "Press %s as the marker crosses the green" % _button_name(wanted())
+			return "Press %s as the marker crosses ◆" % _button_name(wanted())
 	return "Press it"

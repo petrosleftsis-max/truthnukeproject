@@ -11,6 +11,7 @@ class_name CharacterLook
 @export var name: String = ""
 ## Their animations, as their own SpriteFrames: the same names, drawn otherwise.
 @export var sprite_frames: SpriteFrames
+@export var figure_canvas: FigureCanvas
 ## The small picture in the turn queue and the party's column. Empty: the first frame of the animations above, else their own.
 @export var portrait: Texture2D
 ## Their picture on a map, for somebody with no animations. Empty: the same.

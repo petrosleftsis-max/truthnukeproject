@@ -287,7 +287,7 @@ func _row(id: int) -> Control:
 	row.add_theme_constant_override("separation", 10)
 	slot.add_child(row)
 	var who := Label.new()
-	who.text = Coop.name_of(id)
+	who.text = "P%d  ·  %s" % [id + 1, Coop.name_of(id)]
 	who.custom_minimum_size = Vector2(90, 0)
 	who.add_theme_font_size_override("font_size", 17)
 	who.add_theme_color_override("font_color", Coop.colour_of(id))
@@ -348,7 +348,7 @@ func _pick(key: String, id: int) -> Button:
 	pick.toggle_mode = true
 	pick.text = Campaign.display_name_of(key)
 	pick.button_pressed = Coop.controller_of(key) == id
-	pick.tooltip_text = "%s steers %s" % [Coop.name_of(id), Campaign.display_name_of(key)]
+	pick.tooltip_text = "P%d · %s steers %s" % [id + 1, Coop.name_of(id), Campaign.display_name_of(key)]
 	pick.custom_minimum_size = PICK_SIZE
 	pick.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pick.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP

@@ -18,6 +18,28 @@ func run_sections():
 	await somebody_walking_openly()
 	await cyrus_creeping()
 	await somebody_who_cannot_creep()
+	var m := await behind_a_guard(["enfina", "cyrus"])
+	var tools = m.scene.scouting
+	tools.scout()
+	await settle(2)
+	ok(m.scene.party.leader.get_meta("combatant_key") == "cyrus" and tools.waiting.has("enfina"), "Scout changes the lead and leaves the companion in place")
+	ok(m.watch.stealthing("cyrus") and not m.watch.stealthing("enfina"), "Scout only conceals Cyrus")
+	# The harness teleports the whole line to one tile. Move Cyrus to the
+	# known free neighbour before asking the encounter for both positions.
+	m.scene.party.leader.global_position = at(m, m.away + Vector2i.UP)
+	var placed = m.watch.build_fight(true)
+	var positions := {}
+	for spawn in placed.spawns:
+		if spawn.combatant_key in ["cyrus", "enfina"]:
+			positions[spawn.combatant_key] = spawn.position
+	ok(positions.get("cyrus") == m.away + Vector2i.UP and positions.get("enfina") == m.away,
+		"Scouting preserves both separated positions", str(positions))
+	tools.plan("call")
+	ok(m.scene.coming.is_empty() and not tools._trace.is_empty(), "A first call previews the route")
+	tools.plan("call")
+	await settle(30)
+	ok(not m.scene.staying.has("enfina"), "A second call reunites nearby companions")
+	await close_map(m)
 
 
 ## The map with `party` on it, a watchman looking one way and the party behind

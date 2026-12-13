@@ -1706,6 +1706,15 @@ func _relic(info: Dictionary) -> float:
 	_relic_from = str(info.key)
 	if game != null:
 		game.flash_relic(_relic_from)
+		if is_instance_valid(_played_view) and _played_view.is_visible_in_tree() and not FieldGuide.still:
+			var thread := Line2D.new()
+			thread.default_color = FieldGuide.GOLD
+			thread.width = 3
+			add_child(thread)
+			thread.points = PackedVector2Array([game.relic_place(_relic_from) - global_position, _played_view.global_position + _played_view.size * 0.5 - global_position])
+			var fade := thread.create_tween()
+			fade.tween_property(thread, "modulate:a", 0.0, 0.45)
+			fade.tween_callback(thread.queue_free)
 	CardFeel.sound(&"card_relic_used", -6.0)
 	return 0.25
 
@@ -1961,7 +1970,9 @@ func _refresh_enemies_aimed():
 		if view.alive and ((aiming and view.who == target) or all):
 			lost = battle.preview_damage(index, view.who)
 		view.preview(lost)
-	if aiming:
+	if aiming and target >= 0 and fighter(target) != null:
+		_hint.text = "Cost %d   →   %s   ·   %d damage" % [battle.cost_of(battle.hand[index]), battle.enemies[target].get("name", "Target"), battle.preview_damage(index, target)]
+	elif aiming:
 		_hint.text = "Choose an enemy for it (or press it again to put it back)."
 	elif index >= 0:
 		_hint.text = "Press it again to play it."

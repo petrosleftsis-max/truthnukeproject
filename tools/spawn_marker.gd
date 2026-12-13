@@ -149,12 +149,28 @@ func effective_name() -> String:
 	return combatant_key if combatant_key != "" else "(pick a combatant)"
 
 
+func _canvas_frame(actor: CombatantDefinition) -> Texture2D:
+	if not actor or not actor.figure_canvas or actor.figure_canvas.world_size == Vector2.ZERO:
+		return null
+	if actor.sprite_frames:
+		return actor.first_frame()
+	if not actor.map_sprite:
+		return null
+	# Match the idle half of CombatantSprite's two-frame still sheet.
+	var frame := AtlasTexture.new()
+	frame.atlas = actor.map_sprite
+	frame.region = Rect2(Vector2.ZERO, actor.map_sprite.get_size() * Vector2(0.5, 1))
+	return frame
+
+
 func _refresh():
 	var found = definition()
 	# portrait() rather than icon: a combatant whose picture comes from their
 	# animation has no icon of their own, and a marker with no texture is an
 	# invisible marker - which is exactly what the enemies became.
 	texture = found.portrait() if found != null else null
+	if _canvas_frame(found):
+		texture = null
 	# Blue for your party, red for the opposition - the same read as the rest
 	# of the game's UI, so a glance at the map tells you the shape of the fight.
 	modulate = Color(0.6, 0.8, 1.0) if side == 0 else Color(1.0, 0.6, 0.6)
@@ -169,6 +185,15 @@ func _draw():
 	# their anchor - down and right.
 	var box = Rect2(-half, -half, tile_size * span(), tile_size * span())
 	var outline = Color(0.35, 0.65, 1.0) if side == 0 else Color(1.0, 0.4, 0.4)
+	var actor := definition()
+	if actor and actor.figure_canvas:
+		var frame := _canvas_frame(actor)
+		if frame:
+			var canvas := actor.figure_canvas.bounds(frame.get_size(), side != 0)
+			canvas.position += box.get_center() + Vector2(0, tile_size * Sizes.draw_scale(actor.size, span()) * 0.5)
+			if side != 0:
+				canvas.size.x *= -1
+			draw_texture_rect(frame, canvas, false)
 	draw_rect(box, outline, false, 2.0)
 	var font = ThemeDB.fallback_font
 	var label = effective_name()

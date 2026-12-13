@@ -82,9 +82,13 @@ func redraw():
 	var slots: Array = SaveGame.MANUAL_SLOTS if saving else SaveGame.AUTO_SLOTS + SaveGame.MANUAL_SLOTS
 	var first: Control = null
 	for slot in slots:
+		if slot == SaveGame.AUTO_SLOTS[0] or slot == SaveGame.MANUAL_SLOTS[0]:
+			FieldGuide.note(_list, "Automatic · before combat" if slot in SaveGame.AUTO_SLOTS else "Manual saves")
 		var button := Button.new()
 		button.name = "Slot_" + slot
 		button.text = SaveGame.describe(slot)
+		button.tooltip_text = button.text + "\n" + SaveGame.summary(slot).get("party", "")
+		button.clip_text = true
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size = Vector2(560, 0)
 		# Nothing to load from an empty one.
@@ -104,7 +108,10 @@ func redraw():
 func _on_slot(slot: String):
 	_note.text = ""
 	if saving and SaveGame.exists(slot):
-		_ask(slot, "Write over this save?")
+		var old := SaveGame.summary(slot)
+		var scene := get_tree().current_scene as ExplorationScene
+		var place := SaveGame._place_name(scene.map_path()) if scene else ""
+		_ask(slot, "Write over this save?\nSaved · %s · %s · %s\nNow · %s · %s · %s" % [old.get("place", ""), old.get("when", ""), old.get("party", old.get("leader", "")), place, Time.get_datetime_string_from_system(false, true), ", ".join(Campaign.party_order.map(func(key): return Campaign.display_name_of(key)))])
 	elif saving:
 		_save(slot)
 	elif asks_before_loading:

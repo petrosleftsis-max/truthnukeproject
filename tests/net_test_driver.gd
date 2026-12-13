@@ -745,9 +745,13 @@ func hosts_preparing():
 	ok(panel.preparing == "prometheus" and not panel._spell_buttons.has("heal"), "only for this player's own caster", panel.preparing)
 	panel._spell_buttons["fire_blast"].set_pressed(true)
 	panel._done.pressed.emit()
+	if panel._confirm.visible:
+		panel._continue.pressed.emit()
 	await settle()
 	while is_instance_valid(panel) and panel.preparing != "":
 		panel._done.pressed.emit()
+		if panel._confirm.visible:
+			panel._continue.pressed.emit()
 		await settle()
 	ok(is_instance_valid(panel) and panel.waiting, "done, it waits")
 	ok(panel._title.text.contains(Coop.name_of(1)), "named for the other player", panel._title.text)
@@ -757,6 +761,7 @@ func hosts_preparing():
 	if is_instance_valid(panel):
 		log_preparing(panel)
 	ok(Campaign.has_readied("alithia") and Campaign.prepared_list("alithia").has(first_chosen("alithia")), "what they prepared has reached here", "%s" % [Campaign.prepared_list("alithia")])
+	ok(Campaign.spell_presets.get("alithia", {}).get("Joiner", []).has(first_chosen("alithia")), "joiner's preset reaches the host")
 	ok(not scene.groups[0].rooted, "and the party walks again")
 	ok(not Campaign.prepare_due, "and nothing is due")
 	say("seen prepared")
@@ -786,7 +791,11 @@ func joiners_preparing():
 	var on_told := func(text): told.append(text)
 	Net.told.connect(on_told)
 	await hear("host done")
+	panel._name.text = "Joiner"
+	panel._save_preset()
 	panel._done.pressed.emit()
+	if panel._confirm.visible:
+		panel._continue.pressed.emit()
 	ok(await until(func(): return not is_instance_valid(panel), 15.0), "done, and with the host done too, it goes")
 	if is_instance_valid(panel):
 		log_preparing(panel)

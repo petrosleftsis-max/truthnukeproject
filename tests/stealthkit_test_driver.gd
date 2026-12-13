@@ -436,6 +436,8 @@ func hiding():
 	m.party.teleport(at(m, post + Vector2i.RIGHT * 2))
 	await wait(0.15)
 	ok(watch.suspicion[guard] > 0.0 and bar._status.text == "Walking openly", "a step out of it, he is", "%.2f" % watch.suspicion[guard])
+	ok(bar._noticed.visible and bar._noticed.text.contains(watch.last_cause) and watch.last_cause != "",
+		"Detection cause is shown alongside the current state", bar._noticed.text)
 	settle_guard(watch, guard)
 	m.party.teleport(at(m, spot_near))
 	await wait(0.15)

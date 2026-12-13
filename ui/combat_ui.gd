@@ -121,6 +121,8 @@ func _ready():
 	add_child(_turn_banner)
 	_boss_bars = BossBars.new()
 	add_child(_boss_bars)
+	if combat != null:
+		combat.metric.connect(_show_metric)
 	# Last, so it is over everything else.
 	_boss_banner = BossBanner.new()
 	add_child(_boss_banner)
@@ -647,7 +649,23 @@ func set_danger_legend(on: bool):
 		_danger_legend.global_position = Vector2((screen.x - _danger_legend.size.x) * 0.5, banner_top() + 56.0)
 
 
+# PROPOSAL cross-reference the board, party and queue without moving the view.
+func link_faces(comb: Dictionary):
+	var id: int = comb.get("id", -1)
+	if id == _linked:
+		return
+	_linked = id
+	for face in $Status.get_children() + $TurnQueue/Queue.get_children():
+		var on: bool = id >= 0 and face.get_meta("combatant_id", -2) == id
+		if on or face.has_node("Linked"):
+			FieldGuide.badge(face, "Linked", "▼" if on else "", true, FieldGuide.GOLD)
+
+
+var _linked := -1
+
+
 func show_unit_card(comb: Dictionary):
+	link_faces(comb)
 	if _unit_card == null or combat == null:
 		return
 	if _unit_card.visible and _unit_card.shown_id == comb.get("id", -2):
@@ -657,6 +675,7 @@ func show_unit_card(comb: Dictionary):
 
 
 func hide_unit_card():
+	link_faces({})
 	if _unit_card != null:
 		_unit_card.hide_card()
 
@@ -857,6 +876,7 @@ func _find_on_map(comb: Dictionary):
 
 
 func _point_out(comb: Dictionary):
+	link_faces(comb)
 	if controller != null and controller.has_method("highlight_unit"):
 		controller.highlight_unit(comb)
 	if _aiming_now():
@@ -865,6 +885,7 @@ func _point_out(comb: Dictionary):
 
 
 func _stop_pointing():
+	link_faces({})
 	if controller != null and controller.has_method("clear_highlight"):
 		controller.clear_highlight()
 	# Taken away even once the aim is over - clicked, the skill went off and
@@ -1073,7 +1094,35 @@ func boss_banner_showing() -> String:
 
 
 ## A crack across `comb`'s stagger bar: staggered (MoveFeel).
+# PROPOSAL P4–P5. Only the phase already entered and arrivals now visible.
+func phase_changed(comb: Dictionary, arrivals: Array):
+	if not UiFeel.shown() or _boss_bars == null:
+		return
+	var row := _boss_bars.row_for(comb.id)
+	if row and _boss_banner != null and not FieldGuide.still:
+		_boss_banner.dock(row)
+	for newcomer in arrivals:
+		if newcomer.get("alive", false) and not combat.unseen_by_party(newcomer):
+			var figure = newcomer.get("sprite")
+			if is_instance_valid(figure) and figure.visible:
+				var outline := Label.new()
+				outline.text = "◆"
+				outline.add_theme_font_size_override("font_size", 32)
+				outline.modulate = FieldGuide.GOLD
+				outline.position = Vector2(0, -Grid.tiles(1))
+				outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				figure.add_child(outline)
+				get_tree().create_timer(1.6).timeout.connect(outline.queue_free)
+
+
 func crack_stagger_bar(comb: Dictionary):
+	var figure = comb.get("sprite")
+	if is_instance_valid(figure) and not FieldGuide.still and not FieldGuide.steady:
+		var original: float = figure.rotation
+		var sway: Tween = figure.create_tween()
+		sway.tween_property(figure, "rotation", original - 0.09, 0.13)
+		sway.tween_property(figure, "rotation", original, 0.12)
+		await get_tree().create_timer(0.16).timeout
 	if _boss_bars != null:
 		_boss_bars.crack(comb.get("id", -1))
 
@@ -1405,10 +1454,13 @@ func show_exploration_party(members: Array):
 	for member in members:
 		var new_status = StatusIcon.instantiate()
 		$Status.add_child(new_status)
+		new_status.set_meta("map_key", member.get("key", ""))
 		new_status.set_icon(member.icon)
 		new_status.set_name_text(member.name)
 		new_status.set_health(member.hp, member.max_hp)
 		new_status.name = member.name
+		var key: String = member.get("key", "")
+		FieldGuide.portrait(new_status, key, Campaign.party_state.get(key, {}).get("spent_until_rest", {}))
 		new_status.modulate = Color.WHITE if member.is_leader else Color(0.62, 0.62, 0.62)
 	if members.is_empty():
 		return
@@ -1604,6 +1656,7 @@ func add_combatant_status(comb: Dictionary):
 		var new_status = StatusIcon.instantiate()
 		$Status.add_child(new_status)
 		new_status.set_icon(comb.icon)
+		FieldGuide.portrait(new_status, comb.get("combatant_key", ""), comb)
 		new_status.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 		new_status.name = "Status%d" % comb.get("id", 0)
 		new_status.set_meta("combatant_id", comb.get("id", 0))
@@ -1686,6 +1739,7 @@ func _show_whoever_is_shown():
 		return
 	if _has_the_big_portrait(comb):
 		$Actions/StatusIcon.set_icon(comb.icon)
+		FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 		$Actions/StatusIcon.set_name_text(comb.name)
 		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 	# What they would have to walk with on their turn, or what the one acting
@@ -1757,6 +1811,7 @@ func show_combatant_status_main(comb: Dictionary):
 	_hold_end_turn(comb)
 	if _has_the_big_portrait(comb):
 		$Actions/StatusIcon.set_icon(comb.icon)
+		FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 		$Actions/StatusIcon.set_name_text(comb.name)
 		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 	# A new turn always opens on the main panel, showing skills rather than
@@ -2076,7 +2131,91 @@ func _on_end_turn_button_pressed():
 		turn_ended.emit()
 
 
+# PROPOSAL a searchable history alongside the compact, unchanged battle log.
+var _history := []
+var _last_actor := ""
+var _shares := {}
+
+
+var _log_links := {}
+var _actions_seen := []
+
+
+func _point_out_action(index: int):
+	if not is_instance_valid(combat) or index < 0 or index >= _actions_seen.size():
+		return
+	var pair: Array = _actions_seen[index]
+	for who in combat.combatants:
+		if not pair.has(who.get("id", -1)) or combat.unseen_by_party(who):
+			continue
+		var art = who.get("sprite")
+		if is_instance_valid(art) and art.is_visible_in_tree():
+			var arrow := Label.new()
+			arrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			arrow.text = "▼ " + who.name
+			arrow.position = Vector2(-32, -Grid.tiles(1.0))
+			arrow.modulate = FieldGuide.GOLD
+			art.add_child(arrow)
+			get_tree().create_timer(1.8).timeout.connect(arrow.queue_free)
+
+
+func _show_metric(event: String, data: Dictionary):
+	if event == "action" and data.get("skill") != null and combat != null and not combat.unseen_by_party(data.who):
+		var ids := [data.who.get("id", -1)]
+		if data.has("aim"):
+			for who in combat.combatants:
+				if who.has("position") and not combat.unseen_by_party(who) and Combat.tiles_of(who).has(data.aim):
+					ids.append(who.get("id", -1))
+		var line := "◆ Round %d   ·   %s   ·   %s   #%d" % [combat.round_number, data.who.name, data.skill.name, _actions_seen.size() + 1]
+		_log_links[line] = _actions_seen.size()
+		_actions_seen.append(ids)
+		_history.append(line)
+		var log_text := $Actions/Information/Text
+		log_text.set_meta("log_links", _log_links)
+		log_text.set_meta("go_to_action", _point_out_action)
+		log_text.set_meta("history", _history)
+	if event == "spare":
+		var who: Dictionary = data.who
+		var face := _icon_for($Status, who)
+		if face != null:
+			FieldGuide.portrait(face, who.get("combatant_key", ""), who)
+		for button in action_buttons():
+			if button.visible and SkillDatabase.skills.get(button.get_meta(SKILL_META, "")) == data.skill and UiFeel.shown():
+				UiFeel.pop(button)
+	if event != "stagger_gain" or _boss_bars == null:
+		return
+	var id: int = data.who.get("id", -1)
+	var row := _boss_bars.row_for(id)
+	if row == null:
+		return
+	var share := "+%d %s" % [roundi(data.amount), str(data.source).replace("_", " ")]
+	if not _shares.has(id):
+		_shares[id] = []
+	_shares[id].append(share)
+	var label := FieldGuide.badge(row.get_node("Stagger/StaggerBar"), "Shares", " · ".join(_shares[id]), false)
+	var count: int = _shares[id].size()
+	get_tree().create_timer(2.2).timeout.connect(_clear_shares.bind(id, count, weakref(label)), CONNECT_ONE_SHOT)
+
+
+func _clear_shares(id: int, count: int, ref: WeakRef):
+	if _shares.get(id, []).size() == count:
+		_shares.erase(id)
+		if ref.get_ref() != null:
+			ref.get_ref().hide()
+
+
 func update_information(info: String):
+	if combat != null and combat.current_combatant >= 0 and combat.current_combatant < combat.combatants.size():
+		var actor: Dictionary = combat.get_current_combatant()
+		var section := "Round %d   ·   %s" % [combat.round_number, actor.get("name", "")]
+		if _last_actor != section:
+			_history.append("◆ " + section)
+			_last_actor = section
+		var plain := info.strip_edges()
+		var tags := RegEx.new()
+		tags.compile("\\[/?[^\\]]+\\]")
+		_history.append("   " + tags.sub(plain, "", true))
+		$Actions/Information/Text.set_meta("history", _history)
 	$Actions/Information/Text.append_text(_by_side(info))
 
 
@@ -2237,6 +2376,17 @@ func _fill_action(action: Button, skill_key: String, skill_used: bool, as_second
 	# Worked out in the hands of whoever is on show, so looking at a
 	# teammate says what they would hit for rather than the one acting.
 	var tip := build_skill_tooltip(skill, _viewing if looking else {})
+	# PROPOSAL labels for the real action and payment.
+	var cost := FieldGuide.payment(combat, comb, skill)
+	FieldGuide.skill_mark(action, skill, spends_secondary, cost)
+	if not looking and cost != "":
+		tip = cost + "\n" + tip
+	if not looking and action.disabled and wasted == "":
+		var reason := "Another turn" if not player_turn or looking else ("Action resolving" if busy else "Action spent")
+		if combat != null and not comb.is_empty() and not combat.can_afford_skill(comb, skill):
+			reason = "Forgotten" if combat._is_forgotten(comb, skill) else cost
+		if reason != "":
+			tip = reason + "\n" + tip
 	var paying := _gate_up(action, comb, skill)
 	if paying > 0:
 		tip = "Your %s is spent - this will use %s.\n\n%s" % [
@@ -2276,6 +2426,8 @@ func _fill_action(action: Button, skill_key: String, skill_used: bool, as_second
 
 
 func _empty_action(action: Button, skill_used: bool = true):
+	if action.has_node("CostMark"):
+		action.get_node("CostMark").hide()
 	# Pressable-looking or not by the same rule as a filled one, so an empty
 	# slot does not stand out from its row; with nothing wired, pressing it
 	# does nothing either way.
@@ -3025,6 +3177,7 @@ func update_combatants(combatants: Array):
 			var status = _icon_for($Status, comb)
 			if status != null:
 				status.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
+				FieldGuide.portrait(status, comb.get("combatant_key", ""), comb)
 				# Fallen: a crack across their portrait, until they are stood back up.
 				_set_crack(status, not comb.get("alive", true) and not comb.has("taken"))
 				# A spell held on a tether (Combat "Tethers").
@@ -3037,6 +3190,7 @@ func update_combatants(combatants: Array):
 			# or being hurt during your own turn left it showing the health you
 			# started with, while the party portraits beside it told the truth.
 			$Actions/StatusIcon.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
+			FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 			var held_now: Dictionary = comb.get("tether", {})
 			$Actions/StatusIcon.set_tether(held_now.get("bar", 0.0), held_now.get("max", 0.0))
 		var faces := _queue_faces_for(comb)
@@ -3441,6 +3595,7 @@ func _build_hit_preview():
 	_hit_preview.theme_type_variation = &"TooltipPanel"
 	_hit_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hit_preview.visible = false
+	_hit_preview.add_to_group("aim_inspection")
 	_hit_rows = VBoxContainer.new()
 	_hit_rows.add_theme_constant_override("separation", 6)
 	_hit_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3486,6 +3641,10 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		row.queue_free()
 	var heading := _hit_label(skill.name + ("  -  Tether %d" % skill.tether_strength if skill.tethered else ""), 13, TAB_OFF)
 	_hit_rows.add_child(heading)
+	var cost := FieldGuide.payment(combat, caster, skill)
+	var secondary: bool = skill.is_secondary or (controller != null and controller.get("_selected_skill_is_secondary") == true)
+	var action_name := "Reaction" if skill.reaction_only else ("Secondary" if secondary else "Main")
+	_hit_rows.add_child(_hit_label(action_name + ("  ·  " + cost if cost != "" else ""), 13, FieldGuide.IVORY))
 	if study_prop:
 		_hit_rows.add_child(_hit_label(combat.breakable_name(aim), 13, HIT_PREVIEW_THING))
 	if cannot_get_there == "":
@@ -3575,7 +3734,7 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	for note in combat.weather_notes(caster, skill, aim, targets):
 		_hit_rows.add_child(_hit_label(note.text, 12, WEATHER_COLOURS.get(note.weather, HIT_PREVIEW_WINS)))
 	_ground_said_at = NOT_SAID
-	_hit_preview.visible = true
+	_show_preview_rows()
 	_hit_preview.reset_size()
 	_place_hit_preview()
 
@@ -3610,7 +3769,7 @@ func show_thrown_preview(thing: Dictionary, thrower: Dictionary, eater: Dictiona
 			_hit_rows.add_child(label)
 		_show_ghost(eater, -int(combat.eaten_outcome(eater, thing).damage))
 	_ground_said_at = NOT_SAID
-	_hit_preview.visible = true
+	_show_preview_rows()
 	_hit_preview.reset_size()
 	_place_hit_preview()
 
@@ -3737,13 +3896,17 @@ func show_ground_preview(tile: Vector2i):
 			label.custom_minimum_size.x = GROUND_PREVIEW_WIDTH
 			_hit_rows.add_child(label)
 	_ground_said_at = tile
-	_hit_preview.visible = true
+	_show_preview_rows()
 	_hit_preview.reset_size()
 	_place_hit_preview()
 
 
 ## Keeps the prompt beside the cursor, and on the screen: it flips to the other
 ## side of the cursor rather than running off an edge.
+func _show_preview_rows():
+	_hit_preview.visible = true
+
+
 func _place_hit_preview():
 	var screen = get_viewport_rect().size
 	var mouse = Pad.screen_point()
@@ -3849,6 +4012,8 @@ func _hit_row(caster: Dictionary, target: Dictionary, skill: SkillDefinition, hi
 	line.add_theme_constant_override("separation", 10)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(_hit_label(target.name, 15, side_colour))
+	if not hit.contested and hit.hit_chance < 100:
+		line.add_child(_hit_label("%d%% to hit" % hit.hit_chance, 12, TAB_OFF))
 	var does := _what_it_does(hit)
 	# A thing: broken, not killed; and one that takes no harm says so (Combat.predict_hit gives it no damage).
 	if target.has("object") and hit.deals_damage:
@@ -3856,6 +4021,18 @@ func _hit_row(caster: Dictionary, target: Dictionary, skill: SkillDefinition, hi
 	if not (shoved and does == "no damage"):
 		line.add_child(_hit_label(does, 15, HIT_PREVIEW_WINS))
 	row.add_child(line)
+	# PROPOSAL show applicable passives for this target without rolling.
+	if caster.get("side", -1) == 0 and not target.has("object") and combat != null:
+		var healing := combat.heal_effect_of(skill) != null
+		var helped := []
+		for passive in combat.active_passives(caster):
+			var boosts: bool = healing and (passive.heal_bonus > 0 or passive.heals_lift > 0 or passive.heals_leave != null)
+			if passive.blessed_in_bright > 0 and target.has("position") and combat.light_level_of(target) == Light.Level.BRIGHT:
+				boosts = boosts or healing or (skill.deals_damage and combat.effective_damage_type(caster, skill.damage_type) == Damage.Type.IDOL)
+			if boosts:
+				helped.append(passive.name)
+		if not helped.is_empty():
+			row.add_child(_hit_label("◆ " + " · ".join(helped), 12, FieldGuide.GOLD))
 	# Something that breaks: its health, and what is left after.
 	if Combat.is_structure(target) and hit.deals_damage and hit.damage > 0:
 		row.add_child(_hit_label(_health_after(int(target.get("hp", 0)), int(target.get("max_hp", 0)), int(hit.damage)), 12, HIT_PREVIEW_WINS))
@@ -3875,8 +4052,7 @@ func _hit_row(caster: Dictionary, target: Dictionary, skill: SkillDefinition, hi
 			12, HIT_PREVIEW_WINS if hit.wins else HIT_PREVIEW_LOSES))
 		if not hit.wins and not hit.dropped.is_empty():
 			row.add_child(_hit_label("Loses: %s" % ", ".join(hit.dropped), 12, HIT_PREVIEW_LOSES))
-	elif hit.hit_chance < 100:
-		row.add_child(_hit_label("%d%% to hit" % hit.hit_chance, 12, TAB_OFF))
+
 	# Lying down, what that does to this one.
 	if hit.prone != "":
 		row.add_child(_hit_label(hit.prone, 12, HIT_PREVIEW_WINS))
@@ -3963,7 +4139,7 @@ func show_carried(skill_key: String, target: Dictionary, why_not: String):
 	line.add_child(_hit_label(why_not, 13, HIT_PREVIEW_LOSES))
 	_hit_rows.add_child(line)
 	_hit_rows.add_child(_carried_line(target))
-	_hit_preview.visible = true
+	_show_preview_rows()
 	_hit_preview.reset_size()
 	_place_hit_preview()
 

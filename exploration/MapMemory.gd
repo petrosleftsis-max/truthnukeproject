@@ -179,6 +179,21 @@ func pins() -> Array:
 
 
 ## Puts a pin on `tile`, or takes off the one already there or next to it. The newest is what the arrow and the path lead to.
+var scout_marks := {}
+
+
+func mark_scout(tile: Vector2i, label: String):
+	if not has_seen(tile):
+		return
+	forget_the_way()
+	var list := pins()
+	list.erase(tile)
+	list.append(tile)
+	while list.size() > MOST_PINS:
+		scout_marks.erase(list.pop_front())
+	scout_marks[tile] = label
+
+
 func toggle_pin(tile: Vector2i):
 	forget_the_way()
 	var mine := record()
@@ -186,12 +201,13 @@ func toggle_pin(tile: Vector2i):
 	for pin in list:
 		var at: Vector2i = pin
 		if absi(at.x - tile.x) <= PIN_REACH and absi(at.y - tile.y) <= PIN_REACH:
+			scout_marks.erase(pin)
 			list.erase(pin)
 			mine.pins = list
 			return
 	list.append(tile)
 	while list.size() > MOST_PINS:
-		list.pop_front()
+		scout_marks.erase(list.pop_front())
 	mine.pins = list
 
 

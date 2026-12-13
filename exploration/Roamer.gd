@@ -48,6 +48,7 @@ func _ready():
 		_figure = CombatantSprite.new()
 		add_child(_figure)
 		_figure.setup(definition.sprite_frames, definition.map_sprite, false)
+		_figure.set_art_owner(definition)
 
 
 func _first_foe() -> CombatantDefinition:

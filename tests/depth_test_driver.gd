@@ -34,6 +34,7 @@ func time_limit() -> float:
 func run_sections():
 	what_a_tile_is()
 	a_painted_map()
+	terrace_tools()
 	the_real_maps()
 	where_a_figure_is_drawn()
 	await as_the_rules_have_it()
@@ -72,6 +73,56 @@ func painted() -> TileMap:
 	# The sewer's channel: water, see-through, so no high ground (the designer, 2026-11-13).
 	tile_map.set_cell(0, Vector2i(5, 1), 0, Vector2i(3, 1), 0)
 	return tile_map
+
+
+func terrace_tools():
+	var map := painted()
+	var edge := TerraceEdge.new()
+	edge.position = map.map_to_local(Vector2i(2, 3))
+	map.add_child(edge)
+	edge.access = TerraceEdge.Access.STAIRS
+	var steps := TerraceEdge.links(map)
+	ok(TerraceEdge.connects(steps, Vector2i(2, 4), Vector2i(2, 3)), "Stairs ascend at their foot")
+	ok(not TerraceEdge.connects(steps, Vector2i(1, 3), Vector2i(2, 3)), "No sideways ascent")
+	edge.access = TerraceEdge.Access.RAMP
+	edge.foot = 1
+	ok(TerraceEdge.connects(TerraceEdge.links(map), Vector2i(1, 3), Vector2i(2, 3)), "Rotating a ramp changes the crossing")
+	var terrain := Node2D.new()
+	map.name = "TileMap"
+	terrain.add_child(map)
+	map.owner = terrain
+	var packed := PackedScene.new()
+	packed.pack(terrain)
+	var watch := StealthWatch.new()
+	watch.setup = StealthSetup.new()
+	watch.setup.battle_terrain = packed
+	watch.sight = StealthSight.new(map)
+	ok(watch._free_tile_near(Vector2i(2, 3), {}) == Vector2i(2, 3), "A raised starting tile is kept for combat")
+	ok(not watch._standable(Vector2i(2, 3)), "A raised start does not turn the terrace into a normal floor for fallback placement")
+	ok(not watch._standable(Vector2i(3, 3)), "A standing barrel is not a terrace")
+	watch.setup.free()
+	watch.free()
+	terrain.remove_child(map)
+	terrain.free()
+	var kit := TerrainKit.new()
+	kit.cells.append(StagePainter.FLOOR_ODD)
+	var source := map.tile_set.get_source(0) as TileSetAtlasSource
+	var count := source.get_alternative_tiles_count(StagePainter.FLOOR_ODD)
+	for variant in [TerrainKit.Variant.RAISED, TerrainKit.Variant.OPEN_FENCE, TerrainKit.Variant.SOLID_FENCE, TerrainKit.Variant.TALL]:
+		kit.variant = variant
+		var copy := kit.make_copy(map.tile_set)
+		ok(copy != null, "A new TileSet can be made without editing the original")
+		if copy == null:
+			continue
+		var atlas := copy.get_source(0) as TileSetAtlasSource
+		var alt := atlas.get_alternative_tile_id(StagePainter.FLOOR_ODD, count)
+		var data := atlas.get_tile_data(StagePainter.FLOOR_ODD, alt)
+		var blocks: Array = data.get_custom_data("Blocks")
+		ok(0 in blocks and (3 in blocks) == (variant == TerrainKit.Variant.OPEN_FENCE), "Each fence stops walking, only open fencing passes sight")
+		ok(data.get_custom_data("Cost") == source.get_tile_data(StagePainter.FLOOR_ODD, 0).get_custom_data("Cost"), "Base movement cost retained")
+	ok(source.get_alternative_tiles_count(StagePainter.FLOOR_ODD) == count, "The original atlas is untouched")
+	kit.free()
+	map.free()
 
 
 func a_painted_map():

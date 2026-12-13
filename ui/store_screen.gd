@@ -30,6 +30,8 @@ var _key := ""
 var _note: Label = null
 var _note_left := 0.0
 var _gold: Label = null
+var _purse_change: Label
+var _purse_left := 0.0
 var _buy_list: VBoxContainer = null
 var _sell_list: VBoxContainer = null
 var _leave: Button = null
@@ -65,6 +67,10 @@ func open_on(key: String):
 	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gold.add_theme_color_override("font_color", GOLD)
 	column.add_child(_gold)
+	_purse_change = Label.new()
+	_purse_change.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_purse_change.visible = false
+	column.add_child(_purse_change)
 	_note = Label.new()
 	_note.name = "Note"
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -84,7 +90,7 @@ func open_on(key: String):
 	_leave.pressed.connect(func(): closed.emit())
 	column.add_child(_leave)
 	# Over a network: a deal the other player makes, drawn here too.
-	Net.campaign_changed.connect(redraw)
+	Net.campaign_changed.connect(_another_offer)
 	redraw()
 
 
@@ -101,6 +107,10 @@ func note() -> String:
 
 
 func _process(delta):
+	if _purse_left > 0.0:
+		_purse_left -= delta
+		if _purse_left <= 0.0:
+			_purse_change.visible = false
 	if _note_left > 0.0:
 		_note_left -= delta
 		if _note_left <= 0.0:
@@ -131,7 +141,21 @@ func _side(sides: HBoxContainer, heading: String) -> VBoxContainer:
 
 ## Everything worked out again - after anything is bought or sold, here or by
 ## the other player. The keyboard's place is kept, on the same row.
+var _last_gold := -1
+
+
+func _another_offer():
+	if _last_gold >= 0 and _last_gold != Campaign.gold:
+		# PROPOSAL wording. A balance notification is independent of the
+		# answer to a purchase request still in flight.
+		_purse_change.text = "Shared purse changed · %d → %d gold" % [_last_gold, Campaign.gold]
+		_purse_change.visible = true
+		_purse_left = REFUSED_SECONDS
+	redraw()
+
+
 func redraw():
+	_last_gold = Campaign.gold
 	if _gold == null:
 		return
 	var focused := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -218,7 +242,12 @@ func _row(row_name: String, text: String, reading: String, price: int, verb: Str
 	button.name = "Button"
 	button.text = verb
 	button.disabled = refusal != ""
-	button.tooltip_text = refusal
+	var receipt := "%s   ·   %d → %d gold" % [text, Campaign.gold, Campaign.gold + (-price if verb == "Buy" else price)]
+	if verb == "Buy":
+		var piece := row_name.trim_prefix("Buy_")
+		var who := Campaign._who_has_room() if ItemDatabase.is_item(piece) else ""
+		receipt += "\n→ " + (Campaign.display_name_of(who) if who != "" else "Stash")
+	button.tooltip_text = refusal if refusal != "" else receipt + "\n" + reading
 	button.pressed.connect(action)
 	row.add_child(button)
 	return row
@@ -239,7 +268,7 @@ func _reading_of(key: String) -> String:
 	var piece := EquipmentDefinition.named(key)
 	if piece == null:
 		return key
-	return piece.reading(who_can_use(piece))
+	return piece.reading(who_can_use(piece)) + "\n" + FieldGuide.compare(piece)
 
 
 ## Who of the party can use `piece`, as a line for its reading - "For Alithia, Enfina" -

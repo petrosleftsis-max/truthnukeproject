@@ -45,6 +45,7 @@ func _ready():
 	detail.add_theme_color_override("font_color", MUTED)
 	detail.text = "%s would be %s's to steer, on the map and in fights." % [Campaign.display_name_of(key), Coop.name_of(to)]
 	column.add_child(detail)
+	FieldGuide.note(column, "P%d → P%d   ·   %s" % [Coop.controller_of(key) + 1, to + 1, Campaign.display_name_of(key)])
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)

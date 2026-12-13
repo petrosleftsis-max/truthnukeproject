@@ -347,6 +347,7 @@ func click(hotspot: Hotspot):
 		Campaign.give_item(Campaign.room_for_one(), hotspot.gives_item)
 		_refresh_bag()
 	if hotspot.gives_clue != "":
+		_remember(hotspot, hotspot.gives_clue)
 		Campaign.learn_clue(hotspot.gives_clue)
 	if hotspot.sets_flag != "":
 		Campaign.set_flag(hotspot.sets_flag)
@@ -402,6 +403,7 @@ func puzzle_solved(puzzle: Puzzle):
 			Campaign.give_item(who, puzzle.gives_item)
 		_refresh_bag()
 	if puzzle.gives_clue != "":
+		_remember(puzzle, puzzle.gives_clue)
 		Campaign.learn_clue(puzzle.gives_clue)
 	_refresh_current()
 	_progressed()
@@ -1257,7 +1259,85 @@ func _on_background_input(event):
 ## _input rather than _unhandled_input: the pause menu lives in the scene, which
 ## hears unhandled input before an autoload does, and Escape here means "back",
 ## not "pause".
+# PROPOSAL F3. Remember where the discovery was, never replay the click.
+var _review: CanvasLayer
+var _views := {}
+
+
+func _remember(thing: Control, clue: String):
+	var page := current()
+	if not page or not page.scene_file_path.begins_with("res://pictures/"):
+		return
+	var local := page.get_global_transform().affine_inverse() * thing.get_global_transform()
+	Campaign.flags["picture_clue:" + clue] = {"page": page.scene_file_path, "area": local * Rect2(Vector2.ZERO, thing.size)}
+
+
+func reviewing() -> bool:
+	return is_instance_valid(_review)
+
+
+func _static_art(node: Node):
+	for child in node.get_children():
+		if child is Hotspot or child is Puzzle or not child is Control or child.get_script() != null:
+			child.free()
+		else:
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_static_art(child)
+
+
+func review(clue: String):
+	var entry: Dictionary = Campaign.flags.get("picture_clue:" + clue, {})
+	if reviewing() or entry.is_empty() or not str(entry.page).begins_with("res://pictures/") or not ResourceLoader.exists(entry.page):
+		return
+	var page: Control = load(entry.page).instantiate()
+	_static_art(page)
+	page.set_script(null)
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_review = CanvasLayer.new()
+	_review.layer = 91
+	add_child(_review)
+	MenuPause.hold(_review)
+	var stage := ColorRect.new()
+	stage.color = Color("101825")
+	stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	stage.clip_contents = true
+	_review.add_child(stage)
+	stage.add_child(page)
+	var region: Rect2 = entry.area
+	var view: Dictionary = _views.get(clue, {"scale":Vector2.ONE, "position":(stage.size - page.size) * 0.5})
+	page.scale = view.scale
+	page.position = view.position
+	var marker := Control.new()
+	marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.add_child(marker)
+	marker.draw.connect(func(): marker.draw_rect(region.grow(5), FieldGuide.GOLD, false, 4))
+	stage.gui_input.connect(func(event):
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			page.position += event.relative
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var near := page.get_local_mouse_position()
+			page.scale = Vector2.ONE * clampf(page.scale.x * (1.2 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.2), 0.3, 4.0)
+			page.position = event.position - near * page.scale
+		_views[clue] = {"scale":page.scale, "position":page.position})
+	var back_button := Button.new()
+	back_button.text = "Back to journal  ·  Drag to pan, scroll to zoom"
+	back_button.pressed.connect(_close_review)
+	stage.add_child(back_button)
+	back_button.grab_focus()
+
+
+func _close_review():
+	MenuPause.release(_review)
+	_review.queue_free()
+	_review = null
+
+
 func _input(event):
+	if reviewing():
+		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			_close_review()
+		return
 	if _layer == null or _talking:
 		return
 	var journal = get_node_or_null("/root/Journal")

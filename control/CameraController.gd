@@ -201,6 +201,8 @@ var _shake := 0.0
 ## the strongest of any overlapping calls rather than adding them up, so three
 ## things going off together shake once rather than throwing the camera.
 func shake(pixels: float):
+	if FieldGuide.steady:
+		return
 	# As much of it as the player wants (Comfort, Options).
 	_shake = maxf(_shake, pixels * Comfort.share(Comfort.SHAKE))
 
@@ -305,7 +307,7 @@ func _move_the_view(delta: float):
 	_shake_step(delta)
 	_keep_frame(delta)
 	# The keys or a stick take the view back from whatever was moving it.
-	if not held and (_gliding or _framing) and free_look and get_viewport().gui_get_focus_owner() == null \
+	if not held and (_gliding or _framing or is_following()) and free_look and get_viewport().gui_get_focus_owner() == null \
 			and Pad.direction(&"pan_left", &"pan_right", &"pan_up", &"pan_down") != Vector2.ZERO:
 		_take_back()
 	if _gliding:
@@ -408,6 +410,8 @@ static func moves() -> bool:
 
 ## A short push in and back, for a killing blow, on real time.
 func punch_in(share: float = 1.1, seconds: float = 0.34):
+	if FieldGuide.steady or (manual and free_look):
+		return
 	if not moves():
 		return
 	var was := zoom
@@ -418,6 +422,10 @@ func punch_in(share: float = 1.1, seconds: float = 0.34):
 
 ## Eases the view onto `at` - and to `zoom_level`, when one is given.
 func glide_to(at: Vector2, zoom_level: float = 0.0):
+	if free_look and (FieldGuide.steady or (manual and not held)):
+		if is_instance_valid(FieldGuide.instance):
+			FieldGuide.instance.edge(at, self)
+		return
 	if not moves():
 		return
 	_glide_seconds = 0.0
@@ -477,6 +485,14 @@ func _glide_step(delta: float):
 func frame(points: Array, room: Rect2) -> bool:
 	if not moves() or points.is_empty():
 		return false
+	# Manual input cancels the current camera move. The next distinct
+	# action gets its own framing unless steady camera is enabled.
+	manual = false
+	if free_look and FieldGuide.steady:
+		for point in points.slice(0, 2):
+			if is_instance_valid(FieldGuide.instance):
+				FieldGuide.instance.edge(point, self)
+		return false
 	var box := Rect2(points[0], Vector2.ZERO)
 	for point in points:
 		box = box.expand(point)
@@ -532,7 +548,16 @@ func _keep_frame(delta: float):
 
 
 ## The player has touched the view: it is theirs, as they have it now.
+var manual := false
+
+
 func _take_back():
+	if free_look:
+		manual = true
+		_watched = null
+		_zoom_to_restore = 0.0
+		if _zoom_tween != null and _zoom_tween.is_valid():
+			_zoom_tween.kill()
 	_gliding = false
 	_framing = false
 	_frame_hold = 0.0
@@ -542,6 +567,8 @@ func _take_back():
 ## The view leans a little after `point`, by `share` of the way from its middle -
 ## what flies, as it flies.
 func lean_after(point: Vector2, share: float):
+	if FieldGuide.steady or (manual and free_look):
+		return
 	if not moves():
 		return
 	_lean_aim = ((point - position) * share).limit_length(LEAN_MOST_PIXELS / maxf(zoom.x, 0.001)) * Comfort.share(Comfort.SWAY)
@@ -555,6 +582,8 @@ func lean_off():
 ## A little shove the way `direction` goes, by `pixels` on the screen - what flew
 ## landing. It comes back by itself.
 func kick(direction: Vector2, pixels: float):
+	if FieldGuide.steady or (manual and free_look):
+		return
 	if not moves() or direction == Vector2.ZERO:
 		return
 	_lean += direction.normalized() * pixels * Comfort.share(Comfort.SWAY) / maxf(zoom.x, 0.001)
@@ -574,6 +603,8 @@ var _lean_tween: Tween = null
 
 
 func lean_in(at: Vector2, share: float, seconds: float):
+	if FieldGuide.steady or (manual and free_look):
+		return
 	if not moves():
 		return
 	_leaned_about = at
@@ -650,6 +681,9 @@ var _zoom_tween: Tween = null
 ## lock, and a camera that fights the player for the view is worse than either
 ## behaviour on its own.
 func follow(target: Node2D, offset_from_it: Vector2 = Vector2.ZERO):
+	if free_look and (FieldGuide.steady or manual):
+		glide_to(target.global_position + offset_from_it)
+		return
 	_watched = target
 	_watch_offset = offset_from_it
 
@@ -668,6 +702,8 @@ func release():
 ## on screen with `room` to spare around it - an enemy bigger than the view,
 ## whose turn it is. release() brings the zoom back in.
 func fit_in_view(world_size: Vector2, room: float = 1.5):
+	if FieldGuide.steady or (manual and free_look):
+		return
 	var view := get_viewport_rect().size
 	var needed := minf(view.x / maxf(world_size.x * room, 1.0), view.y / maxf(world_size.y * room, 1.0))
 	needed = clampf(needed, min_zoom, max_zoom)

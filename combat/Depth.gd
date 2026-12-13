@@ -189,6 +189,12 @@ static func lift_at(tile_map: TileMap, tile: Vector2i) -> float:
 	return maxf(float(own), 0.0)
 
 
+## Only actual raised ground, excluding standing props and water. Shared
+## by walking, guard sight and the hand-off from exploration to a fight.
+static func terrace_at(tile_map: TileMap, tile: Vector2i) -> bool:
+	return kind_at(tile_map, tile) == Kind.HIGH and lift_at(tile_map, tile) > 0.0
+
+
 ## Whether the tile at `tile` is high ground whose picture is a thing standing on the floor (the TileSet's "Stands").
 static func stands_at(tile_map: TileMap, tile: Vector2i) -> bool:
 	if tile_map == null or tile_map.tile_set == null or tile_map.tile_set.get_custom_data_layer_by_name(STANDS_LAYER) < 0:

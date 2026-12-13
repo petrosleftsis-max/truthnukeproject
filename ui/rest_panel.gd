@@ -76,6 +76,12 @@ func _ready():
 	rested.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rested.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rested.text = _rested_text()
+	rested.tooltip_text = FieldGuide.rest_report
+	rested.mouse_filter = Control.MOUSE_FILTER_STOP
+	if FieldGuide.rest_report != "":
+		title.text += "   ·   F2 / LB + Y for recovery"
+		title.tooltip_text = FieldGuide.rest_report
+		title.mouse_filter = Control.MOUSE_FILTER_STOP
 	column.add_child(rested)
 	_party = Label.new()
 	_party.name = "Party"
@@ -462,6 +468,16 @@ func _refresh():
 		var called := Stats.outside_gate_name(gate) if row.outside else Stats.gate_name(gate)
 		row.label.text = "%s   %d / %d" % [called, row.left + counts[gate], row.most]
 		row.count.text = str(counts[gate])
+		var available := []
+		for spell in Campaign.learnable_spells(offered_to):
+			var skill: SkillDefinition = SkillDatabase.skills.get(spell)
+			if not skill or not Campaign.is_prepared(offered_to, spell) or not Campaign.knows_spell(offered_to, spell) or CharacterSheet.comes_in(skill) > Campaign.party_level:
+				continue
+			if (row.outside and OutsideMoves.iris_gate_for(skill) == gate) or (not row.outside and skill.spell_slot_level > 0 and skill.spell_slot_level <= gate):
+				available.append(skill.name)
+		row.label.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.label.tooltip_text = "%s   %d → %d\n%s" % [called, row.left, row.left + counts[gate], ", ".join(available)]
+		row.more.tooltip_text = row.label.tooltip_text
 		row.less.disabled = counts[gate] <= 0
 		row.more.disabled = row.cost > spare or row.left + counts[gate] >= row.most
 	if _points != null:

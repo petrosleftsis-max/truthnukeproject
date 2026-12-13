@@ -123,6 +123,7 @@ func _choose_move(key: String):
 	for option in triggers():
 		var button := _button(option[0], "Trigger%d" % index, _choose_trigger.bind(option[1], option[2]))
 		button.set_meta("trigger", option[1])
+		button.tooltip_text = "Ready %s · %s" % [SkillDatabase.skills[key].name, option[0]]
 		index += 1
 		if first == null:
 			first = button
