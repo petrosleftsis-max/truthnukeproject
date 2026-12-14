@@ -46,6 +46,8 @@ func save():
 	return write(SETTINGS, JSON.stringify(local,"\t"))
 
 func write(path: String, data: String) -> Error:
+	if locked(path):
+		return ERR_UNAUTHORIZED
 	var stream := FileAccess.open(path,FileAccess.WRITE)
 	if not stream:
 		return FileAccess.get_open_error()
@@ -53,12 +55,24 @@ func write(path: String, data: String) -> Error:
 	stream.flush()
 	return stream.get_error()
 
+# Artist files stay protected even if the optional per-file list is reset.
+static func artist_file(path: String) -> bool:
+	var clean := path.replace("\\","/").simplify_path().to_lower().get_slice("::",0).trim_suffix(".import")
+	return clean == "res://art" or clean.begins_with("res://art/") or clean.get_extension() in IMAGES + ["gif","apng","avif","ico","bmp","tga","tif","tiff","exr","hdr","psd","psb","kra","ora","xcf","clip","procreate","aseprite","ase","ai","afdesign","afphoto","svgz","heic","jxl"]
+
 func locked(path: String) -> bool:
-	return "*" in protected or path.simplify_path() in protected
+	if "*" in protected or artist_file(path):
+		return true
+	var clean := path.simplify_path().to_lower()
+	for item in protected:
+		var key: String = item.to_lower()
+		if clean == key or (key.ends_with("/") and clean.begins_with(key)):
+			return true
+	return false
 
 func toggle_lock(path: String) -> Error:
 	read_preferences()
-	if "*" in protected or not path.begins_with("res://"):
+	if artist_file(path) or "*" in protected or not path.begins_with("res://"):
 		return ERR_INVALID_DATA
 	if path in protected:
 		protected.erase(path)

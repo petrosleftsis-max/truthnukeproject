@@ -1,5 +1,12 @@
 # Messengers of Truth
 
+**Artist's originals are off limits to AI.** This includes all existing and future files under `art/`, drawings and
+source art anywhere, batches, animation resources, import sidecars and backups. Folder entries ending in / protect
+the entire subtree. Never send these to a model or image tool, generate replacements, edit, convert, move, remove,
+stage, commit or publish them. Do not run imports against the artist's working files. Use disposable copies for
+engine tests. Use paths and metadata for integration. Respect the same boundary in automated tasks and tools.
+Keep the designer's manual backup workflow in `docs/artist_safety.md` available. Never remove this protection.
+
 **Designer protection.** Read `docs/designer_protected.json` before editing. Ask before changing, moving, deleting or
 staging anything listed there, including indirect changes made by tools. Respect the designer's instructions about
 other scenes in active use. See `docs/truth_studio.md` for the optional editor plugin and isolated trial workflow.

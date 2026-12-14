@@ -479,6 +479,36 @@ func image(parent,tex,height):
 	parent.add_child(shown)
 	return shown
 
+# Group only the chosen stem and extension. Never rewrite, embed or rename a frame.
+static func frame_batch(source: String, candidates: PackedStringArray) -> Dictionary:
+	var pattern := RegEx.new()
+	pattern.compile("^(.*?)([0-9]+)$")
+	var sample := pattern.search(source.get_file().get_basename())
+	if not sample:
+		return {}
+	var stem := sample.get_string(1)
+	var numbered := {}
+	for file in candidates:
+		if file != file.get_file() or file.get_extension().to_lower() != source.get_extension().to_lower():
+			continue
+		var found := pattern.search(file.get_basename())
+		if found and found.get_string(1) == stem:
+			var number := int(found.get_string(2))
+			if numbered.has(number):
+				return {"error":"Duplicate frame number · " + file}
+			numbered[number] = source.get_base_dir().path_join(file)
+	if numbered.is_empty():
+		return {}
+	var numbers := numbered.keys()
+	numbers.sort()
+	var paths := PackedStringArray()
+	var gaps := 0
+	for i in numbers.size():
+		if i > 0 and numbers[i] != numbers[i-1]+1:
+			gaps += 1
+		paths.append(numbered[numbers[i]])
+	return {"paths":paths,"gaps":gaps,"stem":stem}
+
 func image_import(tex):
 	var body = host.body
 	host.label(body,str(tex.get_size()) + " pixels",true)
@@ -499,7 +529,12 @@ func image_import(tex):
 	var loops := CheckBox.new()
 	loops.text = "Loop"
 	body.add_child(loops)
-	var path = host.input(body,"New SpriteFrames resource",tex.resource_path.get_basename()+"_frames.tres")
+	var sheet_path: String = tex.resource_path
+	var batch := frame_batch(sheet_path,DirAccess.get_files_at(sheet_path.get_base_dir()))
+	var filename: String = batch.get("stem",sheet_path.get_file().get_basename()).trim_suffix("_").to_snake_case()
+	if not filename.is_valid_identifier():
+		filename = "new_animation"
+	var path = host.input(body,"New SpriteFrames resource","res://animations/"+filename+"_frames.tres")
 	var clips := {}
 	var controls = host.flow(body)
 	var summary_line = host.label(body,"",false,true)
@@ -520,6 +555,27 @@ func image_import(tex):
 				combined.add_frame(clip,source.get_frame_texture(clip,index))
 		animation(combined,null,preview)
 		host.button(preview,"Save this preview as new SpriteFrames",save_new.bind(combined,path))
+	if batch.has("error"):
+		host.label(body,batch.error,true)
+	elif batch.has("paths") and batch.paths.size() > 1:
+		host.label(body,"%d frames · %s → %s · %d numbering gaps" % [batch.paths.size(),batch.paths[0].get_file(),batch.paths[-1].get_file(),batch.gaps],true,true)
+		host.button(controls,"Preview numbered frames",func():
+			if not title.text.is_valid_identifier():
+				host.say("Choose an animation name.")
+				return
+			var sequence := SpriteFrames.new()
+			sequence.remove_animation("default")
+			sequence.add_animation(title.text)
+			sequence.set_animation_loop(title.text,loops.button_pressed)
+			sequence.set_animation_speed(title.text,speed.value)
+			for file in batch.paths:
+				var frame = load(file) if ResourceLoader.exists(file) else null
+				if not frame is Texture2D or frame.get_size() != tex.get_size():
+					host.say("Import first and check canvas sizes · "+file)
+					return
+				sequence.add_frame(title.text,frame)
+			clips[title.text] = sequence
+			rebuild.call())
 	host.button(controls,"Remove named clip",func():
 		clips.erase(title.text)
 		rebuild.call())

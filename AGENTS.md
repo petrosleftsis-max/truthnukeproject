@@ -1,5 +1,12 @@
 # For coding assistants
 
+**Artist's originals are off limits to AI.** This includes all existing and future files under `art/`, drawings and
+source art anywhere, batches, animation resources, import sidecars and backups. Folder entries ending in / protect
+the entire subtree. Never send these to a model or image tool, generate replacements, edit, convert, move, remove,
+stage, commit or publish them. Do not run imports against the artist's working files. Use disposable copies for
+engine tests. Use paths and metadata for integration. Respect the same boundary in automated tasks and tools.
+Keep the designer's manual backup workflow in `docs/artist_safety.md` available. Never remove this protection.
+
 Read `docs/designer_protected.json` before editing. The designer is working on the listed resources. Ask before changing,
 moving, deleting or staging them. This applies to tools and indirect changes too. Unlisted scenes can also be in active use.
 

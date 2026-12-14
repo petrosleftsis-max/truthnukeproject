@@ -309,7 +309,10 @@ func select(path: String):
 	button(row,"Compare",compare)
 	button(row,"Create from",workshop.create.bind(path))
 	button(row,"Playtest",lab.panel)
-	button(row,"Unprotect" if catalog.locked(path) else "Protect",lock_file.bind(path))
+	if Catalog.artist_file(path):
+		label(row,"Artist protected",true)
+	else:
+		button(row,"Unprotect" if catalog.locked(path) else "Protect",lock_file.bind(path))
 	var state = options(body,["Status…"] + catalog.STATUS,catalog.local.get("status",{}).get(path,""))
 	state.item_selected.connect(func(i):
 		var states: Dictionary = catalog.local.get("status",{})
@@ -403,7 +406,7 @@ func health():
 func help():
 	page("Authoring guides")
 	label(body,"Select a library entry to review, then Open for Godot's full Inspector. Use Map Studio below the 2D viewport. Brush and placement tools are explicit and use editor Undo. Refresh the map after native edits. Save changes before launching an isolated test.",false,true)
-	for path in ["res://docs/truth_studio.md","res://docs/evergrove_editor.md","res://README.md","res://docs/quests.md","res://docs/depth_on_maps.md","res://docs/light_on_maps.md","res://docs/art_slots.md"]:
+	for path in ["res://docs/truth_studio.md","res://docs/artist_safety.md","res://docs/evergrove_editor.md","res://README.md","res://docs/quests.md","res://docs/depth_on_maps.md","res://docs/light_on_maps.md","res://docs/art_slots.md"]:
 		if catalog.files.has(path):
 			link(body,path)
 	for node in EditorInterface.get_selection().get_selected_nodes():

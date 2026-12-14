@@ -27,6 +27,13 @@ func run_sections():
 	ok(not catalog.safe_new("res://data/skills/common/caltrops.tres").is_empty(),"Reject duplicate database keys in different folders")
 	catalog.protected = ["res://maps/trial.tscn"]
 	ok(catalog.locked("res://maps/trial.tscn"),"Protection blocks a listed map")
+	ok(catalog.locked("res://ART/new/draft.bin") and catalog.locked("res://art/future/animation.tres"),"Protect current and future artist folders")
+	ok(catalog.locked("res://maps/new.kra") and catalog.locked("res://outside/f01.PNG.import"),"Protect drawing sources and sidecars anywhere")
+	ok(not catalog.safe_new("res://art/new_frames.tres").is_empty(),"Reject generated files under artist originals")
+	ok(not catalog.locked("res://animations/trial.tres"),"Separate animation destination stays available")
+	var batch := Workshop.frame_batch("res://art/test/run2.png",PackedStringArray(["run10.png","run2.png","run1.png","idle3.png","run1.jpg","run1.png.import"]))
+	ok(batch.paths == PackedStringArray(["res://art/test/run1.png","res://art/test/run2.png","res://art/test/run10.png"]) and batch.gaps == 1,"Numeric order with gap warning and unrelated files filtered out")
+	ok(Workshop.frame_batch("res://art/run1.png",PackedStringArray(["run1.png","run01.png"])).has("error"),"Reject ambiguous numbering")
 	var known := catalog.dependencies(key)
 	ok("res://combat/resources/SkillDefinition.gd" in known,"Find outgoing links")
 	ok(catalog.uses("res://combat/resources/SkillDefinition.gd").has(key),"Find incoming links")

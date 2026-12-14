@@ -11,7 +11,7 @@ Truth Studio is an optional Godot 4.7.2 editor plugin. Enable **Project → Proj
 
 ### Protection and storage
 
-**Protect** and **Unprotect** update the shared list in `docs/designer_protected.json`. Evergrove starts protected. Check linked terrain and resources separately. Protection constrains Studio actions on listed paths. Native Godot tools, Inspector, file editors and Git can still change them. Assistants must consult the list and ask before editing designer-owned scenes. A missing or malformed list blocks protected write paths.
+**Protect** and **Unprotect** update the shared list in `docs/designer_protected.json`. Evergrove starts protected. The entire art folder and drawing formats everywhere have permanent Studio protection. See [artist safety and batch saves](artist_safety.md). Check linked terrain and resources separately. Protection constrains Studio actions on listed paths. Native Godot tools, Inspector, file editors and Git can still change them. Assistants must consult the list and ask before editing designer-owned scenes. A missing or malformed list blocks protected write paths.
 
 **Refresh** rebuilds the disk index. **Check map** rereads the open scene. Save before comparing, copying or testing. Favourites, collections, statuses, review notes, presets and coverage are local to `.godot/`. Back up that data before clearing Godot's cache. A local status or wording vote does not change the design ledger.
 
@@ -59,7 +59,7 @@ Select a .dialogue file to trace explicit jumps. **Inspect** includes a line num
 
 ## Artwork and audio (J1–6)
 
-Select an image to check dimensions and art slots, compare two images with the blend control or preview a sprite strip. Enter frame dimensions, start, count, playback rate and loop setting. Save the preview as a **new SpriteFrames** resource. Use **Preview frames** with a different name to add another clip from that sheet. Reusing the name updates its draft. Remove a clip by entering its name and clicking **Remove named clip**. Save the combined resource before leaving the page and assign it explicitly.
+Select a numbered image to preview its whole sequence with **Preview numbered frames**. Save new animation references under `res://animations/`. Select an image to check dimensions and art slots, compare two images with the blend control or preview a sprite strip. Enter frame dimensions, start, count, playback rate and loop setting. Save the preview as a **new SpriteFrames** resource. Use **Preview frames** with a different name to add another clip from that sheet. Reusing the name updates its draft. Remove a clip by entering its name and clicking **Remove named clip**. Save the combined resource before leaving the page and assign it explicitly.
 
 On a creature preview, play, pause, step and flip. Check regular and swollen appearances. Gold marks the ground anchor, blue the footprint, red a body part and aqua the eyes. Choose the anchor or eye tool before clicking. Save the definition in the Inspector. Check mirrored sprites, targeting, effects and shadows in game before approving artwork. The preview does not render every combat effect.
 

@@ -1,5 +1,10 @@
 # Your to-do list
 
+## Saturday 19 December 2026 · Truth Studio
+
+- [ ] Resume all partially implemented Studio proposals A–L from the guide and ledger. Finish remaining approved work, including multi-layer operations, conditional story coverage, AI explanations, atlas migration and preview parity. Verify the workflows in Godot.
+- [ ] Investigate editor and sandbox shutdown warnings about resources, ObjectDB and RIDs. Compare identical isolated runs with Studio disabled and enabled, then reproduce, fix and test any leaks. Respect artist protection throughout.
+
 ## Truth Studio trial (2026-12-14)
 
 - [ ] Try the [practice map walkthrough](truth_studio.md) in the optional plugin. Check Undo, save and reopen the new terrain, set an entry and compare guard previews with Scout.

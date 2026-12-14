@@ -20,6 +20,16 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Artist protection (2026-12-14)
+
+All artist originals and future batches are off limits to AI. Read [artist safety](artist_safety.md).
+Studio protects the full art tree and known image formats, including import settings. Numbered previews save
+new references under animations/. The designer can double-click Save Artist Work.cmd to back up all art or
+drop one batch folder onto it. A first local snapshot verified 1,505 files. No originals were changed or staged.
+The updated full run passed all 189 suites including 36 Studio checks. The synthetic backup revision test
+and isolated editor preview of a numbered sequence also passed.
+Studio completion and shutdown warning investigation are scheduled for Saturday 19 December. See to_do.md.
+
 ## Truth Studio authoring trial (2026-12-14)
 
 The designer approved the editor proposals A through L. The optional plugin lives in `addons/truth_studio`.
