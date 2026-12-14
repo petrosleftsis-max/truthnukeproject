@@ -1,12 +1,15 @@
 # For coding assistants
 
+Read `docs/designer_protected.json` before editing. The designer is working on the listed resources. Ask before changing,
+moving, deleting or staging them. This applies to tools and indirect changes too. Unlisted scenes can also be in active use.
+
 This project's working rules are in `CLAUDE.md`. It was written for Claude Code, but it holds the project's rules for anybody who
 works on it: read it as if it were addressed to you. Start with `docs/handoff_2026-12-12.md`, which says where things stand and in
 what order to read the rest (`CLAUDE.md`, `docs/where_we_are.md`, `docs/to_do.md`, `tests/README.md`).
 
 The rules that cost the most when missed (each is explained in `CLAUDE.md`):
 
-- Godot 4.7.2, GDScript. Run the tests with `tests/run.sh <suites>` (all 188 with no arguments); on Windows Godot's `_console` build.
+- Godot 4.7.2, GDScript. Run the tests with `tests/run.sh <suites>` (all 189 with no arguments); on Windows Godot's `_console` build.
 - Only what the designer approves is built. Every number or word you invent is a PROPOSAL: say so in the code's comment and in
   `docs/design_status_ledger.csv` (13 columns, append only).
 - `.tres` files: never give a new `@export` a non-default value, never rename one, append to enums only, and put `script =` first in

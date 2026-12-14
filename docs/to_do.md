@@ -1,5 +1,13 @@
 # Your to-do list
 
+## Truth Studio trial (2026-12-14)
+
+- [ ] Try the [practice map walkthrough](truth_studio.md) in the optional plugin. Check Undo, save and reopen the new terrain, set an entry and compare guard previews with Scout.
+- [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
+- [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
+
+## Earlier requests
+
 Everything that waits on you, as of 2026-12-11, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)
 when it is done, or tell me and I will. The long version, with the reasons, is `docs/where_we_are.md` "Waiting on the designer";
 this is the short one. Nothing here is urgent: the game builds and every suite passes without any of it.

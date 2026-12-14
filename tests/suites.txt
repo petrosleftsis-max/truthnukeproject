@@ -186,3 +186,4 @@ cards
 threads
 sluice
 quests
+studio

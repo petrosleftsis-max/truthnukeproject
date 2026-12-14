@@ -1,11 +1,12 @@
 # The headless harness
 
-188 suites that boot the real game without a window, play something out and
+189 suites that boot the real game without a window, play something out and
 write down what happened.
 
 ```bash
 tests/run.sh                 # every suite in suites.txt
 tests/run.sh dot flags       # just those two
+tests/run.sh studio          # authoring checks on in-memory terrain and scratch content in the harness copy
 tests/run.sh scale           # a probe, run the same way
 tests/run.sh --list          # what there is
 ```

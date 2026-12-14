@@ -1,5 +1,7 @@
 # Messengers of Truth
 
+[Truth Studio authoring guide](docs/truth_studio.md) · optional Godot plugin for maps, encounters, content, dialogue and isolated playtests.
+
 A turn-based tactical RPG in Godot 4.7: a party of characters, a grid, and
 fights you win by positioning as much as by damage. Between fights there is a
 map to walk around, people to talk to, and doors that stay shut until you have

@@ -1,5 +1,9 @@
 # Messengers of Truth
 
+**Designer protection.** Read `docs/designer_protected.json` before editing. Ask before changing, moving, deleting or
+staging anything listed there, including indirect changes made by tools. Respect the designer's instructions about
+other scenes in active use. See `docs/truth_studio.md` for the optional editor plugin and isolated trial workflow.
+
 A grid tactical RPG in Godot 4.7.2. `project.godot` sits at the repo root, so
 every folder here is inside the Godot project - including `tests/`, which
 carries a `.gdignore` to keep the editor from parsing every test driver on every

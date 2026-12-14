@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 class_name StealthSight
 ## What a guard on a stealth map can see: the same walls, and the same rule for
