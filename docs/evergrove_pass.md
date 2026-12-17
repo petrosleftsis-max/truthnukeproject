@@ -15,8 +15,8 @@ words of Claude's are PROPOSAL, in `docs/design_status_ledger.csv` and `docs/wor
 | --- | --- | --- | --- |
 | 1 | Audit of what exists | all | Done 2026-12-17 (below, "What was there") |
 | 2 | The story changing a place | section 2 | Done 2026-12-17 |
-| 3 | Creatures' routines, reactions and performances | section 3 | **Next** |
-| 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | To do |
+| 3 | Creatures' routines, reactions and performances | section 3 | Done 2026-12-17 |
+| 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | **Next** (begun: `exploration/Staging.gd`, untested) |
 | 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | To do |
 | 6 | Reliability: previews against what happens, exploration | section 6 | To do |
 | 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | To do |
@@ -81,34 +81,70 @@ A change in a guard's sight does not alarm him. A cue raised mid-blow waits for 
 **Waiting on the designer.** Where and when Evergrove changes (their placement). The feel numbers (ledger rows of 2026-12-17). Whether
 a change happening in a guard's sight should alarm him.
 
-## Next: batch 3, creatures' routines, reactions and performances
+## Batch 3: those who live here - routines, reactions, performances (done 2026-12-17)
 
-Review first: Guard (moods, errands, `ABSORBED`, shifts, chats, `send_on_errand`), Roamer, MapLife, GuardChat, Overheard,
-TalkingThing, Actors and the dialogue commands. Then extend what is there rather than adding a parallel kind of creature:
-- An authored **routine**: a node of steps (go to, wait, face, a pose or animation, use something, a bubble line, an exchange
-  overheard, wait for a flag or for another creature), each step optionally gated by the same conditions as a MapChange.
-- A **disposition** per creature, appended to what exists: hostile (as a guard), neutral, peaceful; and what each does on seeing the
-  party, a body, a noise, a change happening, being spoken to.
-- **Coordination**: creatures that wait for each other at a step, a procession.
-- A **performance** started by a flag or a conversation, optionally holding the party and taking the view (ViewShots): the chapel's
-  reenactment is the designer's to write, the tools are this batch's.
-- **Into a fight** from any disposition, on a flag or when provoked, through the fights that exist (`StealthWatch.build_fight`,
-  placed fights).
-- Placeholders where there is no art: the creature's own frames, bubbles for lines, a pose that falls back to idle.
-- A test suite and a guide, as for batch 2.
+**Reviewed first.** Guard (moods, errands, shifts, chats), Roamer, MapLife, Overheard, TalkingThing, Hours, HiddenPlaces, Actors and
+the dialogue commands. Guards keep everything they had; what was missing was somebody who is not a guard, a routine anybody can be
+given, and a scene played out by several of them. So two kinds of node were added and the Guard taught to follow the same routine.
+
+**Built.** The designer places these; nothing is placed on any map. [The guide](creatures.md).
+- `Inhabitant` (`exploration/Inhabitant.gd`), a placed fight underneath: peaceful, neutral or hostile, changed by flags; talked to or
+  fought; drawn as a creature's figure, its encounter's first foe, or a placeholder; reacts to seeing the party (watches, greets,
+  flees, comes for them and calls others); can be kept from being attacked from the map (Struck Starts Fight).
+- `Routine` and `RoutineStep` (`exploration/Routine.gd`, `RoutineStep.gd`): steps in order (go, face, pose, say and be overheard, use a
+  door, lamp, light or animation, a sound, set a flag, start a fight, hide, stay, wait for a flag, meet others), each step and each
+  routine by the story's conditions and the hour. Under a guard, his beat.
+- **Performances**: a routine played only when called (`do Actors.perform("name")` in a conversation, which waits for it, or a
+  flag), everybody in it together, the party held and the view following them, never played twice; both machines play it.
+
+**Fixed on the way.**
+- An Hours with an Elsewhere set its node's position every second, so nobody under one could walk anywhere; it moves it only when
+  the hour changes now. It also showed a placed fight already won again at its next hour.
+- The new classes of batch 2 and this one were named directly by the map, fight and guard scripts. A game run from the Project
+  Manager after a pull (before the editor scans) would have failed to compile them and opened no map at all. They are reached by
+  their paths now, and the rule is in CLAUDE.md; checked by running a copy with them struck from the class cache.
+
+**Automated results.** Suite `routines` (new): a routine walked step by step and round again, lines said and overheard, a door used,
+two meeting and a flag waited for, the story and the hour choosing the routine, the interact key by disposition, each reaction to
+the party, a performance (two together, the party and a bystander held, played through, not replayed, by a flag, from a
+conversation, a performer taken away, the map left in the middle of it), a guard's routine as his beat, a conversation walking
+somebody and letting them go, and somebody moved off ground that closed under them. See "Test runs" for the rest.
+
+**Manual checks for the designer** (also in `docs/to_do.md`): place one with a routine on a scratch copy of a map, try each
+reaction, and play a performance from a conversation.
+
+**Limitations.** An inhabitant sees the party by distance and walls only (not light, disguises or stealth, which are the guards'). It
+does not react to bodies, noises or a change happening; guards still do all of that. Several performers walk to their marks but do
+not keep a formation on the way. A routine's sound is heard only near the party (MapFeel).
+
+**Waiting on the designer.** Who lives in Evergrove and what each does (their placement). The chapel's reenactment, written with
+these tools. The feel numbers (ledger rows of 2026-12-17). Whether peaceful inhabitants can be attacked from the map.
+
+## Next: batch 4, sequences and cinematics
+
+Begun: `exploration/Staging.gd` (fades, a flash, letterbox bars and a frozen, drained picture, on a layer under the balloon),
+not yet wired or tested. Still to build, on ViewShots and Actors rather than beside them: conversation commands for the camera (to a
+node or tile, zoom, follow, shake, back), the Staging layer's commands, poses and animations, sounds, waiting for a MapChange or a
+performance; lines in a fight on cues and phases; a boss's own death sequence (self-consumption); the frozen ending with voices whose
+speaker is not named. Then interruption, input while a sequence plays, saving and loading in the middle of one, and what plays only
+once. Suite and guide as before.
 
 ## Later batches
 
-- **4. Sequences**: conversation commands for the camera (to, zoom, follow, shake, back), poses and animations, bubbles, waits, fades,
-  flashes, a freeze, letterbox bars, sounds and waiting for a MapChange, built on ViewShots; lines in a fight on cues and phases; a
-  boss's own death sequence (self-consumption); the frozen ending with unknown voices. Interrupting, input, saving and loading, and
-  what plays only once.
 - **5. Erysichthon**: technical defects only, fixed; design concerns written up apart. No redesign or rebalance.
 - **6. Reliability**: look for previews that disagree with what happens; exploration's edge cases.
 - **7. Sight and sound, performance, stability, export**: the 19 areas of section 5 for Evergrove, visual noise and the artist's
-  control; frame time on Evergrove; the export and the release check.
+  control; frame time on Evergrove; the export and the release check. Found on the way (2026-12-17): the release check fails
+  because the Truth Studio editor plugin (`addons/truth_studio/plugin.gd`, since its own commit) names two files a release leaves
+  out (`data/quests/try_oil.tres`, `dialogue/quests_stage.dialogue`). Nothing of this pass caused it; the likely fix is leaving the
+  editor plugin out of the release presets, which is Codex's addon and the designer's call.
 
 ## Test runs
 
 - 2026-12-17: `mapchange threads wander sluice towndemo stealthkit stages`, all pass. Every suite but `net` (189): 188 pass; `audio`
   failed only because its list of slots left empty on purpose did not have the new `map_change` stand-in, which it has now, and passes.
+- 2026-12-17, batch 3: `routines` until it passed (85 checks), with `audio wander guardlife stealthkit stealthworld towndemo mapchange
+  sentries alarm`, all pass. After the new classes were reached by their paths: `routines mapchange guardlife stealthkit stealthworld
+  wander towndemo sentries alarm stages erysichthon threads sanity`, all pass; `release` fails only as said under "Later batches".
+  And a copy run with MapChange, Routine, RoutineStep and Inhabitant struck from its class cache, as a game run from the Project
+  Manager after a pull would be: every script compiled, a map opened, a routine was chosen.

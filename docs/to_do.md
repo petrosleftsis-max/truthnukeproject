@@ -11,6 +11,17 @@
 - [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
 - [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
 
+## Those who live here (2026-12-17)
+
+- [ ] On a copy of a map (not Evergrove until you choose), place an **Inhabitant** with a **Routine** of three or four
+      **RoutineSteps** (walk, say a line, open a door, wait), and watch them go about it by day and at night. [The guide](creatures.md).
+- [ ] Try each way of noticing the party (watches, greets, flees, comes for them) and say whether 5 tiles, 3 seconds and the
+      placeholder's look feel right (ledger, 2026-12-17).
+- [ ] Make a performance of two people meeting at a step, call it from a conversation (`do Actors.perform("...")`), and say
+      whether holding the party and following them with the view is how you want the chapel's scene to play.
+- [ ] Should a peaceful inhabitant with a fight be attackable from the map (Struck Starts Fight, on now, as any placed fight)?
+- [ ] The editor's words for all of it are wording section 21.
+
 ## The story changing a place (2026-12-17)
 
 - [ ] On a copy of a map (not Evergrove until you choose), add a **MapChange** waiting on a flag, paint a few tiles in a TileMap under

@@ -265,6 +265,28 @@ func finished(actor: String) -> void:
 		await get_tree().process_frame
 
 
+## Reached by its path, never its class name: a class the editor has not scanned yet (a game run from the Project Manager after a
+## pull) is unknown to every script that names it, and to itself, and the script naming it does not compile (tried 2026-12-17).
+const RoutineScript := preload("res://exploration/Routine.gd")
+
+
+## Plays the performance `name` out (Routine "Performances"): every routine of that name, whoever's, begins together, and the
+## conversation waits until it is over. Played already, or with nobody here to play it: nothing, at once.
+func perform(name: String) -> void:
+	Net.actors_did("perform_behind", [name, Campaign.current_map])
+	if RoutineScript.perform(get_tree(), name) == 0:
+		return
+	while RoutineScript.playing(get_tree(), name):
+		await get_tree().process_frame
+
+
+## The same begun without waiting for it: on a joiner, as the host's conversation plays it (Net.ACTORS_DOES), on the same map only.
+func perform_behind(name: String, on_map: String = "") -> void:
+	if on_map != "" and on_map != Campaign.current_map:
+		return
+	RoutineScript.perform(get_tree(), name)
+
+
 # --- Doing the walking ---
 
 

@@ -1,7 +1,8 @@
 extends RefCounted
 ## Shots the map's view is given (the designer's Evergrove pass, 2026-12-17; PROPOSAL): somewhere to look - a place, a rectangle or
 ## somebody to follow - for a while, at a zoom, the party held meanwhile when the shot says so, and glided back to whoever leads
-## after the last. A MapChange seen happening asks for one, and the conversations' camera commands are to (docs/evergrove_pass.md).
+## after the last. A MapChange seen happening asks for one, a performance (Routine) follows its performers in one, and the
+## conversations' camera commands are to (docs/evergrove_pass.md).
 ## The ExplorationScene owns one (`shots`) and asks `steer` every frame before anything else moves its view; while it steers, the
 ## camera's other masters only note where they would aim (ExplorationScene._camera_gliding). Only to look at: nothing here decides
 ## anything, and over a network each machine's view goes its own way. Headless the view does not move and nothing is held, unless
@@ -71,6 +72,21 @@ func clear():
 	_glide_back()
 
 
+## Lets go of every shot of `what` (a Node2D followed, or a place), the rest kept; back to whoever leads once none is left.
+func let_go(what):
+	if _shots.is_empty():
+		return
+	_shots = _shots.filter(func(shot): return not _of(shot, what))
+	if _shots.is_empty():
+		_glide_back()
+
+
+func _of(shot: Dictionary, what) -> bool:
+	if what is Node2D:
+		return typeof(shot.follow) == TYPE_OBJECT and is_instance_valid(shot.follow) and shot.follow == what
+	return shot.follow == null and shot.rect == null and what is Vector2 and shot.at == what
+
+
 ## Ends the shot being shown (its seconds spent), going on to the next or back.
 func next():
 	if _shots.is_empty():
@@ -89,10 +105,14 @@ func steer(delta: float) -> bool:
 		return false
 	var shot: Dictionary = _shots[0]
 	var at: Vector2 = shot.at
-	if shot.follow != null:
+	if typeof(shot.follow) == TYPE_OBJECT:
 		if is_instance_valid(shot.follow):
 			at = shot.follow.global_position
 			shot.at = at
+		elif shot.left == INF:
+			# Following somebody gone, until let go: nothing is left to look at.
+			next()
+			return true
 	var zoom: float = shot.zoom if shot.zoom > 0.0 else _zoom_for(shot)
 	var share := 1.0 - exp(-GLIDE * delta)
 	scene.camera.position = scene.camera.position.lerp(at, share)

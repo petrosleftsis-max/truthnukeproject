@@ -1,4 +1,6 @@
 extends RefCounted
+
+const MapChangeScript := preload("res://exploration/MapChange.gd")
 ## Whether a map can still be got round in every state its MapChanges can be in (the Evergrove pass, 2026-12-17; PROPOSAL): nothing the
 ## story changes may leave the party shut away from a way in or out, a goal, or anything the designer marks as having to be reachable.
 ## The `mapchange` suite runs it on every map with a MapChange (found by reading the scene files as text), and anybody may call it on a
@@ -19,7 +21,7 @@ static func check(scene: Node) -> Array:
 	var map: Node = scene.get_node_or_null(ExplorationScene.MAP_NODE)
 	if map == null or scene._tile_map == null:
 		return []
-	var changes: Array = map.find_children("*", "MapChange", true, false).filter(func(change): return change.has_conditions())
+	var changes: Array = MapChangeScript.changes_under(map).filter(func(change): return change.has_conditions())
 	var was := {}
 	for change in changes:
 		was[change] = change.applied
@@ -94,7 +96,7 @@ static func _targets(map: Node, entries: Array) -> Array:
 		if door.leads_elsewhere or door.leads_to_map != "":
 			targets.append(door)
 	if map.is_inside_tree():
-		for node in map.get_tree().get_nodes_in_group(MapChange.MUST_REACH):
+		for node in map.get_tree().get_nodes_in_group(MapChangeScript.MUST_REACH):
 			if node is Node2D and map.is_ancestor_of(node):
 				targets.append(node)
 	return targets

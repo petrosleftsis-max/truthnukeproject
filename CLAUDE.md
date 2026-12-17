@@ -138,6 +138,12 @@ load and is silent in a game run that way (the designer, 2026-12-07: "the game i
 the audio files" - 45 of the 49 sounds had never been imported in their copy; the game's
 log, `user://logs/godot.log`, said "Cannot open file 'res://.godot/imported/...sample'").
 `tools/place_sfx.ps1` imports what it places now.
+So shipped code never names a new class: it reaches it by its path (a `preload` const, or `load` when first wanted where the
+new script names this one back, as `ExplorationScene.map_changes()` does for MapChange), and the new class never names
+itself (`resource_path` against its own path, `get_script()`, an unqualified static call). A script naming a class the
+editor has not scanned - its own included - does not compile, and neither does anything preloading it (tried 2026-12-17
+with the class cache emptied of MapChange, Routine, RoutineStep and Inhabitant; TreeArt the same day). The tests cannot
+catch it, since they scan their copy: strike the classes from a copy's `.godot/global_script_class_cache.cfg` and run it.
 
 **Never name an unimported file from `ui/blue_theme.tres`.** Godot loads the
 project theme before it imports anything, so on a fresh clone a theme naming
@@ -1982,6 +1988,38 @@ kept in `_grounds_due` and comes about where `_lunge_if_due` runs (`_change_grou
 whoever stands where nobody may (`_room_near`, `ROOM_SEARCH_TILES`). `MapChangeCheck` (preloaded, no class_name) tries every state (as
 the flags are, each change flipped, all, none) for what the first EntryPoint cannot walk to (entries, StealthGoals, doors elsewhere,
 the group `MapChange.MUST_REACH`) and which entries are walled over; `mapchange` runs it on every map with a change.
+
+**Those who live here: routines, reactions, performances** (`exploration/Inhabitant.gd`, `Routine.gd`, `RoutineStep.gd`;
+`docs/creatures.md`; the designer's Evergrove pass, 2026-12-17: "expressive authoring capabilities, not to decide the actual behaviours
+or placement"; suite `routines`; every number PROPOSAL; nothing placed on any map). An `Inhabitant` is an EncounterInteractable, so its
+fight is a placed fight and Hours, HiddenPlaces and OnlyWithFlag treat it as one, drawn as `combatant_key`'s figure, else its encounter's
+first foe, else a placeholder sorted among the figures (`_keep_placeholder_sorted`). `disposition` (`Disposition`, appended only),
+changed by `hostile_with_flag` and `peaceful_with_flag` (`disposition_now`, `fights_now`): the interact key talks (`talk`; its ACCEPTED
+answer starts the fight, `_after_talk`) or fights; `struck_starts_fight` lets a move from the map start it whatever the disposition
+(`may_be_struck`, asked by `placed_fights` and `fight_in_reach` through `_may_strike`). Seeing the party (`sees_party`, Roamer's rule,
+within `notices_tiles`) it does `on_noticing` (`Reaction`, appended only; Automatic by disposition, `reaction_now`): watches, greets
+(`noticing_line`, and carries on), flees `FLEE_TILES` (`_away_from`) or comes for the party, calling others within `calls_others_tiles`
+(`called_to`) and starting its fight on meeting (`meets_within`) - only on an unwatched map, on the host, with an encounter, else it
+watches - and is back to its routine `gives_up_seconds` after losing sight of them. A `Routine` (a child of an Inhabitant or a Guard,
+group `routines`) is chosen every `ASK_EVERY` by `chosen_for`: a performance wanted first, else the first whose When holds (`by_flag`,
+`by_clue`, `by_fight`, `by_quest` through `QuestPart.conditions_met`, `until_flag`, `hours` by `Campaign.time_of_day`); one come back to
+goes on from where it was (`resume`). Its `RoutineStep`s, in order and each by its own flags (`applies`): go there at `pace`, face, a
+`pose` (an animation, back to idle), `says` (`SpeechBubbles.say_over`; `heard_flag` when the party is within `heard_within_tiles`),
+`uses` a StealthDoor, Lamp, LightSource or AnimationPlayer (`_use`, by `use_as`), a sound slot, `sets_flag`, `starts_fight`,
+`out_of_sight_here`, then stays `seconds`, `waits_for_flag`, or `meets`: everybody whose routine has a step of that name waits there for
+the rest (`_meeting_held`, `_is_chosen`). What a routine asks of its body is `routine_walk`, `routine_face`, `routine_pose`,
+`routine_say`, `routine_hide`, `routine_fight`, `routine_scene`: Inhabitant and Guard both answer. Under a Guard a routine is his beat
+(`patrol_points`, `_beat_point`, `back_to_beat`), so drawn off it he comes back to the step he left. **Performances** (Routine
+"Performances"): a routine with `performance` plays only when called - `Routine.perform(tree, name)`, or a conversation's
+`do Actors.perform("name")`, which waits until it is played out and is done on both machines (`perform_behind`, `Net.ACTORS_DOES`) - or
+once its When holds; every routine of that name begins together, `holds_the_party` holds the map (`holds_party`, from
+`ExplorationScene.is_holding`), the view follows the middle of them (`_stages`, a `PerformanceFocus` through `scene.shots`,
+`ViewShots.let_go`), and once over its `done_flag` (else `performed:<name>`) is set and it is never played again. A performer taken off
+the map in the middle of it ends it for the rest; the map left in the middle of it sets nothing (`_exit_tree` -> `_tidy_later`, deferred,
+since a scene changed leaves the tree from its leaves up). A conversation walks an Inhabitant by its node name (`play_walk`,
+`play_idle`, `set_facing`) and, let go, it finds its way back (`_left_at`). Hours with an Elsewhere moves its node only when the hour
+changes (it did every second, which stopped anybody walking), and never shows a placed fight already won. Guards and Inhabitants are
+moved off ground that closed (`_off_what_closed`, `reroute`).
 
 ## The card game
 

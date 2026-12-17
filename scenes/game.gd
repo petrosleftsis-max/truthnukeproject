@@ -61,10 +61,11 @@ func _build_terrain(encounter: EncounterDefinition):
 	# What the party did before changes this ground as it does the map's (OnlyWithFlag, MapChange): a fight on the map's own ground
 	# sees the place as the map shows it.
 	OnlyWithFlag.apply_in(terrain)
-	MapChange.prepare_in(terrain)
+	var changes = ExplorationScene.map_changes()
+	changes.prepare_in(terrain)
 	add_child(terrain)
 	move_child(terrain, 0)
-	MapChange.lay_in(terrain, terrain.get_node_or_null("TileMap"))
+	changes.lay_in(terrain, terrain.get_node_or_null("TileMap"))
 	# A battle is played on tiles, so it gets the grid. Which terrain scenes
 	# happened to save it switched on was a coin toss - the crossroads shipped
 	# without one while the lab and the city had one - and the crossroads

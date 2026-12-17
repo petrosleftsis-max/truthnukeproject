@@ -2483,7 +2483,7 @@ func conversation_up_here() -> bool:
 ## calls for, the host's Actors and Music do here and tell the joiner, whose own
 ## do the same. Only those calls, and only plain arguments.
 
-const ACTORS_DOES := ["walk_behind", "enter_behind", "exit_behind", "place", "face"]
+const ACTORS_DOES := ["walk_behind", "enter_behind", "exit_behind", "place", "face", "perform_behind"]
 const MUSIC_DOES := ["play", "stop", "fade_out"]
 
 

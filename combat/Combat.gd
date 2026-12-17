@@ -6350,7 +6350,7 @@ func _change_ground_if_due():
 	var raised := _grounds_due.duplicate()
 	_grounds_due.clear()
 	for what in raised:
-		MapChange.cue_in(get_tree(), what, self)
+		ExplorationScene.map_changes().cue_in(get_tree(), what, self)
 
 
 ## `tiles` of this fight's ground have changed (MapChange.come_about_in_fight).

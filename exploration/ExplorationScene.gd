@@ -261,7 +261,7 @@ func _build_map():
 	# (Release.take_minigames_off).
 	Release.take_minigames_off(map)
 	# What the story has changed here (MapChange): what comes with a change not come about yet is not there, nor what one takes away.
-	MapChange.prepare_in(map)
+	map_changes().prepare_in(map)
 	add_child(map)
 	move_child(map, 0)
 	_tile_map = map.get_node_or_null("TileMap")
@@ -274,7 +274,7 @@ func _build_map():
 				break
 	# The story's changes to this place, painted before anything reads its ground (MapChange).
 	_laid_by_changes.clear()
-	for tile in MapChange.lay_in(map, _tile_map, path):
+	for tile in map_changes().lay_in(map, _tile_map, path):
 		_laid_by_changes[tile] = true
 	# What a fight fought on this same ground shares with it (Campaign.after_fight).
 	Campaign.map_ground = own_ground()
@@ -1380,6 +1380,9 @@ func begin_stealth():
 func is_holding() -> bool:
 	if _blocking_interaction or Campaign.time_passing or watching_water() or (shots != null and shots.holding()):
 		return true
+	# A scene being played out by those who live here (Routine "Performances").
+	if RoutineScript.holds_party(get_tree()):
+		return true
 	for group in all_groups():
 		if group.frozen:
 			return true
@@ -2410,6 +2413,9 @@ func _known_dangers() -> Dictionary:
 	var map := get_node_or_null(MAP_NODE)
 	if map != null:
 		watchers.append_array(map.find_children("*", "Roamer", true, false))
+		# Those who live here and would come for the party (Inhabitant).
+		watchers.append_array(get_tree().get_nodes_in_group(INHABITANTS).filter(func(someone): return map.is_ancestor_of(someone) \
+			and someone.fights_now()))
 	for foe in watchers:
 		if not is_instance_valid(foe) or not foe.is_visible_in_tree() or foe.get("knocked_out") == true:
 			continue
@@ -2990,6 +2996,21 @@ func break_door(door: StealthDoor):
 
 ## --- The ground, changed ---
 ##
+## The story's changes (MapChange), loaded as first wanted rather than preloaded, since MapChange itself names this script.
+## Reached by its path, never its class name: a class the editor has not scanned yet (a game run from the Project Manager after a
+## pull) is unknown to every script that names it, and to itself, and the script naming it does not compile (tried 2026-12-17).
+static var _map_change_script = null
+## Those who live here (Routine, Inhabitant): their routines, and the group they are all in (Inhabitant.GROUP).
+const RoutineScript := preload("res://exploration/Routine.gd")
+const INHABITANTS := &"inhabitants"
+
+
+static func map_changes():
+	if _map_change_script == null:
+		_map_change_script = load("res://exploration/MapChange.gd")
+	return _map_change_script
+
+
 ## The map's tiles, or what stands on it, have changed while it is played (MapChange; ShiftingRoom): whatever read them reads them
 ## again - walking and climbing, water and ice, guards' sight and everybody's routes, the light, the depth, the hidden places - and
 ## whoever stands where they may not any more goes to the nearest tile they may (_off_what_closed). PROPOSAL.
@@ -3134,6 +3155,16 @@ func _off_what_closed():
 					guard.global_position = to
 					moved_off_closed += 1
 			guard.reroute()
+	# Those who live here (Inhabitant), going about their routines.
+	for someone in get_tree().get_nodes_in_group(INHABITANTS):
+		if not is_instance_valid(someone) or not is_ancestor_of(someone):
+			continue
+		if not _may_stand_at(someone.global_position):
+			var to := nearest_standing(someone.global_position)
+			if to != Vector2.INF:
+				someone.global_position = to
+				moved_off_closed += 1
+		someone.reroute()
 
 
 ## --- Things that break, on a map ---
@@ -3316,7 +3347,12 @@ func map_sight() -> StealthSight:
 ## Every placed fight still to be had on this map.
 func placed_fights() -> Array:
 	return _interactables.filter(func(spot): return spot is EncounterInteractable and is_instance_valid(spot) \
-		and spot.encounter != null and spot.visible and spot.is_available())
+		and spot.encounter != null and spot.visible and spot.is_available() and _may_strike(spot))
+
+
+## Whether a move from the map may start `spot`'s fight: an Inhabitant may be kept from it while not hostile (Struck Starts Fight).
+func _may_strike(spot: EncounterInteractable) -> bool:
+	return not spot.has_method("may_be_struck") or spot.may_be_struck()
 
 
 ## The placed fight whose marker stands on one of `tiles`, or null.
@@ -3383,7 +3419,7 @@ func fight_in_reach(reach: int) -> EncounterInteractable:
 	var best_gap := 1 << 30
 	for spot in _interactables:
 		if not (spot is EncounterInteractable) or not is_instance_valid(spot) or spot.encounter == null \
-				or not spot.visible or not spot.is_available():
+				or not spot.visible or not spot.is_available() or not _may_strike(spot):
 			continue
 		var at := _tile_map.local_to_map(_tile_map.to_local(spot.global_position))
 		var gap := absi(at.x - from.x) + absi(at.y - from.y)

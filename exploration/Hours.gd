@@ -22,6 +22,9 @@ const CHECK_EVERY := 1.0
 
 var _here_at := Vector2.INF
 var _check := 0.0
+## Whether it was here when last asked (-1 before the first): the parent is moved only as that changes, so somebody who walks about
+## (a Roamer, an Inhabitant) is not put back every second.
+var _was_here := -1
 
 
 ## Whether it is here in `part` of the day.
@@ -68,8 +71,14 @@ func _apply():
 	var here := here_now()
 	var spot: Node2D = get_node_or_null(elsewhere) as Node2D if elsewhere != NodePath() else null
 	if spot != null:
-		parent.global_position = _here_at if here else spot.global_position
+		if int(here) != _was_here:
+			parent.global_position = _here_at if here else spot.global_position
+		_was_here = int(here)
 		return
+	_was_here = int(here)
+	# A placed fight won stays gone, whatever the hour.
+	if parent is EncounterInteractable and Campaign.is_trigger_cleared(parent.trigger_id):
+		here = false
 	parent.visible = here
 	if "kept_hidden" in parent:
 		parent.kept_hidden = not here

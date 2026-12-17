@@ -358,8 +358,11 @@ func fights() -> bool:
 
 
 ## Where their patrol takes them, in order, as positions - empty for somebody
-## who stands at their post.
+## who stands at their post. A routine of theirs is their patrol (Routine).
 func patrol_points() -> Array:
+	var routine: RoutineScript = current_routine if current_routine != null else RoutineScript.chosen_for(self)
+	if routine != null and not routine.is_performance():
+		return routine.points()
 	return _points
 
 
@@ -489,7 +492,16 @@ func back_to_beat():
 	mood = Mood.RETURNING
 	hunting = false
 	_errand_there = false
-	_leg = _route_to(_points[_next] if not _points.is_empty() else _post)
+	_leg = _route_to(_beat_point())
+
+
+## Where their beat has them now: the step of their routine they were at (Routine), else the waypoint their patrol was heading for, else
+## their post.
+func _beat_point() -> Vector2:
+	if current_routine != null:
+		var to = current_routine.going_to()
+		return to if to != null else global_position
+	return _points[_next] if not _points.is_empty() else _post
 
 
 ## The ground has changed (MapChange, ExplorationScene._off_what_closed): the leg under way found again to where it was going, round
@@ -667,6 +679,11 @@ func _process(delta):
 		_off_left = maxf(_off_left - delta, 0.0)
 	if knocked_out:
 		return
+	_keep_routine(delta)
+	if _performing():
+		# A scene played out (Routine "Performances"): on with it, whatever else holds the map.
+		current_routine.advance(self, delta)
+		return
 	if holding:
 		if sprite != null:
 			sprite.play_idle()
@@ -725,7 +742,7 @@ func _process(delta):
 				# heading, or to their post.
 				mood = Mood.RETURNING
 				hunting = false
-				_leg = _route_to(_points[_next] if not _points.is_empty() else _post)
+				_leg = _route_to(_beat_point())
 			return
 		Mood.RETURNING:
 			if _walk(delta):
@@ -734,7 +751,15 @@ func _process(delta):
 					facing = _post_facing
 					_rest_facing = _post_facing
 				_pause_left = pause_seconds
+				if current_routine != null:
+					current_routine.resume(self)
 			return
+	if current_routine != null:
+		# Their routine is their beat.
+		current_routine.advance(self, delta)
+		if not current_routine.walking():
+			_stand(delta)
+		return
 	if not _leg.is_empty():
 		if _walk(delta):
 			# Arrived: a stop to look about, facing the way they came in.
@@ -870,6 +895,76 @@ func _head_for_next():
 	else:
 		_next = (_next + 1) % _points.size()
 	_leg = _router.call(global_position, _points[_next]) if _router.is_valid() else [_points[_next]]
+
+
+## --- A routine (Routine): their beat, step by step ---
+##
+## A Routine under a guard is his beat in place of his patrol's waypoints: the watch's suspicions and errands still take him off it,
+## and he comes back to the step he was at (_beat_point, Routine.resume). A performance he is in is played whatever holds the map.
+
+## Reached by its path, never its class name: a class the editor has not scanned yet (a game run from the Project Manager after a
+## pull) is unknown to every script that names it, and to itself, and the script naming it does not compile (tried 2026-12-17).
+const RoutineScript := preload("res://exploration/Routine.gd")
+## The routine they follow now (Routine.chosen_for), or null.
+var current_routine: RoutineScript = null
+var _routine_ask := 0.0
+var _routine_to := Vector2.INF
+
+
+func _keep_routine(delta: float):
+	_routine_ask -= delta
+	if _routine_ask > 0.0:
+		return
+	_routine_ask = RoutineScript.ASK_EVERY
+	var wanted := RoutineScript.chosen_for(self)
+	if wanted == current_routine:
+		return
+	if current_routine != null:
+		current_routine.let_go(self)
+	current_routine = wanted
+	_routine_to = Vector2.INF
+	if wanted != null:
+		wanted.begin(self)
+
+
+func _performing() -> bool:
+	return current_routine != null and current_routine.is_performing()
+
+
+func routine_walk(to: Vector2, pace: float, delta: float) -> bool:
+	if to != _routine_to:
+		_routine_to = to
+		_leg = _route_to(to)
+	return _walk(delta, pace)
+
+
+func routine_face(at: Vector2):
+	var towards := at - global_position
+	if towards.length() < 1.0:
+		return
+	_rest_facing = towards.normalized()
+	facing = _turned_toward(facing, towards, get_process_delta_time())
+	_face_sprite()
+
+
+func routine_pose(pose: StringName):
+	if sprite != null:
+		sprite.set_pose(pose)
+		sprite.play_idle()
+
+
+func routine_say(line: String):
+	SpeechBubbles.say_over(get_tree(), self, line, SpeechBubbles.OTHER_EDGE)
+
+
+## The map they are on.
+func routine_scene() -> Node:
+	var up := get_parent()
+	while up != null:
+		if up.has_method("is_walkable") and up.has_method("party_position"):
+			return up
+		up = up.get_parent()
+	return null
 
 
 ## Whether they see who is under `disguise` - an ItemDefinition worn, or null

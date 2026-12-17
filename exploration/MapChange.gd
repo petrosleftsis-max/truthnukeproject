@@ -129,7 +129,7 @@ func is_so() -> bool:
 ## Before `root` (a map or a fight's terrain, just made) is in the tree: whatever comes with a change not so yet is taken off it, and
 ## whatever a change so now takes away. Nothing that goes is ever gathered.
 static func prepare_in(root: Node):
-	for change in root.find_children("*", "MapChange", true, false):
+	for change in changes_under(root):
 		change.applied = change.is_so()
 		change._hold_back()
 
@@ -138,7 +138,7 @@ static func prepare_in(root: Node):
 ## gameplay TileMap) and the rest. `map_path`, on a map: what it breaks is kept broken in that map's flags (a fight's ground breaks
 ## nothing of the map's). Returns the tiles changed.
 static func lay_in(root: Node, main: TileMap, map_path: String = "") -> Array:
-	var changes := root.find_children("*", "MapChange", true, false)
+	var changes := changes_under(root)
 	var maps := _tile_maps_of(root)
 	for change in changes:
 		change._read_cells(maps, main)
@@ -155,8 +155,22 @@ static func lay_in(root: Node, main: TileMap, map_path: String = "") -> Array:
 
 ## Every TileMap of `root` a change may paint onto: none of a change's own, nor a shifting room's layouts.
 static func _tile_maps_of(root: Node) -> Array:
-	return root.find_children("*", "TileMap", true, false).filter(func(tile_map): return not (tile_map.get_parent() is MapChange) \
+	return root.find_children("*", "TileMap", true, false).filter(func(tile_map): return not _is_change(tile_map.get_parent()) \
 		and not (tile_map.get_parent() is ShiftingRoom))
+
+
+## Reached by its path, never its class name: a class the editor has not scanned yet (a game run from the Project Manager after a
+## pull) is unknown to every script that names it, and to itself, and the script naming it does not compile (tried 2026-12-17).
+const SCRIPT_PATH := "res://exploration/MapChange.gd"
+
+
+## Every MapChange under `root`, in the tree or not yet.
+static func changes_under(root: Node) -> Array:
+	return root.find_children("*", "", true, false).filter(_is_change)
+
+
+static func _is_change(node) -> bool:
+	return node != null and node.get_script() != null and node.get_script().resource_path == SCRIPT_PATH
 
 
 ## Off the map until it comes about: what comes with it, if it has not; what it takes away, if it has.
