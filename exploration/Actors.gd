@@ -96,6 +96,30 @@ func refresh_tile(tile: Vector2i):
 		_grid.set_point_solid(tile, not _walkable(tile))
 
 
+## The ground under `tiles` has changed (MapChange, ExplorationScene.ground_changed): looked at again. With the map grown past its grid,
+## the grid is made again, and every tile it had keeps what it was - so a door a guard has the key to stays a way through for him.
+func reread(tiles: Array):
+	if _tile_map == null:
+		return
+	if _grid == null:
+		_build_grid()
+		return
+	if _grid.region != _tile_map.get_used_rect():
+		var old := _grid
+		var kept := {}
+		for x in range(old.region.position.x, old.region.end.x):
+			for y in range(old.region.position.y, old.region.end.y):
+				kept[Vector2i(x, y)] = old.is_point_solid(Vector2i(x, y))
+		_build_grid()
+		for tile in kept:
+			if _grid.region.has_point(tile):
+				_grid.set_point_solid(tile, kept[tile])
+	for tile in tiles:
+		if _scene != null and _scene.has_method("door_on") and _scene.door_on(tile):
+			continue
+		refresh_tile(tile)
+
+
 func _walkable(tile: Vector2i) -> bool:
 	if _scene == null or not _scene.has_method("is_walkable"):
 		return true

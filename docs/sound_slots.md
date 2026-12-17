@@ -76,6 +76,7 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Wandering | `roamer_sees` | stand-in |
 | Wandering | `climb` | stand-in |
 | Wandering | `shift` | stand-in |
+| Wandering | `map_change` | stand-in |
 | Wandering | `dream` | stand-in |
 | Wandering | `lethe` | stand-in |
 | Wandering | `gate_voice` | stand-in |

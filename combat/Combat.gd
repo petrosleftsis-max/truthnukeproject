@@ -6325,6 +6325,98 @@ var _cues := {}
 func cue(what: String):
 	_cues[what] = true
 	_metric("cue", {"what": what})
+	# The ground waiting on it changes once the move or the turn that raised it is over (_change_ground_if_due).
+	_grounds_due.append(what)
+
+
+## --- The ground, changed in the middle of a fight ---
+##
+## A MapChange on this fight's ground with By Cue comes about when the fight raises that cue (cue: "phase:Famished" as a boss's phase
+## begins, a part broken, a summon). Not at once, in the middle of whatever raised it, but where a last lunge would come
+## (_lunge_if_due: the end of a move, a turn passing on), so nobody is moved under a blow that is still landing. It paints its tiles,
+## alike on both machines, and here everything that read them reads them again - walking and sight, heights, breakables, water, light
+## and depth - and whoever stands where they no longer may is carried off to the nearest place there is room for them. PROPOSAL.
+
+## The cues raised since the ground last changed.
+var _grounds_due: Array = []
+## How far round a tile somebody carried off closed ground is searched for room, tiles.
+const ROOM_SEARCH_TILES := 10
+
+
+## Any change of the ground waiting on a cue raised since: comes about now.
+func _change_ground_if_due():
+	if _grounds_due.is_empty() or controller == null:
+		return
+	var raised := _grounds_due.duplicate()
+	_grounds_due.clear()
+	for what in raised:
+		MapChange.cue_in(get_tree(), what, self)
+
+
+## `tiles` of this fight's ground have changed (MapChange.come_about_in_fight).
+func ground_changed(tiles: Array):
+	if controller == null or controller.tile_map == null:
+		return
+	var tile_map: TileMap = controller.tile_map
+	for tile in tiles:
+		controller.retile(tile)
+		tile_health.erase(tile)
+		broken_tiles.erase(tile)
+		var kind := water_on(tile_map, tile)
+		if kind != Water.NONE:
+			_water[tile] = kind
+		else:
+			_water.erase(tile)
+	_breakables_read = false
+	_setup_heights()
+	if DepthView.showing != null and is_instance_valid(DepthView.showing):
+		DepthView.showing.build()
+	relight()
+	controller.refresh_occupancy()
+	_off_ground_that_closed()
+	controller.refresh_occupancy()
+	if get_current_combatant().get("alive", false):
+		controller.update_points_weight()
+	_metric("ground_changed", {"tiles": tiles.size()})
+	update_combatants.emit(combatants)
+
+
+## Whoever stands where the changed ground no longer lets them is carried off to the nearest place with room for them, ring by ring.
+func _off_ground_that_closed():
+	for comb in combatants:
+		if not comb.get("alive", false) or comb.has("object") or comb.has("riding"):
+			continue
+		var at: Vector2i = comb.get("position", NO_AREA)
+		if at == NO_AREA or room_for(comb, at):
+			continue
+		var to := _room_near(comb, at)
+		if to == NO_AREA:
+			continue
+		comb.position = to
+		controller.reposition_combatant(at, to)
+		_carried_off(comb, at)
+		_metric("carried_off_closed_ground", {"who": comb.get("id", -1), "from": at, "to": to})
+
+
+## The anchor nearest `at` with room for `comb`, or NO_AREA within ROOM_SEARCH_TILES.
+func _room_near(comb: Dictionary, at: Vector2i) -> Vector2i:
+	for ring in range(1, ROOM_SEARCH_TILES + 1):
+		var best := NO_AREA
+		var best_gap := INF
+		for dx in range(-ring, ring + 1):
+			for dy in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var tile := at + Vector2i(dx, dy)
+				if not room_for(comb, tile):
+					continue
+				var gap := Vector2(dx, dy).length()
+				if gap < best_gap:
+					best_gap = gap
+					best = tile
+		if best != NO_AREA:
+			return best
+	return NO_AREA
 
 
 ## How many of `side` are out of the fight - fallen, fled or given up. Things
@@ -26044,6 +26136,8 @@ func _note_a_last_lunge(target: Dictionary):
 
 ## Every last lunge due, one after another.
 func _lunge_if_due():
+	# The ground a cue was waiting on changes at the same moments (The ground, changed in the middle of a fight).
+	_change_ground_if_due()
 	for comb in combatants.duplicate():
 		if not comb.get("lunge_due", false):
 			continue

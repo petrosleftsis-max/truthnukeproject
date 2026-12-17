@@ -146,6 +146,8 @@ func _ready():
 	sluices.scene = self
 	add_child(sluices)
 	sluices.begin()
+	# Where the view is sent to look (ViewShots: a MapChange seen happening, a conversation's direction).
+	shots = ViewShots.new(self)
 	# Walked onto a stealth map rather than back onto it from a fight: how
 	# things stand now is where Restart Stage goes back to. So too arriving by
 	# a load, which comes back with no checkpoint at all.
@@ -258,6 +260,8 @@ func _build_map():
 	# The public build has no minigame but the stealth: nothing on a map only to be looked at closely or hacked
 	# (Release.take_minigames_off).
 	Release.take_minigames_off(map)
+	# What the story has changed here (MapChange): what comes with a change not come about yet is not there, nor what one takes away.
+	MapChange.prepare_in(map)
 	add_child(map)
 	move_child(map, 0)
 	_tile_map = map.get_node_or_null("TileMap")
@@ -268,6 +272,10 @@ func _build_map():
 			if found != null:
 				_tile_map = found
 				break
+	# The story's changes to this place, painted before anything reads its ground (MapChange).
+	_laid_by_changes.clear()
+	for tile in MapChange.lay_in(map, _tile_map, path):
+		_laid_by_changes[tile] = true
 	# What a fight fought on this same ground shares with it (Campaign.after_fight).
 	Campaign.map_ground = own_ground()
 	# Drawn smooth, so the view's ease and any zoom do not make its lines blink (CameraController "A smooth floor").
@@ -304,10 +312,13 @@ func _build_map():
 		marks.z_as_relative = false
 		marks.z_index = ExplorationParty.PARTY_Z_TOP + 5
 		_tile_map.add_child(marks)
-	# Gaps placed as nodes, on a map whose tileset paints none (SmallGap).
+	# Gaps placed as nodes, on a map whose tileset paints none (SmallGap): kept, so reading the ground again keeps them.
 	if _tile_map != null:
+		_placed_gaps = {}
 		for gap in map.find_children("*", "SmallGap", true, false):
-			set_small_gap(_tile_map.local_to_map(_tile_map.to_local(gap.global_position)), true)
+			var gap_tile := _tile_map.local_to_map(_tile_map.to_local(gap.global_position))
+			_placed_gaps[gap_tile] = true
+			set_small_gap(gap_tile, true)
 	_traps = map.find_children("*", "MagicTrap", true, false)
 	for trap in _traps:
 		trap.armed = not Campaign.flag(trap.flag_for(map_path()))
@@ -578,6 +589,9 @@ func _build_blocking():
 			# Raised ground, climbed onto (Climbing): what stops walkers but not fliers, not a thing standing, not water.
 			if Depth.terrace_at(_tile_map, tile):
 				_climbable[tile] = true
+	# Gaps placed as nodes stay gaps however often the ground is read (a barrel smashed, a sluice turned, a MapChange).
+	for tile in _placed_gaps:
+		_small_gaps[tile] = true
 
 
 ## Whether the party may stand at this world position. Outside the map counts
@@ -732,6 +746,10 @@ var _small_gaps: Dictionary = {}
 
 ## Makes `tile` a small gap, or a wall to the small again - for a placed
 ## SmallGap, a map's script or a test; a painted one is in the tile's Blocks.
+## The tiles of SmallGap nodes, which every reading of the ground keeps (_build_blocking).
+var _placed_gaps := {}
+
+
 func set_small_gap(tile: Vector2i, gap: bool):
 	if gap:
 		_small_gaps[tile] = true
@@ -782,7 +800,7 @@ func _spawn_party():
 	party = ExplorationParty.new()
 	_main_party.name = PARTY_NODE
 	add_child(_main_party)
-	_main_party.setup(_party_textures(), _start_position(), is_walkable)
+	_main_party.setup(_party_textures(), _standing_start(_start_position()), is_walkable)
 	_main_party.moved.connect(_on_party_moved)
 	if Coop.on():
 		_build_groups(_main_party, _main_party.position_of_leader())
@@ -814,6 +832,16 @@ func _party_textures() -> Array:
 				looks.append(Campaign.drawn_as(key))
 				break
 	return looks
+
+
+## `start`, or the nearest tile to it somebody may stand on when the story has walled it over (a MapChange's tiles laid there as the map
+## was made). Anywhere else the start is left as it is, a door's own tile among them: an entry placed in a doorway has always been stood
+## on, and the nearest open tile might be the door's other side.
+func _standing_start(start: Vector2) -> Vector2:
+	if _tile_map == null or not _laid_by_changes.has(_tile_map.local_to_map(start)) or _may_stand_at(_tile_map.to_global(start)):
+		return start
+	var nearest := nearest_standing(_tile_map.to_global(start))
+	return _tile_map.to_local(nearest) if nearest != Vector2.INF else start
 
 
 ## Coming back from a battle puts the party exactly where they left; arriving
@@ -956,7 +984,7 @@ var _camera_aim := []
 
 
 func _camera_gliding() -> bool:
-	return conversation_shot >= 0 or _gliding_back > 0.0 or watching_water()
+	return conversation_shot >= 0 or _gliding_back > 0.0 or watching_water() or (shots != null and shots.showing())
 
 
 ## Whether the view has gone to see a sluice's water go or come, and everybody is held for it (SluiceKeeper "The view goes there").
@@ -1350,7 +1378,7 @@ func begin_stealth():
 ## Whether something else has the party held right now - a conversation, a
 ## menu. The guards stand still for it too: nobody is caught mid-sentence.
 func is_holding() -> bool:
-	if _blocking_interaction or Campaign.time_passing or watching_water():
+	if _blocking_interaction or Campaign.time_passing or watching_water() or (shots != null and shots.holding()):
 		return true
 	for group in all_groups():
 		if group.frozen:
@@ -1579,6 +1607,9 @@ func _process(delta):
 	# player marked while they look at a picture - a conversation or not. On one
 	# screen in co-op: drawn to whoever began one.
 	var at_the_water: bool = sluices != null and sluices.steers_the_view(delta)
+	# A shot given (ViewShots) has the view before anything else but the water.
+	if not at_the_water and shots != null and shots.steer(delta):
+		at_the_water = true
 	if Net.with_another():
 		if not at_the_water:
 			_glide_camera(delta)
@@ -1594,8 +1625,9 @@ func _process(delta):
 	elif _camera_gliding():
 		# Back from the water.
 		_glide_camera(delta)
+	var held_to_look: bool = watching_water() or (shots != null and shots.holding())
 	for group in all_groups():
-		group.held_to_look = watching_water()
+		group.held_to_look = held_to_look
 	if picker != null or store_screen != null or is_holding() or get_tree().paused or SceneTransition.is_changing():
 		return
 	_light_goes_on(delta)
@@ -2886,6 +2918,7 @@ func _collect_walls(map: Node):
 		wall.broken = Campaign.flag(wall.flag_for(map_path()))
 		if not wall.broken and _tile_map != null:
 			var tile := _tile_map.local_to_map(_tile_map.to_local(wall.global_position))
+			_stands_on[wall] = tile
 			set_tile_shut(tile, true)
 			# Not a door: nobody has the key, guards included.
 			if Actors._scene == self:
@@ -2896,6 +2929,7 @@ func _collect_walls(map: Node):
 ## as it opens - a watched map's StealthWatch keeps its own doors.
 func _collect_doors(map: Node):
 	for door in map.find_children("*", "StealthDoor", true, false):
+		_stands_on[door] = _tile_map.local_to_map(_tile_map.to_local(door.global_position)) if _tile_map != null else Vector2i.ZERO
 		door.broken = Campaign.flag(door.broken_flag_for(map_path()))
 		if stealth == null and _tile_map != null:
 			var tile := _tile_map.local_to_map(_tile_map.to_local(door.global_position))
@@ -2936,6 +2970,170 @@ func break_wall(wall: BreakableWall):
 	if stealth != null:
 		stealth.wall_broken(tile)
 		stealth.make_noise(wall.global_position, WALL_NOISE_TILES, true)
+
+
+## Brings `door` down for good (a MapChange's Breaks): open from now on, kept in its flag as one broken in a fight is.
+func break_door(door: StealthDoor):
+	if door == null or door.broken or _tile_map == null:
+		return
+	door.broken = true
+	Campaign.set_flag(door.broken_flag_for(map_path()))
+	var tile := _tile_map.local_to_map(_tile_map.to_local(door.global_position))
+	if stealth != null and is_instance_valid(stealth):
+		stealth._apply_door(door)
+	else:
+		set_tile_shut(tile, false)
+		map_sight().set_shut(tile, false)
+	Actors.refresh_tile(tile)
+	MapFeel.spawn(_tile_map, &"rubble", _tile_map.map_to_local(tile), {"toward": Vector2.DOWN, "colour": Color("7a5236")})
+
+
+## --- The ground, changed ---
+##
+## The map's tiles, or what stands on it, have changed while it is played (MapChange; ShiftingRoom): whatever read them reads them
+## again - walking and climbing, water and ice, guards' sight and everybody's routes, the light, the depth, the hidden places - and
+## whoever stands where they may not any more goes to the nearest tile they may (_off_what_closed). PROPOSAL.
+
+## Where the view is sent to look, and whether the party is held meanwhile (ViewShots).
+const ViewShots := preload("res://exploration/ViewShots.gd")
+var shots = null
+## The tile each wall and door was found on, so one taken off the map no longer shuts it (things_changed).
+var _stands_on := {}
+## How far round a tile somebody is moved off is searched for one they may stand on, tiles.
+const STAND_SEARCH_TILES := 14
+## The main TileMap's tiles the story's changes painted as the map was made (MapChange.lay_in), tile -> true: where the party may have
+## to start somewhere else (_standing_start).
+var _laid_by_changes := {}
+## For a suite: how many have been moved off closed ground, and how often the ground has been read again.
+var moved_off_closed := 0
+var ground_reads := 0
+
+
+## `tiles` have changed (painted or erased on any of the map's TileMaps). `things`: what stands on the map changed too.
+func ground_changed(tiles: Array, things: bool = false):
+	if _tile_map == null:
+		return
+	ground_reads += 1
+	_build_blocking()
+	_gather_climbing()
+	if things:
+		things_changed()
+	if elements != null and is_instance_valid(elements):
+		elements.look_again()
+	var sight := map_sight()
+	var grown: bool = sight.region() != _tile_map.get_used_rect()
+	if stealth != null and is_instance_valid(stealth):
+		stealth.ground_changed(tiles, things or grown)
+	elif grown:
+		_light_sight = null
+	else:
+		for tile in tiles:
+			sight.retile(tile)
+	Actors.reread(tiles)
+	if stealth == null or not is_instance_valid(stealth):
+		relight_map()
+	if depth_view != null and is_instance_valid(depth_view):
+		depth_view.build()
+	for places in get_tree().get_nodes_in_group(HiddenPlaces.GROUP):
+		if is_instance_valid(places) and is_ancestor_of(places):
+			places.ground_changed()
+	_off_what_closed()
+
+
+## What stands on the map has changed (a MapChange brought something or took it away): what the map gathered once is gathered again -
+## Interactables, breakable walls, doors, traps, grates, the lights that keep the clock - and a wall or a door taken off it shuts nothing.
+func things_changed():
+	var map = get_node_or_null(MAP_NODE)
+	if map == null or _tile_map == null:
+		return
+	for thing in _stands_on.keys():
+		if is_instance_valid(thing) and thing.is_inside_tree():
+			continue
+		var tile: Vector2i = _stands_on[thing]
+		_stands_on.erase(thing)
+		set_tile_shut(tile, false)
+		map_sight().set_shut(tile, false)
+		Actors.refresh_tile(tile)
+	_interactables = []
+	_collect_interactables(map)
+	_collect_walls(map)
+	_collect_doors(map)
+	var traps: Array = map.find_children("*", "MagicTrap", true, false)
+	for trap in traps:
+		if not _traps.has(trap):
+			trap.armed = not Campaign.flag(trap.flag_for(map_path()))
+	_traps = traps
+	_placed_gaps = {}
+	for gap in map.find_children("*", "SmallGap", true, false):
+		_placed_gaps[_tile_map.local_to_map(_tile_map.to_local(gap.global_position))] = true
+	for tile in _placed_gaps:
+		_small_gaps[tile] = true
+	_clock_lights_found = false
+	_clock_lights_were = ""
+
+
+## Whether a door stands on `tile`: Actors leaves its way through as it was, since guards have the keys (Actors.reread).
+func door_on(tile: Vector2i) -> bool:
+	for thing in _stands_on:
+		if thing is StealthDoor and is_instance_valid(thing) and thing.is_inside_tree() and _stands_on[thing] == tile:
+			return true
+	return false
+
+
+## Whether somebody may stand at `point` (in the world) on the ground as it is now.
+func _may_stand_at(point: Vector2) -> bool:
+	return is_walkable(_tile_map.to_local(point))
+
+
+## The middle of the tile nearest `point` that somebody may stand on, ring by ring out to STAND_SEARCH_TILES; INF with none.
+func nearest_standing(point: Vector2) -> Vector2:
+	var from := _tile_of(point)
+	for ring in range(0, STAND_SEARCH_TILES + 1):
+		var best := Vector2.INF
+		for dx in range(-ring, ring + 1):
+			for dy in range(-ring, ring + 1):
+				if maxi(absi(dx), absi(dy)) != ring:
+					continue
+				var middle := _middle_of(from + Vector2i(dx, dy))
+				if _may_stand_at(middle) and (best == Vector2.INF or middle.distance_to(point) < best.distance_to(point)):
+					best = middle
+		if best != Vector2.INF:
+			return best
+	return Vector2.INF
+
+
+## Whoever stands where the ground no longer lets them - the party, whoever stays behind, a guard - goes to the nearest tile they may stand
+## on, and every guard on his way somewhere finds his way again, round whatever stands in it now.
+func _off_what_closed():
+	for group in all_groups():
+		if group.leader != null:
+			var at: Vector2 = group.to_global(group.position_of_leader())
+			if not _may_stand_at(at):
+				var to := nearest_standing(at)
+				if to != Vector2.INF:
+					group.teleport(group.to_local(to))
+					moved_off_closed += 1
+		for sprite in group.stayers:
+			if not is_instance_valid(sprite) or _may_stand_at(sprite.global_position):
+				continue
+			var to := nearest_standing(sprite.global_position)
+			if to == Vector2.INF:
+				continue
+			sprite.global_position = to
+			moved_off_closed += 1
+			var key: String = sprite.get_meta("combatant_key", "")
+			if staying.has(key):
+				staying[key] = group.to_local(to)
+	if stealth != null and is_instance_valid(stealth):
+		for guard in stealth.guards:
+			if not is_instance_valid(guard) or guard.knocked_out:
+				continue
+			if not _may_stand_at(guard.global_position):
+				var to := nearest_standing(guard.global_position)
+				if to != Vector2.INF:
+					guard.global_position = to
+					moved_off_closed += 1
+			guard.reroute()
 
 
 ## --- Things that break, on a map ---

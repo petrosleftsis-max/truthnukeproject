@@ -1641,6 +1641,70 @@ func wall_broken(tile: Vector2i):
 	_relight()
 
 
+## --- The ground, changed (MapChange) ---
+
+## The map's ground under `tiles` has changed while it is watched (ExplorationScene.ground_changed): sight read again there - or all of it,
+## the map grown - and, `things` changed too, the doors, lamps, hiding spots, chats, meals and objectives found again. Every guard looks
+## afresh.
+func ground_changed(tiles: Array, things: bool):
+	if _tile_map == null:
+		return
+	if sight == null or sight.region() != _tile_map.get_used_rect():
+		sight = StealthSight.new(_tile_map)
+		things = true
+	else:
+		for tile in tiles:
+			sight.retile(tile)
+	if things and _map != null:
+		_hiding_spots = _map.find_children("*", "HidingSpot", true, false)
+		# Nothing out of place that is no longer on the map at all.
+		_oddities = _oddities.filter(func(odd): return odd.get("node") == null \
+			or (is_instance_valid(odd.node) and (not odd.node is Node or odd.node.is_inside_tree())))
+		_collect_world()
+		_collect_chats()
+		_collect_edibles()
+		_collect_objectives()
+	_seen_key.clear()
+	_relight()
+
+
+## `guard`, come onto the map as a MapChange comes about: watching from now on, and off to his beat (or off his shift, if it is not his).
+func take_on_guard(guard: Guard):
+	if guard == null or guards.has(guard) or off_shift.has(guard):
+		return
+	guards.append(guard)
+	suspicion[guard] = 0.0
+	var points := []
+	for waypoint in guard.patrol:
+		var at = Actors.waypoint_position(waypoint)
+		if at != null:
+			points.append(at)
+	guard.start(points, Actors.route)
+	guard.puppet = puppet
+	if _off_his_shift(guard):
+		if puppet:
+			guard.visible = false
+		else:
+			_take_off_shift(guard)
+	_world_version += 1
+
+
+## `guard`, taken off the map by a MapChange: watching no longer, and nothing he was about goes on.
+func let_guard_go(guard: Guard):
+	if guard == null:
+		return
+	guards.erase(guard)
+	off_shift.erase(guard)
+	suspicion.erase(guard)
+	if spotted_by == guard:
+		spotted_by = null
+	guard.end_errand()
+	_world_version += 1
+	if _carried_light_tiles.has(guard):
+		_carried_light_tiles.erase(guard)
+		_relight()
+
+
 ## --- Familiar ---
 ##
 ## Alithia's Find Familiar (EffectType.FAMILIAR), cast only outside a fight: the
@@ -2552,10 +2616,18 @@ var saying := {}
 
 
 func _collect_chats():
+	# Gathered again when what stands on the map changes (ground_changed): a chat already under way goes on as it was.
+	var known := {}
+	for chat in _chats:
+		if is_instance_valid(chat.node) and chat.node.is_inside_tree():
+			known[chat.node] = chat
 	_chats = []
 	if _map == null:
 		return
 	for chat in _map.find_children("*", "GuardChat", true, false):
+		if known.has(chat):
+			_chats.append(known[chat])
+			continue
 		var a = _guard_named(chat.first_guard)
 		var b = _guard_named(chat.second_guard)
 		if a == null or b == null:
@@ -2926,9 +2998,11 @@ var _tending := {}
 
 
 func _collect_edibles():
+	var before := _edibles
 	_edibles = _map.find_children("*", "Edible", true, false) if _map != null else []
 	for edible in _edibles:
-		_meal_clock[edible] = edible.eaten_after_seconds
+		if not before.has(edible):
+			_meal_clock[edible] = edible.eaten_after_seconds
 
 
 ## Stirs `item_key` into `edible` - with nobody looking, or they know him at

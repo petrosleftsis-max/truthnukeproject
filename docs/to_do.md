@@ -11,6 +11,17 @@
 - [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
 - [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
 
+## The story changing a place (2026-12-17)
+
+- [ ] On a copy of a map (not Evergrove until you choose), add a **MapChange** waiting on a flag, paint a few tiles in a TileMap under
+      it, put an Interactable under it too, and set the flag from a conversation (`do Campaign.set_flag("...")`). Watch it happen,
+      leave the map and come back, fight on its ground, then undo it with its Until Flag. [The guide](map_changes.md).
+- [ ] Decide where Evergrove changes after the chapel, and place the changes yourself. Mark what must always be reachable with a
+      `must_reach` Marker2D and run `tests/run.sh mapchange`.
+- [ ] Say whether it feels right: 1.6 seconds to spread, a shake of 8, the view held 0.9 seconds after (ledger, 2026-12-17).
+- [ ] Should a change happening where a guard can see it alarm him? (It does not now.)
+- [ ] The sound bank's `map_change` slot is a stand-in until there is a sound for it.
+
 ## Tall things, as painted (2026-12-17)
 
 - [ ] Have the artist paint a few tall things to [the depth art spec](depth_art_spec.md): a statue or lamp post (As Painted, its

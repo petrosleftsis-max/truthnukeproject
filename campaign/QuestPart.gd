@@ -47,15 +47,21 @@ func has_conditions() -> bool:
 func is_met() -> bool:
 	if not has_conditions():
 		return false
-	if by_flag != "" and not Campaign.flag(by_flag):
+	return conditions_met(by_flag, by_clue, by_item, by_fight, by_quest)
+
+
+## Whether everything filled in of these is so now, as a quest's Comes About By reads them - shared with whatever else comes
+## about the same way (MapChange, a creature's Routine). Nothing filled in is so.
+static func conditions_met(flag: String, clue: String, item: String, fight: String, quest: String) -> bool:
+	if flag != "" and not Campaign.flag(flag):
 		return false
-	if by_clue != "" and not Campaign.knows_clue(by_clue):
+	if clue != "" and not Campaign.knows_clue(clue):
 		return false
-	if by_item != "" and not (Campaign.party_carries(by_item) or Campaign.has_gear(by_item)):
+	if item != "" and not (Campaign.party_carries(item) or Campaign.has_gear(item)):
 		return false
-	if by_fight != "" and not Campaign.flag(fight_flag(by_fight)):
+	if fight != "" and not Campaign.flag(fight_flag(fight)):
 		return false
-	if by_quest != "" and not Campaign.quests.is_over(by_quest.get_slice(":", 0), by_quest.get_slice(":", 1) if ":" in by_quest else ""):
+	if quest != "" and not Campaign.quests.is_over(quest.get_slice(":", 0), quest.get_slice(":", 1) if ":" in quest else ""):
 		return false
 	return true
 

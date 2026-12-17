@@ -75,6 +75,7 @@ func shift(scene: Node):
 	var tile_map: TileMap = scene._tile_map
 	var corner := tile_map.local_to_map(tile_map.to_local(global_position))
 	var from := source.local_to_map(source.to_local(global_position))
+	var changed := []
 	for y in size_tiles.y:
 		for x in size_tiles.x:
 			var cell := from + Vector2i(x, y)
@@ -84,15 +85,14 @@ func shift(scene: Node):
 				tile_map.erase_cell(0, at)
 			else:
 				tile_map.set_cell(0, at, source_id, source.get_cell_atlas_coords(0, cell), source.get_cell_alternative_tile(0, cell))
-	scene._build_blocking()
-	scene._gather_climbing()
-	if scene.get("elements") != null:
-		scene.elements.look_again()
-	if scene.has_method("relight_map"):
-		scene.relight_map()
-	var depth = scene.get("depth_view")
-	if depth != null and is_instance_valid(depth) and depth.has_method("build"):
-		depth.build()
+			changed.append(at)
+	# Everything that read the ground reads it again: walking, guards' sight, everybody's routes, the light, the depth, the hidden
+	# places (ExplorationScene.ground_changed, shared with MapChange).
+	if scene.has_method("ground_changed"):
+		scene.ground_changed(changed)
+	else:
+		scene._build_blocking()
+		scene._gather_climbing()
 	shifts += 1
 	if scene.party_position().distance_to(covers_rect().get_center()) < Grid.tiles(12.0):
 		MapFeel.sound(&"shift", -10.0, 1.0, covers_rect().get_center())

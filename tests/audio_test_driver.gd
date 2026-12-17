@@ -125,6 +125,9 @@ func run_test():
 		# And 2026-12-11's: Erysichthon's belly torn open (MoveFeel.belly_torn), a stand-in until there is a sound for it.
 		if property.name == "belly_torn":
 			continue
+		# And 2026-12-17's: the story changing a place (MapChange "Seen happening"), a stand-in until there is a sound for it.
+		if property.name == "map_change":
+			continue
 		if property.usage & PROPERTY_USAGE_STORAGE and property.type == TYPE_OBJECT and bank.get(property.name) == null:
 			empty.append(property.name)
 	ok(empty.is_empty(), "every slot in the bank is filled", "%s" % [empty])

@@ -134,6 +134,8 @@ const RECIPES := {
 	"roamer_sees": [[300, 520, 0.12, "square", 0.08], [520, 410, 0.1, "square", 0.06]],
 	"climb": [[900, 500, 0.06, "noise", 0.08], [140, 110, 0.05, "sine", 0.12]],
 	"shift": [[60, 48, 0.6, "sine", 0.22], [400, 120, 0.5, "noise", 0.04]],
+	# The story changing a place (MapChange): a deep groan with stone cracking over it.
+	"map_change": [[52, 38, 0.9, "sine", 0.24], [700, 150, 0.7, "noise", 0.06], [2000, 900, 0.09, "noise", 0.05]],
 	"dream": [[262, 330, 0.5, "sine", 0.07], [330, 392, 0.5, "sine", 0.07], [392, 523, 0.8, "sine", 0.06]],
 	"lethe": [[1200, 300, 0.7, "noise", 0.04], [440, 220, 0.6, "sine", 0.05]],
 	"gate_voice": [[110, 110, 0.35, "square", 0.05], [0, 0, 0.08, "rest", 0.0], [110, 98, 0.45, "square", 0.04]],

@@ -774,6 +774,26 @@ func _roof_on(i: int) -> bool:
 	return roofs_stay_on and _rooms[i].roof != null
 
 
+## The map's ground has changed under it (ExplorationScene.ground_changed: a MapChange): its sight and its rooms are read again and it
+## looks again. The placeholder roofs it put up come down, and go up again over whatever rooms there are now; what was seen stays seen.
+func ground_changed():
+	if _tile_map == null:
+		return
+	_sight = StealthSight.new(_tile_map)
+	_doors = get_parent().find_children("*", "StealthDoor", true, false) if get_parent() != null else []
+	for room in _rooms:
+		var roof = room.roof
+		if roof != null and is_instance_valid(roof) and String(roof.name).begins_with("RoomRoof") and roof.get_parent() != null:
+			roof.get_parent().remove_child(roof)
+			roof.queue_free()
+	_rooms.clear()
+	_room_at.clear()
+	_doorway_of.clear()
+	_hidden_rooms.clear()
+	_rooms_found = false
+	_looked = ""
+
+
 ## The rooms found, for a test: each its tiles, walls, own walls, doorways, rect and roof.
 func rooms() -> Array:
 	if not _rooms_found and active():

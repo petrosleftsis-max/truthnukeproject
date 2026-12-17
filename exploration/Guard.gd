@@ -492,6 +492,14 @@ func back_to_beat():
 	_leg = _route_to(_points[_next] if not _points.is_empty() else _post)
 
 
+## The ground has changed (MapChange, ExplorationScene._off_what_closed): the leg under way found again to where it was going, round
+## whatever stands in it now.
+func reroute():
+	if _leg.is_empty() or not _router.is_valid():
+		return
+	_leg = _route_to(_leg.back())
+
+
 ## Forgets any errand's calls, so nothing is done on their behalf after
 ## they were drawn off it.
 func _drop_errand():

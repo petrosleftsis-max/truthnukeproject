@@ -139,6 +139,9 @@ class_name SoundBank
 @export var roamer_sees: AudioStream
 @export var climb: AudioStream
 @export var shift: AudioStream
+## The story changing a place as the party watches (MapChange): roots breaking through, a wall coming down, the ground giving way. A
+## MapChange can name its own Sound instead. Empty: a stand-in.
+@export var map_change: AudioStream
 @export var dream: AudioStream
 @export var lethe: AudioStream
 @export var gate_voice: AudioStream

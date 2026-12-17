@@ -1952,7 +1952,36 @@ flags (`Campaign.flags`). In a fight, a spawn's "Only with a flag" group: `only_
 late arrival can be reinforcements an alarm brought, or sellswords come back for the party; carried by `SpawnMarker` and the encounter
 editor, and drawn on the marker). On a map, an `OnlyWithFlag` node (`exploration/OnlyWithFlag.gd`) under anything keeps it only with
 its flag, or only without (`only_without`); `ExplorationScene._build_map` calls `OnlyWithFlag.apply_in` on the map before it enters the
-tree, so what goes is never gathered: no guard, no fight, nothing to use. A door to another map is StealthDoor's "Leading elsewhere".
+tree, so what goes is never gathered: no guard, no fight, nothing to use. `GameScene._build_terrain` does the same to a fight's terrain
+(2026-12-17). A door to another map is StealthDoor's "Leading elsewhere".
+
+**The story changing a place** (`exploration/MapChange.gd`, `docs/map_changes.md`, progress in `docs/evergrove_pass.md`; the designer's
+Evergrove pass, 2026-12-17: "give me the functionality to make those decisions myself"; suite `mapchange`; every number PROPOSAL; no map
+has one yet). A `MapChange` waits on `by_flag`, `by_clue`, `by_fight`, `by_quest`, all that are filled in (`QuestPart.conditions_met`,
+which quests' `is_met` asks too), and `until_flag` undoes it. Nothing else is saved, so a load, a map come back to and a fight agree. Its
+TileMap children are layers painted over the cells they have (`_target_for`: meta `paints_on`, the same TileSet, the name, the main;
+"Erase..." erases); anything else under it is held out of the tree until it comes about (`_hold_back`); `takes_away` goes and `breaks`
+comes down (`ExplorationScene.break_wall`, `break_door`, each by its own flag). It is applied as a map is made, `prepare_in` beside
+`OnlyWithFlag.apply_in` and `lay_in` once `_tile_map` is found, before anything reads the ground (`_laid_by_changes`, for
+`_standing_start`: an EntryPoint it walls over sends the party to the nearest open tile, a door's tile never), and as a fight's terrain
+is made (`GameScene._build_terrain`, where no map path means nothing is broken by flags). On a map each asks `is_so` every `ASK_EVERY`
+and `come_about(scene, on)`s. Seen (`_seen`: a window or `plays_headless`, and not catching up) and `shown`, the view goes to it through
+`scene.shots` (`exploration/ViewShots.gd`, preloaded, no class_name: shots the map's camera takes in turn, `show(what, seconds, zoom,
+holds)`, read by `_camera_gliding`, `is_holding` and `held_to_look`; headless only with `CameraController.moves_headless`; for the
+cutscene tools too), and the tiles change over `seconds` from `spreads_from` (`_lay_timeline`, `_play`) only while `shots.holding()`.
+What comes and goes fades (`_trade_places`, `_finish_going`; a guard through `StealthWatch.take_on_guard` and `let_guard_go`).
+**Whatever changes a map's ground calls `ExplorationScene.ground_changed(tiles, things)`**: blocking, climbing, MapElements, the watch's
+sight (`StealthWatch.ground_changed`), `Actors.reread` (a door's tile left as it was, `door_on`), the light, the depth, HiddenPlaces'
+rooms (`HiddenPlaces.ground_changed`), with `things` `things_changed` (a node gone from `_stands_on` opens its tile; interactables,
+walls, doors, traps and grates gathered again), then `_off_what_closed` (leaders, stayers and guards to `nearest_standing`, within
+`STAND_SEARCH_TILES`; `Guard.reroute`). ShiftingRoom uses it. `_build_blocking` puts back the gaps of placed SmallGaps (`_placed_gaps`):
+a barrel smashed, a sluice turned or a room shifted lost them before (found 2026-12-17). In a fight `by_cue` (a `Combat.cue` name) is
+kept in `_grounds_due` and comes about where `_lunge_if_due` runs (`_change_ground_if_due` -> `MapChange.cue_in` ->
+`come_about_in_fight`), never in the middle of a blow, alike on both machines; `Combat.ground_changed(tiles)` reads the ground again
+(retile, `_water` tile by tile, `_breakables_read`, `_setup_heights`, the depth, `relight`) and `_off_ground_that_closed` carries off
+whoever stands where nobody may (`_room_near`, `ROOM_SEARCH_TILES`). `MapChangeCheck` (preloaded, no class_name) tries every state (as
+the flags are, each change flipped, all, none) for what the first EntryPoint cannot walk to (entries, StealthGoals, doors elsewhere,
+the group `MapChange.MUST_REACH`) and which entries are walled over; `mapchange` runs it on every map with a change.
 
 ## The card game
 
