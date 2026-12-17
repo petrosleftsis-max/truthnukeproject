@@ -11,6 +11,17 @@
 - [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
 - [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
 
+## Trees in parts (2026-12-17)
+
+- [ ] Have the artist paint one tree as three pictures (canopy, trunk, roots) to [the tree art spec](tree_art_spec.md), tick Mipmaps
+      in each picture's Import, and put it on a DepthPiece in Evergrove. Look at it with the view moving, in wind, at night, and with
+      somebody in front of it, behind it and under it.
+- [ ] In a fight on the Light stage's ground, look at the crate, pillar and statue with fighters in front of and behind them: they are
+      now drawn among the fighters (they were under all of them).
+- [ ] Say whether a tall tree at the edge of a wide view leans too far (at most 0.36, `Depth.TREE_MOVES_MOST`), and whether the
+      Light stage's tree still looks as you liked it.
+- [ ] The editor's words for it are wording section 18.
+
 ## Earlier requests
 
 Everything that waits on you, as of 2026-12-11, sorted by the kind of work, so you can pick by mood and time. Tick a box (`[x]`)

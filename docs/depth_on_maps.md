@@ -57,9 +57,12 @@ editor draws the ground it stands over as an outline, and where it will be drawn
 | Size Tiles | How much ground it stands over, right and down from its tile. For a Tree: how big its crown is. |
 | Layer | In Front: over everybody. Behind: under the ground, seen only where no tile is painted. |
 | Height | In Front: how many pixels above the ground it is drawn. 192 rests it on the walls, and is what a new piece has; 96 rests it on raised ground. For a Tree: how tall its trunk is. |
-| Moves | How far it slides against the ground as the view moves. Leave it below 0 for "as its kind does": a Tree 0.12, anything Behind 0.5, the rest stay put because they rest on walls. |
+| Moves | How far it slides against the ground as the view moves. Leave it below 0 for "as its kind does": a Tree by how high its crown stands (0.12 at 300 pixels, as the Light stage's, up to 0.36), anything Behind 0.5, the rest stay put because they rest on walls. |
 | Fades | Whether it is seen through about whoever is under it. Off: always whole. |
 | Everywhere | Behind only: shown wherever no tile is painted, all round the map and however far the view goes. Size Tiles are not used, and a Picture is repeated side by side. |
+| Tree Art | Tree only: its canopy, trunk and roots as pictures of their own, each with the point it is joined by (`docs/tree_art_spec.md`). With a canopy picture, Size Tiles and Picture are hidden; with a trunk picture, Height. |
+| Tree Size | Tree only: grows or shrinks the whole tree, pictures or stand-ins, on the same foot. |
+| Flip | Tree only: mirrors it. |
 
 What each kind is for:
 
@@ -73,7 +76,11 @@ What each kind is for:
   Leave such a way open, or put a real door in it (a StealthDoor).
 - **Balcony**: a floor jutting from a wall, at whatever Height. Nobody can stand on it; it is only to look at.
 - **Tree**: put the node where the trunk stands, ideally on a tile nobody can walk on (raised ground makes a planter:
-  the trunk starts on top of it). The crown is Size Tiles big and its trunk leans a little as the view moves.
+  the trunk starts on top of it). Its crown is over everybody; its trunk stands among the figures, sorted by its foot, so
+  whoever is in front of it is drawn over it and whoever is behind it is under it and seen through it; its roots lie on the
+  ground under everybody. As the view moves the trunk leans from its foot to its crown, and a taller tree leans more. With
+  no pictures the crown is Size Tiles big and the trunk Height tall; the artist's pictures go in Tree Art, one each for the
+  canopy, the trunk and the roots (`docs/tree_art_spec.md` says what to paint and how they are joined).
 - **Backdrop**: set Layer to Behind, and tick Everywhere for one that shows all round the map with no end: roofs far
   below, a sky, the sea. It shows wherever no tile is painted and lags after the view, which makes it read as far away.
   Without Everywhere it shows only inside its Size Tiles, for a pit or a window onto something. Keep it after the
@@ -86,7 +93,7 @@ What each kind is for:
 - **Crate, Pillar, Statue, Lamp Post, Railing** (2026-11-17): a thing that stands on its tile, among the figures. It is
   drawn standing on the south edge of its tile, as wide as its Size Tiles and as tall as its Height: left at 192 it takes
   its kind's own (210, 400, 340, 400, 110). Whoever is in front of it is drawn over it; whoever is behind it is under it
-  and seen through it. **It stops nobody by itself**: put it on a tile that already stops walkers, or where being walked
+  and seen through it, on a map and in a fight. **It stops nobody by itself**: put it on a tile that already stops walkers, or where being walked
   past does not matter. Its Layer, Moves and Fades are not used.
 
 A Tree now throws a dappled shade by day and its crown sways with the wind; a piece Behind is a little hazy, more in
@@ -113,7 +120,9 @@ A tile is 256 pixels. A person is about 330 pixels tall (the size of Cyrus's idl
 | A roof | The DepthPiece's Picture | 256 a tile, each way |
 | An arch over a one-tile way | Picture | 256 x 256 for the slab; wider if it should overhang |
 | A balcony | Picture | 256 a tile, each way |
-| A tree's crown, seen from above | Picture | 768 x 768 for a crown three tiles across |
+| A tree's crown, seen from above | Tree Art's Canopy (or the Picture, for a crown alone) | 768 x 700 for a crown three tiles across; see `docs/tree_art_spec.md` |
+| A tree's trunk, standing | Tree Art's Trunk | About 160 x 450 for a tree like the Light stage's, its foot and top marked |
+| What lies about a tree's foot | Tree Art's Roots | About 420 x 200 |
 | Something at the screen's edge (Edge) | Picture | Large, such as 1024 x 1024 for four tiles across; a plain shape with a clear outline |
 | A crate, pillar, statue, lamp post, railing | Picture | 256 wide a tile, as tall as its Height (210, 400, 340, 400, 110 to begin with), its foot at the bottom |
 | A backdrop, Everywhere | Picture | Any size that repeats cleanly side by side and top to bottom, such as 1024 x 1024 |
@@ -127,8 +136,9 @@ group in the Inspector: Own Shut, Own Edge, Own Open); the rest take the slot's.
 
 ## 5. What it does not do yet
 
-- A tree's trunk is drawn over everybody, like its crown, and seen through about whoever it covers. It does not sort
-  among the figures.
+- A tree's canopy is over everybody, even somebody standing south of its trunk; they are seen through it. Its trunk sorts
+  as one line (its foot), and a tree stands in the middle of its tile. The rest of what a tree cannot do is in
+  `docs/tree_art_spec.md`, "What it does not do".
 - Mist, clouds' shadows and the aurora lie over the map's own ground only, not over a backdrop past it. Rain, snow and
   the rest fall everywhere.
 - A roof fades by distance alone, so it also fades for somebody standing outside a shut door.

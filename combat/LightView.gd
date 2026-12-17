@@ -3103,11 +3103,13 @@ class _MirroredWorld extends Node2D:
 					by_water = by_water or view._water_tiles.has(Vector2i(x, y))
 			if not by_water:
 				continue
-			# About the south edge of the ground it stands over, in its own space: y' = foot + (foot - y) * length.
-			var foot: float = piece.ground_rect().end.y
+			# About its foot - a tree's, or the south edge of the ground it stands over - in its own space: y' = foot + (foot - y) * length.
+			var foot: float = piece.mirror_line()
 			var turned := Transform2D(Vector2(1.0, 0.0), Vector2(0.0, -LightView.MIRROR_LENGTH), Vector2(0.0, foot * (1.0 + LightView.MIRROR_LENGTH)))
-			draw_set_transform_matrix(to_here * piece.get_global_transform() * turned)
-			piece._paint(self)
+			var mirrored: Transform2D = to_here * piece.get_global_transform() * turned
+			draw_set_transform_matrix(mirrored)
+			# Told the transform it is drawn under, so that what turns its own drawing (a crown rocking) turns it within this one.
+			piece._paint(self, mirrored)
 			drawn += 1
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 

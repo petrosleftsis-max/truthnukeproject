@@ -12,6 +12,9 @@ extends "res://StealthHarness.gd"
 ## - C: the lamps are told to the rows with where their light reaches, each piece lit its own way, and walls' feet shaded;
 ## - B: a piece over or under the ground (DepthPiece): how far each kind moves against the ground and which way, a roof fading for
 ##   the party and not for anybody else, the cutaway about who is under one, nothing of it headless;
+## - a tree in parts (Tree Art): its canopy held at its trunk's top, its trunk sorted among the figures by its foot and seen through
+##   about whoever is behind it, its roots under everybody, the foot still and no seam between trunk and canopy however it leans and
+##   sways, Flip and Tree Size, what the Inspector shows; in a fight, what stands and a tree's trunk among the fighters at their height;
 ## - one seeded fight played with the view and without ends the same.
 
 const STAGE := "res://maps/stealth_stages/stealth_9.tscn"
@@ -639,6 +642,7 @@ func layers():
 	ok(tree.cuts_now().is_empty(), "and nothing is cut away with nobody under it, not even for a figure of another scene standing there", ", ".join(still_under))
 	stranger.queue_free()
 	tree.moves = -1.0
+	await a_tree_in_parts(scene, tree)
 	# The town below.
 	ok(town.moves_now() == Depth.PIECE_MOVES_BEHIND and town.fade_now() == 1.0 and town.cuts_now().is_empty(), "the town below moves, and is never seen through")
 	var below := town.global_position
@@ -754,6 +758,136 @@ func layers():
 	log_line("")
 
 
+## A picture made here, `size` pixels of one colour: a tree's parts and a figure for a test (never saved, never the artist's).
+func test_picture(size: Vector2i) -> ImageTexture:
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0.45, 0.35, 0.25, 1.0))
+	return ImageTexture.create_from_image(image)
+
+
+## A figure of nobody's on `scene`'s map at `tile`, to sort and see through.
+func stand_in(scene: Node, tile: Vector2i) -> CombatantSprite:
+	var figure := CombatantSprite.new()
+	scene.add_child(figure)
+	figure.setup(null, test_picture(Vector2i(128, 256)), false)
+	figure.z_as_relative = false
+	figure.z_index = ExplorationParty.PARTY_Z_BOTTOM
+	figure.global_position = Grid.tile_to_world(tile)
+	return figure
+
+
+## A tree's canopy, trunk and roots painted apart (DepthPiece "A tree in parts", TreeArt; docs/tree_art_spec.md; the designer and
+## their artist, 2026-12-16), on the Light stage: the stage's own tree, the placeholder, and one made here with pictures of its own.
+func a_tree_in_parts(scene: ExplorationScene, tree: DepthPiece):
+	log_line("")
+	log_line("======== layers: a tree in parts ========")
+	var tile := float(Grid.TILE_SIZE)
+	ok(Depth.tree_moves(Depth.TREE_MOVES_AT) == Depth.PIECE_MOVES_FRONT and is_equal_approx(Depth.tree_moves(Depth.TREE_MOVES_AT * 2.0), Depth.PIECE_MOVES_FRONT * 2.0)
+		and Depth.tree_moves(100000.0) == Depth.TREE_MOVES_MOST and Depth.tree_moves(0.0) == 0.0, "a taller tree's crown leans further as the view moves, up to a most")
+	ok(is_equal_approx(tree.crown_height(), tree.height) and tree.moves_now() == Depth.PIECE_MOVES_FRONT, "the stage's tree, as tall as ever, leans as it always did")
+	var top: float = scene.depth_view._top
+	ok(tree.parts_apart() and tree.trunk_part() != null and tree.roots_part() != null and tree.trunk_part().is_visible_in_tree() and tree.roots_part().is_visible_in_tree(),
+		"its trunk and roots are drawn apart from its crown")
+	if tree.parts_apart():
+		var middle_y: float = tree.global_position.y + tree._tile_middle().y
+		ok(not tree.trunk_part().z_as_relative and tree.trunk_part().z_index == Depth.z_at(tree.trunk_sorts_at() - 1.0, top) and tree.trunk_part().z_index < Depth.PIECE_Z_FRONT,
+			"its trunk sorts among the figures by its foot, under its crown", "z %d" % tree.trunk_part().z_index)
+		ok(not tree.roots_part().z_as_relative and tree.roots_part().z_index == Depth.z_at(middle_y - 1.0, top) and tree.roots_part().z_index < tree.trunk_part().z_index,
+			"its roots lie on its planter: over the planter's own row, under its trunk and whoever stands up there", "z %d" % tree.roots_part().z_index)
+	# One painted in parts, its Trunk Top a little to the east of its foot.
+	var art := TreeArt.new()
+	art.canopy = test_picture(Vector2i(400, 300))
+	art.canopy_attach = Vector2(100.0, 220.0)
+	art.trunk = test_picture(Vector2i(80, 600))
+	art.trunk_foot = Vector2(40.0, 590.0)
+	art.trunk_top = Vector2(60.0, 60.0)
+	art.roots = test_picture(Vector2i(200, 100))
+	art.roots_foot = Vector2(100.0, 40.0)
+	ok(art.problems().is_empty(), "pictures with their points in order are not warned of", "%s" % [art.problems()])
+	var wrong := TreeArt.new()
+	wrong.trunk = art.trunk
+	wrong.trunk_foot = Vector2(40.0, 60.0)
+	wrong.trunk_top = Vector2(40.0, 590.0)
+	ok(not wrong.problems().is_empty(), "a Trunk Top under its Trunk Foot is")
+	var painted := DepthPiece.new()
+	painted.name = "PaintedTree"
+	painted.kind = DepthPiece.Kind.TREE
+	painted.tree_art = art
+	tree.get_parent().add_child(painted)
+	painted.position = tree.position + Vector2(-6.0, 0.0) * tile
+	await settle(4)
+	ok(painted._raised == 0.0 and painted.parts_apart() and painted.trunk_part().is_visible_in_tree(), "a tree painted in parts on the yard's floor draws them apart",
+		"raised %s" % [painted._raised])
+	var foot := painted.tree_foot()
+	ok(foot.is_equal_approx(painted._tile_middle() + Vector2(0.0, DepthPiece.FOOT_BELOW_TILES * tile)) and is_equal_approx(painted.mirror_line(), foot.y),
+		"its trunk stands a little below the middle of its tile, where its reflection is turned over")
+	ok(painted.attach_point().is_equal_approx(foot + Vector2(20.0, -530.0)), "its canopy is held where the trunk picture's Trunk Top is, seen from its Trunk Foot",
+		"%s from %s" % [painted.attach_point(), foot])
+	ok(is_equal_approx(painted.crown_height(), 530.0 - DepthPiece.FOOT_BELOW_TILES * tile) and is_equal_approx(painted.moves_now(), Depth.tree_moves(painted.crown_height())),
+		"how high it stands is its trunk's, and how far it leans goes by that", "%s, %s" % [painted.crown_height(), painted.moves_now()])
+	var crown: Rect2 = painted.drawn_rect()
+	ok(crown.position.is_equal_approx(painted.attach_point() - Vector2(100.0, 220.0)) and crown.size.is_equal_approx(Vector2(400.0, 300.0)),
+		"its canopy is drawn about its Canopy Attach, at its own size", "%s" % [crown])
+	ok(is_equal_approx(painted.ground_rect().position.y + 220.0, painted._tile_middle().y), "and what it is over on the ground is that dropped to its tile")
+	ok(painted.roots_part().z_index == DepthPiece.ROOTS_Z and not painted.roots_part().z_as_relative and DepthPiece.ROOTS_Z < ExplorationParty.PARTY_Z_BOTTOM,
+		"its roots lie on the floor, under everything that stands or walks")
+	ok(painted.trunk_part().texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and painted.roots_part().texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS,
+		"its pictures are drawn smooth, so a swaying canopy does not crawl")
+	# Never apart: the foot stays, and where the trunk ends the canopy begins, however the view leans it and the wind sways it.
+	painted._offset = Vector2(60.0, -8.0)
+	painted._sway = Vector2(14.0, 2.0)
+	painted._sway_turn = 0.06
+	var held := painted.attach_point()
+	var beside := held + Vector2(30.0, 10.0)
+	ok(painted._bent(foot, 0.0) == foot and painted._bent(foot + Vector2(25.0, 0.0), 0.0) == foot + Vector2(25.0, 0.0), "its trunk's foot stays where it stands")
+	ok(painted._bent(held, 0.9999).distance_to(painted._bent(held, 1.0)) < 0.5 and painted._bent(beside, 0.9999).distance_to(painted._bent(beside, 1.0)) < 0.5,
+		"its trunk bends up to where the canopy is held with no seam")
+	ok(painted._bent(held, 1.0).is_equal_approx(held + painted._offset + painted._sway)
+		and painted._bent(beside, 1.0).is_equal_approx(held + painted._offset + painted._sway + (beside - held).rotated(painted._sway_turn)),
+		"and above that its picture moves as the canopy does: held where the canopy is, turned with it")
+	# Who is drawn over it and who is seen through it.
+	var behind := stand_in(scene, Vector2i(3, 10))
+	var in_front := stand_in(scene, Vector2i(3, 12))
+	await settle(4)
+	ok(behind.z_index < painted.trunk_part().z_index and in_front.z_index > painted.trunk_part().z_index and painted.trunk_part().z_index < Depth.PIECE_Z_FRONT,
+		"whoever stands behind its foot is drawn under its trunk, whoever stands in front over it, and its canopy over both",
+		"%d, trunk %d, %d" % [behind.z_index, painted.trunk_part().z_index, in_front.z_index])
+	# By where they are, not how many: as the view leans it, the trunk's top may be over something to be found too (headless, the
+	# view stays east of it and leans it over the stage's Goal), and that is seen through as under a crown.
+	var through_trunk := []
+	for cut in painted.trunk_cuts_now():
+		through_trunk.append(Vector2(cut.x, cut.y))
+	var cut_at := func(figure: CombatantSprite) -> bool:
+		return through_trunk.any(func(point: Vector2) -> bool: return point.distance_to(DepthView.body_middle(figure)) < 2.0)
+	ok(cut_at.call(behind) and not cut_at.call(in_front),
+		"the one behind is seen through the trunk, and nothing is cut away for the one in front", "%s" % [through_trunk])
+	behind.queue_free()
+	in_front.queue_free()
+	# In the Inspector, only what a tree painted in parts uses.
+	var listed := {}
+	for property in painted.get_property_list():
+		listed[property.name] = property.usage & PROPERTY_USAGE_EDITOR != 0
+	ok(listed.get("tree_art", false) and listed.get("tree_size", false) and listed.get("flip", false) and not listed.get("height", true)
+		and not listed.get("size_tiles", true) and not listed.get("picture", true),
+		"the Inspector shows its Tree Art, Tree Size and Flip, and not the Height, Size Tiles or Picture its pictures decide")
+	var not_a_tree := {}
+	for property in scene.find_child("RoofOverHall", true, false).get_property_list():
+		not_a_tree[property.name] = property.usage & PROPERTY_USAGE_EDITOR != 0
+	ok(not not_a_tree.get("tree_art", true) and not not_a_tree.get("flip", true) and not_a_tree.get("height", false), "and a roof none of a tree's, its Height as always")
+	# Mirrored, and bigger.
+	painted.flip = true
+	ok(painted.attach_point().is_equal_approx(foot + Vector2(-20.0, -530.0)) and is_equal_approx(painted.drawn_rect().position.x, painted.attach_point().x - 300.0),
+		"Flip mirrors all of it about its foot", "%s, %s" % [painted.attach_point(), painted.drawn_rect()])
+	painted.flip = false
+	painted.tree_size = 2.0
+	ok(painted.attach_point().is_equal_approx(foot + Vector2(40.0, -1060.0)) and painted.drawn_rect().size.is_equal_approx(Vector2(800.0, 600.0))
+		and painted.tree_foot() == foot and painted.moves_now() == Depth.TREE_MOVES_MOST,
+		"Tree Size two makes it twice as tall and wide on the same foot, and a landmark's lean is held to the most", "%s, %s" % [painted.attach_point(), painted.moves_now()])
+	painted.queue_free()
+	await settle(2)
+	log_line("")
+
+
 func up_on_raised_ground():
 	log_line("======== up on raised ground ========")
 	LightView.plays_headless = true
@@ -775,6 +909,21 @@ func up_on_raised_ground():
 	await settle(3)
 	var view: DepthView = combat.depth_view
 	ok(view != null and not view.rows().is_empty() and view.rows()[0].get_parent() == combat.combatant_layer(), "in a fight the lifted rows are in the figures' own sorted layer")
+	# What stands, and a tree's trunk and roots, are drawn among the fighters too, at their own height: at the layer's z of 0 a crate
+	# was drawn under every one of them, in front of it or not (found 2026-12-16).
+	var crate: DepthPiece = _game.find_child("YardCrate", true, false)
+	ok(crate != null and crate._stand_holder != null and crate._stand_holder.get_parent() == combat.combatant_layer() and crate._stand_holder.z_index == 1,
+		"a crate stands in the fighters' own layer at their height, sorted with them by its foot")
+	var yard_tree: DepthPiece = _game.find_child("YardTree", true, false)
+	var trunk_holder: Node2D = yard_tree.trunk_part().get_parent() if yard_tree != null and yard_tree.trunk_part() != null else null
+	ok(yard_tree != null and yard_tree.parts_apart() and trunk_holder != null and trunk_holder.get_parent() == combat.combatant_layer() and trunk_holder.z_index == 1
+		and is_equal_approx(trunk_holder.global_position.y, yard_tree.trunk_sorts_at()) and yard_tree.trunk_part().global_position.is_equal_approx(yard_tree.global_position),
+		"so does the tree's trunk, sorted by its foot, and drawn where the tree is")
+	var roots_holder: Node2D = yard_tree.roots_part().get_parent() if yard_tree != null and yard_tree.roots_part() != null else null
+	var planter_north: float = yard_tree.global_position.y + yard_tree._tile_middle().y - Grid.TILE_SIZE * 0.5 if yard_tree != null else 0.0
+	ok(roots_holder != null and roots_holder.get_parent() == combat.combatant_layer() and roots_holder.z_index == 1 and roots_holder.global_position.y > planter_north
+		and roots_holder.global_position.y < yard_tree.global_position.y + yard_tree._tile_middle().y,
+		"and its roots, on the planter, just after the planter's own row and before whoever stands up there")
 	var cyrus: Dictionary = {}
 	for comb in combat.combatants:
 		if comb.get("combatant_key", "") == "cyrus":

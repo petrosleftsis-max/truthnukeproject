@@ -156,6 +156,8 @@ These have no file name of their own: save the picture anywhere in `art/`, then 
   card, enemy and relic.
 - **What stands on a map:** the Picture of a DepthPiece (arch, roof, balcony, tree, crate, pillar, statue, lamp post, railing, a
   backdrop); sizes in `docs/depth_on_maps.md`, part 4.
+- **A tree in parts:** a DepthPiece Tree's Tree Art: its Canopy, Trunk and Roots, each with the point it is joined by, any of them
+  empty for the stand-in's (2026-12-17). What to paint, the sizes and the points: `docs/tree_art_spec.md`.
 - **What is found on a map:** the Picture or Texture of a WallNote, Stash, HiddenMark, Ladder, FloodPatch, RestSpot, TalkingThing,
   DreamLamp, Rehearsal or DreamWake.
 - **Another look for one of the four** (`data/looks/`, given by a quest): its Sprite Frames, Portrait and Map Sprite, any of them empty for what they

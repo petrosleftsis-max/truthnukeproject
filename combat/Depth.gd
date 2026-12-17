@@ -83,6 +83,19 @@ static func piece_moves(own: float, behind: bool, stands_free: bool) -> float:
 	return PIECE_MOVES_FRONT if stands_free else 0.0
 
 
+## How high a tree's crown stands, in pixels over the middle of its tile, when it moves PIECE_MOVES_FRONT: the Light stage's tree
+## (2026-11-13), whose lean the designer and their artist liked (2026-12-16). A taller one moves as much more as it stands higher,
+## as the top of anything does seen from above, and a lower one less; never more than TREE_MOVES_MOST, so a landmark's crown stays
+## near its trunk at the view's edge. PROPOSAL.
+const TREE_MOVES_AT := 300.0
+const TREE_MOVES_MOST := 0.36
+
+
+## How far a tree's crown moves against the ground, `crown_height` pixels high (DepthPiece.crown_height).
+static func tree_moves(crown_height: float) -> float:
+	return clampf(PIECE_MOVES_FRONT * (crown_height / TREE_MOVES_AT), 0.0, TREE_MOVES_MOST)
+
+
 ## Where a piece is drawn off its own place, with the view's middle at `view` and its own at `middle`, both in the world: nothing
 ## when the view is centred on it. What is in front (nearer than the ground) slides away from the view's middle, as the top of
 ## something tall does seen from above; what is behind (further) lags after the view, held to BEHIND_MARGIN_TILES.

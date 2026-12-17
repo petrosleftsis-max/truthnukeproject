@@ -705,9 +705,23 @@ the ground at `PIECE_Z_BEHIND`), and darkened by the open sky, so it is the same
 whatever the view shows, in cells that are the same wherever met (`_cells_in_view`, `VIEW_STEP_CELLS`; a Picture repeated). Otherwise only through
 the ground it stands over (the shader's `window`), its picture drawn `BEHIND_MARGIN_TILES` bigger each way. LightView's mist, clouds and aurora are
 kept to the map's own ground (`_mask_the_sky`'s second mask), so they do not end in a straight line with a backdrop showing past them. **Moves**: `Depth.piece_moves` (below 0, as its
-kind does: a Tree `PIECE_MOVES_FRONT`, anything Behind `PIECE_MOVES_BEHIND`, the rest 0 since they rest on walls) and `Depth.piece_offset` from the
+kind does: a Tree by how high its crown stands, `Depth.tree_moves` - `PIECE_MOVES_FRONT` at `TREE_MOVES_AT`, at most `TREE_MOVES_MOST` -, anything Behind `PIECE_MOVES_BEHIND`, the rest 0 since they rest on walls) and `Depth.piece_offset` from the
 camera's `get_screen_center_position` (in front away from the view's middle, behind after it; exactly in place with the view centred on it; a
-headless run does not keep that middle). A Tree stands on its own tile, on top of any raised ground there, its trunk leaning to its crown. In the
+headless run does not keep that middle). A Tree stands on its own tile, on top of any raised ground there, its trunk leaning to its crown.
+**A tree in parts** (DepthPiece section of that name, `exploration/TreeArt.gd`; `docs/tree_art_spec.md` is the artist's; the designer and their artist,
+2026-12-16): Tree Art's Canopy, Trunk and Roots, each joined by a point in its own pixels (Canopy Attach, Trunk Foot and Top, Roots Foot; -1 its
+picture's own), Art Scale, and the piece's Tree Size and Flip (`_validate_property` shows them for a Tree only, hiding what the pictures decide). The
+canopy is the crown at `PIECE_Z_FRONT`, held at `attach_point` (`_paint_crown`). The trunk and the roots are canvases of their own (`_keep_the_parts`,
+`trunk_part`, `roots_part`; a placeholder tree too, in the game; in the editor and a reflection the one canvas draws it whole): the trunk sorted by its
+foot (`tree_foot`, `FOOT_BELOW_TILES` under the tile's middle; `trunk_sorts_at`; on a map `Depth.z_at`, in a fight a holder at z 1 in the fighters'
+layer), drawn in `TRUNK_SLICES` by `_bent` (a straight lean, the sway by the square of how far up, turned with the crown towards its top, and above
+Trunk Top one with the canopy), seen through about whoever stands behind its foot (`_see_through_the_trunk`, `_covering`, `trunk_cuts_now`); the roots
+at `ROOTS_Z` on a map's floor, just over raised ground it stands on, and at the ground's z in a fight. How high its crown stands is `crown_height`. What
+paints a piece takes the canvas's own transform (`_paint(canvas, base)`, `draw_set_transform_matrix(base * ...)`), so a reflection in water
+(`mirror_line`, the foot's) is not undone by a crown's rocking. A painted picture is drawn `LINEAR_WITH_MIPMAPS` (`_filter_for`) and not repeated.
+DepthPiece reaches TreeArt by its path (`TreeArtScript`, a preload), never its class name: named, a game run before the editor had scanned the new
+class (the Project Manager's Run, a fresh pull) could not read DepthPiece, and every map with a piece on it broke (tried 2026-12-17). A thing
+that stands is drawn at z 1 in a fight's layer (`_stand_in_a_fight`), with the fighters: at 0 it was under every one of them. In the
 editor a piece draws the ground it stands over. Headless it is hidden and does not run. An Arch draws its front only where what stands to its south is lower (`_front_shows`): over a way through
 a wall that runs north to south only its top shows, and the designer took the Light stage's two for doors, so those ways have real `StealthDoor`s
 now and the arch is over a gate in the yard. The Light stage has one of each
