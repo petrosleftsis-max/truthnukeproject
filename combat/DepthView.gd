@@ -141,6 +141,10 @@ var _tile_map: TileMap = null
 var _layer: Node2D = null
 var _lifts := {}
 var _terrace_art := {}
+## A front painted as one: tile -> {"facade", "index"} (Facade, below).
+var _facades := {}
+## Facade, by its path: a game run before the editor has scanned a new class_name would otherwise fail to read this script.
+const FacadeScript := preload("res://exploration/Facade.gd")
 var _decorations := []
 ## What stands on the floor, {tile: what its row draws}, and how far everything rises over its own north edge, {tile: pixels}: what
 ## may cover whoever is behind it.
@@ -216,6 +220,29 @@ func _exit_tree():
 	_rows.clear()
 
 
+## What of a face's picture `entry` draws: its own tile's column of a slot's wider picture, or a TerraceEdge's whole picture, down to
+## where raised ground in front hides the rest.
+static func face_part(entry: Dictionary) -> Rect2:
+	var down: float = entry.face / maxf(entry.lift, 1.0)
+	if entry.get("face_whole", false):
+		var whole: Vector2 = entry.face_picture.get_size()
+		return Rect2(Vector2.ZERO, Vector2(whole.x, whole.y * clampf(down, 0.0, 1.0)))
+	return part_for(entry.face_picture, entry.at, down, false)
+
+
+## The part of a slot's picture drawn on the tile `at`: the tile's own share of one painted several tiles wide (and, for a top,
+## `by_rows`, tall) by the tile's column and row (Depth.tiles_in), and of that the top `down` share (a face whose bottom is behind
+## raised ground).
+static func part_for(picture: Texture2D, at: Vector2i, down: float, by_rows: bool) -> Rect2:
+	var size := picture.get_size()
+	var tiles := Depth.tiles_in(picture)
+	if not by_rows:
+		tiles.y = 1
+	var cell := size / Vector2(tiles)
+	var corner := Vector2(posmod(at.x, tiles.x), posmod(at.y, tiles.y)) * cell
+	return Rect2(corner, Vector2(cell.x, cell.y * clampf(down, 0.0, 1.0)))
+
+
 ## Every lifted tile, as {tile: lift}.
 func lifts() -> Dictionary:
 	return _lifts
@@ -262,11 +289,16 @@ func build():
 	_lifts = Depth.lifts_of(_tile_map)
 	_terrace_art.clear()
 	_decorations.clear()
+	_facades.clear()
 	for child in _tile_map.get_children():
 		if child is TerraceEdge:
 			_terrace_art[child.upper(_tile_map)] = child
 		elif child is GroundOverlay:
 			_decorations.append(child)
+		elif child.get_script() == FacadeScript and child.visible and child.picture != null:
+			var first: Vector2i = child.first_tile(_tile_map)
+			for i in child.tiles_covered():
+				_facades[first + Vector2i(i, 0)] = {"facade": child, "index": i}
 	for at in _nothing_at:
 		_lifts.erase(at)
 	_gather_the_waterlines()
@@ -285,7 +317,11 @@ func build():
 	var tile := float(Grid.TILE_SIZE)
 	_top = _tile_map.to_global(_tile_map.map_to_local(_region.position)).y - tile * 0.5
 	var by_row := {}
-	for at in _lifts.keys() + _objects.keys():
+	var ways := []
+	for at in _facades:
+		if not _lifts.has(at) and not _objects.has(at) and not _nothing_at.has(at):
+			ways.append(at)
+	for at in _lifts.keys() + _objects.keys() + ways:
 		if not by_row.has(at.y):
 			by_row[at.y] = []
 		by_row[at.y].append(at)
@@ -296,14 +332,19 @@ func build():
 		tiles.sort_custom(func(one, other): return one.x < other.x)
 		var entries := []
 		for at in tiles:
-			entries.append(_objects[at] if _objects.has(at) else _entry(at))
+			if _objects.has(at):
+				entries.append(_objects[at])
+			else:
+				entries.append(_entry(at) if _lifts.has(at) else _over_a_way(at))
 		var first: Vector2 = _tile_map.map_to_local(Vector2i(0, y))
 		# The tops, then the faces, then what stands: a node each, for how the light falls on each (RAISED_SHADER's `kind`).
 		for what in [_Row.TOPS, _Row.FACES, _Row.THINGS]:
 			var wanted: Array = entries.filter(func(entry):
 				if entry.get("object", false):
 					return what == _Row.THINGS
-				return what == _Row.TOPS or (what == _Row.FACES and entry.face > 0.0))
+				if entry.get("over_a_way", false):
+					return what == _Row.FACES
+				return what == _Row.TOPS or (what == _Row.FACES and (entry.face > 0.0 or entry.has("facade"))))
 			if wanted.is_empty():
 				continue
 			var row := _Row.new()
@@ -355,14 +396,19 @@ func _entry(at: Vector2i) -> Dictionary:
 		entry.stain = _waterlines[at + Vector2i.DOWN].sluice
 		entry.stain_high = minf(_waterlines[at + Vector2i.DOWN].high, entry.face * 0.8)
 		entry.at = at
+	entry.at = at
 	entry.face_picture = Depth.slot("face_%d_%d" % [atlas.x, atlas.y])
 	if entry.face_picture == null:
 		entry.face_picture = Depth.slot("wall_face" if entry.wall else "face")
 	if _terrace_art.has(at):
 		var edge: TerraceEdge = _terrace_art[at]
 		if edge.retaining_face:
-			entry.face_picture = edge.retaining_face
+			entry.face_picture = Depth.with_normal_map(edge.retaining_face)
+			# One tile's face however big it is painted: never laid across tiles as a slot's wider picture is.
+			entry.face_whole = true
 		entry.cascade = edge.cascade
+	if _facades.has(at):
+		entry.facade = _facade_entry(at)
 	for decoration in _decorations:
 		if not decoration.visible or not decoration.enabled:
 			continue
@@ -372,6 +418,30 @@ func _entry(at: Vector2i) -> Dictionary:
 				entry.stamps = []
 			entry.stamps.append(stamp)
 	return entry
+
+
+## --- A front painted as one ---
+##
+## A Facade (exploration/Facade.gd; docs/depth_art_spec.md; the designer's Evergrove pass, 2026-12-17) puts one picture over the faces
+## of a run of lifted tiles: each tile of the run draws its own tile's width of it in its row of faces, after its own face, its bottom
+## on the ground and as tall as it is painted, so what rises over the wall's top is drawn over that top and whatever is behind it.
+## Raised ground in front hides as much of its bottom. A tile of the run that is not lifted (a doorway) draws only what of it is over
+## the wall's height, so a lintel or a gable goes on over the door, which draws itself below. Only to look at; PROPOSAL.
+
+## What a row is told of the Facade over `at`.
+func _facade_entry(at: Vector2i) -> Dictionary:
+	var front: Dictionary = _facades[at]
+	var facade = front.facade
+	var first: Vector2i = facade.first_tile(_tile_map)
+	return {"picture": Depth.with_normal_map(facade.picture), "region": facade.region_of(front.index), "scale": facade.picture_scale,
+		"flip": facade.flip, "high": facade.drawn_height(), "wall": float(_lifts.get(first, Depth.WALL_LIFT))}
+
+
+## What a row has to know to draw a tile of a Facade's run that is not lifted: only the Facade, over the wall's height.
+func _over_a_way(at: Vector2i) -> Dictionary:
+	var tile := float(Grid.TILE_SIZE)
+	return {"x": _tile_map.map_to_local(at).x - tile * 0.5, "lift": 0.0, "face": 0.0, "at": at, "over_a_way": true, "wall": false,
+		"facade": _facade_entry(at)}
 
 
 ## What a row has to know to draw the thing standing on `at` (Depth.stands_at): the picture in its slot
@@ -598,7 +668,7 @@ class _Row extends Node2D:
 		var tile := float(Grid.TILE_SIZE)
 		var top := Rect2(entry.x, -entry.lift, tile, tile)
 		if entry.top_picture != null:
-			draw_texture_rect(entry.top_picture, top, false)
+			draw_texture_rect_region(entry.top_picture, top, DepthView.part_for(entry.top_picture, entry.at, 1.0, true))
 		elif entry.texture != null:
 			var alternative: int = entry.alternative
 			var dest := top
@@ -614,10 +684,17 @@ class _Row extends Node2D:
 			draw_rect(Rect2(entry.x, tile - entry.lift - 4.0, tile, 4.0), Color(1, 1, 1, 0.1))
 
 	func _draw_face(entry: Dictionary):
+		if entry.face <= 0.0:
+			# A tile of a Facade's run with no face of its own: only what of the Facade rises over it.
+			_draw_the_facade(entry)
+			return
 		var tile := float(Grid.TILE_SIZE)
 		var face := Rect2(entry.x, tile - entry.lift, tile, entry.face)
 		if entry.face_picture != null:
-			draw_texture_rect(entry.face_picture, face, false)
+			# The picture is the whole face, from its top edge down to the ground: where the ground in front is raised, as much of its
+			# bottom is behind that and not drawn (it was squashed into what showed).
+			draw_texture_rect_region(entry.face_picture, face, DepthView.face_part(entry))
+			_draw_the_facade(entry)
 			_draw_the_waterline(entry, face)
 			return
 		var colour: Color = entry.face_colour
@@ -628,7 +705,27 @@ class _Row extends Node2D:
 		for course in range(1, courses + 1):
 			var y: float = face.position.y + entry.face * float(course) / float(courses + 1)
 			draw_rect(Rect2(entry.x, y, tile, 3.0), Color(1, 1, 1, 0.07) if entry.wall else Color(0, 0, 0, 0.18))
+		_draw_the_facade(entry)
 		_draw_the_waterline(entry, face)
+
+	## A front painted as one (Facade) over this tile's face: its bottom on the ground, as tall as it is painted, and what of its bottom
+	## is behind raised ground in front of it not drawn. Over a way through the wall (a doorway), what is over the wall's height alone;
+	## over a lifted tile with no face of its own (the wall going on south), what is over that tile's top.
+	func _draw_the_facade(entry: Dictionary):
+		if not entry.has("facade"):
+			return
+		var front: Dictionary = entry.facade
+		var region: Rect2 = front.region
+		var scale: float = front.scale
+		var ground := float(Grid.TILE_SIZE)
+		var hidden: float = front.wall if entry.get("over_a_way", false) else maxf(entry.lift - entry.face, 0.0)
+		var shown: float = front.high - hidden
+		if region.size.x <= 0.0 or shown <= 0.0:
+			return
+		var dest := Rect2(entry.x, ground - front.high, region.size.x * scale, shown)
+		if front.flip:
+			dest.size.x = -dest.size.x
+		draw_texture_rect_region(front.picture, dest, Rect2(region.position, Vector2(region.size.x, shown / scale)))
 
 	## Where the water stood against this face (Where the water stood), as much of it as is out of the water.
 	func _draw_the_waterline(entry: Dictionary, face: Rect2):

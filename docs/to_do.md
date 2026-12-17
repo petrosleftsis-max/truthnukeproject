@@ -11,6 +11,16 @@
 - [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
 - [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
 
+## Tall things, as painted (2026-12-17)
+
+- [ ] Have the artist paint a few tall things to [the depth art spec](depth_art_spec.md): a statue or lamp post (As Painted, its
+      foot marked), a roof whose eaves overhang, and a building's front for a Facade with a door in it. Tick Mipmaps in each
+      picture's Import, put them on a copy of a map (or on Evergrove, when you choose) and look at them by day and night, in wind,
+      and with somebody in front of and behind each.
+- [ ] Look at a thing's shadow (its own picture, cast as the figures' are) at noon and in the evening, near a lamp and in the open.
+- [ ] Say how much a hanging sign should swing in the wind (Sways 1 is a tree crown's turn; 1.5 was tried).
+- [ ] The editor's words for it are wording section 20.
+
 ## Trees in parts (2026-12-17)
 
 - [ ] Have the artist paint one tree as three pictures (canopy, trunk, roots) to [the tree art spec](tree_art_spec.md), tick Mipmaps

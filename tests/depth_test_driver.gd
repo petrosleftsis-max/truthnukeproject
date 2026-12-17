@@ -643,6 +643,7 @@ func layers():
 	stranger.queue_free()
 	tree.moves = -1.0
 	await a_tree_in_parts(scene, tree)
+	await pieces_as_painted(scene, tree)
 	# The town below.
 	ok(town.moves_now() == Depth.PIECE_MOVES_BEHIND and town.fade_now() == 1.0 and town.cuts_now().is_empty(), "the town below moves, and is never seen through")
 	var below := town.global_position
@@ -888,6 +889,206 @@ func a_tree_in_parts(scene: ExplorationScene, tree: DepthPiece):
 	log_line("")
 
 
+## Pieces drawn as painted, things that stand on raised ground and cast their own shadows, and a front painted as one (DepthPiece
+## "As painted" and "Its own shadow", Facade, DepthView "A front painted as one"; docs/depth_art_spec.md; the designer's Evergrove
+## pass, 2026-12-17), on the Light stage.
+func pieces_as_painted(scene: ExplorationScene, tree: DepthPiece):
+	log_line("")
+	log_line("======== layers: as painted ========")
+	var tile := float(Grid.TILE_SIZE)
+	var top: float = scene.depth_view._top
+	var roof: DepthPiece = scene.find_child("RoofOverHall", true, false)
+	ok(roof != null and roof.picture_fit == DepthPiece.Fit.STRETCHED and not roof.as_painted() and roof.sways == 0.0,
+		"a piece placed before is stretched over what it covers and still, as it always was")
+	var statue := DepthPiece.new()
+	statue.name = "PaintedStatue"
+	statue.kind = DepthPiece.Kind.STATUE
+	tree.get_parent().add_child(statue)
+	statue.position = tree.position + Vector2(-6.0, 0.0) * tile
+	await settle(3)
+	var statue_tile := Vector2i((statue.global_position / tile).floor())
+	var ground := statue.ground_rect()
+	var foot := Vector2(ground.get_center().x, ground.end.y)
+	var tall: float = DepthPiece.STAND_HEIGHTS[DepthPiece.Kind.STATUE]
+	ok(statue._raised == 0.0 and statue.drawn_rect() == Rect2(ground.position.x, foot.y - tall, tile, tall) and not statue.casts_its_shadow(),
+		"a placeholder statue on the floor stands as it always did, and casts no shadow of its own", "%s" % [statue.drawn_rect()])
+	statue.picture = test_picture(Vector2i(300, 500))
+	ok(statue.drawn_rect() == Rect2(ground.position.x, foot.y - tall, tile, tall), "given a picture, it is stretched to that as pictures always were")
+	statue.picture_fit = DepthPiece.Fit.AS_PAINTED
+	ok(statue.as_painted() and statue.drawn_rect().is_equal_approx(Rect2(foot - Vector2(150.0, 500.0), Vector2(300.0, 500.0))),
+		"as painted, it is its own size, the middle of its bottom edge on its foot", "%s" % [statue.drawn_rect()])
+	statue.picture_anchor = Vector2(50.0, 450.0)
+	statue.picture_scale = 2.0
+	ok(statue.drawn_rect().is_equal_approx(Rect2(foot - Vector2(100.0, 900.0), Vector2(600.0, 1000.0))) and statue.pivot().is_equal_approx(foot),
+		"its Picture Anchor goes on its foot and Picture Scale sizes it about that, which is what it turns about", "%s" % [statue.drawn_rect()])
+	statue.flip = true
+	ok(statue.drawn_rect().is_equal_approx(Rect2(foot - Vector2(500.0, 900.0), Vector2(600.0, 1000.0))) and statue.pivot().is_equal_approx(foot),
+		"Flip mirrors it about its anchor, which stays on its foot", "%s" % [statue.drawn_rect()])
+	statue.flip = false
+	await settle(3)
+	ok(statue.z_index == Depth.z_at(statue.foot_in_world() - 1.0, top), "it sorts by its foot as before, however big it is drawn")
+	# Seen through about whoever is behind what reaches past its tile: two tiles east, where a stretched picture never reached.
+	var behind := stand_in(scene, statue_tile + Vector2i(2, -1))
+	var beyond := stand_in(scene, statue_tile + Vector2i(4, -1))
+	await settle(4)
+	var cut_at := func(figure: CombatantSprite) -> bool:
+		return Array(statue.cuts_now()).any(func(cut: Vector3) -> bool: return Vector2(cut.x, cut.y).distance_to(DepthView.body_middle(figure)) < 2.0)
+	ok(cut_at.call(behind) and not cut_at.call(beyond), "whoever is behind what it reaches past its tile is seen through it, and nobody past it",
+		"%s" % [statue.cuts_now()])
+	behind.queue_free()
+	beyond.queue_free()
+	# Its own shadow.
+	var shade: Node2D = statue._shadow_canvas
+	var casts := CombatantSprite.shadows_cast_at(statue.global_position + statue.anchor_point())
+	ok(statue.casts_its_shadow() and shade != null and shade.is_visible_in_tree() and not shade.z_as_relative and shade.z_index == DepthPiece.ROOTS_Z,
+		"with a picture it casts its own shadow, lying on the floor under everybody", "z %s" % [shade.z_index if shade != null else -1])
+	ok(not casts.is_empty() and statue.shadows_drawn == casts.size(), "one for each light that throws one, by the figures' own rule: the sun's at noon",
+		"%d of %d" % [statue.shadows_drawn, casts.size()])
+	ok(shade != null and shade.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS and statue._canvas.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		and statue._canvas.texture_repeat == CanvasItem.TEXTURE_REPEAT_DISABLED, "a picture drawn as painted is drawn smooth and never repeated, its shadow too")
+	# On raised ground: on top of it.
+	statue.position = tree.position
+	await settle(3)
+	var raised: float = tree._raised
+	var planter := statue.ground_rect()
+	ok(raised > 0.0 and is_equal_approx(statue._raised, raised) and statue.anchor_point().is_equal_approx(Vector2(planter.get_center().x, planter.end.y - raised)),
+		"on the tree's planter it stands on top of the planter, as the tree does", "raised %s, %s" % [statue._raised, statue.anchor_point()])
+	var middle_y: float = statue.global_position.y + planter.end.y - tile * 0.5
+	ok(shade != null and shade.z_index == Depth.z_at(middle_y - 1.0, top) and shade.z_index > DepthPiece.ROOTS_Z,
+		"and its shadow lies on the planter, over the planter's own row", "z %s" % [shade.z_index if shade != null else -1])
+	statue.picture_fit = DepthPiece.Fit.STRETCHED
+	ok(is_equal_approx(statue.drawn_rect().end.y, planter.end.y - raised), "stretched too: a thing that stands is no longer drawn sunk into raised ground")
+	statue.picture_fit = DepthPiece.Fit.AS_PAINTED
+	# Swaying.
+	statue.sways = 1.0
+	statue._sway_clock = 0.0
+	await settle(3)
+	ok(statue._sway_clock > 0.0, "given Sways, the wind sways it")
+	statue._sway_turn = 0.04
+	var swayed := statue._turn_now()
+	statue.sways = 0.5
+	var less := statue._turn_now()
+	statue.sways = 0.0
+	ok(is_equal_approx(swayed, 0.04) and is_equal_approx(less, 0.02) and statue._turn_now() == 0.0, "as far as its Sways says, and not at all with none",
+		"%s, %s" % [swayed, less])
+	# In the Inspector.
+	var listed := {}
+	for property in statue.get_property_list():
+		listed[property.name] = property.usage & PROPERTY_USAGE_EDITOR != 0
+	ok(listed.get("picture_fit", false) and listed.get("picture_anchor", false) and listed.get("picture_scale", false) and listed.get("flip", false)
+		and listed.get("sways", false) and not listed.get("tree_art", true), "the Inspector shows how its picture is drawn, its anchor and scale, Flip and Sways")
+	statue.picture_fit = DepthPiece.Fit.STRETCHED
+	listed.clear()
+	for property in statue.get_property_list():
+		listed[property.name] = property.usage & PROPERTY_USAGE_EDITOR != 0
+	ok(listed.get("picture_fit", false) and not listed.get("picture_anchor", true) and not listed.get("picture_scale", true),
+		"and its anchor and scale only while it is drawn as painted")
+	statue.queue_free()
+	# One in front: about the point over the middle of its ground, Height up.
+	var balcony := DepthPiece.new()
+	balcony.kind = DepthPiece.Kind.BALCONY
+	balcony.size_tiles = Vector2i(2, 1)
+	balcony.picture = test_picture(Vector2i(600, 200))
+	balcony.picture_fit = DepthPiece.Fit.AS_PAINTED
+	var over_ground := balcony.ground_rect()
+	var held := over_ground.get_center() - Vector2(0.0, Depth.WALL_LIFT)
+	ok(balcony.drawn_rect().is_equal_approx(Rect2(held - Vector2(300.0, 100.0), Vector2(600.0, 200.0))) and balcony.pivot().is_equal_approx(held),
+		"one in front, as painted, is its own size about the point over the middle of its ground, Height up", "%s" % [balcony.drawn_rect()])
+	balcony.picture_fit = DepthPiece.Fit.STRETCHED
+	var stretched := balcony.drawn_rect()
+	ok(balcony.pivot() == Vector2(stretched.get_center().x, stretched.position.y), "stretched, it turns about the middle of its top, where a sign hangs from")
+	balcony.free()
+	await settle(2)
+	log_line("")
+	log_line("======== layers: faces and tops wider than a tile, and a front painted as one ========")
+	var face := test_picture(Vector2i(256, 192))
+	ok(DepthView.part_for(face, Vector2i(5, 3), 1.0, false) == Rect2(0, 0, 256, 192) and DepthView.part_for(face, Vector2i(5, 3), 0.5, false) == Rect2(0, 0, 256, 96),
+		"a face's picture is the whole face: over raised ground only its top share is drawn, no longer squashed into what shows")
+	var long_wall := test_picture(Vector2i(768, 192))
+	ok(Depth.tiles_in(long_wall) == Vector2i(3, 1) and DepthView.part_for(long_wall, Vector2i(4, 3), 1.0, false) == Rect2(256, 0, 256, 192)
+		and DepthView.part_for(long_wall, Vector2i(-1, 3), 1.0, false) == Rect2(512, 0, 256, 192),
+		"a face painted three tiles wide is laid over three tiles in turn, by their columns")
+	var floor_top := test_picture(Vector2i(512, 512))
+	ok(DepthView.part_for(floor_top, Vector2i(3, 5), 1.0, true) == Rect2(256, 256, 256, 256) and Depth.tiles_in(test_picture(Vector2i(256, 96))) == Vector2i.ONE,
+		"a top two tiles by two, by their columns and rows; a tile's own picture is one tile")
+	ok(Depth.with_normal_map(face) == face, "a picture with no normal map beside it is drawn as it is")
+	var terrace_face := test_picture(Vector2i(512, 192))
+	ok(DepthView.face_part({"face_picture": terrace_face, "face_whole": true, "at": Vector2i(7, 3), "face": 96.0, "lift": 96.0}) == Rect2(0, 0, 512, 192)
+		and DepthView.face_part({"face_picture": terrace_face, "face_whole": true, "at": Vector2i(7, 3), "face": 48.0, "lift": 96.0}) == Rect2(0, 0, 512, 96)
+		and DepthView.face_part({"face_picture": terrace_face, "at": Vector2i(7, 3), "face": 96.0, "lift": 96.0}) == Rect2(256, 0, 256, 192),
+		"a TerraceEdge's face is its own tile's whole picture however big it is painted, a slot's wider one laid across tiles")
+	var view: DepthView = scene.depth_view
+	var lifts := view.lifts()
+	var run := Vector2i(-9999, -9999)
+	for at in lifts:
+		if Depth.face_under(lifts, at) >= Depth.WALL_LIFT and Depth.face_under(lifts, at + Vector2i.RIGHT) >= Depth.WALL_LIFT:
+			run = at
+			break
+	ok(run.x != -9999, "the stage has two walls side by side with their faces to the yard")
+	var map: TileMap = view._tile_map
+	var facade: Node2D = load("res://exploration/Facade.gd").new()
+	facade.picture = test_picture(Vector2i(512, 300))
+	map.add_child(facade)
+	facade.position = map.map_to_local(run)
+	ok(facade.first_tile(map) == run and facade.tiles_covered() == 2 and facade.drawn_height() == 300.0 and facade._get_configuration_warnings().is_empty(),
+		"a Facade on the first of them covers as many tiles as its picture is wide")
+	view.build()
+	var found := {}
+	for row in view.rows():
+		# _Row.FACES.
+		if is_instance_valid(row) and row.what == 1:
+			for entry in row.tiles:
+				if entry.has("facade"):
+					found[entry.at] = entry.facade
+	ok(found.size() == 2 and found.has(run) and found.has(run + Vector2i.RIGHT) and found[run].region == Rect2(0, 0, 256, 300)
+		and found[run + Vector2i.RIGHT].region == Rect2(256, 0, 256, 300) and found[run].high == 300.0,
+		"its picture is drawn over their faces, a tile's width of it on each and as tall as it is painted", "%s" % [found])
+	facade.picture = test_picture(Vector2i(600, 300))
+	ok(facade.tiles_covered() == 3 and facade.region_of(2) == Rect2(512, 0, 88, 300), "a picture that ends partway along a tile ends there")
+	facade.flip = true
+	ok(facade.region_of(0) == Rect2(344, 0, 256, 300) and facade.region_of(2) == Rect2(0, 0, 88, 300), "mirrored, it is read from its other end",
+		"%s, %s" % [facade.region_of(0), facade.region_of(2)])
+	facade.tiles_wide = 1
+	ok(facade.tiles_covered() == 1, "Tiles Wide holds it to fewer tiles")
+	# Over a way through the wall: a wall with its face to the yard and, east of it, ground that is not lifted.
+	var way_run := Vector2i(-9999, -9999)
+	for at in lifts:
+		if Depth.face_under(lifts, at) >= Depth.WALL_LIFT and not lifts.has(at + Vector2i.RIGHT) and not view.objects().has(at + Vector2i.RIGHT):
+			way_run = at
+			break
+	ok(way_run.x != -9999, "the stage has a wall with open ground east of it")
+	facade.picture = test_picture(Vector2i(512, 300))
+	facade.flip = false
+	facade.tiles_wide = 0
+	facade.position = map.map_to_local(way_run)
+	view.build()
+	var over_way := {}
+	var as_a_top := false
+	for row in view.rows():
+		if not is_instance_valid(row):
+			continue
+		for entry in row.tiles:
+			if entry.get("over_a_way", false):
+				# _Row.FACES is 1, _Row.TOPS 0.
+				if row.what == 1:
+					over_way[entry.at] = entry
+				as_a_top = as_a_top or row.what == 0
+	var beside: Dictionary = over_way.get(way_run + Vector2i.RIGHT, {})
+	ok(over_way.size() == 1 and not beside.is_empty() and beside.facade.wall == lifts[way_run] and beside.facade.region == Rect2(256, 0, 256, 300) and not as_a_top,
+		"over the way beside it, the front goes on over the wall's height, with no top of its own drawn there", "%s" % [over_way.keys()])
+	map.remove_child(facade)
+	facade.free()
+	view.build()
+	var left := 0
+	for row in view.rows():
+		if is_instance_valid(row) and row.what == 1:
+			for entry in row.tiles:
+				left += 1 if entry.has("facade") else 0
+	ok(left == 0, "taken away, the faces are their own again")
+	await settle(2)
+	log_line("")
+
+
 func up_on_raised_ground():
 	log_line("======== up on raised ground ========")
 	LightView.plays_headless = true
@@ -914,6 +1115,17 @@ func up_on_raised_ground():
 	var crate: DepthPiece = _game.find_child("YardCrate", true, false)
 	ok(crate != null and crate._stand_holder != null and crate._stand_holder.get_parent() == combat.combatant_layer() and crate._stand_holder.z_index == 1,
 		"a crate stands in the fighters' own layer at their height, sorted with them by its foot")
+	if crate != null:
+		crate.picture = test_picture(Vector2i(200, 220))
+		await settle(3)
+		var shade: Node2D = crate._shadow_canvas
+		var on_the_floor := shade != null and crate._raised == 0.0 and shade.get_parent() == crate and not shade.z_as_relative and shade.z_index == 0
+		var on_raised := shade != null and crate._raised > 0.0 and shade.get_parent() != crate and shade.get_parent().get_parent() == combat.combatant_layer()
+		ok(shade != null and shade.is_visible_in_tree() and (on_the_floor or on_raised) and crate.shadows_drawn > 0,
+			"given a picture, its shadow lies on the fight's ground, over it and under the fighters", "raised %s" % [crate._raised])
+		crate.picture = null
+		await settle(2)
+		ok(not crate._shadow_canvas.visible, "and with none it casts none")
 	var yard_tree: DepthPiece = _game.find_child("YardTree", true, false)
 	var trunk_holder: Node2D = yard_tree.trunk_part().get_parent() if yard_tree != null and yard_tree.trunk_part() != null else null
 	ok(yard_tree != null and yard_tree.parts_apart() and trunk_holder != null and trunk_holder.get_parent() == combat.combatant_layer() and trunk_holder.z_index == 1

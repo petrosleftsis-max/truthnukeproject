@@ -1,7 +1,8 @@
 # Trees in parts: what to paint, and how it goes in
 
 For the designer and their artist (2026-12-17; asked for on 2026-12-16). Every number here is a PROPOSAL and a starting point, not a
-rule: change any of them after seeing a real tree in the game. How depth works on a map in general is `docs/depth_on_maps.md`.
+rule: change any of them after seeing a real tree in the game. How depth works on a map in general is `docs/depth_on_maps.md`;
+everything else that stands up (buildings, roofs, statues, walls) is `docs/depth_art_spec.md`.
 
 ## What the game does with a tree
 

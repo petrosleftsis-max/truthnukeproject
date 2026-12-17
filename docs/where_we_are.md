@@ -20,6 +20,20 @@ a button, the familiar's own key, attacking moves starting placed fights, the
 outside Spells tab as the fight's with the Gates of Iris, Invisibility only
 there, and Cover Leap gone. Steps 4 and 5 wait on the designer.
 
+## Tall things, as painted (2026-12-17)
+
+The second half of the depth work in the Evergrove pass: what the artist can paint for everything else that stands up
+([the artist's spec](depth_art_spec.md); placing it, [depth on maps](depth_on_maps.md)). A DepthPiece's picture can be drawn
+As Painted (its own size, placed by a point marked on it, at a scale), flipped, and given Sways in the wind. A thing that stands
+(statue, pillar, lamp post, crate, railing) stands on raised ground rather than sunk into it, and with a picture casts it as its
+shadow by the figures' own rule. A Facade paints a building's whole front as one picture over a run of walls, its gable or sign
+rising over the wall's top and its lintel over a doorway. Wall faces and tile tops can be painted wider than a tile and are laid
+over several in turn; a face over raised ground is cropped where it was squashed; a Facade's and a terrace's face take a normal
+map. Nothing already placed changes: pieces are Stretched by default and no piece on a map has a picture yet. The `depth` suite
+covers it, and art-free frames of a statue and its shadow at noon and in the evening, a hanging sign in wind and a front were
+looked at. Not seen yet: any real painted piece or front. What still holds the artist back is the spec's last section. Every
+number a PROPOSAL (ledger); editor words, wording section 20.
+
 ## Trees in parts (2026-12-17)
 
 A tree's canopy, trunk and roots can each be painted now: Tree Art on a DepthPiece of Kind Tree, each picture joined by a point

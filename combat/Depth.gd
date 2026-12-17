@@ -298,3 +298,34 @@ static func slot(name: String) -> Texture2D:
 
 
 static var _slots := {}
+
+
+## `picture` with its normal map, if one lies beside it (its own file name with `_n` before `.png`), as a CanvasTexture made once;
+## otherwise `picture` itself. For a picture a node is given (a Facade's, a TerraceEdge's retaining face) rather than a slot's.
+static func with_normal_map(picture: Texture2D) -> Texture2D:
+	if picture == null or picture is CanvasTexture or not picture.resource_path.ends_with(".png"):
+		return picture
+	var path := picture.resource_path
+	if not _with_normals.has(path):
+		var made: Texture2D = picture
+		var normal_path := path.get_basename() + "_n.png"
+		if ResourceLoader.exists(normal_path):
+			var both := CanvasTexture.new()
+			both.diffuse_texture = picture
+			both.normal_texture = load(normal_path)
+			made = both
+		_with_normals[path] = made
+	return _with_normals[path]
+
+
+static var _with_normals := {}
+
+
+## How many tiles a slot's picture `picture` covers across and down, at 256 pixels a tile (Grid.TILE_SIZE): a face or top painted
+## two or three tiles wide (or a top that many tall) is laid over that many tiles in turn, by the tile's own column (and row), so a
+## long wall or a wide floor repeats only every so many tiles. One: a tile's own picture.
+static func tiles_in(picture: Texture2D) -> Vector2i:
+	if picture == null:
+		return Vector2i.ONE
+	var tile := float(Grid.TILE_SIZE)
+	return Vector2i(maxi(roundi(picture.get_width() / tile), 1), maxi(roundi(picture.get_height() / tile), 1))

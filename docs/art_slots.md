@@ -109,9 +109,9 @@ played once (not looping).
 
 | File | What it is | Size |
 | --- | --- | --- |
-| `wall_face.png` | a wall seen from the front | 256 x 192 |
-| `face.png`, or `face_<column>_<row>.png` for one kind of tile | the side of raised ground | 256 x 96 |
-| `top_<column>_<row>.png` | the top of one kind of wall, seen from above | 256 x 256 |
+| `wall_face.png` | a wall seen from the front | 256 x 192; 512, 768... wide to cover two, three... tiles in turn (2026-12-17) |
+| `face.png`, or `face_<column>_<row>.png` for one kind of tile | the side of raised ground (or of one kind of wall tile) | 256 x 96 (a wall's 256 x 192), or wider as above |
+| `top_<column>_<row>.png` | the top of one kind of wall, seen from above | 256 x 256, or 512 x 512, 768 x 768... over that many tiles each way |
 | `object_<column>_<row>.png` | a thing standing alone (a barrel), its foot in the middle of the bottom edge | about 200 x 250 |
 
 ### Small effects: `art/fx/`
@@ -155,7 +155,10 @@ These have no file name of their own: save the picture anywhere in `art/`, then 
 - **The card game:** `data/card_looks.tres` (the card back and faces, the background, the intents, the statuses), and a Picture on each
   card, enemy and relic.
 - **What stands on a map:** the Picture of a DepthPiece (arch, roof, balcony, tree, crate, pillar, statue, lamp post, railing, a
-  backdrop); sizes in `docs/depth_on_maps.md`, part 4.
+  backdrop); sizes in `docs/depth_on_maps.md`, part 4. Drawn As Painted (2026-12-17), any size, with the point that goes where it
+  stands marked in its Picture Anchor: `docs/depth_art_spec.md`.
+- **A building's front, painted as one:** a Facade's Picture, as wide as the run of wall it fronts and as tall as it is, a normal map
+  beside it if you like (2026-12-17; `docs/depth_art_spec.md`).
 - **A tree in parts:** a DepthPiece Tree's Tree Art: its Canopy, Trunk and Roots, each with the point it is joined by, any of them
   empty for the stand-in's (2026-12-17). What to paint, the sizes and the points: `docs/tree_art_spec.md`.
 - **What is found on a map:** the Picture or Texture of a WallNote, Stash, HiddenMark, Ladder, FloodPatch, RestSpot, TalkingThing,

@@ -725,7 +725,22 @@ that stands is drawn at z 1 in a fight's layer (`_stand_in_a_fight`), with the f
 editor a piece draws the ground it stands over. Headless it is hidden and does not run. An Arch draws its front only where what stands to its south is lower (`_front_shows`): over a way through
 a wall that runs north to south only its top shows, and the designer took the Light stage's two for doors, so those ways have real `StealthDoor`s
 now and the arch is over a gate in the yard. The Light stage has one of each
-(`tools/build_stealth_stages.gd` `depth_piece`, sign "SignLayers"). **How tall walls are** was asked of the designer once a person became the size
+(`tools/build_stealth_stages.gd` `depth_piece`, sign "SignLayers").
+**Tall things, as painted** (DepthPiece sections "As painted" and "Its own shadow", `exploration/Facade.gd`, DepthView "A front painted as
+one"; `docs/depth_art_spec.md` is the artist's; the designer's Evergrove pass, 2026-12-17: "identify any unnecessary artistic restrictions";
+`depth`; every number PROPOSAL). In Front with a Picture, a piece's Picture Fit (`Fit`, appended only) is Stretched, as always, or As Painted
+(`as_painted`): the picture's own size times Picture Scale, its Picture Anchor (`anchor_pixel`; -1 the bottom middle for a thing that stands,
+the middle for the rest) on `anchor_point` (a stand's foot, else over the middle of its ground at Height) - `painted_rect`, which `drawn_rect`
+gives. Flip is any picture's (a transform about what it covers, `_paint_part`), and Sways turns whatever is `_drawn_whole` about its `pivot`
+by the crown's `_sway_turn` (`_turn_now`). A thing that stands is lifted with the ground under it (`standing_tile`, `_raised`) and, with a
+Picture, casts it as the figures cast theirs (`casts_its_shadow`, `_keep_the_shadow`, `_paint_shadow`, through SHADOW_SHADER and
+`CombatantSprite.shadows_cast_at` and `shadow_stopped_at`, which `_Shadow` asks too; `shadows_drawn`), laid on the ground as the roots are
+(`_lay_on_the_ground`). A `Facade`, a child of the TileMap on the west end of a run of lifted tiles (reached by its path, `FacadeScript`, as
+TreeArt is), is one picture over the run's faces (`_facades`, `_facade_entry`, `_draw_the_facade`), and over a doorway in it only what is
+above the wall's height (`_over_a_way`). A face slot's or a top slot's picture wider than a tile is laid over that many tiles in turn, and a
+face is cropped where raised ground hides its bottom, not squashed (`DepthView.part_for`, `face_part`, `Depth.tiles_in`); a TerraceEdge's
+face is its own tile's however big (`face_whole`). `Depth.with_normal_map` gives a Facade and a TerraceEdge's face their `_n` normal map.
+**How tall walls are** was asked of the designer once a person became the size
 of Cyrus's idle animation (about 330 pixels): they saw 160, 192, 224 and 256 and chose 192 (2026-11-16). A door is as tall, and a `DepthPiece`
 left at its own Height (`Depth.WALL_LIFT`, not written into its scene) follows the walls. Raised ground is half a wall, 96, their pick the same day (it was 80).
 **What stops the party at walls** (the designer, 2026-11-14: "a small hitbox at their feet"): a box about the point the leader stands on

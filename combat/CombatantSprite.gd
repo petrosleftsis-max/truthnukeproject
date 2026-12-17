@@ -275,26 +275,7 @@ class _Shadow extends Node2D:
 
 	## What is throwing a shadow from them: {"way", "length", "strength", "colour"}, the strongest first.
 	func _casts(feet: Vector2) -> Array:
-		var found := []
-		for point in CombatantSprite.light_points:
-			var node = point.get("node")
-			var from_it: Vector2 = global_position + feet - (node.global_position if node != null and is_instance_valid(node) else point.at)
-			var gap: float = from_it.length()
-			var closeness: float = 1.0 - gap / maxf(point.reach, 1.0)
-			if closeness <= 0.0 or gap < 1.0:
-				continue
-			var lit: float = clampf(float(node.energy) / maxf(point.get("energy", 1.0), 0.01), 0.0, 1.5) if node != null and is_instance_valid(node) else 1.0
-			found.append({"way": from_it / gap, "length": lerpf(CombatantSprite.SHADOW_CLOSE, CombatantSprite.SHADOW_FAR, 1.0 - closeness),
-				"strength": clampf(0.2 + 0.5 * closeness, 0.0, 0.65) * lit, "colour": Color.BLACK})
-		if found.is_empty():
-			var strength: float = CombatantSprite.shadow_strength
-			if strength <= 0.01:
-				return []
-			var lean: float = CombatantSprite.shadow_lean
-			var way := Vector2(lean, CombatantSprite.SUN_SLANT).normalized()
-			return [{"way": way, "length": minf(absf(lean) * 1.4 + 0.25, CombatantSprite.SUN_SHADOW_MOST), "strength": strength, "colour": CombatantSprite.shadow_colour, "soft": CombatantSprite.shadow_soft}]
-		found.sort_custom(func(one, other): return one.strength > other.strength)
-		return found.slice(0, CombatantSprite.MOST_SHADOWS)
+		return CombatantSprite.shadows_cast_at(global_position + feet)
 
 	func feet_at() -> Vector2:
 		var figure: CombatantSprite = get_parent()
@@ -327,16 +308,45 @@ class _Shadow extends Node2D:
 
 	## How far along `way` a shadow of `length` goes before something stops it (the designer's wish: it ends at a wall).
 	func as_far_as_a_wall(feet: Vector2, way: Vector2, length: float) -> float:
-		var stops: Callable = CombatantSprite.stops_shadow
-		if not stops.is_valid():
-			return length
-		var step := float(Grid.TILE_SIZE) * 0.5
-		var went := step
-		while went < length:
-			if stops.call(global_position + feet + way * went):
-				return went
-			went += step
+		return CombatantSprite.shadow_stopped_at(global_position + feet, way, length)
+
+
+## What throws a shadow from a point on the ground, `at` in the world: {"way", "length", "strength", "colour"} (and the sun's "soft")
+## for each of the nearest lights that reach it, the strongest MOST_SHADOWS of them, or the sun's or the moon's with none; nothing
+## with no light at all. Lengths are shares of how tall what casts it is. A figure's frame and a thing's that stands (DepthPiece "Its
+## own shadow") alike, so the two always agree.
+static func shadows_cast_at(at: Vector2) -> Array:
+	var found := []
+	for point in light_points:
+		var node = point.get("node")
+		var from_it: Vector2 = at - (node.global_position if node != null and is_instance_valid(node) else point.at)
+		var gap: float = from_it.length()
+		var closeness: float = 1.0 - gap / maxf(point.reach, 1.0)
+		if closeness <= 0.0 or gap < 1.0:
+			continue
+		var lit: float = clampf(float(node.energy) / maxf(point.get("energy", 1.0), 0.01), 0.0, 1.5) if node != null and is_instance_valid(node) else 1.0
+		found.append({"way": from_it / gap, "length": lerpf(SHADOW_CLOSE, SHADOW_FAR, 1.0 - closeness),
+			"strength": clampf(0.2 + 0.5 * closeness, 0.0, 0.65) * lit, "colour": Color.BLACK})
+	if found.is_empty():
+		if shadow_strength <= 0.01:
+			return []
+		var way := Vector2(shadow_lean, SUN_SLANT).normalized()
+		return [{"way": way, "length": minf(absf(shadow_lean) * 1.4 + 0.25, SUN_SHADOW_MOST), "strength": shadow_strength, "colour": shadow_colour, "soft": shadow_soft}]
+	found.sort_custom(func(one, other): return one.strength > other.strength)
+	return found.slice(0, MOST_SHADOWS)
+
+
+## How far along `way` a shadow `length` long from `start` (in the world) goes before a wall stops it (stops_shadow).
+static func shadow_stopped_at(start: Vector2, way: Vector2, length: float) -> float:
+	if not stops_shadow.is_valid():
 		return length
+	var step := float(Grid.TILE_SIZE) * 0.5
+	var went := step
+	while went < length:
+		if stops_shadow.call(start + way * went):
+			return went
+		went += step
+	return length
 
 
 ## Where a shadow `length` long and `width` across lies, from `feet` the way `way` points: the corners for the picture's

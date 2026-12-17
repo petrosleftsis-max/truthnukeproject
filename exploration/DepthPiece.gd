@@ -19,19 +19,23 @@ class_name DepthPiece
 ## middle, as the top of something tall does seen from above; what is behind lags after the view. Exactly in place when the view is
 ## centred on it.
 ##
-## The Picture is the artist's slot. Empty, a placeholder is drawn in code by Kind. A Tree has three slots of its own instead, in
-## a TreeArt (Tree Art: canopy, trunk and roots; "A tree in parts" below; docs/tree_art_spec.md).
+## The Picture is the artist's slot. Empty, a placeholder is drawn in code by Kind. Stretched over what it covers, or drawn as
+## painted, at its own size and placed by a point marked on it (Picture Fit; "As painted" below; docs/depth_art_spec.md). A Tree has
+## three slots of its own instead, in a TreeArt (Tree Art: canopy, trunk and roots; "A tree in parts" below; docs/tree_art_spec.md).
 
 enum Kind { ARCH, ROOF, BALCONY, TREE, BACKDROP, EDGE, CRATE, PILLAR, STATUE, LAMP_POST, RAILING }
 enum Layer { IN_FRONT, BEHIND }
+## How its Picture is drawn: stretched over what it covers, or at its own size, placed by its Picture Anchor.
+enum Fit { STRETCHED, AS_PAINTED }
 ## What a drawing is of: all of it (a piece that is not a tree, or a tree in the editor or mirrored in water), a tree's crown, its
-## trunk or its roots.
-enum Part { MAIN, TRUNK, ROOTS, WHOLE }
+## trunk or its roots, or the shadow a thing that stands casts from its Picture.
+enum Part { MAIN, TRUNK, ROOTS, WHOLE, SHADOW }
 ## TreeArt, by its path rather than its class name: a game run before the editor has scanned a new class_name (the Project
 ## Manager's Run, a fresh pull on another machine) would otherwise fail to read this script, and every map with a piece on it.
 const TreeArtScript := preload("res://exploration/TreeArt.gd")
 
-## The artist's picture, stretched over what the piece covers (a tree's over its crown). Empty: a placeholder, by Kind.
+## The artist's picture, stretched over what the piece covers (a tree's over its crown), or drawn as painted (Picture Fit). Empty:
+## a placeholder, by Kind.
 @export var picture: Texture2D = null : set = _set_picture
 ## What it is. It decides what the placeholder looks like, and two things more: a Roof fades away whole for the party, and a Tree
 ## stands on its own tile with its crown, Size Tiles big, over the top of its trunk.
@@ -58,8 +62,23 @@ const TreeArtScript := preload("res://exploration/TreeArt.gd")
 @export var tree_art: TreeArtScript = null : set = _set_tree_art
 ## A Tree: how big all of it is drawn, as a share of its pictures' own size (or of the placeholder's).
 @export_range(0.25, 4.0, 0.05, "or_greater") var tree_size: float = 1.0 : set = _set_tree_size
-## A Tree: drawn mirrored left to right, so that one set of pictures can make an orchard that is not all alike.
+## Drawn mirrored left to right: a Tree all of it, anything else its Picture. One set of pictures makes an orchard or a street
+## that is not all alike.
 @export var flip: bool = false : set = _set_flip
+## How its Picture is drawn, on any kind but a Tree (whose pictures are its Tree Art). Stretched: over what it covers, as pieces
+## always were. As Painted: at its own size times Picture Scale, with its Picture Anchor put where the piece stands, so its shape is
+## the artist's: a roof's eaves past its walls, a statue's arms past its tile, never squashed to fit.
+@export var picture_fit: Fit = Fit.STRETCHED : set = _set_picture_fit
+## As Painted: the point of the Picture, in its own pixels from its top-left corner, put where the piece stands. A thing that stands:
+## the middle of its foot, where it meets the ground (-1, -1: the picture's bottom middle). Anything else: the point over the middle
+## of the ground it covers, Height up (-1, -1: the picture's middle). It turns about this point as it sways.
+@export var picture_anchor: Vector2 = Vector2(-1.0, -1.0) : set = _set_picture_anchor
+## As Painted: how many pixels of the world each pixel of the Picture is: 1 for one painted at the game's own size (a tile is 256),
+## 2 for one painted at half of it, a little more or less to make one piece unlike the next.
+@export_range(0.1, 8.0, 0.05, "or_greater") var picture_scale: float = 1.0 : set = _set_picture_scale
+## How far it sways with the wind, turning about its Picture Anchor (stretched: about its foot, or for one In Front the middle of its
+## top): 0 still, 1 as much as a tree's crown does. A Tree's crown always sways.
+@export_range(0.0, 2.0, 0.05) var sways: float = 0.0
 
 ## See-through about whoever it covers, faded whole, and - behind the ground - seen only through its own window.
 const PIECE_SHADER := """
@@ -149,6 +168,23 @@ var _raised := 0.0
 
 func _set_picture(value: Texture2D):
 	picture = value
+	notify_property_list_changed()
+	_again()
+
+
+func _set_picture_fit(value: Fit):
+	picture_fit = value
+	notify_property_list_changed()
+	_again()
+
+
+func _set_picture_anchor(value: Vector2):
+	picture_anchor = value
+	_again()
+
+
+func _set_picture_scale(value: float):
+	picture_scale = maxf(value, 0.01)
 	_again()
 
 
@@ -185,13 +221,23 @@ func _set_flip(value: bool):
 
 
 ## In the Inspector, only what does something: a tree's own fields for a Tree, and not what its pictures decide instead (Height,
-## by the trunk's; Size Tiles and Picture, by the canopy's). Hidden, they are still kept.
+## by the trunk's; Size Tiles and Picture, by the canopy's); how a Picture is drawn only where there is one to draw, and its anchor
+## and scale only drawn as painted. Hidden, they are still kept.
 func _validate_property(property: Dictionary):
 	var tree := kind == Kind.TREE
+	var drawn_whole := _drawn_whole()
 	var hidden := false
 	match String(property.name):
-		"tree_art", "tree_size", "flip":
+		"tree_art", "tree_size":
 			hidden = not tree
+		"flip":
+			hidden = not tree and not (drawn_whole and picture != null)
+		"picture_fit":
+			hidden = not drawn_whole or picture == null
+		"picture_anchor", "picture_scale":
+			hidden = not drawn_whole or picture == null or picture_fit != Fit.AS_PAINTED
+		"sways":
+			hidden = not drawn_whole
 		"height":
 			hidden = tree and tree_art != null and tree_art.trunk != null
 		"size_tiles", "picture":
@@ -216,6 +262,7 @@ func _set_size(value: Vector2i):
 
 func _set_layer(value: Layer):
 	layer = value
+	notify_property_list_changed()
 	_again()
 
 
@@ -234,9 +281,14 @@ func _again():
 	if _canvas != null:
 		_canvas.modulate.a = EDITOR_BEHIND_ALPHA if Engine.is_editor_hint() and layer == Layer.BEHIND else 1.0
 		_canvas.queue_redraw()
-		# A tree's crown is one picture, never repeated: repeating, its smooth edge would take a line from the far side of it.
-		_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED if kind == Kind.TREE else CanvasItem.TEXTURE_REPEAT_ENABLED
-		_canvas.texture_filter = _filter_for(_canopy_picture() if kind == Kind.TREE else null)
+		# A tree's crown, or a picture drawn as painted, is one picture, never repeated: repeating, its smooth edge would take a line
+		# from the far side of it.
+		var whole_picture := kind == Kind.TREE or as_painted()
+		_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_DISABLED if whole_picture else CanvasItem.TEXTURE_REPEAT_ENABLED
+		_canvas.texture_filter = _filter_for(_canopy_picture() if kind == Kind.TREE else (picture if as_painted() else null))
+	if _shadow_canvas != null and is_instance_valid(_shadow_canvas):
+		_shadow_canvas.texture_filter = _filter_for(picture)
+		_shadow_canvas.queue_redraw()
 	for part in [_trunk_canvas, _roots_canvas]:
 		if part != null and is_instance_valid(part):
 			part.texture_filter = _filter_for(_trunk_picture() if part == _trunk_canvas else _roots_picture())
@@ -393,13 +445,18 @@ func _keep_the_shade(delta: float):
 
 ## A tree's crown, leaning and rocking with the wind; and in a gale, leaves shaken loose.
 func _sway_the_crown(delta: float):
-	if kind != Kind.TREE:
+	if kind != Kind.TREE and (sways <= 0.0 or not _drawn_whole()):
 		return
 	var wind := LightView.wind_over()
 	var strong := wind.length()
 	_sway_clock += delta * (0.9 + strong * 2.2)
 	var tile := float(Grid.TILE_SIZE)
 	var rock := sin(_sway_clock + position.x * 0.01) * 0.6 + sin(_sway_clock * 2.3 + position.y * 0.013) * 0.4
+	if kind != Kind.TREE:
+		# Anything else that sways only turns, about its pivot (_turn_now): a sign on its hook, a reed on its foot.
+		_sway_turn = SWAY_TURN * (0.25 + strong) * rock
+		_canvas.queue_redraw()
+		return
 	var way := wind.normalized() if strong > 0.01 else Vector2.RIGHT
 	_sway = way * tile * (SWAY_STILL_TILES * rock + SWAY_TILES * strong * (0.55 + 0.45 * rock))
 	_sway_turn = SWAY_TURN * (0.25 + strong) * rock
@@ -463,16 +520,19 @@ func _exit_tree():
 	if _stand_holder != null and is_instance_valid(_stand_holder):
 		_stand_holder.queue_free()
 		_stand_holder = null
-	# A tree's parts held in a fight's layer go with their holders; made again if it comes back.
-	for holder in [_trunk_holder, _roots_holder]:
+	# A tree's parts, and a thing's shadow, held in a fight's layer go with their holders; made again if it comes back.
+	for holder in [_trunk_holder, _roots_holder, _shadow_holder]:
 		if holder != null and is_instance_valid(holder):
 			if _trunk_canvas != null and is_instance_valid(_trunk_canvas) and _trunk_canvas.get_parent() == holder:
 				_trunk_canvas = null
 			if _roots_canvas != null and is_instance_valid(_roots_canvas) and _roots_canvas.get_parent() == holder:
 				_roots_canvas = null
+			if _shadow_canvas != null and is_instance_valid(_shadow_canvas) and _shadow_canvas.get_parent() == holder:
+				_shadow_canvas = null
 			holder.queue_free()
 	_trunk_holder = null
 	_roots_holder = null
+	_shadow_holder = null
 
 
 func _ready():
@@ -718,24 +778,33 @@ func _keep_the_parts():
 	var here := view != null and is_instance_valid(view) and Depth.same_scene(view, self)
 	if here and view._layer != null:
 		_trunk_holder = _hold(_trunk_canvas, _trunk_holder, view._layer, Vector2(middle.x, sorts))
-		if _raised > 0.0:
-			# Just after the raised ground's own row, which sorts from its north edge; before whoever stands on it.
-			_roots_holder = _hold(_roots_canvas, _roots_holder, view._layer, Vector2(middle.x, middle.y - tile * 0.5 + 1.0))
-		else:
-			_roots_holder = _let_go(_roots_canvas, _roots_holder)
-			# The ground's own z: over it and its shade, under the fighters and the board's marks.
-			_roots_canvas.z_as_relative = false
-			_roots_canvas.z_index = 0
 	else:
 		_trunk_holder = _let_go(_trunk_canvas, _trunk_holder)
-		_roots_holder = _let_go(_roots_canvas, _roots_holder)
 		_trunk_canvas.z_as_relative = false
 		_trunk_canvas.z_index = Depth.z_at(sorts - 1.0, view._top) if here else Depth.PIECE_Z_FRONT
-		_roots_canvas.z_as_relative = false
-		_roots_canvas.z_index = Depth.z_at(middle.y - 1.0, view._top) if here and _raised > 0.0 else ROOTS_Z
+	_roots_holder = _lay_on_the_ground(_roots_canvas, _roots_holder, middle)
 	var shown := is_visible_in_tree()
 	_trunk_canvas.visible = shown
 	_roots_canvas.visible = shown
+
+
+## `canvas` lying on the ground about `middle` (in the world, the middle of the tile it lies on), under everybody: on a map's floor
+## at ROOTS_Z, over the ground and its shade; on raised ground just over that ground's own row, before whoever stands up there; in a
+## fight at the ground's own z, or on raised ground in the fighters' layer just after that row. Its holder, if it needs one.
+func _lay_on_the_ground(canvas: _Canvas, holder: Node2D, middle: Vector2) -> Node2D:
+	var view: DepthView = DepthView.showing
+	var here := view != null and is_instance_valid(view) and Depth.same_scene(view, self)
+	var tile := float(Grid.TILE_SIZE)
+	if here and view._layer != null and _raised > 0.0:
+		return _hold(canvas, holder, view._layer, Vector2(middle.x, middle.y - tile * 0.5 + 1.0))
+	holder = _let_go(canvas, holder)
+	canvas.z_as_relative = false
+	if here and view._layer != null:
+		# The ground's own z: over it and its shade, under the fighters and the board's marks.
+		canvas.z_index = 0
+	else:
+		canvas.z_index = Depth.z_at(middle.y - 1.0, view._top) if here and _raised > 0.0 else ROOTS_Z
+	return holder
 
 
 ## `canvas` drawn from `among`, the fighters' own layer, sorted there at `at` in the world, and still drawn where the piece is.
@@ -775,6 +844,171 @@ func _redraw_the_tree():
 		_trunk_canvas.queue_redraw()
 
 
+## --- As painted ---
+##
+## The designer's Evergrove pass, 2026-12-17 ("ensure that our artist can take full advantage of the game's depth and perspective
+## systems ... identify any unnecessary artistic restrictions"; docs/depth_art_spec.md). A piece's Picture was always stretched over
+## what it covers: a roof to its ground, a statue to its tile's width and its kind's height, so nothing could reach past its tiles
+## and every picture had to be painted to that box. As Painted (Picture Fit) draws it at its own size times Picture Scale, its
+## Picture Anchor put where the piece stands: a thing that stands by the middle of its foot (on top of any raised ground there),
+## anything else by the point over the middle of its ground, Height up. Flip mirrors it and Sways turns it in the wind, both about
+## that point. Stretched is still what a piece is unless it is told otherwise, so nothing placed before changes. Only to look at;
+## every number a PROPOSAL.
+
+## Whether it is one picture drawn over the world, which Picture Fit, Flip and Sways are for: anything In Front but a Tree.
+func _drawn_whole() -> bool:
+	return kind != Kind.TREE and layer == Layer.IN_FRONT
+
+
+## Whether its Picture is drawn as painted now.
+func as_painted() -> bool:
+	return picture != null and picture_fit == Fit.AS_PAINTED and _drawn_whole()
+
+
+## The Picture Anchor, in the picture's own pixels: as set, or by its kind (the middle of its bottom edge for a thing that stands,
+## its middle for anything else).
+func anchor_pixel() -> Vector2:
+	var size := picture.get_size() if picture != null else Vector2.ZERO
+	var by_kind := Vector2(size.x * 0.5, size.y if stands() else size.y * 0.5)
+	return Vector2(picture_anchor.x if picture_anchor.x >= 0.0 else by_kind.x, picture_anchor.y if picture_anchor.y >= 0.0 else by_kind.y)
+
+
+## Where its Picture Anchor goes, from the node: the middle of a thing's foot, on top of any raised ground there; anything else,
+## over the middle of the ground it covers, Height up.
+func anchor_point() -> Vector2:
+	var ground := ground_rect()
+	if stands():
+		return Vector2(ground.get_center().x, ground.end.y - _raised)
+	return ground.get_center() - Vector2(0.0, height + _raised)
+
+
+## Where a picture drawn as painted lies, from the node: its own size times Picture Scale about its anchor, mirrored with Flip (its
+## anchor too, so it stays where it stands).
+func painted_rect() -> Rect2:
+	var size := picture.get_size() * picture_scale
+	var point := anchor_pixel() * picture_scale
+	if flip:
+		point.x = size.x - point.x
+	return Rect2(anchor_point() - point, size)
+
+
+## The point it turns about as the wind sways it or a blast rocks it, from the node, before the view's lean: its anchor as painted;
+## stretched, a thing's foot, or the middle of the top of anything else (where a sign hangs from).
+func pivot() -> Vector2:
+	if as_painted():
+		return anchor_point()
+	var over := drawn_rect()
+	return Vector2(over.get_center().x, over.end.y if stands() else over.position.y)
+
+
+## How far it is turned now, in radians: rocked by a blast if it stands, and swayed by the wind if it sways.
+func _turn_now() -> float:
+	var turn := 0.0
+	if stands():
+		turn += ROCK_TURN * shaken_now() * (1.0 if _shaken_way.x >= 0.0 else -1.0)
+	if sways > 0.0 and _drawn_whole():
+		turn += _sway_turn * sways
+	return turn
+
+
+## The tile a tree or a thing that stands stands on: a tree's own; a thing's, where the middle of its foot is.
+func standing_tile() -> Vector2i:
+	var tile := float(Grid.TILE_SIZE)
+	if kind == Kind.TREE:
+		return Vector2i((global_position / tile).floor())
+	var ground := ground_rect()
+	return Vector2i(((global_position + Vector2(ground.get_center().x, ground.end.y - 1.0)) / tile).floor())
+
+
+## --- Its own shadow ---
+##
+## A thing that stands with a Picture casts it on the ground as a figure casts its frame (CombatantSprite.shadows_cast_at, the same
+## rule for both): along the ground away from each of the nearest lamps, or by the sun's or the moon's lean and length at the hour,
+## as soft and as dark as theirs, and stopped at a wall. The picture's own shape from its foot line up (Picture Anchor's height, or
+## its bottom edge), mirrored as it is. It lies on the ground the thing stands on, as a tree's roots do (_lay_on_the_ground). A
+## placeholder casts none. Only to look at; PROPOSAL.
+
+var _shadow_canvas: _Canvas = null
+var _shadow_holder: Node2D = null
+var _shadow_material: ShaderMaterial = null
+var _shadow_seen := -1
+## How many shadows it drew the last time (for a test).
+var shadows_drawn := 0
+
+
+## Whether it casts a shadow of its own.
+func casts_its_shadow() -> bool:
+	return stands() and layer == Layer.IN_FRONT and picture != null
+
+
+func _keep_the_shadow():
+	if not casts_its_shadow():
+		if _shadow_canvas != null and is_instance_valid(_shadow_canvas):
+			_shadow_canvas.visible = false
+		return
+	if _shadow_canvas == null or not is_instance_valid(_shadow_canvas):
+		_shadow_canvas = _make_part(Part.SHADOW, "Shadow")
+		if CombatantSprite._shadow_shader == null:
+			CombatantSprite._shadow_shader = Shader.new()
+			CombatantSprite._shadow_shader.code = CombatantSprite.SHADOW_SHADER
+		_shadow_material = ShaderMaterial.new()
+		_shadow_material.shader = CombatantSprite._shadow_shader
+		_shadow_canvas.material = _shadow_material
+		_shadow_canvas.texture_filter = _filter_for(picture)
+		_shadow_seen = -1
+	var ground := ground_rect()
+	var middle := global_position + Vector2(ground.get_center().x, ground.end.y - float(Grid.TILE_SIZE) * 0.5)
+	_shadow_holder = _lay_on_the_ground(_shadow_canvas, _shadow_holder, middle)
+	_shadow_canvas.visible = is_visible_in_tree()
+	# The sun moves with the hour; a lamp flickers and is carried about.
+	if _shadow_seen != CombatantSprite.shadow_version or not CombatantSprite.light_points.is_empty():
+		_shadow_seen = CombatantSprite.shadow_version
+		_shadow_canvas.queue_redraw()
+
+
+## Its picture laid along the ground, once for each light that throws a shadow from it.
+func _paint_shadow(canvas: CanvasItem):
+	shadows_drawn = 0
+	if not casts_its_shadow() or _shadow_material == null:
+		return
+	var over := drawn_rect()
+	# Where its foot is, from the node, and where on the picture that is, as shares of it.
+	var foot := Vector2(over.get_center().x, over.end.y)
+	var share := Vector2(0.5, 1.0)
+	if as_painted():
+		foot = anchor_point()
+		share = anchor_pixel() / picture.get_size()
+	if flip:
+		share.x = 1.0 - share.x
+	var height_cast := over.size.y * share.y
+	var width := over.size.x
+	if height_cast <= 1.0 or width <= 1.0:
+		return
+	var left := 1.0 if flip else 0.0
+	var right := 0.0 if flip else 1.0
+	_shadow_material.set_shader_parameter("sharp", Vector2.ONE * CombatantSprite.SHADOW_SHARP)
+	for cast in CombatantSprite.shadows_cast_at(global_position + foot):
+		var way: Vector2 = cast.way
+		var across := Vector2(-way.y, way.x * CombatantSprite.FLOOR_SLANT) * (-1.0 if way.y > 0.0 else 1.0)
+		# An off-centre foot stays on the ground as the shadow turns, as a figure's does.
+		var start := foot + across * width * (0.5 - share.x)
+		var whole := height_cast * float(cast.length) * lerpf(1.0, CombatantSprite.FLOOR_SLANT, absf(way.y))
+		var length := CombatantSprite.shadow_stopped_at(global_position + start, way, whole)
+		if length <= 1.0:
+			continue
+		var cut := length / whole
+		var far_v := lerpf(share.y, 0.0, cut)
+		var uvs := PackedVector2Array([Vector2(left, share.y), Vector2(right, share.y), Vector2(right, far_v), Vector2(left, far_v)])
+		var c: Color = cast.colour
+		_shadow_material.set_shader_parameter("shade_colour", Vector3(c.r, c.g, c.b))
+		_shadow_material.set_shader_parameter("soft", Vector2.ONE * CombatantSprite.SHADOW_SOFT * float(cast.get("soft", 1.0)))
+		var strength: float = cast.strength
+		var near := Color(0.0, 0.0, 0.0, strength)
+		var far := Color(cut, 0.0, 0.0, strength * lerpf(1.0, 0.2, cut))
+		canvas.draw_polygon(CombatantSprite.cast_corners(start, way, length, width), PackedColorArray([near, near, far, far]), uvs, picture)
+		shadows_drawn += 1
+
+
 ## --- Where it is ---
 
 ## The north-west corner of the tile it is on, from where the node stands.
@@ -805,10 +1039,12 @@ func drawn_rect() -> Rect2:
 		return ground_rect().grow(Depth.BEHIND_MARGIN_TILES * float(Grid.TILE_SIZE))
 	if kind == Kind.TREE:
 		return _crown_rest()
+	if as_painted():
+		return painted_rect()
 	if stands():
-		# Standing on the south edge of its ground, as wide as that and as tall as it is.
+		# Standing on the south edge of its ground, on top of any raised ground there, as wide as that and as tall as it is.
 		var on := ground_rect()
-		return Rect2(on.position.x, on.end.y - stand_height(), on.size.x, stand_height())
+		return Rect2(on.position.x, on.end.y - _raised - stand_height(), on.size.x, stand_height())
 	var over := ground_rect()
 	over.position.y -= height + _raised
 	return over
@@ -878,6 +1114,7 @@ func _process(delta: float):
 	_sway_the_crown(delta)
 	_keep_the_haze()
 	_stand_among_the_figures()
+	_keep_the_shadow()
 
 
 ## --- Shaken by a blast ---
@@ -931,16 +1168,17 @@ func _move_with_the_view():
 	# By whole pixels of the screen, as the view itself is (CameraController "On whole pixels"): a piece moved by part of one
 	# would blink as the board did.
 	offset = CameraController.on_whole_pixels(camera, offset)
-	# A tree stands on ground that may itself be raised: its trunk starts on top of that.
+	# A tree, or a thing that stands, stands on ground that may itself be raised: it starts on top of that.
 	var raised := 0.0
-	if kind == Kind.TREE and DepthView.showing != null and is_instance_valid(DepthView.showing):
-		raised = DepthView.showing.height_at(Vector2i((global_position / float(Grid.TILE_SIZE)).floor()))
+	if (kind == Kind.TREE or stands()) and DepthView.showing != null and is_instance_valid(DepthView.showing):
+		raised = DepthView.showing.height_at(standing_tile())
 	if layer == Layer.BEHIND:
 		_mask_by_the_map()
 	var seen := ground_in_world()
 	_material.set_shader_parameter("windowed", 1.0 if layer == Layer.BEHIND and not everywhere else 0.0)
 	_material.set_shader_parameter("window", Vector4(seen.position.x, seen.position.y, seen.size.x, seen.size.y))
 	if offset.distance_to(_offset) >= 0.25 or not is_equal_approx(raised, _raised):
+		var raised_again := not is_equal_approx(raised, _raised)
 		_offset = offset
 		_raised = raised
 		if kind == Kind.TREE:
@@ -951,6 +1189,10 @@ func _move_with_the_view():
 				_roots_canvas.queue_redraw()
 		else:
 			_canvas.position = offset
+			if raised_again:
+				_canvas.queue_redraw()
+				if _shadow_canvas != null and is_instance_valid(_shadow_canvas):
+					_shadow_canvas.queue_redraw()
 	if layer == Layer.BEHIND and everywhere:
 		# Drawn wherever the view is: again whenever the view comes to ground not drawn yet.
 		var cells := _cells_in_view()
@@ -1254,21 +1496,40 @@ func _paint_part(canvas: CanvasItem, part: int, base: Transform2D = Transform2D.
 		if part == Part.MAIN or part == Part.WHOLE:
 			_paint_crown(canvas, base)
 		return
+	if part == Part.SHADOW:
+		_paint_shadow(canvas)
+		return
 	if part == Part.TRUNK or part == Part.ROOTS:
 		return
-	# Rocked about its foot by a blast beside it (Shaken by a blast).
-	var rock := ROCK_TURN * shaken_now() * (1.0 if _shaken_way.x >= 0.0 else -1.0) if stands() else 0.0
-	if rock != 0.0:
-		var foot := Vector2(over.get_center().x, over.end.y)
-		canvas.draw_set_transform_matrix(base * Transform2D(rock, foot - foot.rotated(rock)))
+	# Rocked about its foot by a blast beside it (Shaken by a blast), turned by the wind if it sways, and mirrored with Flip: its
+	# Picture only, as a tree's crown is, so a placeholder's light stays on the side it comes from.
+	var turn := _turn_now()
+	var mirrored := flip and picture != null and _drawn_whole()
+	var drawn := base
+	if turn != 0.0:
+		var about := pivot()
+		drawn = drawn * Transform2D(turn, about - about.rotated(turn))
+	if mirrored:
+		drawn = drawn * Transform2D(Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(over.get_center().x * 2.0, 0.0))
+	if turn != 0.0 or mirrored:
+		canvas.draw_set_transform_matrix(drawn)
 	_paint_body(canvas, over)
-	if rock != 0.0:
+	if turn != 0.0 or mirrored:
 		canvas.draw_set_transform_matrix(base)
 
 
 ## What it is, drawn over `over`: the artist's picture, or the drawing in code for its kind.
 func _paint_body(canvas: CanvasItem, over: Rect2):
 	if picture != null:
+		if kind == Kind.ARCH and as_painted() and not _front_shown:
+			# Over a way through a wall that runs north to south, only its top: what of the picture is south of the top's south edge
+			# is its front, as the placeholder's band is.
+			var edge := ground_rect().end.y - height
+			if edge > over.position.y:
+				var shown := minf(edge, over.end.y) - over.position.y
+				canvas.draw_texture_rect_region(picture, Rect2(over.position, Vector2(over.size.x, shown)),
+					Rect2(Vector2.ZERO, Vector2(picture.get_width(), shown / maxf(picture_scale, 0.01))))
+			return
 		canvas.draw_texture_rect(picture, over, false)
 		return
 	match kind:
