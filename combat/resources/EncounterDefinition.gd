@@ -138,6 +138,16 @@ class_name EncounterDefinition
 ## dungeon has its own (DungeonDefinition).
 @export var logs_metrics: bool = false
 
+@export_group("Said in the fight")
+## A conversation file whose titles are played in the middle of this fight, at the moments Said At names (Combat "Said in the
+## fight"; docs/scenes.md): the fight stops at the next moment nothing is under way, the conversation plays, and the fight goes on.
+@export var fight_dialogue: Resource
+## Which title of Fight Dialogue is said when: a moment -> a title. The moments: "start" (once the opening is over, before the first
+## turn), "round:3" (as round 3 begins), "won" and "lost" (before the closing words), and whatever the fight raises as it goes -
+## "phase:<a boss's phase>", "fell:<somebody's name>", "broke:<a part broken>" and the rest (Combat.cue). Each once a fight.
+@export var said_at: Dictionary = {}
+@export_group("")
+
 
 ## The enemies here who run when they break (When Broken: Flee), by name, if
 ## this map has no ways out for them to run to - for the encounter editor and

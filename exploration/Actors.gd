@@ -31,7 +31,8 @@ extends Node
 ##
 ## Exploration only. Combat moves its units through the turn loop rather than
 ## by walking them, so a scripted walk there would be arguing with whoever's
-## turn it is.
+## turn it is. What only directs how a scene is seen - the view, the screen,
+## poses, sounds - works in a fight's own words too ("Directing a scene").
 
 ## How fast a scripted walk moves, in world units per second. The party's own
 ## walking speed, so someone crossing a scene moves like a character rather
@@ -56,6 +57,8 @@ var _spawned := {}
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Once every autoload is there (Directing a scene: scene_over).
+	_listen_for_ends.call_deferred()
 
 
 ## Called by ExplorationScene once its map exists, and again whenever the map
@@ -66,6 +69,8 @@ func use_scene(scene: Node, tile_map: TileMap):
 	_tile_map = tile_map
 	_jobs.clear()
 	_spawned.clear()
+	# Whatever a scene looked at was on the map that has gone.
+	looking_at = null
 	_grid = null
 	if tile_map != null:
 		_build_grid()
@@ -287,6 +292,414 @@ func perform_behind(name: String, on_map: String = "") -> void:
 	RoutineScript.perform(get_tree(), name)
 
 
+# --- Directing a scene ---
+#
+# The designer's Evergrove pass, 2026-12-17 (brief section 4; "Do not write the final narrative or dialogue for me"; docs/scenes.md):
+# what a conversation directs a scene with, on a map and in a fight's own words (Combat "Said in the fight"). The view sent somewhere
+# and back, and shaken; the screen faded, flashed, barred and frozen (exploration/Staging.gd); somebody playing an animation of theirs,
+# or standing another way; the artist's own animation played; a sound; somebody gone; waiting for a flag; a change of the place
+# (MapChange) asked for at once. Each waits for what it starts, as walk does, but for the `_behind` ones. A conversation skipped through
+# (DialogueBalloon.skipping) waits for none of it: what is only seen is over at once, and what is done is still done. Nothing here
+# changes a fight. Over a network what is seen is done on both machines (`staged`, Net.ACTORS_DOES), each machine's view its own.
+# Every number PROPOSAL.
+
+## What a joiner does of the host's directing with no map of its own being directed and no fight's words of its own: what is on the
+## screen, and sounds. In a fight the host's words reach neither the joiner's view nor its figures, which its own fight goes on playing.
+const STAGED_ANYWHERE := ["fade_out", "fade_in", "flash", "bars", "freeze", "sound"]
+
+## The screen's layer, reached by its path (CLAUDE.md, "New scripts and pictures"), made as first needed.
+const StagingScript := preload("res://exploration/Staging.gd")
+## How long the view takes to reach where it is sent, in seconds.
+const LOOK_SECONDS := 1.2
+## The longest an animation is waited for, should it never end.
+const LONGEST_WAIT_SECONDS := 12.0
+## What the host's conversation may have done here too (staged).
+const STAGED := ["fade_out", "fade_in", "flash", "bars", "freeze", "look_at", "look_back", "shake", "pose", "stance", "animate",
+	"sound", "vanish"]
+## Sound files a scene may name, by their ending.
+const SOUND_FILES := ["wav", "ogg", "mp3"]
+
+var _stage = null
+## The fight whose words are being said, or null (Combat "Said in the fight").
+var _fight = null
+## Where the view was sent last (somebody, or a point in the world), or null once let go; every sound a scene played: for a suite.
+var looking_at = null
+var sounds_played: Array = []
+
+
+## The fight whose words are said now, or null once they are over (Combat._say).
+func use_fight(combat: Node) -> void:
+	_fight = combat
+
+
+func in_a_fight() -> bool:
+	return _fight != null and is_instance_valid(_fight) and _fight.is_inside_tree()
+
+
+## The words of `combat` over (Combat._say, ResultUI): directing reaches the map again.
+func fight_words_over(combat: Node) -> void:
+	if _fight == combat:
+		_fight = null
+
+
+## Whether a map is being directed: one opened and still there.
+func _directing_a_map() -> bool:
+	return _scene != null and is_instance_valid(_scene)
+
+
+## A conversation over - this machine's own (DialogueManager.dialogue_ended) or, on a joiner, the host's it was reading
+## (Net._close_mirror): the view a scene held is let go, so nobody is left held by one that did not look back. What it left showing or
+## standing stays, the scene's to undo: a stance, the bars, a fade (which carries on into a journey) or a freeze (into the title screen).
+func scene_over(_resource = null) -> void:
+	if looking_at != null:
+		_let_go_of_the_view()
+
+
+func _listen_for_ends():
+	var manager = get_node_or_null("/root/DialogueManager")
+	if manager != null and not manager.dialogue_ended.is_connected(scene_over):
+		manager.dialogue_ended.connect(scene_over)
+
+
+## The screen's layer (exploration/Staging.gd).
+func staging() -> Node:
+	if _stage == null or not is_instance_valid(_stage):
+		_stage = StagingScript.new()
+		_stage.name = "Staging"
+		get_tree().root.add_child(_stage)
+	return _stage
+
+
+## Fades the screen to `colour` - "black", "white", a colour's name or "#rrggbb" - over `seconds`, and waits: a line can be read over
+## it, and the world goes on unseen until fade_in.
+func fade_out(seconds: float = 1.0, colour: String = "black") -> void:
+	_tell("fade_out", seconds, colour)
+	await staging().fade_to(_colour(colour), _for(seconds))
+
+
+## The screen back from what it was faded to, over `seconds`.
+func fade_in(seconds: float = 1.0) -> void:
+	_tell("fade_in", seconds)
+	await staging().fade_back(_for(seconds))
+
+
+## A flash of `colour` over the screen, fading over `seconds`, as strong as the Flashes dial lets it be (Comfort).
+func flash(colour: String = "white", seconds: float = 0.35) -> void:
+	_tell("flash", colour, seconds)
+	await staging().flash(_colour(colour), _for(seconds))
+
+
+## Bars in at the top and the bottom of the screen for as long as the scene wants them, or out (`on` false); a line's own [#bars] is
+## only while that line is up.
+func bars(on: bool = true, seconds: float = 0.5) -> void:
+	_tell("bars", on, seconds)
+	await staging().letterbox(on, _for(seconds))
+
+
+## The picture frozen where it is and drained, the world going on unseen under it, until freeze(false). The conversation's balloon
+## stays over it, so a line - a voice with no name, say - is read over the frozen picture.
+func freeze(on: bool = true) -> void:
+	_tell("freeze", on)
+	await staging().freeze(on)
+
+
+## Sends the view to `where` - somebody (by name, followed on a map as they move), a waypoint, or the tile `where`, `y` - at `zoom` (0:
+## as it is), holds it there until look_back, and waits until it has got there.
+func look_at(where, y = null, zoom: float = 0.0) -> void:
+	_tell("look_at", where, y, zoom)
+	var at = _seen_there(where, y)
+	if at == null:
+		push_warning("Actors.look_at: nobody, no waypoint and no tile '%s' here." % [where])
+		return
+	looking_at = at
+	if _send_the_view(at, zoom):
+		await _wait(LOOK_SECONDS)
+
+
+## The view let go of, back to whoever leads (on a map) or left for the next turn's (in a fight).
+func look_back() -> void:
+	_tell("look_back")
+	_let_go_of_the_view()
+
+
+## Only the shot a scene asked for is let go of: a change of the place or a performance shown since keeps its own.
+func _let_go_of_the_view() -> void:
+	var was = looking_at
+	looking_at = null
+	if in_a_fight():
+		if _fight.camera != null:
+			_fight.camera.held = false
+		return
+	if was == null or not _directing_a_map() or _scene.get("shots") == null:
+		return
+	if typeof(was) == TYPE_OBJECT and not is_instance_valid(was):
+		_scene.shots.clear()
+	else:
+		_scene.shots.let_go(was)
+
+
+## The view shaken, `strength` pixels at its strongest, as much as the Shake dial lets it be (Comfort).
+func shake(strength: float = 8.0) -> void:
+	_tell("shake", strength)
+	var camera = _fight.camera if in_a_fight() else (_scene.get("camera") if _scene != null and is_instance_valid(_scene) else null)
+	if camera != null and camera.has_method("shake"):
+		camera.shake(strength)
+
+
+## `actor` plays their own animation `animation` once - a gesture, a blow, a fall - and the conversation waits for its end; then they
+## stand as they did. With no animation of that name: nothing, at once.
+func pose(actor: String, animation: String) -> void:
+	_tell("pose", actor, animation)
+	var drawing = _drawing_of(figure_of(actor))
+	if drawing == null or not drawing.play_pose(StringName(animation)):
+		return
+	await _wait_while(func(): return is_instance_valid(drawing) and drawing.pose_playing(), LONGEST_WAIT_SECONDS)
+
+
+## The same, the conversation carrying on over it.
+func pose_behind(actor: String, animation: String) -> void:
+	_tell("pose", actor, animation)
+	var drawing = _drawing_of(figure_of(actor))
+	if drawing != null:
+		drawing.play_pose(StringName(animation))
+
+
+## `actor` stands in their animation `animation` in place of standing idle - kneeling, praying, hunched - until stance(actor) with none.
+func stance(actor: String, animation: String = "") -> void:
+	_tell("stance", actor, animation)
+	var drawing = _drawing_of(figure_of(actor))
+	if drawing == null:
+		return
+	drawing.set_pose(StringName(animation))
+	drawing.play_idle()
+
+
+## Plays `animation` of the AnimationPlayer called `player` in this scene - the artist's own: a door, a collapse, light through a
+## window - or the one it plays by itself when none is named, and waits for its end (not for one that loops).
+func animate(player: String, animation: String = "") -> void:
+	_tell("animate", player, animation)
+	var node = _animation_player(player)
+	if node == null:
+		return
+	var wanted := StringName(animation) if animation != "" else StringName(node.autoplay)
+	if wanted == &"" or not node.has_animation(wanted):
+		push_warning("Actors.animate: '%s' has no animation '%s'." % [player, wanted])
+		return
+	node.play(wanted)
+	if DialogueBalloon.skipping:
+		node.seek(node.current_animation_length, true)
+		return
+	if node.get_animation(wanted).loop_mode != Animation.LOOP_NONE:
+		return
+	await _wait_while(func(): return is_instance_valid(node) and node.is_playing() and node.current_animation == wanted, LONGEST_WAIT_SECONDS)
+
+
+## The same, the conversation carrying on over it.
+func animate_behind(player: String, animation: String = "") -> void:
+	_tell("animate", player, animation)
+	var node = _animation_player(player)
+	var wanted := StringName(animation) if animation != "" else (StringName(node.autoplay) if node != null else &"")
+	if node != null and wanted != &"" and node.has_animation(wanted):
+		node.play(wanted)
+
+
+## A sound: a slot of the sound bank by its name (docs/sound_slots.md), or a sound file of the game's by its res:// path.
+func sound(what: String) -> void:
+	_tell("sound", what)
+	sounds_played.append(what)
+	if not what.begins_with("res://"):
+		GameSounds.play(StringName(what))
+		return
+	if not Net.in_the_game_files(what) or not SOUND_FILES.has(what.get_extension().to_lower()) or not ResourceLoader.exists(what):
+		push_warning("Actors.sound: '%s' is no sound file of the game's." % what)
+		return
+	var stream = load(what)
+	if not stream is AudioStream:
+		return
+	var player := AudioStreamPlayer.new()
+	player.stream = stream
+	player.bus = &"SFX"
+	add_child(player)
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+## `actor` gone from sight at once, on a map: somebody a scene brought in is taken away, anybody else hidden.
+func vanish(actor: String) -> void:
+	_tell("vanish", actor)
+	var key := actor.to_lower()
+	_jobs.erase(key)
+	if _spawned.has(key) and is_instance_valid(_spawned[key]):
+		_spawned[key].queue_free()
+		_spawned.erase(key)
+		return
+	if in_a_fight():
+		return
+	var who = figure_of(actor)
+	if who != null:
+		who.visible = false
+
+
+## Waits until the flag `flag` is set - by a routine, a fight, the other player - if it is not already. A skipped conversation waits
+## too: what sets it is the world's.
+func wait_for_flag(flag: String) -> void:
+	while not Campaign.flag(flag):
+		await get_tree().process_frame
+
+
+## Every change of this place (MapChange) asked at once, so one a conversation has just set a flag for comes about now rather than at
+## its next asking, and waits while any is seen happening. Nothing in a fight, where the ground changes on a cue (MapChange By Cue).
+func change_place() -> void:
+	if in_a_fight() or _scene == null or not is_instance_valid(_scene):
+		return
+	var changes = ExplorationScene.map_changes()
+	changes.ask_now(_scene)
+	await _wait_while(func(): return is_instance_valid(_scene) and changes.playing_under(_scene), LONGEST_WAIT_SECONDS * 5.0)
+
+
+## What the host's conversation directed, seen here too (Net.ACTORS_DOES): nothing waited for.
+func staged(what: String, a = null, b = null, c = null) -> void:
+	if not STAGED.has(what):
+		return
+	# A conversation of this machine's own (an encounter's closing words, played on each machine) directs it here itself.
+	if not get_tree().get_nodes_in_group(DialogueBalloon.GROUP).is_empty():
+		return
+	if not in_a_fight() and not _directing_a_map() and not STAGED_ANYWHERE.has(what):
+		return
+	match what:
+		"fade_out":
+			fade_out(_number(a, 1.0), str(b) if b != null else "black")
+		"fade_in":
+			fade_in(_number(a, 1.0))
+		"flash":
+			flash(str(a) if a != null else "white", _number(b, 0.35))
+		"bars":
+			bars(bool(a) if a != null else true, _number(b, 0.5))
+		"freeze":
+			freeze(bool(a) if a != null else true)
+		"look_at":
+			look_at(a, b, _number(c, 0.0))
+		"look_back":
+			look_back()
+		"shake":
+			shake(_number(a, 8.0))
+		"pose":
+			pose_behind(str(a), str(b))
+		"stance":
+			stance(str(a), str(b) if b != null else "")
+		"animate":
+			animate_behind(str(a), str(b) if b != null else "")
+		"sound":
+			sound(str(a))
+		"vanish":
+			vanish(str(a))
+
+
+func _tell(what: String, a = null, b = null, c = null):
+	Net.actors_did("staged", [what, a, b, c])
+
+
+static func _number(value, otherwise: float) -> float:
+	return float(value) if typeof(value) in [TYPE_INT, TYPE_FLOAT] else otherwise
+
+
+static func _colour(text: String) -> Color:
+	return Color.from_string(text, Color.BLACK)
+
+
+## `seconds`, or next to nothing while a conversation is skipped through.
+static func _for(seconds: float) -> float:
+	return 0.01 if DialogueBalloon.skipping else seconds
+
+
+func _wait(seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and not DialogueBalloon.skipping:
+		await get_tree().process_frame
+		left -= get_process_delta_time()
+
+
+func _wait_while(still: Callable, most: float) -> void:
+	var waited := 0.0
+	while waited < most and not DialogueBalloon.skipping and still.call():
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+
+
+## What `where` (and `y`) names for the view: somebody's figure, or a point in the world; null for nothing.
+func _seen_there(where, y = null):
+	if y == null and typeof(where) in [TYPE_STRING, TYPE_STRING_NAME]:
+		var who = figure_of(String(where))
+		if who != null:
+			return who
+	if in_a_fight():
+		if y == null:
+			return null
+		return _fight._world_at(Vector2i(int(where), int(y)))
+	return _point(where, y)
+
+
+## The view sent to `at` (a figure or a point), held there; false where it cannot move (headless, no camera).
+func _send_the_view(at, zoom: float) -> bool:
+	if in_a_fight():
+		var camera = _fight.camera
+		if camera == null or not CameraController.moves():
+			return false
+		camera.held = true
+		camera.glide_over(_middle_of(at), zoom if zoom > 0.0 else camera.zoom.x, _for(LOOK_SECONDS))
+		return true
+	if _scene == null or not is_instance_valid(_scene) or _scene.get("shots") == null or not _scene.shots.moves():
+		return false
+	_scene.shots.show(at, INF, zoom, true, true)
+	return true
+
+
+static func _middle_of(at) -> Vector2:
+	if at is Node2D:
+		return at.global_position + (at.drawn_middle() if at.has_method("drawn_middle") else Vector2.ZERO)
+	return at
+
+
+## The drawing of a figure found by name: a CombatantSprite itself, an Inhabitant's (figure), a Guard's (sprite); or null.
+static func _drawing_of(node):
+	if node == null:
+		return null
+	if node is CombatantSprite:
+		return node
+	if node.has_method("figure"):
+		return node.figure()
+	var sprite = node.get("sprite")
+	return sprite if sprite is CombatantSprite else null
+
+
+## The AnimationPlayer called `wanted` in the scene directed: the fight's terrain and all, or the map.
+func _animation_player(wanted: String) -> AnimationPlayer:
+	var root: Node = _fight.get_parent() if in_a_fight() else _scene
+	if root == null or not is_instance_valid(root):
+		return null
+	var found = root.find_child(wanted, true, false)
+	if not found is AnimationPlayer:
+		push_warning("Actors.animate: no AnimationPlayer called '%s' here." % wanted)
+		return null
+	return found
+
+
+## Somebody of the fight's by name or key, as drawn: the standing first, else the fallen (a death of their own).
+func _fighter_drawn(actor: String) -> Node2D:
+	var wanted := actor.to_lower()
+	var fallen = null
+	for comb in _fight.combatants:
+		if String(comb.get("name", "")).to_lower() != wanted and String(comb.get("combatant_key", "")).to_lower() != wanted:
+			continue
+		var sprite = comb.get("sprite")
+		if sprite == null or not is_instance_valid(sprite):
+			continue
+		if comb.get("alive", false):
+			return sprite
+		fallen = sprite
+	return fallen
+
+
 # --- Doing the walking ---
 
 
@@ -310,7 +723,8 @@ func _process(delta):
 		if not is_instance_valid(job.sprite):
 			_jobs.erase(key)
 			continue
-		var budget = WALK_SPEED * delta
+		# A conversation skipped through: whoever is walking is where they were going (Directing a scene).
+		var budget = INF if DialogueBalloon.skipping else WALK_SPEED * delta
 		while budget > 0.0 and job.index < job.path.size():
 			var target: Vector2 = job.path[job.index]
 			var offset = target - job.sprite.position
@@ -354,6 +768,10 @@ func _arrive(key: String, job: Dictionary):
 ## The character called `actor`, building one from the database if nothing on
 ## the map answers to the name.
 func _actor(actor: String, may_spawn: bool = true) -> Node2D:
+	# Nobody is walked, placed or turned but on a map: a fight's figures are the fight's to move (Directing a scene).
+	if in_a_fight() or not _directing_a_map():
+		push_warning("Actors: '%s' is walked, placed and turned only on a map." % actor)
+		return null
 	var key = actor.to_lower()
 	if _spawned.has(key) and is_instance_valid(_spawned[key]):
 		return _spawned[key]
@@ -377,6 +795,9 @@ func _actor(actor: String, may_spawn: bool = true) -> Node2D:
 func figure_of(actor: String) -> Node2D:
 	if actor.is_empty():
 		return null
+	# In a fight's own words: somebody of the fight (Directing a scene).
+	if in_a_fight():
+		return _fighter_drawn(actor)
 	var key = actor.to_lower()
 	if _spawned.has(key) and is_instance_valid(_spawned[key]):
 		return _spawned[key]
@@ -425,7 +846,7 @@ func _spawn(actor: String) -> Node2D:
 
 ## A world position from either a waypoint name or a tile.
 func _point(where, y = null):
-	if _tile_map == null:
+	if not is_instance_valid(_tile_map):
 		return null
 	if y != null:
 		return _tile_map.map_to_local(Vector2i(int(where), int(y)))

@@ -96,7 +96,12 @@ var _skip_yes: Button = null
 var _skip_no: Button = null
 
 
+## Every balloon up on this machine (Actors.staged: a joiner's own copy of a conversation directs its screen itself).
+const GROUP := &"dialogue_balloons"
+
+
 func _ready() -> void:
+	add_to_group(GROUP)
 	balloon.hide()
 	Engine.get_singleton("DialogueManager").mutated.connect(_on_mutated)
 	# The speaker's name in the heading face, like every other name in the game.
@@ -562,6 +567,11 @@ func _build_skip_ask() -> void:
 ##
 ## Stops at a question: choosing an answer for somebody is not skipping, so the
 ## conversation comes back to them there and carries on normally.
+## Whether a conversation is being skipped through now: what a scene's commands ask, so a skipped scene does not wait on its walks,
+## fades and poses (Actors "Directing a scene"; the designer's Evergrove pass, 2026-12-17).
+static var skipping := false
+
+
 func skip_conversation() -> void:
 	if _skipping or not is_inside_tree() or get_tree().paused:
 		return
@@ -570,6 +580,7 @@ func skip_conversation() -> void:
 	if dialogue_line.responses.size() > 0:
 		return
 	_skipping = true
+	skipping = true
 	skip_button.disabled = true
 	dialogue_label.skip_typing()
 
@@ -585,14 +596,17 @@ func skip_conversation() -> void:
 		# command that changes scene, for one - and there is nothing left to
 		# come back to.
 		if not is_inside_tree():
+			skipping = false
 			return
 		# Assigning null is how this balloon closes itself; get_next_dialogue_line
 		# has already said the conversation ended.
 		dialogue_line = line
 		if line == null:
+			skipping = false
 			return
 
 	_skipping = false
+	skipping = false
 	skip_button.disabled = false
 	# Whatever we stopped at has not been shown yet, so show it now.
 	if is_instance_valid(dialogue_line):

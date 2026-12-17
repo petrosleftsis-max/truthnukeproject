@@ -189,3 +189,4 @@ quests
 studio
 mapchange
 routines
+scenes

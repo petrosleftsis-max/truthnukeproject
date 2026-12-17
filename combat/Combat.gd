@@ -547,6 +547,11 @@ func start_first_turn():
 	if opener_due():
 		_open_the_ambush.call_deferred()
 		return
+	# Words before the first turn ("Said in the fight").
+	if has_words_for("start"):
+		await _say("start")
+		if not still_running():
+			return
 	var first: Dictionary = combatants[current_combatant]
 	# The bosses on the field, brought up across the screen; the arena's first
 	# round; then the opening turn begins like any other.
@@ -6278,6 +6283,7 @@ func set_next_combatant():
 		turn = 0
 		round_number += 1
 		_metric("round", {"round": round_number})
+		_words_due("round:%d" % round_number)
 		# A zone whose caster is down counts its turns by the round ("Zones").
 		_zones_round_begins()
 		# Water a lever has let out, or in, goes ("Levers and sluices").
@@ -6325,6 +6331,8 @@ var _cues := {}
 func cue(what: String):
 	_cues[what] = true
 	_metric("cue", {"what": what})
+	# Words waiting on it are said once nothing is under way ("Said in the fight").
+	_words_due(what)
 	# The ground waiting on it changes once the move or the turn that raised it is over (_change_ground_if_due).
 	_grounds_due.append(what)
 
@@ -7288,6 +7296,11 @@ func combat_finish():
 	Campaign.record_party(combatants)
 	# And how it went, for the conversation after it (Campaign "The last fight").
 	Campaign.record_last_fight(combatants)
+	# A death of somebody's own, the words due and the fight's last words, before the field settles ("Said in the fight").
+	await _say_what_is_due()
+	await _say("won" if lost_because == "" and players_alive and not enemies_alive else "lost")
+	if not is_inside_tree():
+		return
 	# The last blow slows and drains the colour, and the words come up (FightCards).
 	var kind := "victory"
 	if lost_because != "":
@@ -8755,6 +8768,9 @@ func combatant_die(combatant: Dictionary):
 	# taken (see "Nerve").
 	if combatant.alive and _knocks_out(combatant):
 		combatant.hp = 0
+		# Felled all the same, for whatever waits on their falling - raised before they are taken, which may end the fight
+		# ("Said in the fight").
+		cue("fell:%s" % combatant.name)
 		_taken(combatant, "knocked_out")
 		reveal_anyone_now_seen()
 		return
@@ -8810,7 +8826,7 @@ func _falls(comb: Dictionary):
 		return
 	if comb.get("lost_to", "") == "water":
 		MoveFeel.sinks(self, comb)
-	else:
+	elif not _falls_in_a_scene(comb, sprite):
 		MoveFeel.falls(self, comb)
 	# The rest of the party turn to them (MoveFeel "The party, as a party").
 	MoveFeel.friend_falls(self, comb)
@@ -26134,10 +26150,131 @@ func _note_a_last_lunge(target: Dictionary):
 	target["lunge_due"] = true
 
 
+## --- Said in the fight ---
+##
+## The designer's Evergrove pass, 2026-12-17 (brief section 4: "combat-triggered dialogue", "custom death sequences"; docs/scenes.md).
+## The encounter's Fight Dialogue is a conversation file and its Said At which of its titles is said at which moment: "start" (before the
+## first turn), "round:<n>" (as round n begins), "won" and "lost" (before the closing card), or any cue the fight raises (`cue`:
+## "phase:<name>", "fell:<name>", "broke:<part>", "staggered:<name>" and the rest). Each is said once a fight, at the next moment nothing
+## is under way - a move's or a turn's end (_lunge_if_due), before the first turn, at the end - and the fight waits for it, the board and
+## the buttons held. Its words direct the fight's view and figures through Actors ("Directing a scene") and change nothing in the
+## fight, so a replay agrees. Somebody with a Death Animation (CombatantDefinition) falls by it in place of falling, and the fight waits
+## for that first (_deaths_seen). Over a network the host says them and the joiner reads them in its mirror of the conversation, its
+## fight not waiting; nothing while catching up; headless nothing is said unless `says_headless`, though each moment counts as said.
+
+const SAID_BALLOON := "res://ui/dialogue_balloon.tscn"
+## The longest a death of somebody's own is waited for, should its animation never end. PROPOSAL.
+const DEATH_SCENE_MOST_SECONDS := 15.0
+
+static var says_headless := false
+
+## Every moment said this fight (moment -> true); the moments raised and not yet said, in order; the moment being said now, or "".
+var said := {}
+var _to_say: Array = []
+var saying := ""
+## Figures falling by their own animation (_falls_in_a_scene), to be waited for.
+var _deaths_playing: Array = []
+
+
+## Whether the encounter has words for `moment` not said yet.
+func has_words_for(moment: String) -> bool:
+	return encounter != null and encounter.fight_dialogue != null and encounter.said_at.has(moment) and not said.has(moment)
+
+
+## `moment` has come: its words are said at the next moment nothing is under way.
+func _words_due(moment: String):
+	if has_words_for(moment) and not _to_say.has(moment):
+		_to_say.append(moment)
+
+
+## A death of somebody's own seen through, then every moment's words due, in the order they came.
+func _say_what_is_due():
+	await _deaths_seen()
+	while not _to_say.is_empty() and still_running():
+		await _say(_to_say.pop_front())
+
+
+## Says the words for `moment`, once, and waits for them; one conversation at a time.
+func _say(moment: String):
+	if not has_words_for(moment):
+		return
+	said[moment] = true
+	_metric("said", {"moment": moment})
+	var title := String(encounter.said_at[moment])
+	var cues = encounter.fight_dialogue.get("cues")
+	if typeof(cues) != TYPE_DICTIONARY or not cues.has(title):
+		push_warning("%s: Fight Dialogue has no title '%s' (said at '%s')." % [encounter.resource_path, title, moment])
+		return
+	if Net.follows() or Net.catching_up() or not (says_headless or DisplayServer.get_name() != "headless"):
+		return
+	var manager = get_node_or_null("/root/DialogueManager")
+	if manager == null:
+		return
+	while saying != "" and still_running():
+		await get_tree().process_frame
+	if not still_running():
+		return
+	saying = moment
+	var locked: bool = controller.action_locked if controller != null else false
+	var held: bool = camera.held if camera != null else false
+	if controller != null:
+		controller.action_locked = true
+	if game_ui != null:
+		game_ui.lock_action_buttons()
+	Actors.use_fight(self)
+	var over := [false]
+	manager.dialogue_ended.connect(func(_resource = null): over[0] = true, CONNECT_ONE_SHOT)
+	var balloon = manager.show_dialogue_balloon_scene(SAID_BALLOON, encounter.fight_dialogue, title)
+	var shown := false
+	var frames := 0
+	while not over[0] and still_running():
+		await get_tree().process_frame
+		frames += 1
+		if is_instance_valid(balloon) and balloon.is_inside_tree():
+			shown = true
+		elif shown or frames > 30:
+			break
+	Actors.fight_words_over(self)
+	saying = ""
+	if not still_running():
+		return
+	if camera != null:
+		camera.held = held
+	if controller != null:
+		controller.action_locked = locked
+	if game_ui != null and not combat_over:
+		game_ui.refresh_action_buttons()
+
+
+## `comb` falls by their own Death Animation, if they have one: true when it plays in place of the fall.
+func _falls_in_a_scene(comb: Dictionary, sprite) -> bool:
+	var definition = CombatantDatabase.combatants.get(comb.get("combatant_key", ""))
+	if definition == null or String(definition.death_animation) == "":
+		return false
+	if not sprite.fall_in_a_scene(StringName(definition.death_animation)):
+		return false
+	_deaths_playing.append(sprite)
+	return true
+
+
+## Waits while anybody falls by their own animation.
+func _deaths_seen():
+	var waited := 0.0
+	while waited < DEATH_SCENE_MOST_SECONDS and still_running() \
+			and _deaths_playing.any(func(sprite): return is_instance_valid(sprite) and sprite.pose_playing()):
+		await get_tree().process_frame
+		waited += get_process_delta_time()
+	_deaths_playing.clear()
+
+
 ## Every last lunge due, one after another.
 func _lunge_if_due():
 	# The ground a cue was waiting on changes at the same moments (The ground, changed in the middle of a fight).
 	_change_ground_if_due()
+	# And what is to be said now ("Said in the fight").
+	await _say_what_is_due()
+	if not still_running():
+		return
 	for comb in combatants.duplicate():
 		if not comb.get("lunge_due", false):
 			continue

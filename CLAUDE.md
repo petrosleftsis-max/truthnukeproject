@@ -2021,6 +2021,28 @@ since a scene changed leaves the tree from its leaves up). A conversation walks 
 changes (it did every second, which stopped anybody walking), and never shows a placed fight already won. Guards and Inhabitants are
 moved off ground that closed (`_off_what_closed`, `reroute`).
 
+**Directing a scene, and words in a fight** (Actors "Directing a scene", `exploration/Staging.gd`, preloaded, no class_name; Combat
+"Said in the fight"; `docs/scenes.md`; the designer's Evergrove pass, 2026-12-17: "Determine whether existing systems can be extended
+rather than creating unnecessary parallel systems"; suite `scenes`; every number PROPOSAL). There is no cutscene system: a scene is a
+conversation and Actors' commands direct it. The screen (`fade_out`, `fade_in`, `flash`, `bars`, `freeze`) is a CanvasLayer at 28, under
+the balloon, made by `Actors.staging()` under the root and put away as the scene changes. The view: `look_at` (on a map
+`scene.shots.show(..., at_once)`, in a fight `camera.held` and `glide_over`), let go by `look_back` and by `scene_over` - from
+`DialogueManager.dialogue_ended` and `Net._close_mirror` - which let go of only the scene's own shot (`_let_go_of_the_view`). Figures:
+`pose`, `pose_behind`, `stance` (`CombatantSprite.play_pose`, `pose_playing`, `set_pose`), `vanish`. The artist's AnimationPlayer:
+`animate`. `sound` (a slot, or a res:// sound file `Net.in_the_game_files` allows), `wait_for_flag`, `change_place`
+(`MapChange.ask_now`, `playing_under`). Each waits as `walk` does but the `_behind` ones, and while `DialogueBalloon.skipping` (set by
+`skip_conversation`) nothing waits (`_for`, `_wait`, `_wait_while`; walks arrive at once). Over a network each is `_tell` ->
+`Net.actors_did("staged", ...)` -> the joiner's `staged`: all of it on a map; with no map directed (`_directing_a_map`) and no fight's
+words of its own only `STAGED_ANYWHERE`; none while a balloon of its own is up (`DialogueBalloon.GROUP`). `_actor` refuses in a fight's
+words and with no map, and `_point` never reaches a freed TileMap. **In a fight**: `EncounterDefinition.fight_dialogue` and `said_at`
+(moment -> title): "start" (`start_first_turn`), "round:<n>" (the round's wrap), any `cue` (`_words_due`), "won"/"lost"
+(`combat_finish`); said by `_say_what_is_due` from `_lunge_if_due`, each once (`said`), one at a time (`saying`), the board held
+(`controller.action_locked`, `lock_action_buttons`), Actors pointed at the fight meanwhile (`use_fight`, `in_a_fight`,
+`fight_words_over`; `figure_of` -> `_fighter_drawn`); the host's alone, never while catching up, headless only with
+`Combat.says_headless`. ResultUI's closing words `use_fight` too. `CombatantDefinition.death_animation`: `_falls` ->
+`_falls_in_a_scene` -> `CombatantSprite.fall_in_a_scene`, waited for by `_deaths_seen` (`DEATH_SCENE_MOST_SECONDS`). "fell:<name>" is
+raised for a knock-out too (`combatant_die`), which SpawnDefinition's Arrives On Cue had always promised.
+
 ## The card game
 
 A deck-building run in the manner of Slay the Spire (the designer, 2026-11-26), first built as the genre's plain baseline. It is

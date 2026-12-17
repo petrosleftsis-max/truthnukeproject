@@ -116,11 +116,14 @@ func _speak_for(won: bool) -> bool:
 	# dialogue_ended fires however the conversation finishes, including being
 	# skipped, so the panel always arrives.
 	manager.dialogue_ended.connect(_on_closing_words_ended, CONNECT_ONE_SHOT)
+	# Its words direct the fight's own view and figures, as the words said in the fight do (Actors "Directing a scene").
+	Actors.use_fight(combat)
 	manager.show_dialogue_balloon_scene(BALLOON_SCENE, dialogue, title if title != "" else "start")
 	return true
 
 
 func _on_closing_words_ended(_resource = null):
+	Actors.fight_words_over(combat)
 	_show_panel()
 
 

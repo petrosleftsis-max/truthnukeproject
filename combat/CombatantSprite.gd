@@ -1522,6 +1522,63 @@ func set_alive():
 		rise.tween_property(drawn, "rotation", 0.0, DEATH_SECONDS)
 
 
+## --- Posed in a scene ---
+##
+## The designer's Evergrove pass, 2026-12-17 (brief section 4; docs/scenes.md). An animation of their own played once for a scene
+## (Actors.pose), then back to how they stood; or kept on its last frame, as a death of their own is (fall_in_a_scene,
+## CombatantDefinition.death_animation), dimmed then as the fallen are. Only to look at. A looping animation plays once round.
+
+## The animation playing for a scene now, or nothing.
+var posed_as: StringName = &""
+var _keeps_pose := false
+var _falls_with_pose := false
+
+
+## Plays their animation `animation` once; `keep` holds its last frame after. False when they have none of that name.
+func play_pose(animation: StringName, keep: bool = false) -> bool:
+	if _animated == null or _animated.sprite_frames == null or animation == &"" or not _animated.sprite_frames.has_animation(animation):
+		return false
+	posed_as = animation
+	_keeps_pose = keep
+	if not _animated.animation_finished.is_connected(_pose_played):
+		_animated.animation_finished.connect(_pose_played)
+	if not _animated.animation_looped.is_connected(_pose_played):
+		_animated.animation_looped.connect(_pose_played)
+	_animated.play(animation)
+	return true
+
+
+## Whether the animation a scene asked for is playing still.
+func pose_playing() -> bool:
+	return posed_as != &"" and _animated != null and _animated.animation == posed_as
+
+
+## Falls by their own animation, in place of falling: its last frame kept, then dimmed as the fallen are. False with none of that name.
+func fall_in_a_scene(animation: StringName) -> bool:
+	if _animated == null or _animated.sprite_frames == null or not _animated.sprite_frames.has_animation(animation):
+		return false
+	_stop_everything()
+	_falls_with_pose = true
+	return play_pose(animation, true)
+
+
+func _pose_played():
+	if posed_as == &"" or _animated == null or _animated.animation != posed_as:
+		return
+	var kept := _keeps_pose
+	if kept:
+		_animated.frame = maxi(_animated.sprite_frames.get_frame_count(posed_as) - 1, 0)
+		_animated.pause()
+	posed_as = &""
+	if not kept:
+		play_idle()
+		return
+	if _falls_with_pose:
+		_falls_with_pose = false
+		var fade := create_tween()
+		fade.tween_property(self, "modulate", Color(0.6, 0.6, 0.6, DEATH_ALPHA), DEATH_SECONDS)
+
+
 func set_dead():
 	if _animated:
 		if _animated.sprite_frames.has_animation("dead"):

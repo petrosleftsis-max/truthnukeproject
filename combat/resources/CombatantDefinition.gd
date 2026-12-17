@@ -122,6 +122,11 @@ enum EntranceStyle { AUTOMATIC, BURSTS_FROM_GROUND, DROPS_IN, KICKS_DOOR }
 @export var belly_frames: SpriteFrames
 ## Defaults to the normal calibration for a matching swollen canvas.
 @export var belly_canvas: FigureCanvas
+## An animation of their own played as they fall, in place of falling (and of any dead_<element> one), its last frame kept: a death of
+## their own (the designer's Evergrove pass, 2026-12-17; docs/scenes.md). The fight waits for it before it goes on, and before any words
+## said at "fell:<their name>" (EncounterDefinition, Said In The Fight). Empty, or none of that name in Sprite Frames: they fall as
+## anybody does.
+@export var death_animation: String = ""
 @export_group("Skills")
 @export var skills: Array[String]
 ## Skills this combatant can additionally use in their secondary slot, on top

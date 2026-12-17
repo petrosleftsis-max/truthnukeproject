@@ -341,6 +341,29 @@ func _process(delta: float):
 		come_about(scene, wanted)
 
 
+## Every change under `root` asked at once rather than at its next asking: a scene that has just set a flag (Actors.change_place).
+## How many came about or were undone.
+static func ask_now(root: Node) -> int:
+	var moved := 0
+	for change in changes_under(root):
+		if not change.is_inside_tree() or change._playing:
+			continue
+		var scene = change._scene()
+		if scene == null or scene._tile_map == null:
+			continue
+		change._ask = ASK_EVERY
+		var wanted: bool = change.is_so()
+		if wanted != change.applied:
+			change.come_about(scene, wanted)
+			moved += 1
+	return moved
+
+
+## Whether any change under `root` is being seen happening now.
+static func playing_under(root: Node) -> bool:
+	return changes_under(root).any(func(change): return change._playing)
+
+
 ## Comes about (`on`) or is undone on the map, seen happening if Shown and there is a view to see it in.
 func come_about(scene: Node, on: bool = true):
 	applied = on

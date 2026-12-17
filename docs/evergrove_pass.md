@@ -16,11 +16,11 @@ words of Claude's are PROPOSAL, in `docs/design_status_ledger.csv` and `docs/wor
 | 1 | Audit of what exists | all | Done 2026-12-17 (below, "What was there") |
 | 2 | The story changing a place | section 2 | Done 2026-12-17 |
 | 3 | Creatures' routines, reactions and performances | section 3 | Done 2026-12-17 |
-| 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | **Next** (begun: `exploration/Staging.gd`, untested) |
-| 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | To do |
+| 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | Done 2026-12-17 |
+| 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | **Next** |
 | 6 | Reliability: previews against what happens, exploration | section 6 | To do |
 | 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | To do |
-| - | Tall objects, depth and the artist's specs | section 1 | A separate session: trees in parts (`a209f46`), tall things as painted (`f9f6a77`) |
+| - | Tall objects, depth and the artist's specs | section 1 | Done in a separate session: trees in parts (`a209f46`), tall things as painted (`f9f6a77`); its wording is section 20 |
 
 ## What was there (the audit)
 
@@ -120,14 +120,62 @@ not keep a formation on the way. A routine's sound is heard only near the party 
 **Waiting on the designer.** Who lives in Evergrove and what each does (their placement). The chapel's reenactment, written with
 these tools. The feel numbers (ledger rows of 2026-12-17). Whether peaceful inhabitants can be attacked from the map.
 
-## Next: batch 4, sequences and cinematics
+## Batch 4: directing a scene, and words in a fight (done 2026-12-17)
 
-Begun: `exploration/Staging.gd` (fades, a flash, letterbox bars and a frozen, drained picture, on a layer under the balloon),
-not yet wired or tested. Still to build, on ViewShots and Actors rather than beside them: conversation commands for the camera (to a
-node or tile, zoom, follow, shake, back), the Staging layer's commands, poses and animations, sounds, waiting for a MapChange or a
-performance; lines in a fight on cues and phases; a boss's own death sequence (self-consumption); the frozen ending with voices whose
-speaker is not named. Then interruption, input while a sequence plays, saving and loading in the middle of one, and what plays only
-once. Suite and guide as before.
+**Reviewed first.** Actors (conversations walking people about), the dialogue balloon (Skip, `[#bars]`, speakerless lines, the
+speaker lit), ViewShots (batch 2), performances (batch 3), FightCards (openings, reveals, closings), the camera's glides and holds,
+MoveFeel's falls, a fight's cues, the last lunge's safe moment, the result screen's closing conversations, and the network's mirrored
+conversations. All of it was kept: a scene is still a conversation, and what was missing was added to Actors and to the fight, not
+beside them. No new autoload, no new dialogue state.
+
+**Built.** Tools only; not a word of the story. [The guide](scenes.md).
+- The screen (`exploration/Staging.gd`, reached by its path): fade to a colour and back, a flash (the Flashes dial), bars, the picture
+  frozen and drained; under the balloon, put away as the scene changes.
+- Actors' directing commands: `look_at` / `look_back` (somebody, a waypoint or a tile; on a map through ViewShots, in a fight the
+  fight's camera), `shake`, `pose` / `pose_behind` / `stance` (`CombatantSprite.play_pose`), `animate` / `animate_behind` (the
+  artist's AnimationPlayer), `sound`, `vanish`, `wait_for_flag`, `change_place` (`MapChange.ask_now`). A skipped conversation waits
+  for none of it and its walks arrive at once (`DialogueBalloon.skipping`). The view a scene held is let go of when it ends.
+- Words said in a fight (`EncounterDefinition` Said In The Fight: Fight Dialogue, Said At): before the first turn, as a round begins,
+  on any cue, as it ends; each once, one at a time, at the fight's safe moments, the board held, the fight's own figures and view
+  directed. The result screen's closing conversations direct the fight the same way.
+- A death of their own (`CombatantDefinition.death_animation`): falls by it, holds the last frame, dims, and the fight waits for it.
+- Over a network the screen's staging and the rest go to the joiner (`Net.ACTORS_DOES` "staged"); in a fight only the screen and
+  sounds, since the joiner's own fight goes on.
+
+**Fixed on the way.**
+- "fell:<name>" was raised only for a death proper, never for an enemy knocked out, which is how the party fells nearly everybody: a
+  late arrival or a MapChange waiting on it never came. Raised for both now.
+- A conversation's `walk`, `place` or `face` with no map (a fight's words, the title screen) reached for the map that had gone; it is
+  warned about and does nothing now.
+
+**Automated results.** Suite `scenes` (new): the screen faded, flashed, barred, frozen and put away on a scene change; a skipped
+conversation (fades, a walk and a pose at once); the view on a map to a tile and to somebody, held, let go of by `look_back` (only its
+own shot) and by the conversation's end; nothing done and nothing reached for with no map; a pose played through and back, a looping
+one once round, a stance, a fall by an animation of its own, `vanish`; the artist's animation waited for, a looping one not, one
+skipped to its end; sounds, refused paths, `wait_for_flag`, `change_place` bringing a change about at once; the host's directing done
+on a joiner and not while a conversation of its own is up; a fight's words at the start, on a cue, as a round begins, for the fallen
+and as it is won, each once and in order, the board held, its figures found by name, a missing title skipped; a death of its own
+waited for; the closing conversation directing the fight. See "Test runs" for the rest.
+
+**Manual checks for the designer** (also in `docs/to_do.md`): write a short trial scene and watch it in a window, skip it halfway; put
+words on an encounter of your own; see a death of their own with a real animation.
+
+**Limitations.** The frozen picture needs a window (headless there is none to take). Over a network, in a fight, the joiner's view
+and figures do not follow the host's words, and the joiner's fight does not wait for them. `walk` and the rest of the moving are for
+maps; in a fight its figures move by its rules. Nothing records how far a scene got, so a scene is played again whole after a load
+unless its flag says otherwise.
+
+**Waiting on the designer.** The Evergrove arc's scenes themselves, written with these tools. The timings (ledger rows of
+2026-12-17). The words of section 22. Whether the joiner's fight should wait for a fight's words. The artist's animation for
+Erysichthon consuming himself.
+
+## Next: batch 5, Erysichthon
+
+Technical defects only, fixed and tested; anything that is a matter of design (his numbers, his moves, what he does) written up for
+the designer apart, not changed. Read his fight end to end (`docs/erysichthon.md`, the `erysichthon` and `rottenfruit` suites, the
+lab runs in `docs/lab_runs/`), play it headless with every fixed seed the suites use, and look for: previews that disagree with what
+lands, cues raised twice or never, waits that can hang, anything left behind when he falls, and what breaks with the new words and
+deaths of their own on his encounter.
 
 ## Later batches
 
@@ -148,3 +196,6 @@ once. Suite and guide as before.
   wander towndemo sentries alarm stages erysichthon threads sanity`, all pass; `release` fails only as said under "Later batches".
   And a copy run with MapChange, Routine, RoutineStep and Inhabitant struck from its class cache, as a game run from the Project
   Manager after a pull would be: every script compiled, a map opened, a routine was chosen.
+- 2026-12-17, batch 4: `scenes` until it passed (88 checks). Every suite (192, `net` included) split across two harnesses, all
+  pass. After the last fixes (the view let go as a conversation ends, the joiner's guards, the result screen's words directing the
+  fight), every suite that touches a conversation or the result screen again (55) and `net`, all pass.

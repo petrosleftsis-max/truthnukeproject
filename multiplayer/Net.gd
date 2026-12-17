@@ -2463,6 +2463,8 @@ func _close_mirror():
 	_mirror = null
 	_mirror_starter = -1
 	_hold_for_conversation(false)
+	# The view the host's scene held here, let go with it (Actors "Directing a scene").
+	Actors.scene_over()
 
 
 ## The joiner: who began the conversation the mirror shows.
@@ -2483,7 +2485,7 @@ func conversation_up_here() -> bool:
 ## calls for, the host's Actors and Music do here and tell the joiner, whose own
 ## do the same. Only those calls, and only plain arguments.
 
-const ACTORS_DOES := ["walk_behind", "enter_behind", "exit_behind", "place", "face", "perform_behind"]
+const ACTORS_DOES := ["walk_behind", "enter_behind", "exit_behind", "place", "face", "perform_behind", "staged"]
 const MUSIC_DOES := ["play", "stop", "fade_out"]
 
 

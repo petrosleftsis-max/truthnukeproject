@@ -11,6 +11,21 @@
 - [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
 - [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
 
+## Directing a scene (2026-12-17)
+
+- [ ] Write a short trial scene on a copy of a map (a conversation file of your own): `fade_out`, `place` somebody, `fade_in`,
+      `look_at` them, a `pose`, a `sound`, `bars`, `freeze` and a line with no speaker, then Skip it halfway and see the world end up as
+      the whole scene would have left it. [The guide](scenes.md).
+- [ ] Say whether the timings feel right: the view's 1.2 seconds to get there, the bars' size, the frozen picture's colour (ledger,
+      2026-12-17).
+- [ ] On an encounter of your own, fill in **Said In The Fight** (a conversation file and which title at which moment: `start`,
+      `round:2`, `fell:<a name>`, `won`) and play it: are the moments the ones you need for the grove fight?
+- [ ] For Erysichthon consuming himself: the artist makes the animation in his Sprite Frames, and you name it in his **Death
+      Animation**. Should the fight wait the whole of it (at most 15 seconds) before his last words?
+- [ ] Over a network, in a fight, only the screen and the sounds follow the host's words on the joiner (its own fight goes on). Is that
+      enough, or should the joiner's fight wait for the words too?
+- [ ] The editor's words for all of it are wording section 22.
+
 ## Those who live here (2026-12-17)
 
 - [ ] On a copy of a map (not Evergrove until you choose), place an **Inhabitant** with a **Routine** of three or four

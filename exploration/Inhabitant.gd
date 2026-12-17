@@ -501,6 +501,11 @@ func _still():
 ## --- For Actors: a conversation walks them about as anybody placed (`do Actors.walk("Priest", ...)`) ---
 
 
+## Their drawing, for a scene to pose (Actors "Directing a scene"), or null before they are drawn.
+func figure() -> CombatantSprite:
+	return _figure
+
+
 func play_walk():
 	if _figure != null:
 		_figure.play_walk()
