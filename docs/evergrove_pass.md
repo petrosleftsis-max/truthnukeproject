@@ -225,17 +225,12 @@ move at the fallen) or readies a move, so in sixteen fights his belly was never 
 It is no stand-in for a player, and says nothing about his balance.
 
 **Waiting on the designer.**
-- A Resuscitate's weakening on somebody drained (ledger, OPEN). The weakening comes off the whole of their most health and the drain
-  off what is left, so Cyrus, drained to 22 of 86, stands up with a most of 13 (under the quarter the drain keeps), 6 after a second,
-  and 1 from the third (held at 1 now). As it is, or never under the drain's own floor, a quarter of the weakened most (20, 18, 16)?
-  Answered 2026-12-18: the weakening first, the drain kept, half of what results; that is the code as it is. Still open: once drained
-  to the floor, the whole drain or the floor after a weakening (both cannot hold), and the attribute Feast drains, which can go below
-  nothing.
-- Feast and the danger view (ledger, OPEN). Feast lands on all of the party wherever they stand, and the danger view shows only where
-  his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Painting the whole field would say nothing about
-  where to stand; a word that he can Feast (in the danger view or over the turn queue) might. As it is, or which? Answered
-  2026-12-18: a faint red wash under the danger stripes while Feast is a valid threat, naming Feast. Not built: what "possible" and
-  "guaranteed" mean is asked first, and it touches the files the Prepared Actions work will edit.
+- A Resuscitate's weakening on somebody drained. Answered 2026-12-18 in two steps: the weakening first, the drain kept; and once
+  drained to the floor, the floors take precedence after a weakening, the recorded drain preserved. Built in a commit of its own
+  (`3c47b92`): Cyrus drained to 22 of 86 stands up on 20, 18, 16 and 14, his Self held at 10, all of it given back as taken.
+- Feast and the danger view. Answered 2026-12-18: a faint red wash under the danger stripes while Feast is available, naming Feast,
+  Intuition remaining a prediction. Built in a commit of its own the same day (the danger view asks what his AI asks before it
+  Feasts). Still open: a read made before a phase that changes his turn is undone only once his turn comes.
 - For what it is worth: played by the AI, the party lost his whole fight on both stages, in about twelve rounds, never tearing his belly
   or throwing a fruit. Nothing was changed for it.
 
@@ -252,6 +247,14 @@ Found on the way (2026-12-18, while checking the Caught Off Guard work): `outsid
 three runs on the same code. `ExplorationScene.callable_keys` keeps who can be called over for `CALL_CHECK_SECONDS` of the wall
 clock, so whether Stay Here, with nobody left to lead, calls the others over or keeps the lead depends on when that list was
 last worked out. A defect of the kind this batch is for.
+
+Found on the way (2026-12-18, while building the Feast wash), each of this batch's kind:
+- The danger view spreads a squeezer's reach (Erysichthon's Hollow Frame) from his whole square even where he would stand only
+  folded, so it reaches further than he does there and, in his arena, thirteen striped tiles lie past the board's east edge.
+  His own planning already weighs the folded shape (`shape_at`, `_as_if_folded`); `threat_map` does not.
+- The danger view's stripes do not count a move's uses (`threat_skills` asks `can_afford_skill`, which leaves uses out), so a move
+  with none left still paints where it would reach. The wash asks `uses_left`, as the AI does.
+- The log said "Alithia healed Cyrus for 1099" when his health rose from 7 to 14: it says the heal as rolled, not what it did.
 
 ## Later batches
 

@@ -221,7 +221,11 @@ they are read off `_SightGrid`, a flat copy of the blocking; `danger` checks
 it agrees with `has_line_of_sight` line for line. Change the sight rule in one
 and the other has to follow. Consumables are never in it (`threat_skills`: an enemy's own moves, never its pocket; the
 designer, 2026-12-18), and its legend opens with the designer's own words, `combat_ui.DANGER_SAID`, kept exactly as they
-wrote them: `danger` checks both.
+wrote them: `danger` checks both. A move over the whole field (Feast, `whole_field`) has no ground of its own: while the AI would
+take it as its turn begins (`_whole_field_move`, the test `_ai_whole_turn_move` makes, uses left included), `threat_map`'s
+`everywhere` names who, the controller washes all the open ground red as the first fill of the board (`_danger_wash`,
+`DANGER_WASH`), and the legend gives each a line (`combat_ui.DANGER_EVERYWHERE`; the designer, 2026-12-18: "Feast availability
+receives the translucent red background, while Intuition remains a prediction"). `erysichthon` covers it.
 
 ## Rolls in a fight
 

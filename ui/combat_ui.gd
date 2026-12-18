@@ -639,15 +639,30 @@ func _build_danger_legend():
 	_danger_legend.visible = false
 	var text := Label.new()
 	text.text = DANGER_SAID + "\nDeeper red: more of them\nOrange edge: stepping out of here sets off an enemy's reaction"
+	_danger_legend_said = text.text
 	text.add_theme_font_size_override("font_size", 14)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_danger_legend.add_child(text)
 	add_child(_danger_legend)
 
 
-func set_danger_legend(on: bool):
+## The legend's line for somebody who could strike everybody wherever they stand (Feast; CController's red wash over the whole
+## field): their name and the move's. Mine (Claude's), waiting on the designer's review (docs/wording_2026-12-10.md, section 25).
+const DANGER_EVERYWHERE := "Red over everything: %s's %s reaches everyone, wherever they stand"
+
+## The legend as built, before a line for anybody who could strike everybody.
+var _danger_legend_said := ""
+
+
+## Shows or hides the legend. `everywhere`: who could strike everybody wherever they stand, as Combat.threat_map has them
+## ({id, name, move}), each given a line.
+func set_danger_legend(on: bool, everywhere: Array = []):
 	if _danger_legend == null:
 		return
+	var said := _danger_legend_said
+	for entry in everywhere:
+		said += "\n" + DANGER_EVERYWHERE % [entry.get("name", ""), entry.get("move", "")]
+	(_danger_legend.get_child(0) as Label).text = said
 	_danger_legend.visible = on and not exploration_mode
 	if _danger_legend.visible:
 		_danger_legend.reset_size()

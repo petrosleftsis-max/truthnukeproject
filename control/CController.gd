@@ -4126,6 +4126,12 @@ func _draw_parts():
 
 var _showing_danger := false
 var _danger: Dictionary = {}
+## The open ground washed red while somebody could strike everybody wherever they stand (Feast; Combat.threat_map's
+## "everywhere"), worked out with the rest as the key goes down. Empty otherwise.
+var _danger_wash: Array = []
+
+## How red the whole field is washed for a move that reaches everybody (Feast): fainter than the faintest stripe. PROPOSAL.
+const DANGER_WASH := Color(0.9, 0.18, 0.15, 0.12)
 
 
 func set_danger_view(on: bool):
@@ -4133,10 +4139,25 @@ func set_danger_view(on: bool):
 		return
 	_showing_danger = on
 	_danger = combat.threat_map() if on and combat != null else {}
+	_danger_wash = _open_ground() if not _danger.get("everywhere", []).is_empty() else []
 	var hud = combat.game_ui if combat != null else null
 	if hud != null and hud.has_method("set_danger_legend"):
-		hud.set_danger_legend(on)
+		hud.set_danger_legend(on, _danger.get("everywhere", []))
 	queue_redraw()
+
+
+## Every tile of the board somebody could stand on, the walls left out: the ground a move over the whole field reaches.
+func _open_ground() -> Array:
+	var open := []
+	for tile in tile_map.get_used_cells(0):
+		if not _blocking_lookup[0].has(tile):
+			open.append(tile)
+	return open
+
+
+## The open ground washed red for a move that reaches everybody (empty with none), for a test.
+func danger_wash() -> Array:
+	return _danger_wash
 
 
 func is_showing_danger() -> bool:
@@ -4586,6 +4607,11 @@ func _keep_reach_lines_wide():
 
 
 func _draw_board():
+	# While the danger view is up and somebody could strike everybody wherever they stand (Feast): the whole field washed red,
+	# plain, the first fill of all, so the stripes still show the worse ground and the light, Intuition's marks and the rest draw
+	# over it (the designer, 2026-12-18). A possibility, as the stripes are: an Intuition read of it stays the prediction.
+	if _showing_danger and not _danger_wash.is_empty():
+		_draw_area(_danger_wash, DANGER_WASH, Color(DANGER_WASH, 0.0), 0.0)
 	# Where everybody stands, under everything: blue for the party's side, red
 	# for the other, pale gold for things on the battlefield - each one its own
 	# shape, so two side by side, or one big, read as what they are. Nobody

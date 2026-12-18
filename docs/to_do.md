@@ -77,15 +77,20 @@
       recorded drain preserved. Built: 20, 18, 16 and 14 (health 10, 9, 8 and 7), the attribute held at its floor (10), all of it
       given back as taken. The log line for what comes back now says what each figure rose by (42, not the 64 on record).
 - [ ] Try it in play: Cyrus drained to the floor by Vitality Devour, felled and Resuscitated, then his belly torn.
-- [ ] Feast and the danger view: Feast lands on all of the party wherever they stand, but the danger view (the danger key) shows only
+- [x] Feast and the danger view: Feast lands on all of the party wherever they stand, but the danger view (the danger key) shows only
       where his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Leave it, or say he can Feast (in the danger
       view, or over the turn queue)? Painting the whole field red would say nothing about where to stand. Answered 2026-12-18: a
       faint red wash over the whole field while Feast is a valid threat, under the danger stripes, which still show the worse ground,
-      saying Feast is why, gone when he cannot Feast. Not built yet.
-- [ ] Before the wash is built: "possible" is Feast available by the rules (the wash, in the danger view's red) and "guaranteed" an
-      Intuition read of Feast (its cyan marks over the wash, the legend saying he will): is that what you mean? His AI Feasts whenever
-      it can, so "possible" is nearly as sure as a read. And should a read be undone as a phase that changes his turn begins, not only
-      at his turn? (ledger, OPEN)
+      saying Feast is why, gone when he cannot Feast. Built the same day, in a commit of its own: the wash goes on exactly when his AI
+      would Feast as his turn begins (none before Famished, none in Famished once his one Feast is used, every turn in Insatiable,
+      none while he is stunned or hidden), under every other colour on the board.
+- [x] "Possible" and "guaranteed": answered 2026-12-18, "Feast availability receives the translucent red background, while Intuition
+      remains a prediction". Intuition is unchanged.
+- [ ] Still open from it: should a read of his turn be undone as a phase that changes his turn begins (Famished bringing Feast), not
+      only once his turn comes? Until then a read made before Famished still shows Claw and Chomp while the wash says he can Feast.
+- [ ] Review the legend's new line, mine: "Red over everything: Erysichthon's Feast reaches everyone, wherever they stand"
+      (`docs/wording_2026-12-10.md`, 25.1).
+- [ ] See the wash in play: hold the danger key with Erysichthon in Famished, before and after his Feast, and in Insatiable.
 - [ ] Once the artist has made them, a `belly_torn` animation in his Sprite Frames and his death in **Death Animation**: tear his belly
       with the blow that fells him, in a window, and see him double over, fall by his death and stay down.
 - [ ] For what it is worth: played by the AI, the party lost his whole fight on both stages in about twelve rounds, never tearing his

@@ -79,7 +79,7 @@ devours anything. Rules: `PassiveDefinition.starving_step` and `starving_most`, 
   set at somebody else within 6 tiles - he lunges at them first, landing as near as there is room (`Combat.lunge_at`). With nobody
   else to go for, there is no second set. If a set's target falls, the rest of its blows go at whoever else is in reach. The danger
   view reaches the second set's 6 tiles too, from wherever he could walk to (`_reach_in_a_set`; 2026-12-17, it showed only Claw's
-  and Chomp's 2). It does not show Feast, which reaches everybody: whether it should say so is the designer's (`docs/to_do.md`).
+  and Chomp's 2). Feast, which reaches everybody, it shows as a red wash over the whole field (below, under Feast).
 
 ## Gate Devour (reaction)
 
@@ -168,6 +168,14 @@ nothing else. It takes his whole turn and is not telegraphed. It hits everybody 
 Chomp's damage (x2.4; 2026-12-05: "Halve the modifier of feast"; it was x4.8), 10 off their main stat, 30 off their maximum health
 (only the quarter floor holds it back), and the first item they have ready. He uses it as soon as he has it. Study shows Feast
 only once he has it.
+
+**In the danger view** (2026-12-18, the designer: "Feast availability receives the translucent red background, while Intuition remains
+a prediction"): while he would Feast as his next turn begins - asked as his AI asks it (`_ai_whole_turn_move`: in his kit, a use left,
+nothing ruling it out), and not while he is stunned or hidden - holding the danger key washes all the open ground red, under every
+other colour on the board, so the stripes still show where Claw, Chomp and his second set reach as well (`Combat.threat_map`'s
+`everywhere`, `CController._danger_wash`, `DANGER_WASH`, 0.12 of the danger red, PROPOSAL), and the legend says Feast is why (my words,
+waiting on review). None before Famished, none in Famished once his one Feast is used, every turn in Insatiable. An Intuition read of
+his turn is unchanged: the prediction of what he will do.
 
 At 18, the end of Chapter I, where his fight is set (the designer, 2026-12-06: "it'll be the final fight of that chapter"), in the
 armour a party of that level wears (the best of the level-17 tier each may: there is no better cloth than Prometheus's own):

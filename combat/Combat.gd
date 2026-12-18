@@ -1595,8 +1595,9 @@ func threat_reach(enemy: Dictionary) -> int:
 	return reach
 
 
-## {"threat": {tile: how many enemies could hit it}, "reaction": {tile: true}}
-## for the side opposing `side`, as things stand.
+## {"threat": {tile: how many enemies could hit it}, "reaction": {tile: true}, "across": {...}, "everywhere": [{id, name, move}]}
+## for the side opposing `side`, as things stand. "everywhere" is whoever could use a move that lands on everybody wherever they
+## stand (Feast, `whole_field`), which has no ground of its own to mark.
 ##
 ## A skill that needs a clear line needs one here too, from somewhere the enemy
 ## could walk to - walls and bodies in the way count, by the same rule a real
@@ -1613,6 +1614,7 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 	var threat := {}
 	var reaction := {}
 	var across := {}
+	var everywhere := []
 	var sight := _SightGrid.new(controller, combatants)
 	for enemy in combatants:
 		if not enemy.alive or enemy.side == side or is_hidden(enemy):
@@ -1637,6 +1639,13 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 		if has_restriction(enemy, "takes_the_main_action"):
 			var secondary: Array = secondary_skills_of(enemy) + spells_in_slot(enemy, true)
 			skills = skills.filter(func(skill): return secondary.has(skill_key_of(skill)))
+		# A move that lands on everybody wherever they stand (Feast) is no ground of its own: the view washes the whole field red
+		# for it, under everything else (CController._draw_board; the designer, 2026-12-18: "Feast availability receives the
+		# translucent red background, while Intuition remains a prediction"), while the AI would take it as their turn begins.
+		var everybody := _whole_field_move(enemy, skills)
+		if everybody != null:
+			everywhere.append({"id": enemy.get("id", -1), "name": enemy.get("name", ""), "move": everybody.name})
+		skills = skills.filter(func(skill): return not skill.whole_field)
 		if not skills.is_empty():
 			var standing: Array = controller.get_reachable_tiles(enemy.position, enemy.movement_class, movement_budget_of(enemy), enemy).keys()
 			if not standing.has(enemy.position):
@@ -1744,7 +1753,25 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 				reaction[tile] = true
 	ai_believes = believed
 	_believer = mind_was
-	return {"threat": threat, "reaction": reaction, "across": across}
+	return {"threat": threat, "reaction": reaction, "across": across, "everywhere": everywhere}
+
+
+## Which of `skills` (threat_skills') that lands on everybody wherever they stand (SkillDefinition.whole_field: Feast) `enemy` has
+## for their next turn, or null: what the AI asks before taking one (_ai_whole_turn_move) - uses left, and nothing ruling it out -
+## with what they did in their last turn behind them, as _plan_attack_sets asks it. Feast is one use in Famished, as often as he
+## likes in Insatiable.
+func _whole_field_move(enemy: Dictionary, skills: Array) -> SkillDefinition:
+	var acted := [enemy.get("skill_used_this_turn", false), enemy.get("secondary_used_this_turn", false)]
+	enemy.skill_used_this_turn = false
+	enemy.secondary_used_this_turn = false
+	var found: SkillDefinition = null
+	for skill in skills:
+		if skill.whole_field and uses_left(enemy, skill) != 0 and wasted_on(enemy, skill) == "":
+			found = skill
+			break
+	enemy.skill_used_this_turn = acted[0]
+	enemy.secondary_used_this_turn = acted[1]
+	return found
 
 
 ## The tiles on other floors than `enemy`'s that `skill` reaches from where they

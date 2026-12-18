@@ -55,8 +55,9 @@ springs, from Famished. The designer answered both on 2026-12-18. **The drain fl
 of its own the same day: the whole drain stays on record (`Combat.drain_recorded`, `comb.drain_floors`), and only what is above
 the floor of the weakened figure counts (`drained_of`), so Cyrus drained to 22 of 86 stands up on 20, then 18, 16 and 14, his
 Self held at 10; torn open or fallen, the belly gives it all back, and the log says what each figure rose by. A drain is measured
-on the figure itself, not on a lift passing over it. The Feast wash (a translucent red background while he can Feast, Intuition
-staying a prediction) is to be built apart ([to_do.md](to_do.md)). Suite `erysichthon`, the probe `erysplay`. Committed on its own (`fc38f0f`); the designer approved it going to GitHub with
+on the figure itself, not on a lift passing over it. **The Feast wash**, built in a commit of its own the same day: while his AI
+would Feast as his turn begins, the danger view washes all the open ground red, under every other colour on the board, and the
+legend says Feast is why (its words mine, waiting on review); Intuition stays the prediction it is ([to_do.md](to_do.md)). Suite `erysichthon`, the probe `erysplay`. Committed on its own (`fc38f0f`); the designer approved it going to GitHub with
 the Caught Off Guard commit after it, once both were verified together with the sounds and music present (2026-12-18).
 
 ## Time, and the skill review (2026-12-18)

@@ -2285,6 +2285,8 @@ func danger_of_his_second_set():
 	var boss := who("glutton")
 	for comb in combat.combatants:
 		comb.reaction_used = true
+	# No Feast yet, so nothing over the whole field.
+	ok(combat.threat_map().get("everywhere", []).is_empty(), "before Famished, no Feast in the danger view")
 	var most_hp: int = combat.get_effective_stat(boss, "max_hp")
 	boss.hp = roundi(most_hp * 0.55)
 	combat.lose_hp(boss, roundi(most_hp * 0.06))
@@ -2305,6 +2307,62 @@ func danger_of_his_second_set():
 	var past := further.filter(func(tile): return not standing.any(func(at): return Combat.rect_gap(Combat.rect_of(boss, at), Rect2i(tile, Vector2i.ONE)) <= 6))
 	ok(not further.is_empty() and past.is_empty(), "  and no further than six tiles from where he could stand", "%s" % [past.slice(0, 4)])
 	ok(not boss.has("set_reach"), "  his turn's own reach left as it was")
+	# Feast reaches everybody wherever they stand, so it has no ground of its own: while he can Feast the view washes the whole
+	# field red, under the stripes, and the legend says why (the designer, 2026-12-18: "Feast availability receives the
+	# translucent red background, while Intuition remains a prediction").
+	var seen: Dictionary = combat.threat_map()
+	var feasting: Array = seen.get("everywhere", [])
+	ok(feasting.size() == 1 and feasting[0].id == boss.id and feasting[0].move == "Feast", "Famished: the danger view knows he can Feast",
+		"%s" % [feasting])
+	var controller = combat.controller
+	var ui = combat.game_ui
+	controller.set_danger_view(true)
+	var wash: Array = controller.danger_wash()
+	var walls: Array = wash.filter(func(tile): return controller._blocking_lookup[0].has(tile))
+	# Every striped tile of open ground on the board is washed too. His reach can spill past the board's edge (spread from his
+	# whole square where he would stand only folded, Hollow Frame), with no ground there to wash: counted, not asked of the wash.
+	var off_the_board: Array = seen.threat.keys().filter(func(tile): return not controller.is_in_bounds(tile))
+	var left: Array = seen.threat.keys().filter(func(tile): return controller.is_in_bounds(tile) and not controller._blocking_lookup[0].has(tile) \
+		and not wash.has(tile))
+	ok(wash.size() > seen.threat.size() and walls.is_empty() and left.is_empty(),
+		"  a red wash over all the open ground, under the stripes", "%d tiles washed, %d striped (%d of them off the board), %d walls washed, %d left out: %s" % [
+			wash.size(), seen.threat.size(), off_the_board.size(), walls.size(), left.size(), left.slice(0, 4)])
+	var legend: String = (ui._danger_legend.get_child(0) as Label).text
+	ok(legend.begins_with(ui.DANGER_SAID + "\n") and legend.ends_with("\nRed over everything: Erysichthon's Feast reaches everyone, wherever they stand"),
+		"  and the legend says why", legend)
+	controller.set_danger_view(false)
+	# Gone when he cannot Feast: with it out of his kit, and while he is stunned and would lose the turn.
+	boss.skill_list.erase("feast")
+	controller.set_danger_view(true)
+	legend = (ui._danger_legend.get_child(0) as Label).text
+	ok(combat.threat_map().get("everywhere", []).is_empty() and controller.danger_wash().is_empty() and not "Feast" in legend,
+		"  none once he cannot Feast", legend)
+	controller.set_danger_view(false)
+	boss.skill_list.append("feast")
+	var stunned := {"stat": "condition", "condition": load("res://data/conditions/stunned.tres"), "turns": 2, "source_id": -1}
+	boss.status_effects.append(stunned)
+	ok(combat.threat_map().get("everywhere", []).is_empty(), "  nor while he is stunned, the turn lost")
+	boss.status_effects.erase(stunned)
+	# Hidden from the party, the view gives nothing of him away, as it never does of anybody hidden (threat_map).
+	boss.hidden = true
+	ok(combat.threat_map().get("everywhere", []).is_empty(), "  nor while he is hidden from the party")
+	boss.hidden = false
+	# One Feast in Famished: once it is used, none until Insatiable, where it is as often as he likes (BossPhase.unlimited_skills).
+	var feast: SkillDefinition = SkillDatabase.skills["feast"]
+	ok(combat.uses_left(boss, feast) == 1, "  one Feast in Famished", "%d" % combat.uses_left(boss, feast))
+	boss["uses"] = {"feast": 1}
+	ok(combat.threat_map().get("everywhere", []).is_empty(), "  none once that one is used")
+	boss["unlimited"] = ["feast"]
+	ok(combat.threat_map().get("everywhere", []).size() == 1, "  and back while it is as often as he likes")
+	boss.erase("unlimited")
+	boss["uses"] = {}
+	# His last turn behind him: a Feast he took in it does not hide the next (as his own planning asks it, _plan_attack_sets).
+	boss.skill_used_this_turn = true
+	boss.secondary_used_this_turn = true
+	ok(combat.threat_map().get("everywhere", []).size() == 1 and boss.skill_used_this_turn and boss.secondary_used_this_turn,
+		"  judged as his next turn will find him, his last one left as it was")
+	boss.skill_used_this_turn = false
+	boss.secondary_used_this_turn = false
 	game.queue_free()
 	await settle()
 	log_line("")
