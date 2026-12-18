@@ -122,6 +122,11 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
       Wall of Stone 48 - "Those are fine values" (2026-12-07).
 - [ ] After Chapter I: Enfina's Juggernaut path, and whether Planted comes back anywhere (2026-12-07: "I'll be looking at
       juggernaut after chapter 1 is finished").
+- [ ] Design a higher-level passive for Cyrus that multiplies the damage he deals to an enemy's tether.
+      Decide the unlock level, multiplier and which damage sources qualify, including his poisons and burns.
+- [ ] Design an encounter where a boss sustains a powerful effect or summon through a tether. Breaking it should
+      weaken the boss enough for the party to win. Test how players recognise the link and break it with or without
+      Cyrus's passive.
 - [ ] After Chapter I: Night Hunter (D+ is my recommendation; its level, 24, is mine too).
 - [x] Who draws lightning in a storm: nobody yet (2026-12-07: "None yet").
 - [ ] Later, all after Chapter I: the OPEN rows of the ledger - Deep Corrosion's duration (5 or the handoff's 3), Corrosive Round at

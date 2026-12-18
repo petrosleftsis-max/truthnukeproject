@@ -1273,6 +1273,10 @@ holds the game for both).
 
 **The short version, as a checklist for the designer, is `docs/to_do.md`** - keep it in step with this section.
 
+- **Tethers in later fights, 2026-12-18.** The designer wants Cyrus to specialise in breaking enemy tethers at higher
+  levels and an encounter where breaking a boss's tether makes it vulnerable. Both are design tasks in `docs/to_do.md`.
+  The passive's level and multiplier, how it treats lingering damage and the boss's effect are open. Nothing built.
+
 - **Erysichthon's last lunge, 2026-12-07** (Done recently): answered the same day - its quick time is four keys in one second, half
   what it was, and only Enfina and Cyrus answer it ("Alithia and Prometheus simply don't take any damage"). Still theirs: its words,
   the wording doc's section 14, and the supporting enemy of his stages.
