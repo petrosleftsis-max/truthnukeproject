@@ -5,9 +5,11 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Caught off guard"
-description = "Ambushed before they knew anybody was there: loses their first turn."
+description = "Ambushed before they knew anybody was there: no reactions until their first turn begins, and that turn's main action is lost. They still move and use their secondary action."
 duration = 1
-skips_turn = true
+wears_off_at_start = true
+prevents_reactions = true
+takes_the_main_action = true
 round_them = 9
 figure_priority = 5
 arrival_word = "Caught off guard!"

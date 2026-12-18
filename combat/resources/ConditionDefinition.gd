@@ -119,6 +119,10 @@ const DOT_STRENGTH_NAMES := {
 @export var prevents_secondary: bool = false
 ## They can't use reactive skills while this lasts.
 @export var prevents_reactions: bool = false
+## Caught off guard: on them until their next turn begins, then off, taking that turn's main action with it. Their
+## movement and secondary action stay theirs; with Prevents Reactions above they cannot react until then (Combat "Caught
+## off guard"; the designer, 2026-12-17, an approved trial).
+@export var takes_the_main_action: bool = false
 ## Confused: their turn is not theirs to take. They go for whoever is nearest -
 ## friend or foe - with whatever they have that hurts, and nothing else
 ## (Combat.ai_confused). The party's too, played for them.

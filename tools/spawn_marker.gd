@@ -75,7 +75,7 @@ class_name SpawnMarker
 	set(value):
 		arrives_on_cue = value
 		queue_redraw()
-## Caught off guard: loses their first turn. See SpawnDefinition.surprised.
+## Caught off guard: no reactions until their first turn, and no main action in it. See SpawnDefinition.surprised.
 @export var surprised: bool = false
 ## Starts the fight invisible. See SpawnDefinition.invisible.
 @export var invisible: bool = false

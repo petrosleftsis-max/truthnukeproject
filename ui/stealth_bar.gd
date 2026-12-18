@@ -109,7 +109,7 @@ func _ready():
 	_drag = _button(_on_drag_pressed, _here)
 	_pocket = _button(_on_pocket_pressed, _here)
 	_ambush = _button(_on_ambush_pressed, _here)
-	_ambush.tooltip_text = "Start the fight here, on your terms: every guard who hadn't noticed you loses their first turn."
+	_ambush.tooltip_text = "Start the fight here, on your terms: every guard who hadn't noticed you is caught off guard - no reactions until their first turn, and no main action in it."
 	_hide = _button(_on_hide_pressed, _here)
 	refresh()
 

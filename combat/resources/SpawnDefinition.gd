@@ -103,8 +103,9 @@ class_name SpawnDefinition
 @export var warned_by_reading: String = ""
 
 @export_group("Opening")
-## Caught off guard: loses their first turn. A guard ambushed on a stealth map
-## before he knew anybody was there.
+## Caught off guard: no reactions until their first turn begins, and that turn's
+## main action is lost (Combat "Caught off guard"). A guard ambushed on a stealth
+## map before he knew anybody was there.
 @export var surprised: bool = false
 ## Starts the fight invisible (see Invisibility in Combat.gd): the other side
 ## can't see them until they do something to it. A party member still invisible

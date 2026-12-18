@@ -1892,8 +1892,9 @@ only shows when there is something to do with it:
   fast - everybody's, his too - for waiting out a patrol. Let go, or have a
   conversation, a menu or a catch hold the game, and it is back to normal.
 - **F - ambush.** Within 2.5 tiles of a guard who has no idea he is there, F
-  starts the fight on his terms: everybody who had not noticed anything loses
-  their first turn (the Caught Off Guard condition).
+  starts the fight on his terms: everybody who had not noticed anything is
+  caught off guard - no reactions until their first turn, and no main action
+  in it (the Caught Off Guard condition; an approved trial since 2026-12-17).
 - **G - Invisibility** (pad: L3), or its button on the Spells tab's Iris
   shelf. With somebody on the map who knows it (Prometheus - from the start, for
   now; a spell like his others, so one he has not learned is not offered), G

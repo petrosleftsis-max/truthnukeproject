@@ -624,7 +624,13 @@ func _hotkey_mark(button: Button, key: int) -> Label:
 	return mark
 
 
-## Says what the danger view's colours mean while Shift is held.
+## What the danger view is, in the designer's own words (2026-12-18), kept exactly as they wrote it: never reword it. Consumables
+## are left out of it, as the view leaves them out (Combat.threat_skills: an enemy's own moves, never what is in its pocket).
+const DANGER_SAID := "The area where an attack is possible by an enemy. This does not include consumables."
+
+
+## Says what the danger view's colours mean while Shift is held. The first line is the designer's (DANGER_SAID); the other two are
+## mine (Claude's), waiting on their review (docs/wording_2026-12-10.md, section 24).
 func _build_danger_legend():
 	_danger_legend = PanelContainer.new()
 	_danger_legend.name = "DangerLegend"
@@ -632,7 +638,7 @@ func _build_danger_legend():
 	_danger_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_danger_legend.visible = false
 	var text := Label.new()
-	text.text = "Red: an enemy could reach and hit here next turn - deeper red, more of them\nOrange edge: stepping out of here sets off an enemy's reaction"
+	text.text = DANGER_SAID + "\nDeeper red: more of them\nOrange edge: stepping out of here sets off an enemy's reaction"
 	text.add_theme_font_size_override("font_size", 14)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_danger_legend.add_child(text)

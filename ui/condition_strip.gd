@@ -265,6 +265,8 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 		doing.append("no secondary action")
 	if condition.prevents_reactions:
 		doing.append("no reactions")
+	if condition.takes_the_main_action:
+		doing.append("no main action in their next turn")
 	if condition.prevents_spells:
 		doing.append("cannot cast spells")
 	if condition.evades_hits > 0:

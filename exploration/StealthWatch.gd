@@ -1296,8 +1296,8 @@ func can_be_struck(guard) -> bool:
 
 ## `key`'s `move`, aimed at `aim`, has caught `struck` (the first of them is who the fight is sprung on):
 ## the fight starts as an ambush does (F), with every one of them in it from the start, and before the
-## first turn it lands on them (Combat "An ambush's opening blow"). Whoever had noticed nothing loses
-## their first turn too. False, and nothing done, when it can't be.
+## first turn it lands on them (Combat "An ambush's opening blow"). Whoever had noticed nothing is caught
+## off guard too (Combat "Caught off guard"). False, and nothing done, when it can't be.
 func strike(struck: Array, key: String, move: String, aim: Vector2i) -> bool:
 	if struck.is_empty() or ambush_refusal() != "" or (scene.has_method("is_holding") and scene.is_holding()):
 		return false
@@ -5813,7 +5813,8 @@ var _answered_by_nobody := {}
 ##
 ## Starting the fight on purpose, on his terms: beside a guard who has no idea
 ## he is there, the fight begins where everybody stands - and every guard who
-## had not noticed anything loses their first turn (SpawnDefinition.surprised).
+## had not noticed anything is caught off guard: no reactions until their first
+## turn, and no main action in it (SpawnDefinition.surprised).
 
 
 ## How near a guard who has not noticed him has to be to be sprung on.

@@ -1,5 +1,57 @@
 # Your to-do list
 
+## Time and how long things last (2026-12-18)
+
+- [x] The open points and the three proposals: answered 2026-12-18 (six seconds off at each round's end for what is carried
+  in, the fight's end ending its round; what begins in a fight counts its creature's first turn in each round, a trial; one
+  authority for each effect; effects on guards carry; rests shown; durations said by where they are read).
+  `docs/time_and_durations.md` is revised to it. Nothing is built.
+- [x] Each effect counts down on the first turn of a round during which it takes place (2026-12-18, later): written into the
+  time document (section 2.3) and its acceptance tests (section 8). What is carried in now counts on its bearer's first turn
+  of each round, not at the round's end.
+- [ ] Is my reading of it right (question 10): the relevant creature's first turn (the bearer's, the caster's, the holder's),
+  not the round's first turn whoever takes it? Read so, 2 s of invisibility carried in goes at the end of its bearer's first
+  turn, before the enemies after them act.
+- [ ] Go through the skill review's table (`docs/skill_review.md`): which moves keep their time between a map and a fight
+  ("Open for the designer" column). Quicken waits on your decision about its use outside a fight.
+- [ ] Detect Magic as the pilot: the report is section 2.6 of the time document (one World casting would cover a whole fight,
+  and one cast just before a fight covers that fight too). Go ahead with five minutes, or another number?
+- [ ] The open points in section 9, each with my suggestion (questions 2 and 3 read again with the counting rule): ticking and turn-taking conditions on creatures with more
+  than one turn, a tether's fraying, the count back to seconds, which moves on guards start nothing, Detect Magic when
+  Alithia falls, "yet another day" on the same date, rests between a dungeon's stages, late arrivals.
+- [ ] Yes to building the first step (section 2.8: the machinery, with no move ticked), when you want it.
+- [ ] The two rest sounds: yours to pick once the rests are built (empty slots until then).
+- [ ] Wildfire is marked Loud with no Noise Tiles, so on a map nobody hears it. It is in the skill review's "For review"
+  list: a distance, or leave it so.
+
+## Prepared Actions (2026-12-18)
+
+- [ ] The revised first slice (`docs/prepared_actions.md`): approve it or change it before anything is built.
+- [x] Its five questions (section 17): who a prepared move is "against" for Reads the Form; the gate of a spell cancelled as
+  it goes off; the trigger area's size; Reads the Form once her reaction is spent on somebody she has not studied;
+  after-landing passives for ordinary reactions. Answered 2026-12-18 and written into the proposal, its ledger rows and its
+  acceptance tests (now 46).
+- [ ] The two they leave open (section 17): Rampage's action back when a prepared move fells somebody during its owner's own
+  turn; and the gates spent amplifying a casting cut short, given back with it?
+- [ ] On-hit passives on every qualifying hit (section 6a) changes ordinary reactions in play once built: Enfina's Riposte
+  with Titanfall's splash and Tremor's shove. Worth a look when it comes.
+- [ ] Reads the Form's "once per round": it comes back at each of her turns, which is once a round while nobody of the party
+  has a second turn (section 6). Nothing changed; to decide if extra turns ever come to the party.
+
+## Ambush and stealth (2026-12-17)
+
+- [ ] Play an ambush in Evergrove with Caught Off Guard as a trial: no reactions until their first turn, and no main action in
+  it (it was the whole turn). Is sneaking up still worth it, and is it not too much beside Readying? (ledger, 2026-12-17)
+- [x] Say whether what I decided while building it is right (`docs/stealth_design.md`, section 1). Answered 2026-12-18: a
+  stun through the first turn spends the penalty; the AI keeps its ordinary positioning, with no ranged creature forced in
+  (reworked so, `ambush` checks it).
+- [ ] Still the builder's choice in it, if you want them otherwise: the danger view shows only what their secondary action
+  reaches on that turn; Intuition says there is no blow to read; no readying on that turn. Consumables stay out of the danger
+  view (answered 2026-12-18), and its legend now opens with your words.
+- [ ] The words for it are wording section 23.
+- [ ] Contested takedowns and Alithia's read of a takedown are written down, nothing built (`docs/stealth_design.md`, 3 and
+  4): when you want them, the open points listed there.
+
 ## Saturday 19 December 2026 · Truth Studio
 
 - [ ] Resume all partially implemented Studio proposals A–L from the guide and ledger. Finish remaining approved work, including multi-layer operations, conditional story coverage, AI explanations, atlas migration and preview parity. Verify the workflows in Godot.
@@ -13,13 +65,24 @@
 
 ## Erysichthon, played out (2026-12-18)
 
-- [ ] A Resuscitate on somebody he has drained: its weakening (a tenth each time) comes off the whole of their most health, and the
+- [x] A Resuscitate on somebody he has drained: its weakening (a tenth each time) comes off the whole of their most health, and the
       drain off what is left, so Cyrus drained to 22 of 86 stands up with a most of 13 (under the quarter the drain keeps), 6 after a
       second, and 1 from the third (held at 1 now; it went below nothing). As it is, or never under the drain's own floor, a quarter of
-      the weakened most (20, then 18, then 16)? (ledger, OPEN)
+      the weakened most (20, then 18, then 16)? Answered 2026-12-18: the weakening first, the drain kept and never cleansed, half of
+      what results. That is what the code does now (13, 6, 1).
+- [ ] Then, once somebody is drained to the floor: which wins after a weakening, the whole drain (as now: 13, 6, 1) or the quarter
+      floor (20, 18, 16, with part of the drain no longer counting)? Your answer keeps both, and after a weakening both cannot hold.
+      And the same for the attribute Feast drains, which can go below nothing (40 drained to 10 comes to 6, 2, then -1 after three
+      Resuscitates): at the least, hold it above nothing? (ledger, OPEN)
 - [ ] Feast and the danger view: Feast lands on all of the party wherever they stand, but the danger view (the danger key) shows only
       where his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Leave it, or say he can Feast (in the danger
-      view, or over the turn queue)? Painting the whole field red would say nothing about where to stand. (ledger, OPEN)
+      view, or over the turn queue)? Painting the whole field red would say nothing about where to stand. Answered 2026-12-18: a
+      faint red wash over the whole field while Feast is a valid threat, under the danger stripes, which still show the worse ground,
+      saying Feast is why, gone when he cannot Feast. Not built yet.
+- [ ] Before the wash is built: "possible" is Feast available by the rules (the wash, in the danger view's red) and "guaranteed" an
+      Intuition read of Feast (its cyan marks over the wash, the legend saying he will): is that what you mean? His AI Feasts whenever
+      it can, so "possible" is nearly as sure as a read. And should a read be undone as a phase that changes his turn begins, not only
+      at his turn? (ledger, OPEN)
 - [ ] Once the artist has made them, a `belly_torn` animation in his Sprite Frames and his death in **Death Animation**: tear his belly
       with the blow that fells him, in a window, and see him double over, fall by his death and stay down.
 - [ ] For what it is worth: played by the AI, the party lost his whole fight on both stages in about twelve rounds, never tearing his

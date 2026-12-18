@@ -228,9 +228,14 @@ It is no stand-in for a player, and says nothing about his balance.
 - A Resuscitate's weakening on somebody drained (ledger, OPEN). The weakening comes off the whole of their most health and the drain
   off what is left, so Cyrus, drained to 22 of 86, stands up with a most of 13 (under the quarter the drain keeps), 6 after a second,
   and 1 from the third (held at 1 now). As it is, or never under the drain's own floor, a quarter of the weakened most (20, 18, 16)?
+  Answered 2026-12-18: the weakening first, the drain kept, half of what results; that is the code as it is. Still open: once drained
+  to the floor, the whole drain or the floor after a weakening (both cannot hold), and the attribute Feast drains, which can go below
+  nothing.
 - Feast and the danger view (ledger, OPEN). Feast lands on all of the party wherever they stand, and the danger view shows only where
   his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Painting the whole field would say nothing about
-  where to stand; a word that he can Feast (in the danger view or over the turn queue) might. As it is, or which?
+  where to stand; a word that he can Feast (in the danger view or over the turn queue) might. As it is, or which? Answered
+  2026-12-18: a faint red wash under the danger stripes while Feast is a valid threat, naming Feast. Not built: what "possible" and
+  "guaranteed" mean is asked first, and it touches the files the Prepared Actions work will edit.
 - For what it is worth: played by the AI, the party lost his whole fight on both stages, in about twelve rounds, never tearing his belly
   or throwing a fruit. Nothing was changed for it.
 
@@ -242,6 +247,11 @@ the weather's notes) against the blow, the danger view (`threat_map`) against th
 taken (costly ground, wading, hemmed tiles, somebody big), and on a map MapElements' `said` against what `lands`, a throw's arc and a
 guard's sight against what he sees. Then exploration's edges: a map left, reloaded or saved in the middle of something (a performance,
 a MapChange coming about, a sluice draining, the party called over), alone, in co-op and with a joiner.
+
+Found on the way (2026-12-18, while checking the Caught Off Guard work): `outside`'s "the last keeps the lead" failed once in
+three runs on the same code. `ExplorationScene.callable_keys` keeps who can be called over for `CALL_CHECK_SECONDS` of the wall
+clock, so whether Stay Here, with nobody left to lead, calls the others over or keeps the lead depends on when that list was
+last worked out. A defect of the kind this batch is for.
 
 ## Later batches
 

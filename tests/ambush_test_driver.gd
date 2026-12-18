@@ -12,6 +12,8 @@ func run_sections():
 	await springing_an_ambush()
 	await robbed_before_the_fight()
 	await caught_off_guard_in_the_fight()
+	await off_guard_until_their_turn()
+	await off_guard_ai_keeps_its_ways()
 	await the_barracks_turn_out()
 	await within_a_turn()
 
@@ -83,8 +85,8 @@ func robbed_before_the_fight():
 	await close_map(m)
 
 
-## In the fight itself: caught off guard, a turn is lost; a potion in the pocket
-## is drunk when he is badly hurt, and a bomb is one more thing to throw.
+## In the fight itself: caught off guard (off_guard_until_their_turn has the rest); a
+## potion in the pocket is drunk when he is badly hurt, and a bomb is one more thing to throw.
 func caught_off_guard_in_the_fight():
 	log_line("======== in the fight ========")
 	Campaign.reset()
@@ -110,16 +112,9 @@ func caught_off_guard_in_the_fight():
 		game.queue_free()
 		await settle()
 		return
-	ok(combat.has_restriction(enemy, "skips_turn") and combat._why_turn_lost(enemy) == "caught off guard",
-		"caught off guard, he will lose his turn", combat._why_turn_lost(enemy))
-	# Caught off guard is a 1-turn condition, and a duration is N of its
-	# bearer's turns (Combat.turns_stored): his first turn, and only that.
-	combat.start_of_turn_effects(enemy)
-	ok(combat.has_restriction(enemy, "skips_turn"), "the turn it is taken from")
-	combat.end_of_turn_effects(enemy)
-	combat.start_of_turn_effects(enemy)
-	ok(not combat.has_restriction(enemy, "skips_turn"), "and only that one - gone as it ends")
-	combat.end_of_turn_effects(enemy)
+	# No longer a lost turn (the designer, 2026-12-17): no reactions until his first turn, and no main action in it.
+	ok(combat.has_restriction(enemy, "prevents_reactions") and combat.has_restriction(enemy, "takes_the_main_action")
+		and not combat.has_restriction(enemy, "skips_turn"), "caught off guard: no reactions yet and no main action to come, no turn lost")
 	ok(combat.items_of(enemy) == ["cure_potion", "tiny_bomb"], "his pocket: the potion and the bomb - nothing only for sneaking",
 		"%s" % [combat.items_of(enemy)])
 	ok(combat._ai_main_keys(enemy).has("tiny_bomb"), "the bomb is one more thing he could throw")
@@ -132,6 +127,420 @@ func caught_off_guard_in_the_fight():
 	game.queue_free()
 	await settle()
 	log_line("")
+
+
+## Caught off guard (the designer, 2026-12-17, an approved trial - it was a whole lost turn): until their first turn
+## begins they cannot react at all, a reaction that would cost them nothing included; as it begins they can again, and
+## that turn has no main action, their walk, secondary action and place in the turn order still theirs. Whatever else
+## stops reactions goes on doing so by itself, and the turn after is like any other. Whoever was not caught reacts as
+## ever; the danger view shows only what the caught could do with a secondary action; Intuition reads no blow coming.
+func off_guard_until_their_turn():
+	log_line("======== caught off guard: no reactions, then no main action ========")
+	Campaign.reset()
+	var encounter: EncounterDefinition = load("res://data/encounters/encounter_02_sappers.tres").duplicate(true)
+	for spawn in encounter.spawns:
+		if spawn.side == 1 and spawn.combatant_key in ["priest", "ranger"]:
+			spawn.surprised = true
+			spawn.display_name = "Marked" if spawn.combatant_key == "priest" else "Sleepy"
+		elif spawn.side == 1 and spawn.combatant_key == "barbarian":
+			spawn.display_name = "Alert"
+	Campaign.current_encounter = encounter
+	var game = load("res://scenes/game.tscn").instantiate()
+	get_tree().root.add_child(game)
+	await settle(8)
+	var combat: Combat = game.get_node("VisualCombat")
+	# The AI's way of answering, for the party too: no questions in a headless run.
+	combat.reaction_prompt = null
+	var said := []
+	combat.update_information.connect(func(line): said.append(line))
+	var acted := []
+	combat.metric.connect(func(event, data):
+		if event == "action" and data.get("who") is Dictionary:
+			acted.append([data.who.get("name", ""), "reaction" if data.get("reaction", false) else ("secondary" if data.get("secondary", false) else "main")]))
+	var marked := _named(combat, "Marked")
+	var sleepy := _named(combat, "Sleepy")
+	var alert := _named(combat, "Alert")
+	var bomber := _keyed(combat, "bomber")
+	var cyrus := _keyed(combat, "cyrus")
+	var alithia := _keyed(combat, "alithia")
+	ok(not (marked.is_empty() or sleepy.is_empty() or alert.is_empty() or bomber.is_empty() or cyrus.is_empty() or alithia.is_empty()),
+		"(two caught off guard, one not, and the party)")
+	if marked.is_empty() or sleepy.is_empty() or alert.is_empty() or bomber.is_empty() or cyrus.is_empty() or alithia.is_empty():
+		game.queue_free()
+		await settle()
+		return
+	for comb in combat.combatants:
+		comb.hp = 999
+		comb.max_hp = 999
+
+	ok(combat.has_restriction(sleepy, "prevents_reactions") and combat.has_restriction(sleepy, "takes_the_main_action")
+		and not combat.has_restriction(sleepy, "skips_turn"), "caught off guard: no reactions for now and no main action to come, but no turn lost")
+	sleepy["reactions_per_round"] = 3
+	ok(not combat._can_react(sleepy), "  not even with three reactions a round")
+	sleepy.erase("reactions_per_round")
+	ok(combat._can_react(alert), "whoever was not caught can react")
+
+	# The fight opens on Marked (start_first_turn), then Cyrus, then Sleepy (advance_turn).
+	var m: int = combat.combatants.find(marked)
+	var c: int = combat.combatants.find(cyrus)
+	var s: int = combat.combatants.find(sleepy)
+	var initiative_was: int = marked.initiative
+	for comb in combat.combatants:
+		if comb.side == 0:
+			comb.reaction_used = true
+	combat.turn_queue = [m, c, s, c]
+	combat.turn = 0
+	combat.current_combatant = m
+	if combat.deployment_active:
+		combat.finish_deployment()
+	ok(await _until(func(): return combat.current_combatant == c), "(Marked opens the fight, and it comes round to Cyrus)")
+	await settle(2)
+	ok(not combat.has_restriction(marked, "prevents_reactions") and not combat.has_restriction(marked, "takes_the_main_action"),
+		"opening the fight, Marked's first turn took the condition off")
+	ok(said.any(func(line): return line.contains("Marked[/color] was caught off guard: no main action this turn")), "  and the log says so")
+	ok(not acted.any(func(a): return a[0] == "Marked" and a[1] == "main"), "  that turn had no main action in it", "%s" % [acted])
+	ok(marked.initiative == initiative_was, "  and his initiative is as it was")
+
+	# Cyrus steps into the reach of all three: Alert and Marked answer; Sleepy, still caught, cannot - not even with a
+	# reaction that would cost him nothing (Reads the Form, at somebody studied).
+	var key := _reacts_on_entering()
+	for comb in [marked, sleepy, alert]:
+		comb.skill_list.append(key)
+		comb.reaction_used = false
+	var reads: PassiveDefinition = load("res://data/passives/reads_the_form.tres").duplicate()
+	reads.required_level = 0
+	sleepy.passives.append(reads)
+	cyrus["studied"] = true
+	var spot := _room_round(combat, [marked, sleepy, alert, cyrus])
+	ok(not spot.is_empty(), "(a tile with room round it)")
+	if not spot.is_empty():
+		_put(combat, marked, spot.inside + Vector2i(2, 0))
+		_put(combat, sleepy, spot.inside + Vector2i(-2, 0))
+		_put(combat, alert, spot.inside + Vector2i(0, -2))
+		_put(combat, cyrus, spot.outside)
+		said.clear()
+		_put(combat, cyrus, spot.inside)
+		await combat.check_reactive_skills(cyrus, spot.outside, spot.inside)
+		await settle(2)
+		ok(_reacted(said, "Alert") and _reacted(said, "Marked"), "Cyrus steps in: Alert answers, and Marked, his first turn behind him",
+			"%s" % [said])
+		ok(not _reacted(said, "Sleepy") and not sleepy.reaction_used and not sleepy.get("free_reaction_spent", false),
+			"  Sleepy, caught off guard, cannot - not even the reaction that would cost him nothing")
+		ok(acted.any(func(a): return a == ["Alert", "reaction"]) and not acted.any(func(a): return a[0] == "Sleepy"),
+			"  (what each does is counted)", "%s" % [acted])
+
+	# Whatever else stops reactions does so by itself: Dazed holds as the ambush wears off.
+	combat.catch_off_guard(bomber)
+	var dazed: ConditionDefinition = load("res://data/conditions/dazed.tres")
+	bomber.status_effects.append({"stat": "condition", "condition": dazed, "duration": 2, "ends_at_start": dazed.wears_off_at_start, "source_name": "Test"})
+	bomber.skill_used_this_turn = false
+	bomber.secondary_used_this_turn = false
+	bomber.reaction_used = false
+	var walk_was: int = combat.movement_budget_of(bomber)
+	combat._off_guard_passes(bomber)
+	ok(not combat.has_restriction(bomber, "takes_the_main_action") and bomber.skill_used_this_turn and not bomber.secondary_used_this_turn
+		and combat.movement_budget_of(bomber) == walk_was, "as a turn begins: the condition off, the main action gone, the secondary action and the walk still there")
+	ok(combat.has_restriction(bomber, "prevents_reactions") and not combat._can_react(bomber), "  Dazed still keeps them from reacting, by itself")
+	bomber.status_effects = bomber.status_effects.filter(func(entry): return entry.get("condition") != dazed)
+	ok(combat._can_react(bomber), "  and once Dazed is gone, they can")
+
+	# The danger view: caught off guard, only what a secondary action reaches. Everybody else stunned, Sleepy is all of it.
+	var stunned: ConditionDefinition = load("res://data/conditions/stunned.tres")
+	var stunned_here := []
+	for comb in combat.combatants:
+		if comb.side == 1 and comb.alive and not is_same(comb, sleepy) and not comb.has("object"):
+			var entry := {"stat": "condition", "condition": stunned, "duration": 1, "ends_at_start": stunned.wears_off_at_start, "source_name": "Test"}
+			comb.status_effects.append(entry)
+			stunned_here.append([comb, entry])
+	var caught_reach: int = combat.threat_map(Combat.Group.PLAYERS).get("threat", {}).size()
+	var off_guard: Array = sleepy.status_effects.filter(func(entry): return entry.get("condition") == Combat.SURPRISED)
+	for entry in off_guard:
+		sleepy.status_effects.erase(entry)
+	var free_reach: int = combat.threat_map(Combat.Group.PLAYERS).get("threat", {}).size()
+	for entry in off_guard:
+		sleepy.status_effects.append(entry)
+	for pair in stunned_here:
+		pair[0].status_effects.erase(pair[1])
+	ok(caught_reach < free_reach, "the danger view, caught off guard: only what a secondary action reaches", "%d tiles, %d without" % [caught_reach, free_reach])
+
+	# Intuition: no blow to read.
+	said.clear()
+	combat.read_intent(alithia, sleepy)
+	ok(not sleepy.has("intent") and said.any(func(line): return line.contains("caught off guard, they will have no main action")),
+		"Intuition reads that no blow is coming from Sleepy on his next turn", "%s" % [said])
+
+	# Sleepy's first turn, for real (advance_turn): able to react again from its start, and no main action in it.
+	for comb in [marked, sleepy, alert]:
+		comb.skill_list.erase(key)
+	var at_their_turn := []
+	combat.turn_advanced.connect(func(comb):
+		if is_same(comb, sleepy):
+			at_their_turn.append({"main_used": comb.get("skill_used_this_turn", false), "can_react": combat._can_react(comb),
+				"caught": combat.has_restriction(comb, "takes_the_main_action")}))
+	acted.clear()
+	# A burn for one turn, to see the turn's start and end go as ever: it ticks as the turn begins and wears off as it ends.
+	var burn: ConditionDefinition = load("res://data/conditions/burn.tres")
+	sleepy.status_effects.append({"stat": "condition", "condition": burn, "dot_base": 10.0, "duration": 1, "ends_at_start": false,
+		"source_name": "Test", "source_id": -1})
+	var hp_was: int = sleepy.hp
+	ok(await _sleepy_turn(combat, c, s), "(his turn played, and round to Cyrus again)")
+	ok(sleepy.hp < hp_was and not sleepy.status_effects.any(func(entry): return entry.get("condition") == burn),
+		"  its start and end went as ever: the burn ticked as it began and wore off as it ended", "%d -> %d" % [hp_was, sleepy.hp])
+	ok(at_their_turn.size() == 1 and at_their_turn[0].main_used and at_their_turn[0].can_react and not at_their_turn[0].caught,
+		"Sleepy's first turn begins: the condition off, able to react, no main action", "%s" % [at_their_turn])
+	ok(not acted.any(func(a): return a[0] == "Sleepy" and a[1] == "main"), "  and none used in it", "%s" % [acted])
+
+	# His first turn behind him, the reaction that costs him nothing is his again.
+	sleepy.skill_list.append(key)
+	spot = _room_round(combat, [sleepy, cyrus])
+	if not spot.is_empty():
+		_put(combat, sleepy, spot.inside + Vector2i(-2, 0))
+		_put(combat, cyrus, spot.outside)
+		said.clear()
+		_put(combat, cyrus, spot.inside)
+		await combat.check_reactive_skills(cyrus, spot.outside, spot.inside)
+		await settle(2)
+		ok(_reacted(said, "Sleepy") and sleepy.get("free_reaction_spent", false) and not sleepy.reaction_used,
+			"after it, Sleepy answers Cyrus with the reaction that costs him nothing", "%s" % [said])
+	sleepy.skill_list.erase(key)
+
+	# And the turn after is like any other.
+	ok(await _sleepy_turn(combat, c, s), "(his next turn played too)")
+	ok(at_their_turn.size() == 2 and not at_their_turn[1].main_used and at_their_turn[1].can_react,
+		"his next turn is like any other: the main action his", "%s" % [at_their_turn])
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## Caught off guard, the AI plays the turn as it would any turn it had nothing to strike with (the designer, 2026-12-18:
+## "Preserve ordinary AI positioning priorities while accounting for the unavailable main action. Do not universally force
+## ranged creatures to approach the party. Allow creatures to remain in advantageous positions."): a ranger in reach keeps
+## its distance, on the safest ground it could still shoot from next turn, where it once walked up to the party; whoever
+## fights close closes in; nobody strikes; and a first turn lost to a stun spends the penalty, the turn after it whole.
+func off_guard_ai_keeps_its_ways():
+	log_line("======== caught off guard: the AI's turn without a main action ========")
+	Campaign.reset()
+	var encounter: EncounterDefinition = load("res://data/encounters/encounter_02_sappers.tres").duplicate(true)
+	var names := {"ranger": "Archer", "barbarian": "Brute", "priest": "Dozer", "sorcerer": "Hexer"}
+	for spawn in encounter.spawns:
+		if spawn.side == 1 and names.has(spawn.combatant_key):
+			spawn.surprised = true
+			spawn.display_name = names[spawn.combatant_key]
+			names.erase(spawn.combatant_key)
+	Campaign.current_encounter = encounter
+	var game = load("res://scenes/game.tscn").instantiate()
+	get_tree().root.add_child(game)
+	await settle(8)
+	var combat: Combat = game.get_node("VisualCombat")
+	combat.reaction_prompt = null
+	var said := []
+	combat.update_information.connect(func(line): said.append(line))
+	var acted := []
+	combat.metric.connect(func(event, data):
+		if event == "action" and data.get("who") is Dictionary:
+			acted.append([data.who.get("name", ""), "reaction" if data.get("reaction", false) else ("secondary" if data.get("secondary", false) else "main")]))
+	var archer := _named(combat, "Archer")
+	var brute := _named(combat, "Brute")
+	var dozer := _named(combat, "Dozer")
+	var hexer := _named(combat, "Hexer")
+	var party: Array = ["cyrus", "alithia", "enfina", "prometheus"].map(func(key): return _keyed(combat, key))
+	var everybody: Array = party + [archer, brute, dozer, hexer]
+	ok(not everybody.any(func(comb): return comb.is_empty()), "(four caught off guard - a ranger, a barbarian, a priest, a sorcerer - and the party)")
+	if everybody.any(func(comb): return comb.is_empty()):
+		game.queue_free()
+		await settle()
+		return
+	for comb in combat.combatants:
+		comb.hp = 999
+		comb.max_hp = 999
+	var cyrus: Dictionary = party[0]
+	var c: int = combat.combatants.find(cyrus)
+	combat.turn_queue = [c, c]
+	combat.turn = 0
+	combat.current_combatant = c
+	if combat.deployment_active:
+		combat.finish_deployment()
+	ok(await _until(func(): return combat.current_combatant == c), "(the fight opens on Cyrus)")
+	await settle(2)
+	# Open ground for all of it, as wide as there is: the party at its left edge, the four before them.
+	var middle := NOWHERE
+	var half := 6
+	while half >= 3 and middle == NOWHERE:
+		middle = _open_square(combat, everybody, half)
+		if middle == NOWHERE:
+			half -= 1
+	ok(middle != NOWHERE, "(open ground at least seven tiles across)", "%d tiles across" % (2 * half + 1))
+	if middle == NOWHERE:
+		game.queue_free()
+		await settle()
+		return
+	var places := [Vector2i(1 - half, 0), Vector2i(-half, -1), Vector2i(-half, 1), Vector2i(-half, 0), Vector2i(4 - half, 0),
+		Vector2i(half - 1, half), Vector2i(half - 1, -half), Vector2i(half, 0)]
+	for i in everybody.size():
+		everybody[i].position = middle + places[i]
+	combat.controller.reposition_combatant(middle, middle)
+	# Their figures too: a walk starts from where the figure stands (CController.ai_move).
+	for comb in everybody:
+		if comb.has("sprite") and is_instance_valid(comb.sprite):
+			comb.sprite.position = combat.sprite_point(comb)
+
+	# The ranger, three tiles from the party and well in reach: no step closer (it walked up beside them before), its
+	# walk kept short, so that the only ground it can reach off the open square is further from them.
+	archer.movement = 3
+	var archer_from: int = combat.distance_to_nearest_player(archer.position)
+	ok(await _their_turn(combat, c, combat.combatants.find(archer)), "(the ranger's turn played)")
+	var archer_to: int = combat.distance_to_nearest_player(archer.position)
+	ok(archer_to >= archer_from and archer_to > 1, "a ranger caught off guard keeps its distance: no step closer to the party",
+		"%d tiles from them before, %d after" % [archer_from, archer_to])
+	ok(archer_to <= 3 + combat._ai_longest_reach(archer, combat._ai_main_keys(archer)), "  still where it could shoot from next turn")
+	ok(not acted.any(func(a): return a[0] == "Archer" and a[1] == "main"), "  with no main action", "%s" % [acted])
+
+	# The barbarian, the party within his reach: where he would strike from, and no blow.
+	var brute_from: int = combat.distance_to_nearest_player(brute.position)
+	var brute_at: Vector2i = brute.position
+	ok(await _their_turn(combat, c, combat.combatants.find(brute)), "(the barbarian's turn played)")
+	var brute_to: int = combat.distance_to_nearest_player(brute.position)
+	ok(brute_to < brute_from, "whoever fights close goes where he would strike from, as ever (no backing off)",
+		"%d tiles from them before, %d after: %s -> %s" % [brute_from, brute_to, brute_at, brute.position])
+	ok(not acted.any(func(a): return a[0] == "Brute" and a[1] == "main"), "  with no main action", "%s" % [acted])
+
+	# The priest: a healer's turn, no main action in it.
+	ok(await _their_turn(combat, c, combat.combatants.find(dozer)), "(the priest's turn played)")
+	ok(not acted.any(func(a): return a[0] == "Dozer" and a[1] == "main") and not combat.has_restriction(dozer, "takes_the_main_action"),
+		"a healer's turn caught off guard: no main action either", "%s" % [acted])
+
+	# The sorcerer, stunned through his first turn: the turn lost spends the penalty, and the next is whole.
+	var stunned: ConditionDefinition = load("res://data/conditions/stunned.tres")
+	hexer.status_effects.append({"stat": "condition", "condition": stunned, "duration": 1, "ends_at_start": stunned.wears_off_at_start, "source_name": "Test"})
+	var hexer_turns := []
+	combat.turn_advanced.connect(func(comb):
+		if is_same(comb, hexer):
+			hexer_turns.append(comb.get("skill_used_this_turn", false)))
+	said.clear()
+	var h: int = combat.combatants.find(hexer)
+	ok(await _their_turn(combat, c, h), "(the sorcerer's first turn, lost to a stun)")
+	ok(said.any(func(line): return line.contains("Hexer[/color] was caught off guard")) and said.any(func(line): return line.contains("Hexer[/color] is ") and line.contains("loses their turn")),
+		"stunned through his first turn, the sorcerer spends being caught off guard with it", "%s" % [said])
+	ok(not combat.has_restriction(hexer, "takes_the_main_action") and not combat.has_restriction(hexer, "prevents_reactions"),
+		"  the condition is off: he can react again")
+	ok(await _their_turn(combat, c, h), "(his next turn played)")
+	ok(hexer_turns.size() >= 1 and hexer_turns[0] == false, "  and the turn after has its main action", "%s" % [hexer_turns])
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## The middle of a square of open ground `half` tiles each way, with nobody on it but whoever is in `movers`: walkable
+## floor, no raised ground. NOWHERE when there is none.
+func _open_square(combat: Combat, movers: Array, half: int) -> Vector2i:
+	var used: Rect2i = combat.controller.tile_map.get_used_rect()
+	var open := func(tile: Vector2i) -> bool:
+		if not combat.controller.is_on_map(tile) or combat.controller.is_tile_blocking(tile, 0) or combat.is_high(tile):
+			return false
+		var there := combat.get_combatant_at(tile)
+		return there.is_empty() or movers.any(func(comb): return is_same(comb, there))
+	for y in range(used.position.y + half, used.end.y - half):
+		for x in range(used.position.x + half, used.end.x - half):
+			var fits := true
+			for dy in range(-half, half + 1):
+				for dx in range(-half, half + 1):
+					if not open.call(Vector2i(x + dx, y + dy)):
+						fits = false
+						break
+				if not fits:
+					break
+			if fits:
+				return Vector2i(x, y)
+	return NOWHERE
+
+
+## Sleepy's turn, played for real: Cyrus's ends, his comes up, and it stops again on Cyrus.
+func _sleepy_turn(combat: Combat, c: int, s: int) -> bool:
+	return await _their_turn(combat, c, s)
+
+
+## One turn of whoever is at `x`, played for real: Cyrus's ends, theirs comes up, and it stops again on Cyrus. The party's
+## reactions are spent first, since one would stop and ask a player who is not there.
+func _their_turn(combat: Combat, c: int, x: int) -> bool:
+	for comb in combat.combatants:
+		if comb.side == 0:
+			comb.reaction_used = true
+	combat.turn_queue = [c, x, c]
+	combat.turn = 0
+	combat.current_combatant = c
+	await combat.advance_turn()
+	await settle(2)
+	return await _until(func(): return combat.current_combatant == c and combat.turn == 2)
+
+
+func _named(combat: Combat, name: String) -> Dictionary:
+	for comb in combat.combatants:
+		if comb.get("name", "") == name and comb.alive:
+			return comb
+	return {}
+
+
+func _keyed(combat: Combat, key: String) -> Dictionary:
+	for comb in combat.combatants:
+		if comb.get("combatant_key", "") == key and comb.alive and not comb.has("object"):
+			return comb
+	return {}
+
+
+func _put(combat: Combat, comb: Dictionary, tile: Vector2i):
+	var from: Vector2i = comb.position
+	comb.position = tile
+	combat.controller.reposition_combatant(from, tile)
+
+
+## A free tile with free tiles two away to its right, left and above, and one six below to step in from - whoever is in
+## `movers` left out of the way, as they are to be put there.
+func _room_round(combat: Combat, movers: Array) -> Dictionary:
+	var free := func(tile: Vector2i) -> bool:
+		if not combat.controller.is_on_map(tile) or combat.controller.is_tile_blocking(tile, 0):
+			return false
+		var there := combat.get_combatant_at(tile)
+		return there.is_empty() or movers.any(func(comb): return is_same(comb, there))
+	var around: Vector2i = movers[movers.size() - 1].position
+	for radius in range(0, 24):
+		for dx in range(-radius, radius + 1):
+			for dy in range(-radius, radius + 1):
+				if maxi(absi(dx), absi(dy)) != radius:
+					continue
+				var inside: Vector2i = around + Vector2i(dx, dy)
+				var outside: Vector2i = inside + Vector2i(0, 6)
+				if [inside, inside + Vector2i(2, 0), inside + Vector2i(-2, 0), inside + Vector2i(0, -2), outside].all(free):
+					return {"inside": inside, "outside": outside}
+	return {}
+
+
+## A reaction for whoever steps into reach, three tiles, hurting next to nothing.
+func _reacts_on_entering() -> String:
+	var skill := SkillDefinition.new()
+	skill.name = "Off Guard Test"
+	skill.min_range = 1
+	skill.max_range = 3
+	skill.is_reactive = true
+	skill.reacts_when = SkillDefinition.Trigger.ENTERS_REACH
+	skill.set_off_by = SkillDefinition.SetOffBy.ENEMIES
+	skill.ability_modifier = 0.05
+	SkillDatabase.skills["off_guard_test"] = skill
+	return "off_guard_test"
+
+
+func _reacted(said: Array, name: String) -> bool:
+	return said.any(func(line): return line.contains("%s[/color] reacts with" % name))
+
+
+## Waits, frame by frame, until `test` holds or `seconds` have gone.
+func _until(test: Callable, seconds: float = 30.0) -> bool:
+	var stop := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while Time.get_ticks_msec() < stop:
+		if test.call():
+			return true
+		await get_tree().process_frame
+	return test.call()
 
 
 ## The more on edge the map when he is caught, the sooner the far guards come

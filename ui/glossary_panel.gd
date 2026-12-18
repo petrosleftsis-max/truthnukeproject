@@ -498,9 +498,11 @@ func _page_for_condition(condition: ConditionDefinition):
 	if condition.prevents_secondary:
 		stops.append("secondary actions")
 	if condition.prevents_reactions:
-		stops.append("reacting when somebody leaves their reach")
+		stops.append("reacting")
 	if condition.prevents_approach:
 		stops.append("closing on their nearest enemy")
+	if condition.takes_the_main_action:
+		stops.append("using the main action of their next turn, which takes it off")
 	if not stops.is_empty():
 		lines.append("Stops them " + ", ".join(stops) + ".")
 	if condition.holds:

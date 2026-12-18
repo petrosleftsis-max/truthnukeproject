@@ -411,8 +411,16 @@ func finish_deployment():
 	start_first_turn()
 
 
-## Caught off guard - ambushed on a stealth map before they knew anybody was
-## there: they lose their first turn, the way a stun takes one.
+## --- Caught off guard ---
+##
+## Ambushed on a stealth map before they knew anybody was there, or all of them by
+## what a conversation agreed (Campaign.parley). Until their first turn begins they
+## cannot react at all - not the Readied, not a free reaction (ConditionDefinition
+## prevents_reactions, which every reaction asks, _can_react) - and as it begins
+## the condition comes off and takes that turn's main action with it: they move,
+## use their secondary action and react again from then on (takes_the_main_action,
+## _off_guard_passes). Initiative is theirs as it was. The designer, 2026-12-17, an
+## approved trial to play in Evergrove: it took their whole first turn before.
 const SURPRISED := preload("res://data/conditions/surprised.tres")
 
 
@@ -426,6 +434,25 @@ func catch_off_guard(comb: Dictionary):
 		"ends_at_start" = SURPRISED.wears_off_at_start,
 		"source_name" = "Ambush",
 	})
+
+
+## `comb`'s turn begins, the fight's first included and a lost one too: whatever takes the main action comes off now, so
+## they can react again from here, and this turn's main action goes with it ("Caught off guard"). A stunned turn spends it
+## as any other turn would (the designer, 2026-12-18). The turn is marked `off_guard_turn`, until their next begins, for
+## the AI to play it as such ("Caught off guard, for the AI").
+func _off_guard_passes(comb: Dictionary) -> void:
+	var gone := []
+	for entry in comb.get("status_effects", []):
+		if entry.get("stat", "") == "condition" and entry.get("condition") != null and entry.condition.takes_the_main_action:
+			gone.append(entry)
+	if gone.is_empty():
+		return
+	for entry in gone:
+		comb.status_effects.erase(entry)
+	comb.skill_used_this_turn = true
+	comb["off_guard_turn"] = true
+	update_information.emit("[color=red]%s[/color] was caught off guard: no main action this turn.\n" % comb.name)
+	update_combatants.emit(combatants)
 
 
 ## --- An ambush's opening blow ---
@@ -558,9 +585,11 @@ func start_first_turn():
 	for comb in combatants:
 		_announce_boss(comb)
 	_arena_round_begins()
+	# Caught off guard: able to react again, and this first turn without its main action ("Caught off guard").
+	_off_guard_passes(first)
 	_turn_begins_for(first)
 	if has_restriction(first, "skips_turn"):
-		# Whoever would open the fight cannot - ambushed, most likely. Their
+		# Whoever would open the fight cannot - stunned before it began. Their
 		# turn opens as any other does; advance_turn closes it, which is where
 		# the condition comes off, so it wears off on schedule rather than
 		# costing them the next round's turn too.
@@ -1600,11 +1629,14 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 		if trimmed:
 			enemy.status_effects = then
 			resync_movement_class(enemy)
-		# Stunned, or caught off guard: whatever they could do, they lose the
-		# turn they would do it in. Anything else still on them is still on
-		# them when that turn comes round - a Blind included, which
-		# effective_max_range below holds them to.
+		# Stunned: whatever they could do, they lose the turn they would do it
+		# in. Anything else still on them is still on them when that turn comes
+		# round - a Blind included, which effective_max_range below holds them to.
 		var skills := [] if has_restriction(enemy, "skips_turn") or has_restriction(enemy, "obeys_order") else threat_skills(enemy)
+		# Caught off guard: that turn has no main action, so only what their secondary action can do ("Caught off guard").
+		if has_restriction(enemy, "takes_the_main_action"):
+			var secondary: Array = secondary_skills_of(enemy) + spells_in_slot(enemy, true)
+			skills = skills.filter(func(skill): return secondary.has(skill_key_of(skill)))
 		if not skills.is_empty():
 			var standing: Array = controller.get_reachable_tiles(enemy.position, enemy.movement_class, movement_budget_of(enemy), enemy).keys()
 			if not standing.has(enemy.position):
@@ -6734,6 +6766,9 @@ func _advance_turn():
 		_reeling_ends_for(comb)
 		comb.erase("free_reaction_spent")
 		comb.reactions_suppressed = false
+		# Caught off guard: able to react again from now, and this turn's main action is gone ("Caught off guard").
+		comb.erase("off_guard_turn")
+		_off_guard_passes(comb)
 		comb.erase("slipped_away")
 		comb.erase("ran_this_turn")
 		comb.erase("movement_left_when_grabbed")
@@ -12188,6 +12223,11 @@ func _ai_turn(comb: Dictionary):
 	# Landed out of the wind ("Weather"): into the air again to move.
 	if comb.get("landed", false) and take_off_refusal(comb) == "":
 		take_off(comb)
+	# Caught off guard: a turn with no main action, played for where it leaves
+	# them ("Caught off guard, for the AI").
+	if comb.get("off_guard_turn", false):
+		await _ai_off_guard_turn(comb)
+		return
 	# The main action already spent on something declared last turn, landing
 	# now (land_declared): what is left is the secondary and their feet.
 	if comb.get("skill_used_this_turn", false):
@@ -12269,6 +12309,112 @@ func _ai_turn(comb: Dictionary):
 		else:
 			await ai_melee_rush(comb)
 	comb.erase("ai_turn_live")
+
+
+## --- Caught off guard, for the AI ---
+##
+## A turn somebody of the AI's begins caught off guard has no main action (_off_guard_passes marks it `off_guard_turn`).
+## It is played as they would play any turn they had nothing to strike with, for where it leaves them when the next one
+## comes - not by walking everybody up to the other side (the designer, 2026-12-18: "Preserve ordinary AI positioning
+## priorities while accounting for the unavailable main action. Do not universally force ranged creatures to approach
+## the party. Allow creatures to remain in advantageous positions. Preserve appropriate movement and secondary-action
+## usage."). Broken, they run, as on any turn; held, they stay, with no main action to break free; the mind has its say
+## as ever (_ai_mind_takes_over: hanging back for the pack, back to a ward, after the dark, off bad ground, falling
+## back), none of it ending in a blow; and then _ai_off_guard_place. Whatever needs the main action - breaking free,
+## shaking off a climber, a declared move, a potion, a throw, a hazard set off, readying - waits for their next turn.
+## Every place that could swing on the way asks `skill_used_this_turn` first, which on any other turn is false there.
+func _ai_off_guard_turn(comb: Dictionary):
+	# Broken, they run ("Nerve"); held, there is no main action to break free with.
+	if comb.get("fleeing", 0) > 0 or check_nerve(comb):
+		if comb.get("fleeing", 0) > 0 and not is_held(comb):
+			await _ai_flee(comb)
+		elif still_running() and not combat_over:
+			await advance_turn()
+		return
+	if is_held(comb):
+		await ai_secondary_attack(comb)
+	else:
+		if await _ai_mind_takes_over(comb):
+			return
+		if not still_running() or not comb.alive or combat_over:
+			return
+		if await _ai_off_guard_place(comb):
+			return
+	if still_running() and comb.alive and not combat_over:
+		await advance_turn()
+
+
+## Who keeps their distance on a turn caught off guard: the safest tile they could still strike from next turn, rather
+## than a step closer (_ai_off_guard_place).
+const OFF_GUARD_KEEPS_ITS_DISTANCE := ["ai_ranger", "ai_caster"]
+
+## Where `comb`, caught off guard, goes on its feet and what it does with its secondary action: the last move of a turn
+## of its own sort, with no blow before it. True when the turn was ended here.
+## - A guard (AiReady.GUARDS) keeps its post: it would not leave it for what it cannot strike this turn.
+## - The Alchemist and a summoner play their own turn, which goes on without a main action as it is (ai_alchemist,
+##   ai_summoner).
+## - A healer cleanses with its secondary if it can, then takes its usual last place: the safest of the tiles that keep
+##   the most of its side in reach of a heal (reposition_healer).
+## - A ranger or a caster uses its secondary from where it stands, then takes its usual last place too: the safest tile
+##   from which it could still strike whoever it most wants next turn (retreat_with_remaining_movement, as their turns
+##   end) - where it stands, if nowhere is safer - and closes in only when that one is out of reach of even that, as on
+##   a turn with nothing in reach.
+## - Whoever fights close goes where it would strike from this turn (ai_plan_attack, the walk kept clear of a reaction
+##   that could finish it, as _ai_carry_out keeps it) and strikes nothing there, so its next turn finds it where any
+##   turn of its own would have left it; with nothing in reach it closes on whoever it most wants, as ever
+##   (approach_with_remaining_movement); then its secondary.
+func _ai_off_guard_place(comb: Dictionary) -> bool:
+	if comb.get("ai_readies", 0) & AiReady.GUARDS:
+		await ai_secondary_attack(comb)
+		return false
+	var ai_function: String = comb.get("ai_function", "ai_melee_rush")
+	if ai_function == "ai_alchemist":
+		await ai_alchemist(comb)
+		return true
+	if ai_function == "ai_summoner":
+		await ai_summoner(comb)
+		return true
+	var budget := movement_budget_of(comb)
+	if ai_function == "ai_healer":
+		await cleanse_as_secondary(comb)
+		if not still_running() or not comb.alive or combat_over:
+			return false
+		var heal_key: String = _ai_heal_key(comb, _ai_patient(comb))
+		await reposition_healer(comb, budget + (SkillDatabase.skills[heal_key].max_range if heal_key != "" else 0))
+		return false
+	var keys := _ai_main_keys(comb)
+	var wanted := _ai_most_wanted(comb, keys)
+	if ai_function in OFF_GUARD_KEEPS_ITS_DISTANCE:
+		await ai_secondary_attack(comb)
+		if not still_running() or not comb.alive or combat_over or wanted.is_empty() or not wanted.get("alive", false):
+			return false
+		var reach := budget + _ai_longest_reach(comb, keys)
+		if get_position_distance(comb.position, wanted.position) <= reach:
+			await retreat_with_remaining_movement(comb, wanted, reach)
+		else:
+			await approach_with_remaining_movement(comb, wanted)
+		return false
+	# Borrowing a greatsword for the reckoning, as ai_melee_rush does, for somebody with nothing of their own that hurts.
+	if not keys.any(func(key): return SkillDatabase.skills[key].deals_damage):
+		keys.append(melee_fallback_for(comb))
+	var plan := ai_plan_attack(comb, keys, budget)
+	if plan.skill == "":
+		await approach_with_remaining_movement(comb, wanted)
+	elif plan.tile != comb.position and avoid_needless_opportunity_attacks(comb, plan.tile, _ai_primary(comb, plan.skill, plan.tile, plan.aim)) == plan.tile:
+		await controller.ai_move(plan.tile)
+	if still_running() and comb.alive and not combat_over:
+		await ai_secondary_attack(comb)
+	return false
+
+
+## The furthest `comb` could strike at with anything of `keys` it could use (effective_max_range); 1 at the least.
+func _ai_longest_reach(comb: Dictionary, keys: Array) -> int:
+	var reach := 1
+	for key in keys:
+		var skill: SkillDefinition = SkillDatabase.skills.get(key)
+		if _ai_plannable(comb, skill):
+			reach = maxi(reach, effective_max_range(comb, skill))
+	return reach
 
 
 ## The nearest living combatant on the opposite side to comb, or an empty
@@ -15260,6 +15406,11 @@ func read_intent(reader: Dictionary, target: Dictionary):
 		update_information.emit("[color=yellow]%s[/color] reads [color=red]%s[/color]: all they mean to do is bring down their %s.\n" % [
 			reader.name, target.name, SkillDatabase.skills[target.declared.skill].name])
 		return
+	# Caught off guard, their next turn has no main action to read ("Caught off guard").
+	if has_restriction(target, "takes_the_main_action"):
+		update_information.emit("[color=yellow]%s[/color] reads [color=red]%s[/color]: caught off guard, they will have no main action on their next turn.\n" % [
+			reader.name, target.name])
+		return
 	var intent := plan_intent(target)
 	# Who foresaw it, for when the party changes it (_future_changed).
 	intent["read_by"] = reader.get("name", "Alithia")
@@ -16039,7 +16190,8 @@ func _ai_mind_takes_over(comb: Dictionary) -> bool:
 	await _ai_leave_bad_ground(comb)
 	if not still_running() or not comb.alive or combat_over:
 		return true
-	if knows & CombatantDefinition.AiKnows.SETS_OFF_HAZARDS and await _ai_set_off_a_hazard(comb):
+	# A blow, so not on a turn caught off guard ("Caught off guard, for the AI").
+	if knows & CombatantDefinition.AiKnows.SETS_OFF_HAZARDS and not comb.get("skill_used_this_turn", false) and await _ai_set_off_a_hazard(comb):
 		if still_running() and comb.alive and not combat_over:
 			await ai_secondary_attack(comb)
 			await advance_turn()
@@ -16187,10 +16339,12 @@ func _ai_fall_back(comb: Dictionary):
 	comb["ran_this_turn"] = true
 	if not comb.alive or not still_running() or combat_over:
 		return
-	var keys := _ai_main_keys(comb)
-	var plan := ai_plan_attack(comb, keys, 0)
-	if plan.skill != "":
-		await use_skill(plan.skill, comb, plan.aim, false)
+	# Its blow from there, with a main action to strike with ("Caught off guard, for the AI").
+	if not comb.get("skill_used_this_turn", false):
+		var keys := _ai_main_keys(comb)
+		var plan := ai_plan_attack(comb, keys, 0)
+		if plan.skill != "":
+			await use_skill(plan.skill, comb, plan.aim, false)
 	if comb.alive and still_running() and not combat_over:
 		await ai_secondary_attack(comb)
 
@@ -16469,10 +16623,12 @@ func _ai_ways_of_its_own(comb: Dictionary) -> bool:
 			await controller.ai_move(to)
 		if not comb.alive or not still_running() or combat_over:
 			return true
-		var keys := _ai_main_keys(comb)
-		var plan := ai_plan_attack(comb, keys, 0)
-		if plan.skill != "":
-			await use_skill(plan.skill, comb, plan.aim, false)
+		# Its blow from there, with a main action to strike with ("Caught off guard, for the AI").
+		if not comb.get("skill_used_this_turn", false):
+			var keys := _ai_main_keys(comb)
+			var plan := ai_plan_attack(comb, keys, 0)
+			if plan.skill != "":
+				await use_skill(plan.skill, comb, plan.aim, false)
 		if comb.alive and still_running() and not combat_over:
 			await ai_secondary_attack(comb)
 		if comb.alive and still_running() and not combat_over:
@@ -23096,7 +23252,8 @@ func ai_summoner(comb: Dictionary):
 		if summons_with(SkillDatabase.skills[key]) != "" and can_afford_skill(comb, SkillDatabase.skills[key]):
 			call = key
 			break
-	if summons_of(comb).is_empty() and call != "":
+	# Called up with the main action, so not on a turn caught off guard ("Caught off guard, for the AI").
+	if summons_of(comb).is_empty() and call != "" and not comb.get("skill_used_this_turn", false):
 		var at := _summon_spot(comb, SkillDatabase.skills[call])
 		if at.x != -99999:
 			await use_skill(call, comb, at, false)

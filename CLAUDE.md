@@ -219,7 +219,9 @@ the enemy could walk to - on this map three enemies reach twenty tiles, and
 ignoring walls painted it all red. That is tens of thousands of sight lines, so
 they are read off `_SightGrid`, a flat copy of the blocking; `danger` checks
 it agrees with `has_line_of_sight` line for line. Change the sight rule in one
-and the other has to follow.
+and the other has to follow. Consumables are never in it (`threat_skills`: an enemy's own moves, never its pocket; the
+designer, 2026-12-18), and its legend opens with the designer's own words, `combat_ui.DANGER_SAID`, kept exactly as they
+wrote them: `danger` checks both.
 
 ## Rolls in a fight
 
@@ -1321,8 +1323,22 @@ map's trigger and the guards are not there on return. Disguises are
 pockets as `starting_items`, which an enemy uses (`Combat.items_of` reads
 `comb.pocket` for side 1): a bomb joins the AI's plans, a potion is drunk when
 badly hurt. An ambush (F) marks the unaware as `surprised`, which Combat turns
-into the Caught Off Guard condition - `start_first_turn` skips a first
-combatant who has it, since nothing else would.
+into the Caught Off Guard condition (Combat "Caught off guard"; the designer,
+2026-12-17, an approved trial; `ambush`): no reactions until their first turn
+begins (`prevents_reactions`), and as it begins `_off_guard_passes` takes it
+off and that turn's main action with it (`takes_the_main_action`, called at the
+top of every turn in `_advance_turn` and for the first in `start_first_turn`).
+Their walk, secondary action and initiative stay theirs; a stun through that
+turn spends it. The AI plays such a turn as a turn of its own sort with no blow
+in it (Combat "Caught off guard, for the AI": `off_guard_turn`, set by
+`_off_guard_passes`, sends `_ai_turn` to `_ai_off_guard_turn` and
+`_ai_off_guard_place`; the designer, 2026-12-18: a ranger keeps its distance, a
+close fighter takes its striking tile, nobody is walked in for nothing), and
+every place on the way that could swing asks `skill_used_this_turn` first. The
+danger view counts only what a secondary action reaches, and Intuition reads no
+blow coming. What takedowns are
+for, contested takedowns and Alithia's read of one are `docs/stealth_design.md`
+(decided 2026-12-17; nothing of the last two is built).
 
 Guards far from where he was caught can join late: `build_fight` gives their
 spawn an `arrives_on_round`, and `Combat` holds any enemy spawn with one above

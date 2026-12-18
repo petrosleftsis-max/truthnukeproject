@@ -375,12 +375,32 @@ func run_test():
 	guard.reaction_used = false
 	log_line("")
 
+	log_line("======== what is in their pockets ========")
+	# The designer, 2026-12-18: "Keep consumables excluded from the danger view." A bomb in an enemy's pocket is the AI's to
+	# throw (Combat.items_of), and still no part of what the view shows.
+	var thrower: Dictionary = foes[0]
+	var pocket_was: Array = thrower.get("pocket", []).duplicate()
+	var before: Dictionary = combat.threat_map().threat.duplicate()
+	thrower["pocket"] = pocket_was + ["big_bomb"]
+	ok(combat.items_of(thrower).has("big_bomb") and combat._ai_main_keys(thrower).has("big_bomb"),
+		"a bomb in an enemy's pocket, in the AI's plans to throw")
+	var after: Dictionary = combat.threat_map().threat
+	ok(after.size() == before.size() and after.keys().all(func(tile): return before.get(tile, -1) == after[tile]),
+		"and the danger view leaves it out: consumables are not counted", "%d tiles, %d before" % [after.size(), before.size()])
+	ok(not combat.threat_skills(thrower).any(func(skill): return skill is ItemDefinition), "  nor anything else they carry")
+	thrower["pocket"] = pocket_was
+	log_line("")
+
 	log_line("======== holding the key ========")
 	await shift(true)
 	ok(controller.is_showing_danger(), "Shift down shows it")
 	ok(controller.danger().get("threat", {}).size() == combat.threat_map().threat.size(),
 		"showing what the threat map says")
 	ok(ui._danger_legend.visible, "with the legend saying what the colours mean")
+	# The designer's own words, 2026-12-18, exactly: a change to them is a change they make.
+	var said: String = (ui._danger_legend.get_child(0) as Label).text
+	ok(said.begins_with("The area where an attack is possible by an enemy. This does not include consumables.\n"),
+		"  first, in the designer's own words", said.get_slice("\n", 0))
 	var screen = ui.get_viewport_rect().size
 	var box = Rect2(ui._danger_legend.global_position, ui._danger_legend.size)
 	ok(Rect2(Vector2.ZERO, screen).encloses(box), "on the screen", "%s" % box)
