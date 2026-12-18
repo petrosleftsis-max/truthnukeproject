@@ -49,7 +49,9 @@ thrown - so a boss never runs from the fight. He is the only boss in the game no
 Every hit of his that lands drains 10 of the target's maximum health for the fight and heals him as much. It stacks, never below a
 quarter of what they had; one hit may take them straight to that floor ("If a single hit reaches an ally to the quarter floor, then
 that's fine"). Their health drops to the new maximum if it is above it. What it drains goes into his belly. The health bars on the
-board show what has been drained as a dark end no heal reaches. Rules: `PassiveDefinition.devours_health`,
+board show what has been drained as a dark end no heal reaches. Somebody drained and felled is Resuscitated on a share of what is
+left (2026-12-17; it was of the whole, over their most): its weakening comes off the whole, so each one takes them further under the
+quarter, down to 1 from the third - whether it should is the designer's (`docs/to_do.md`). Rules: `PassiveDefinition.devours_health`,
 `Combat._vitality_devour`, `drain_health`.
 
 ## Starving (passive)
@@ -71,7 +73,9 @@ devours anything. Rules: `PassiveDefinition.starving_step` and `starving_most`, 
 - **A turn** (`AttackSet`, `ai_attack_sets`): a Claw and a Chomp, one after the other, at one target (2026-12-05: "Make only one
   claw attack with one set, instead of two"; it was two Claws and a Chomp). From half health a second
   set at somebody else within 6 tiles - he lunges at them first, landing as near as there is room (`Combat.lunge_at`). With nobody
-  else to go for, there is no second set. If a set's target falls, the rest of its blows go at whoever else is in reach.
+  else to go for, there is no second set. If a set's target falls, the rest of its blows go at whoever else is in reach. The danger
+  view reaches the second set's 6 tiles too, from wherever he could walk to (`_reach_in_a_set`; 2026-12-17, it showed only Claw's
+  and Chomp's 2). It does not show Feast, which reaches everybody: whether it should say so is the designer's (`docs/to_do.md`).
 
 ## Gate Devour (reaction)
 
@@ -491,7 +495,8 @@ to draw"; suite `erysichthon`, "his picture slots").
 
 And one in his own frames: a **`belly_torn`** animation in his Sprite Frames, if there is one, is him doubling over as his belly is
 torn open, played once and back to standing; with none he squashes down as from a blow (`CombatantSprite.double_over`). It should not
-loop.
+loop. It plays though his swollen frames are on him as the belly tears (he is drawn as himself at once), and if the blow that tears it
+fells him, he falls by his death and stays down (2026-12-17).
 
 The rules for every slot:
 - **Size**: a picture is drawn at its own size, a tile being 256 pixels across, as the figures are (the eye: in his picture's pixels).

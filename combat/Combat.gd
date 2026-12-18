@@ -1625,7 +1625,9 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 			for thing in seen_past:
 				sight.stand_aside(thing)
 			for skill in skills:
-				var far = maxi(effective_max_range(enemy, skill), 0)
+				# And as far as a set of blows with it reaches (AttackSet.reach: Erysichthon's second, in Famished), played from
+				# wherever the set before it left them: left out, the view showed safe ground that set springs across.
+				var far = maxi(maxi(effective_max_range(enemy, skill), _reach_in_a_set(enemy, skill)), 0)
 				var near = skill.min_range if skill.respects_blocking else 0
 				var windy := wind_carries(skill)
 				var key = Vector3i(far * (-1 if windy else 1), near, int(skill.respects_blocking))
@@ -6236,6 +6238,10 @@ func get_effective_stat(comb: Dictionary, stat: String) -> int:
 		return maxi(fold_stat_changes(comb, stat, comb.get(stat, 0)), comb.get(stat, 0) + passive_stat_bonus(comb, stat))
 	if stat == "movement" and has_restriction(comb, "prevents_movement"):
 		return 0
+	if stat == "max_hp" and int(comb.get("max_hp", 0)) > 0:
+		# Never nothing while they have any: what has been devoured of it is a number taken off, and a Resuscitate's weakening
+		# after it could leave less than none ("Devouring").
+		return maxi(fold_stat_changes(comb, stat, comb.max_hp), 1)
 	return fold_stat_changes(comb, stat, comb.get(stat, 0))
 
 
@@ -8902,7 +8908,9 @@ func revive(attacker: Dictionary, target: Dictionary, effect: EffectDefinition, 
 		stand = controller.nearest_free_tile(target.position, target.movement_class)
 	target.alive = true
 	target.erase("lost_to")
-	target.hp = maxi(1, roundi(target.max_hp * effect.revive_health))
+	# A share of their most health as it stands in the fight, less what has been devoured of it, so never more than it ("Devouring").
+	var most: int = get_effective_stat(target, "max_hp")
+	target.hp = clampi(roundi(most * effect.revive_health), 1, maxi(most, 1))
 	# Whatever was burning or holding them went down with them.
 	target.status_effects = []
 	target.hidden = false
@@ -9232,7 +9240,9 @@ func lose_hp(target: Dictionary, amount: int, element: int = -1, by: Dictionary 
 		target.temp_hp = shield - absorbed
 	var hp_was: int = target.hp
 	target.hp -= amount - absorbed
-	if target.hp > 0 and float(target.hp) < float(target.get("max_hp", 1)) / 3.0 and float(hp_was) >= float(target.get("max_hp", 1)) / 3.0:
+	# A third of what they have now, less what has been devoured of it ("Devouring").
+	var third: float = float(int(target.get("max_hp", 1)) - drained_of(target, "max_hp")) / 3.0
+	if target.hp > 0 and float(target.hp) < third and float(hp_was) >= third:
 		SpeechBubbles.on_event(self, target, &"badly_hurt")
 	# What hurt them last, and from where, for how they fall (MoveFeel.falls).
 	target["last_hurt"] = {"element": element, "from": by.get("position", null)}
@@ -27000,6 +27010,25 @@ const AI_FEEDS_BELOW := 0.5
 ## The reach of a set's blows while it is under way (AttackSet.reach), on top of the skill's own.
 func _set_reach(caster: Dictionary) -> int:
 	return int(caster.get("set_reach", 0))
+
+
+## How far `skill` goes in the furthest-reaching of `comb`'s sets that has it, as it would while that set is under way: 0 in none that
+## reaches further than its own. For the danger view (threat_map), which judges a turn before it comes (the Evergrove pass, 2026-12-17).
+func _reach_in_a_set(comb: Dictionary, skill: SkillDefinition) -> int:
+	var furthest := 0
+	for attack_set in comb.get("attack_sets", []):
+		if attack_set != null and attack_set.reach > furthest and attack_set.skills.any(func(key): return SkillDatabase.skills.get(key) == skill):
+			furthest = attack_set.reach
+	if furthest <= 0:
+		return 0
+	var was = comb.get("set_reach")
+	comb["set_reach"] = furthest
+	var reach := effective_max_range(comb, skill)
+	if was == null:
+		comb.erase("set_reach")
+	else:
+		comb["set_reach"] = was
+	return reach
 
 
 func ai_attack_sets(comb: Dictionary):

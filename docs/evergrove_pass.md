@@ -17,8 +17,8 @@ words of Claude's are PROPOSAL, in `docs/design_status_ledger.csv` and `docs/wor
 | 2 | The story changing a place | section 2 | Done 2026-12-17 |
 | 3 | Creatures' routines, reactions and performances | section 3 | Done 2026-12-17 |
 | 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | Done 2026-12-17 |
-| 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | **Next** |
-| 6 | Reliability: previews against what happens, exploration | section 6 | To do |
+| 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | Done 2026-12-18 |
+| 6 | Reliability: previews against what happens, exploration | section 6 | **Next** |
 | 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | To do |
 | - | Tall objects, depth and the artist's specs | section 1 | Done in a separate session: trees in parts (`a209f46`), tall things as painted (`f9f6a77`); its wording is section 20 |
 
@@ -169,17 +169,82 @@ unless its flag says otherwise.
 2026-12-17). The words of section 22. Whether the joiner's fight should wait for a fight's words. The artist's animation for
 Erysichthon consuming himself.
 
-## Next: batch 5, Erysichthon
+## Batch 5: Erysichthon, technical defects (done 2026-12-18)
 
-Technical defects only, fixed and tested; anything that is a matter of design (his numbers, his moves, what he does) written up for
-the designer apart, not changed. Read his fight end to end (`docs/erysichthon.md`, the `erysichthon` and `rottenfruit` suites, the
-lab runs in `docs/lab_runs/`), play it headless with every fixed seed the suites use, and look for: previews that disagree with what
-lands, cues raised twice or never, waits that can hang, anything left behind when he falls, and what breaks with the new words and
-deaths of their own on his encounter.
+**Reviewed first.** His fight end to end, as [his guide](erysichthon.md) says it goes: Vitality Devour and the floors it keeps, Chomp,
+Gate Devour and its three reactions, the belly growing and torn (what it gives back, its prize on the ground, his stagger bar), Feast
+and whoever it swallows, bodies inside him, Starving, his phases, the grove and the Gnawers out of it, his turn of blows, the Rotten
+Fruit, his last lunge and its quick time, what he leaves behind when he falls; the `erysichthon`, `rottenfruit` and `pickup` suites;
+the laboratory's runs; and what batch 4 brought to his encounter (words in a fight, a death of his own). Nothing about him was changed
+but what is below: his numbers, his moves and what he does are the designer's.
+
+**Built.** A probe, `erysplay` (`tests/probes/erysplay_test_driver.gd`; `tests/run.sh erysplay`, about five minutes, not part of a full
+run), that plays both his stages out with the AI on both sides and fails on anything his rules say should never happen: a turn or a fight
+that never ends (30 rounds, 300 seconds, 45 seconds with no turn), health above its most or below nothing, more drained than the floors
+allow, more than two spells held or three reactions a round, Starving past its most, a stagger bar past full, a phase, a lunge or his
+fall raised twice, his fall never raised, his lunge not due at a tenth of his health, anything of his left behind once he has fallen or
+the fight is over. Every roll in his fight is as good as certain (every accuracy 100, no spread to damage), so a seed alone does not
+change it: the first run played one fight sixteen times, the party losing in twelve rounds with him never at half his health. So each of
+a stage's eight runs starts him lower (100, 74, 49, 30, 24, 12, 9 and 4 per cent of his health, taken off as a blow would be, so his
+phases and his lunge come as they would) and dodges or fails his lunge in turn.
+
+**Fixed.**
+- A Resuscitate on somebody Vitality Devour had drained stood them up on a share of the whole of their most health, not of what the
+  drain had left: Cyrus, drained to 22 of 86, stood up on 39 of a most of 13. A share of their most as it stands in the fight now,
+  never more than it (`Combat.revive`).
+- That most could come to less than nothing: the drain is a number taken off, and each Resuscitate's weakening lowers what it is taken
+  off; from the third, Cyrus's was -1. It is never under 1 while they have any (`get_effective_stat`). How the two should meet is the
+  designer's (below).
+- "Badly hurt", a companion's line as their health falls under a third, went by the whole of their most health: drained under a third
+  of it, they never said it. A third of what is left now (`lose_hp`).
+- A belly torn by the blow that fells him stood him back up, idle and undimmed, at the end of whatever animation he fell by - a death of
+  his own (batch 4) or a "dead" one: doubling over waits to stand him up when an animation ends, and falling did not take that back
+  (`CombatantSprite._stop_everything` does now).
+- His `belly_torn` animation, whose slot is in his own Sprite Frames, could never play: as the belly tears his swollen frames are on him,
+  and only they were asked. Where only his own have it he is drawn as himself at once, as he would be a moment later, and doubles over in
+  them (`double_over`).
+- Both his stages warned at every start that "Erysichthon - who run when broken - can never get away", telling the designer to add ways
+  out or have him surrender, though his Boss Immunities mean he never breaks: the warning read a creature's own immunities and not its
+  passives', as the fight does (`EncounterDefinition.runs_when_broken`; the encounter editor's note the same).
+- The danger view (the danger key) left out his second set of blows: from Famished it springs up to six tiles at another of the party,
+  and the view showed that ground as safe, reaching only the two of Claw and Chomp. It reaches as far as a set does now, from anywhere he
+  could walk to (`Combat._reach_in_a_set`, in `threat_map`). The view is only drawn; nothing in the fight or the AI reads it.
+
+**Automated results.** `erysichthon`: Resuscitate four times on somebody drained to the floor, a heal after, "badly hurt" while drained,
+the felling blow tearing his belly with a death of his own and with "dead", the warning on both his stages and on a fight of those who
+do run, and the danger view in Famished with and without his second set; each check seen to fail without its fix. `erysplay`: no
+failures in sixteen fights. Famished came in every run from half his health or under (six trees in Arena Mode, four in the
+laboratory), Insatiable from a quarter, his lunge once in every run that brought him to a tenth (those from 12, 9 and 4 per cent),
+dodged and failed, and he fell in the two runs of each stage the party won. See "Test runs" for the suites.
+
+**Manual checks for the designer** (also in `docs/to_do.md`): once the artist has made them, his `belly_torn` animation and his death,
+seen in a window with the blow that fells him tearing his belly.
+
+**Limitations.** The probe's party is the AI's: it never aims at his belly, throws a Rotten Fruit, casts Resuscitate (no AI plans a
+move at the fallen) or readies a move, so in sixteen fights his belly was never torn and his bar never filled; the suites cover those.
+It is no stand-in for a player, and says nothing about his balance.
+
+**Waiting on the designer.**
+- A Resuscitate's weakening on somebody drained (ledger, OPEN). The weakening comes off the whole of their most health and the drain
+  off what is left, so Cyrus, drained to 22 of 86, stands up with a most of 13 (under the quarter the drain keeps), 6 after a second,
+  and 1 from the third (held at 1 now). As it is, or never under the drain's own floor, a quarter of the weakened most (20, 18, 16)?
+- Feast and the danger view (ledger, OPEN). Feast lands on all of the party wherever they stand, and the danger view shows only where
+  his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Painting the whole field would say nothing about
+  where to stand; a word that he can Feast (in the danger view or over the turn queue) might. As it is, or which?
+- For what it is worth: played by the AI, the party lost his whole fight on both stages, in about twelve rounds, never tearing his belly
+  or throwing a fruit. Nothing was changed for it.
+
+## Next: batch 6, reliability
+
+Section 6 of the brief, technical defects fixed and tested and design questions written up apart, as in batch 5. First, what a player
+is told before they act against what then happens: the aim prompt (`predict_hit`, `charge_outcome`, `foresee_shoves`, `eaten_outcome`,
+the weather's notes) against the blow, the danger view (`threat_map`) against the enemies' next turn, the walk drawn against the walk
+taken (costly ground, wading, hemmed tiles, somebody big), and on a map MapElements' `said` against what `lands`, a throw's arc and a
+guard's sight against what he sees. Then exploration's edges: a map left, reloaded or saved in the middle of something (a performance,
+a MapChange coming about, a sluice draining, the party called over), alone, in co-op and with a joiner.
 
 ## Later batches
 
-- **5. Erysichthon**: technical defects only, fixed; design concerns written up apart. No redesign or rebalance.
 - **6. Reliability**: look for previews that disagree with what happens; exploration's edge cases.
 - **7. Sight and sound, performance, stability, export**: the 19 areas of section 5 for Evergrove, visual noise and the artist's
   control; frame time on Evergrove; the export and the release check. Found on the way (2026-12-17): the release check fails
@@ -199,3 +264,12 @@ deaths of their own on his encounter.
 - 2026-12-17, batch 4: `scenes` until it passed (88 checks). Every suite (192, `net` included) split across two harnesses, all
   pass. After the last fixes (the view let go as a conversation ends, the joiner's guards, the result screen's words directing the
   fight), every suite that touches a conversation or the result screen again (55) and `net`, all pass.
+- 2026-12-17 and 18, batch 5: `erysplay` before any fix (no failures, but one fight sixteen times: every roll is certain), then
+  widened to eight starting points a stage. On the fixes, split across two harnesses: `erysichthon editor enemies rottenfruit pickup
+  glutton growth bosses figures` and `lab restcycle selfcast lift mend saves scenes fightcards water feel2 combatview erysplay`, all
+  pass. Each fix seen failing without it: under the committed `Combat.gd` and `EncounterDefinition.gd`, eight failures (the warning,
+  "badly hurt", four drained revives, two of the danger view's); under the committed `CombatantSprite.gd`, two; with the sprite
+  lacking only its fall fix, three. A ninth failure there was an order dependence in one of this batch's own checks: the `editor`
+  suite saves a way out into its copy of the sewer fight and leaves it, so the check of a fight that still warns now works on a copy
+  of the encounter with none. Then, on the final code, `editor erysichthon` in that order, both pass (`erysichthon` 0 failures), and
+  `erysplay danger heights illusions triggers hitpreview`, all pass, the probe fighting as before (two of eight won on each stage).

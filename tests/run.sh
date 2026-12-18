@@ -197,6 +197,8 @@ Cyrus: Seen enough.
 	# is; the rest are quick by comparison.
 	budget=300
 	if [ "$d" = "aicompare" ]; then budget=3000; fi
+	# A probe playing Erysichthon's two stages out eight times each: about five minutes, each fight stopped at 300 seconds.
+	if [ "$d" = "erysplay" ]; then budget=5400; fi
 	if [ "$d" = "sweep" ]; then budget=1560; fi
 	# Every skill and item used once - more of them with every one added.
 	if [ "$d" = "everycast" ]; then budget=600; fi

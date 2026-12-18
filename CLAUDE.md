@@ -1118,7 +1118,10 @@ for each thing `give_back_all` hands back when torn or fallen, and a log line fo
 green thread, `CController.flash_healed`, `combat_ui.flash_boss_health`); `flash_target` strikes a thing he feeds on (`_fed_on_by`) as
 one of the other side. The claw marks and the teeth are the designer's own pictures (`claw_rake.png`, `chomp_jaws.png`), and so is he
 (`art/enemies/erysichthon/`, placeholders until he is drawn): swollen while `belly_open`, by `CombatantDefinition.belly_frames`, which
-`_swell` puts on with `CombatantSprite.show_as` and takes off again.
+`_swell` puts on with `CombatantSprite.show_as` and takes off again. `double_over` plays the `belly_torn` slot from his own frames though
+the swollen ones are on him as it tears, and whatever puts a figure down (`CombatantSprite._stop_everything`: `set_dead`,
+`fall_in_a_scene`, `sink`) takes back a return to idle left waiting on an animation's end, or the blow that fells him tearing it stood
+him up at the end of his death (2026-12-17).
 
 **How the game feels** (`docs/feel_built.md`, the proposals of 2026-11-16, built from that day; `feel`). View and feel only,
 every number PROPOSAL. `Comfort` (`ui/comfort.gd`, Options' Comfort group `ComfortDials`): whatever shakes the view, flashes the screen, sways the
@@ -2217,7 +2220,10 @@ order alone, and the lab fight handed everybody somebody else's defence.)
 **The fallen stay in `combatants`**, `alive = false`, on the tile they fell on,
 which is freed. A Resuscitate (`targets_fallen`, `EffectType.REVIVE`) is aimed
 through `CController.aim_subject_at` and stands them back up with
-`Combat.revive`. Its weakening is `comb.frailty`, applied by
+`Combat.revive`, on a share of their most health as it stands in the fight
+(`get_effective_stat`: less what Erysichthon has devoured of it, and never under
+1 while they have any), never of `comb.max_hp`, which knows nothing of a drain
+(2026-12-17: Cyrus drained to 22 stood up on 39 of 13). Its weakening is `comb.frailty`, applied by
 `Combat.apply_frailty` from the untouched figures kept in `comb.unweakened`
 (everything but movement), and carried in `Campaign.party_state` like health
 until a long rest lifts it. Smelling Salts does the same as an item.
@@ -2664,7 +2670,9 @@ one section each, and every rule is a per-creature switch:
     nobody gets away (`_keep_away`). `fleeing` is only a marker now.
     `_escape_field` is a flood from the ways out (leaving out a way out somebody
     stands on). `EncounterDefinition.runners_with_nowhere_to_run` is what the
-    editor and the fight warn with.
+    editor and the fight warn with; its `runs_when_broken` asks a passive's
+    immunities too, as `immune_to` does (Erysichthon's Boss Immunities: both his
+    stages once warned he could never get away, 2026-12-17).
 - **Sight at somebody big.** `has_line_of_sight(..., looking_at)` leaves the
   creature being looked at out of the bodies that block it. The range filter
   passes whoever stands on each tile; `CController.is_valid_skill_target` takes
@@ -2980,7 +2988,8 @@ one section each, and every rule is a per-creature switch:
   (`_devouring_halved`, the skill asked first for the planner's sake) and in `_devour` before the item goes. EffectType.DEVOUR (Chomp, Feast, Gate Devour after
   CANCEL_CASTING); Vitality Devour from `_after_landing`; trees eaten from in `do_damage` (`_eat_from`). `reactions_per_round`
   through `use_up_a_reaction`. `ai_attack_sets` plays `whole_turn` skills first, then each AttackSet (`set_reach` read by
-  `effective_max_range`, `lunge_at`); `whole_field` skills skip reach, the one-target narrowing and whoever `is_inside`. The
+  `effective_max_range`, `lunge_at`; the danger view asks `_reach_in_a_set`, as far as a set goes, 2026-12-17); `whole_field` skills
+  skip reach, the one-target narrowing and whoever `is_inside`. The
   second round (same day): Gate Devour's contest (`out_devours`, `devour_spell_contested`, in `_react_to_casting`'s answerable,
   so nothing is spent); Starving (`_starving_turn_begins` after `_glutton_turn_begins`, `starving_bonus` in
   `damage_dealt_multiplier`, `_fed` from `_feed_belly`); a Chomp or Feast on somebody under `devour_swallows_under` swallows

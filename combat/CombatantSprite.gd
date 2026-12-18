@@ -1614,6 +1614,11 @@ func _stop_everything():
 	# No breath, lean or reel on the fallen ("A body that lives a little"), nor glowing eyes.
 	_life_stopped = true
 	set_eyes_glow(0)
+	# Nor anything waiting to stand them up when an animation ends: a belly torn open doubles them over and stands them up at its
+	# end (double_over), and the blow that tears it can fell them, so the animation they fell by - their own death, or "dead" -
+	# ended with the body up and idle (the Evergrove pass, 2026-12-17).
+	if _animated != null and _animated.animation_finished.is_connected(play_idle):
+		_animated.animation_finished.disconnect(play_idle)
 	var drawn = _drawn()
 	if drawn != null:
 		drawn.scale = _rest_scale
@@ -1904,6 +1909,12 @@ var doubled_over := 0
 
 func double_over():
 	doubled_over += 1
+	# The slot is in his own frames (his Sprite Frames), and as it tears his swollen ones (Belly Frames) are on him still, which come
+	# off a moment later all the same (Combat._swell, the belly emptied): so where only his own have it, he is himself at once and
+	# doubles over in them - looked for in the swollen ones alone, it never played (the Evergrove pass, 2026-12-17).
+	if _animated != null and _animated.sprite_frames != null and not _animated.sprite_frames.has_animation(BELLY_TORN_ANIMATION) \
+			and _own_frames != null and _own_frames != _animated.sprite_frames and _own_frames.has_animation(BELLY_TORN_ANIMATION):
+		show_as(null)
 	if _animated != null and _animated.sprite_frames != null and _animated.sprite_frames.has_animation(BELLY_TORN_ANIMATION):
 		if not _animated.animation_finished.is_connected(play_idle):
 			_animated.animation_finished.connect(play_idle, CONNECT_ONE_SHOT)

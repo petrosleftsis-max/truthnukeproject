@@ -126,6 +126,8 @@ func run_test():
 	await feast_fells()
 	await not_the_wall()
 	await last_lunge()
+	await torn_as_he_falls()
+	await danger_of_his_second_set()
 	await his_looks()
 	await his_picture_slots()
 
@@ -675,6 +677,18 @@ func the_stage():
 	ok(shrugged.is_empty() and combat.immune_to(boss, Immunity.Kind.BREAKING),
 		"Boss Immunities: Prone, Stunned, Hesitating, Confused, Deceived, Compelled, Fear, Blind, Deafened, Off Guard; never breaking",
 		"not immune to %s" % [shrugged])
+	# So never one who runs when broken, with nowhere to run (EncounterDefinition.runs_when_broken, which the fight and the encounter
+	# editor warn by): it read only his own immunities, not his passives', and both his stages warned at every start that he could
+	# never get away, telling the designer to give him ways out (the Evergrove pass, 2026-12-17). A fight of those who do run still warns.
+	var stages: Array = ["res://data/encounters/boss_erysichthon.tres", "res://data/encounters/lab/lab_c_erysichthon.tres"].map(func(path): return load(path))
+	var warned: Array = stages.map(func(stage): return stage.runners_with_nowhere_to_run(CombatantDatabase.combatants))
+	ok(not EncounterDefinition.runs_when_broken(his) and warned.all(func(names): return names.is_empty()),
+		"  so neither of his stages warns that he has nowhere to run", "%s" % [warned])
+	# On a copy with no ways out: the editor suite, before this one in a full run, saves one into the harness's copy of the file.
+	var sewer: EncounterDefinition = load("res://data/encounters/encounter_01_ambush.tres").duplicate()
+	sewer.escape_points = [] as Array[Vector2i]
+	var runners: Array[String] = sewer.runners_with_nowhere_to_run(CombatantDatabase.combatants)
+	ok(runners.has("Priest") and runners.has("Sorcerer"), "  while one of those who do run still does", "%s" % [runners])
 	ok(boss.skill_list.has("claw") and boss.skill_list.has("chomp") and boss.skill_list.has("gate_devour")
 		and not boss.skill_list.has("feast") and boss.skill_list.size() == 3, "Claw, Chomp and Gate Devour - Feast not yet", "%s" % [boss.skill_list])
 	ok(boss.get("reactions_per_round", 1) == 3 and boss.ai_function == "ai_attack_sets" and boss.attack_sets.size() == 1,
@@ -949,6 +963,51 @@ func draining():
 	ok(combat.get_effective_stat(cyrus, "max_hp") == ceili(most * 0.25), "nor his health below a quarter of what he had",
 		"%d of %d" % [combat.get_effective_stat(cyrus, "max_hp"), most])
 	ok(cyrus.hp <= combat.get_effective_stat(cyrus, "max_hp"), "his health no more than what is left of it")
+	# Badly hurt (a line of his, SpeechBubbles) under a third of what is left of his health, not of the whole of it: drained below a
+	# third of it, he never said so (the Evergrove pass, 2026-12-17). Lines made here, since nobody has any for it yet.
+	var cyrus_definition: CombatantDefinition = CombatantDatabase.combatants["cyrus"]
+	var lines_were: CombatLines = cyrus_definition.lines
+	var hurt_lines := CombatLines.new()
+	hurt_lines.badly_hurt = ["a line for being badly hurt"] as Array[String]
+	cyrus_definition.lines = hurt_lines
+	SpeechBubbles.plays_headless = true
+	SpeechBubbles.always = true
+	SpeechBubbles.said.clear()
+	var left: int = combat.get_effective_stat(cyrus, "max_hp")
+	cyrus.hp = left
+	combat.lose_hp(cyrus, left - maxi(int(left / 3.0) - 1, 1), 0)
+	ok(SpeechBubbles.said.any(func(entry): return entry.event == &"badly_hurt" and entry.who == "cyrus"),
+		"under a third of what is left of his health, he says he is badly hurt", "%d of %d" % [cyrus.hp, left])
+	SpeechBubbles.plays_headless = false
+	SpeechBubbles.always = false
+	SpeechBubbles.forget()
+	cyrus_definition.lines = lines_were
+	# Felled and brought back while drained (the Evergrove pass, 2026-12-17): on his feet with a share of what is left of his
+	# health, never more than it - a Resuscitate once stood him up on half of the whole of it, over his most - and, brought back
+	# again and again, each one's weakening on top of the drain, never with nothing to his name.
+	var resuscitate: SkillDefinition = SkillDatabase.skills["resuscitate"]
+	var reviving: EffectDefinition = null
+	for effect in resuscitate.effects:
+		if effect.type == EffectDefinition.EffectType.REVIVE:
+			reviving = effect
+	var alithia := who("alithia")
+	for time in 4:
+		combat.lose_hp(cyrus, 999, 0)
+		combat.combatant_die(cyrus)
+		combat.revive(alithia, cyrus, reviving, resuscitate)
+		var most_now: int = combat.get_effective_stat(cyrus, "max_hp")
+		var wanted: int = clampi(roundi(most_now * reviving.revive_health), 1, most_now)
+		ok(cyrus.alive and most_now >= 1 and cyrus.hp == wanted,
+			"brought back drained (%d): %d of what is left of his health, %d" % [time + 1, wanted, most_now],
+			"%d of %d, %d drained" % [cyrus.hp, most_now, Combat.drained_of(cyrus, "max_hp")])
+	var healed_to: int = combat.get_effective_stat(cyrus, "max_hp")
+	# A mend of 999 with no skill behind it (do_heal takes the effect's own flat range then).
+	var mend := EffectDefinition.new()
+	mend.type = EffectDefinition.EffectType.HEAL
+	mend.min_amount = 999
+	mend.max_amount = 999
+	combat.do_heal(alithia, cyrus, mend)
+	ok(cyrus.alive and cyrus.hp == healed_to, "  and a heal fills him to it, no further and not to nothing", "%d of %d" % [cyrus.hp, healed_to])
 	game.queue_free()
 	await settle()
 	log_line("")
@@ -2101,3 +2160,129 @@ func his_looks():
 	game.queue_free()
 	await settle()
 	log_line("")
+
+
+## Torn open by the blow that fells him (the Evergrove pass, 2026-12-17). His belly_torn animation (CombatantSprite.double_over; its
+## slot is in his own frames) plays though his swollen frames are on him as it tears - it was looked for in those alone - and once he
+## is down nothing stands him back up: doubling over left him to be stood up and idle at the end of whatever animation came next, and
+## the one he fell by, a death of his own or "dead", was that. Frames made here stand in for the artist's.
+func torn_as_he_falls():
+	log_line("======== torn open by the blow that fells him ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	var cyrus := who("cyrus")
+	for comb in combat.combatants:
+		comb.reaction_used = true
+	var sprite: CombatantSprite = boss.sprite
+	var animated: AnimatedSprite2D = sprite._animated
+	if animated == null:
+		ok(false, "his figure is animated")
+		game.queue_free()
+		await settle()
+		log_line("")
+		return
+	var own := _made_frames([["idle", true, 2], ["belly_torn", false, 5], ["devoured_whole", false, 5], ["dead", false, 3]])
+	var swollen := _made_frames([["idle", true, 2]])
+	animated.sprite_frames = own
+	sprite._own_frames = own
+	animated.play(&"idle")
+	boss["belly_frames"] = swollen
+	var definition: CombatantDefinition = CombatantDatabase.combatants["glutton"]
+	var death_was: String = definition.death_animation
+	definition.death_animation = "devoured_whole"
+	MoveFeel.plays_headless = true
+	combat.drain_health(boss, cyrus, 10, 0.25)
+	ok(combat.belly_open(boss) and animated.sprite_frames == swollen, "something in his belly: drawn swollen")
+	# Where his belly is, to aim the blow at.
+	combat._aimed_tile = boss.position + Vector2i(0, 2)
+	for mark in combat.part_marks():
+		if mark.id == boss.id and mark.name == boss.parts[int(boss.belly.index)].name and not mark.tiles.is_empty():
+			combat._aimed_tile = mark.tiles[0]
+	# The felling blow tears it, in do_damage's order: his health, then the part it was aimed at, then his fall.
+	var doubled: int = sprite.doubled_over
+	boss.hp = 0
+	combat._hit_part(boss, 99, cyrus)
+	combat._aimed_tile = null
+	ok(not combat.belly_open(boss) and sprite.doubled_over == doubled + 1, "the blow that fells him tears his belly open")
+	ok(animated.sprite_frames == own and animated.animation == &"belly_torn",
+		"  and he doubles over in his own frames' belly_torn, though the swollen ones were on him", "%s" % animated.animation)
+	combat.combatant_die(boss)
+	ok(sprite.pose_playing() and animated.animation == &"devoured_whole", "he falls by his own death at once", "%s" % animated.animation)
+	ok(not animated.animation_finished.is_connected(sprite.play_idle), "  nothing left waiting to stand him up as it ends")
+	var waited := 0.0
+	while (sprite.pose_playing() or sprite.modulate.a >= 0.5) and waited < 8.0:
+		await real_wait(0.1)
+		waited += 0.1
+	ok(animated.animation == &"devoured_whole" and not animated.is_playing() and animated.frame == own.get_frame_count(&"devoured_whole") - 1,
+		"  and stays down on its last frame, not stood up and idle", "%s, frame %d, playing %s" % [animated.animation, animated.frame, animated.is_playing()])
+	ok(sprite.modulate.a < 0.5, "  dimmed as the fallen are", "%s" % sprite.modulate.a)
+	# Up again (as a guard is woken), doubled over, and felled in the middle of it by a "dead" of his own: down he stays.
+	sprite.set_alive()
+	sprite.double_over()
+	ok(animated.animation == &"belly_torn", "stood up and doubled over again")
+	sprite.set_dead()
+	waited = 0.0
+	while animated.is_playing() and waited < 4.0:
+		await real_wait(0.1)
+		waited += 0.1
+	await real_wait(0.2)
+	ok(animated.animation == &"dead" and not animated.is_playing(), "  felled by \"dead\" as he doubles over, he stays down",
+		"%s, playing %s" % [animated.animation, animated.is_playing()])
+	definition.death_animation = death_was
+	MoveFeel.plays_headless = false
+	game.queue_free()
+	await settle()
+	# Whatever slowed the world for the tear is over by now; put it back all the same, for the sections after.
+	Engine.time_scale = 1.0
+	log_line("")
+
+
+## The danger view (Combat.threat_map, the danger key) and his second set of blows (the Evergrove pass, 2026-12-17). From Famished
+## it springs up to six tiles at another of the party, from wherever his first set left him (_plan_attack_sets), and the view left it
+## out, showing ground he reaches as safe. Compared with and without that set, since Famished brings Feast too.
+func danger_of_his_second_set():
+	log_line("======== the danger view, and his second set ========")
+	var game = await open_fresh()
+	var boss := who("glutton")
+	for comb in combat.combatants:
+		comb.reaction_used = true
+	var most_hp: int = combat.get_effective_stat(boss, "max_hp")
+	boss.hp = roundi(most_hp * 0.55)
+	combat.lose_hp(boss, roundi(most_hp * 0.06))
+	var sets: Array = boss.get("attack_sets", [])
+	ok(boss.phase_name == "Famished" and sets.size() == 2 and sets[1].reach == 6 and sets[1].lunges,
+		"Famished: a second set of blows, springing six tiles", "%s, %d sets" % [boss.phase_name, sets.size()])
+	var with_it: Dictionary = combat.threat_map().threat
+	boss["attack_sets"] = [sets[0]]
+	var without: Dictionary = combat.threat_map().threat
+	boss["attack_sets"] = sets
+	var further: Array = with_it.keys().filter(func(tile): return not without.has(tile))
+	ok(not further.is_empty() and without.keys().all(func(tile): return with_it.has(tile)),
+		"the danger view reaches further for it", "%d tiles more than %d" % [further.size(), without.size()])
+	# Every tile of it within the set's reach of somewhere he could stand as it begins, as his turn would find it.
+	var standing: Array = combat.controller.get_reachable_tiles(boss.position, boss.movement_class, combat.movement_budget_of(boss), boss).keys()
+	if not standing.has(boss.position):
+		standing.append(boss.position)
+	var past := further.filter(func(tile): return not standing.any(func(at): return Combat.rect_gap(Combat.rect_of(boss, at), Rect2i(tile, Vector2i.ONE)) <= 6))
+	ok(not further.is_empty() and past.is_empty(), "  and no further than six tiles from where he could stand", "%s" % [past.slice(0, 4)])
+	ok(not boss.has("set_reach"), "  his turn's own reach left as it was")
+	game.queue_free()
+	await settle()
+	log_line("")
+
+
+## SpriteFrames made here: each of `wanted` is [name, loops, frames], twenty a second.
+func _made_frames(wanted: Array) -> SpriteFrames:
+	var frames := SpriteFrames.new()
+	var picture := Image.create(16, 24, false, Image.FORMAT_RGBA8)
+	picture.fill(Color(0.45, 0.6, 0.35, 1.0))
+	var texture := ImageTexture.create_from_image(picture)
+	for one in wanted:
+		var animation: StringName = one[0]
+		if not frames.has_animation(animation):
+			frames.add_animation(animation)
+		frames.set_animation_loop(animation, one[1])
+		frames.set_animation_speed(animation, 20.0)
+		for i in int(one[2]):
+			frames.add_frame(animation, texture)
+	return frames

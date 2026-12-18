@@ -11,6 +11,21 @@
 - [ ] Copy a skill under a new key, inspect its effects and ranks, then test it against a real encounter. Check the sprite alignment preview at your usual editor scale.
 - [ ] Try a conversation from two sections and check the quest journal and flag links. Review editor wording in section 16. Local review choices stay in the Godot cache.
 
+## Erysichthon, played out (2026-12-18)
+
+- [ ] A Resuscitate on somebody he has drained: its weakening (a tenth each time) comes off the whole of their most health, and the
+      drain off what is left, so Cyrus drained to 22 of 86 stands up with a most of 13 (under the quarter the drain keeps), 6 after a
+      second, and 1 from the third (held at 1 now; it went below nothing). As it is, or never under the drain's own floor, a quarter of
+      the weakened most (20, then 18, then 16)? (ledger, OPEN)
+- [ ] Feast and the danger view: Feast lands on all of the party wherever they stand, but the danger view (the danger key) shows only
+      where his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Leave it, or say he can Feast (in the danger
+      view, or over the turn queue)? Painting the whole field red would say nothing about where to stand. (ledger, OPEN)
+- [ ] Once the artist has made them, a `belly_torn` animation in his Sprite Frames and his death in **Death Animation**: tear his belly
+      with the blow that fells him, in a window, and see him double over, fall by his death and stay down.
+- [ ] For what it is worth: played by the AI, the party lost his whole fight on both stages in about twelve rounds, never tearing his
+      belly or throwing a fruit. That is the AI, not a player, so nothing was changed; say if you want the probe (`tests/run.sh
+      erysplay`) to play the party better.
+
 ## Directing a scene (2026-12-17)
 
 - [ ] Write a short trial scene on a copy of a map (a conversation file of your own): `fade_out`, `place` somebody, `fade_in`,

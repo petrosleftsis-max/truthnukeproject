@@ -168,10 +168,14 @@ func runners_with_nowhere_to_run(definitions: Dictionary = {}) -> Array[String]:
 
 
 ## Whether `definition` is somebody who breaks and runs - not a thing on the
-## map, not immune to breaking, and not one to surrender instead.
+## map, not immune to breaking, and not one to surrender instead. Immune by a
+## passive of theirs too, as Combat.immune_to asks: Erysichthon's Boss
+## Immunities, which both his stages warned about at every start, telling the
+## designer to give him ways out (the Evergrove pass, 2026-12-17).
 static func runs_when_broken(definition: CombatantDefinition) -> bool:
 	return definition != null and not definition is BattleObjectDefinition and definition.when_broken == 0 \
-		and not definition.immune_to.has(Immunity.Kind.BREAKING)
+		and not definition.immune_to.has(Immunity.Kind.BREAKING) \
+		and not definition.passives.any(func(passive): return passive != null and passive.immune_to.has(Immunity.Kind.BREAKING))
 
 
 ## The tiles units are allowed to occupy on this encounter's map: the explicit
