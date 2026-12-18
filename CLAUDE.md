@@ -11,6 +11,15 @@ Keep the designer's manual backup workflow in `docs/artist_safety.md` available.
 staging anything listed there, including indirect changes made by tools. Respect the designer's instructions about
 other scenes in active use. See `docs/truth_studio.md` for the optional editor plugin and isolated trial workflow.
 
+**The game's words: who wrote them** (the designer, 2026-12-18; `docs/wording_authorship.md`). Keep a record of every word a
+player reads: who wrote it (the designer's own, AI-written and approved, AI-written and pending review, unknown), whether it is
+approved and whether it is in the game, each kept apart. A prompt may have been composed with ChatGPT, so its wording is not the
+designer's unless they say so, and approving a decision is not approving its text. Their own words stay as they wrote them: never
+reword them, not even a typo; flag grammar, clashes and what has gone out of date in the register instead. New words go into the
+newest wording doc (`docs/wording_2026-12-10.md`) as they are written, each with a Yours: line, even once built, and into that
+round's handoff. An audit changes no game text and reports what is uncertain. What this file or a doc calls the designer's own
+from before 2026-12-18 is as it was recorded then; the register says what they have confirmed.
+
 A grid tactical RPG in Godot 4.7.2. `project.godot` sits at the repo root, so
 every folder here is inside the Godot project - including `tests/`, which
 carries a `.gdignore` to keep the editor from parsing every test driver on every

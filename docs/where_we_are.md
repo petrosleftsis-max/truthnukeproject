@@ -4,7 +4,11 @@
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
-updated 2026-12-18 for the designer's answers of that day: the danger view's legend opening with their own words, consumables
+updated 2026-12-18 for the record of who wrote the game's words (`docs/wording_authorship.md`: the designer's own lines kept
+verbatim, sixteen of theirs changed when they went in, all flagged, nothing reworded; everything else the player reads listed in
+`docs/wording_the_rest_2026-12-18.md`; the workflow in `CLAUDE.md`), the drain floors and the Feast wash in commits of their own,
+and the list of what GitHub does not carry to a new computer (`docs/moving_computers.md`). Before that the same day for the
+designer's answers of that day: the danger view's legend opening with their own words, consumables
 kept out of it; each effect counting down on the first turn of a round during which it takes place (the time document, a
 proposal); the Prepared Actions proposal's five questions answered; Caught Off Guard's AI turn reworked to keep each creature's own
 positioning (its own commit after batch 5's, the two going to GitHub together on the designer's approval), the
@@ -413,7 +417,8 @@ The designer asked for it, as Hide shows the lines of sight: choosing Steal puts
 ## Wording answers taken in, and what they changed (2026-12-10)
 
 The designer's answers in `docs/wording_2026-12-04.md` and `docs/wording_interface_2026-12-05.md` are in the game, plain slips of spelling
-put right. Rules that changed with them: **Breakthrough** smashes objects whether she burns or not, if she has the Physical, and
+put right. Since 2026-12-18 that is not done: their words go in as they wrote them, and the sixteen lines changed that day are listed
+in `docs/wording_authorship.md` section 2.1, for them to keep or have back. Rules that changed with them: **Breakthrough** smashes objects whether she burns or not, if she has the Physical, and
 somebody bigger takes half and ends the charge (`_smashes`, `_charge_wins`); **Erysichthon** is built around Self, Physical second
 (PROPOSAL), his blows as hard as before; **Arena Mode** carries nothing between stages (`Campaign.begin_arena_stage`), its party box and
 Reset button gone, and a run left for it comes back with its own party, wounds and bags (`ARENA_LEAVES_ALONE`).

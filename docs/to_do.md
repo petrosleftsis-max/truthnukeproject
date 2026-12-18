@@ -1,5 +1,18 @@
 # Your to-do list
 
+## Who wrote the game's words (2026-12-18)
+
+- [x] The record you asked for: `docs/wording_authorship.md`. Nothing in the game or in your answers has been reworded.
+- [x] Everything else the player reads, listed with who wrote it: `docs/wording_the_rest_2026-12-18.md` (2795 rows: the
+  conversations, words on maps, the log and the rest of what the code writes). A Yours line under each file, whenever you like.
+- [x] The way of working is in `CLAUDE.md`: your words kept as you wrote them, new words recorded as they are written.
+- [ ] The nine questions in section 8 of the record. The first: the glossary's Reaction says `Bosses tend to have three
+  reactions.` where you wrote `three actions.` Which do you mean?
+- [ ] Sixteen of your lines were corrected when they went in, before this rule (section 2.1): keep the corrections, or have
+  your own words back?
+- [ ] Which lines recorded as yours are yours (section 3): the September lines, the bubbles' and Alithia's lines (section O),
+  the story's conversations, the credits.
+
 ## Time and how long things last (2026-12-18)
 
 - [x] The open points and the three proposals: answered 2026-12-18 (six seconds off at each round's end for what is carried

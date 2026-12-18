@@ -330,7 +330,11 @@ Question 7 asks about the words on the same date.
 
 ## 4. Durations, said
 
-- **The glossary's Duration** stays, its words the designer's.
+- **The glossary's Duration**, a term the glossary does not have yet. For a tethered move, the designer's words, verbatim, as
+  written, with no full stop:
+  "How long a skill persists if its tether remains unharmed. 1 round = 6 seconds"
+  For a move with no tether, the brief of 2026-12-17 gave "How long a skill's effects persist.", which it did not mark as the
+  designer's: whose it is waits on them (corrected 2026-12-18; [wording_authorship.md](wording_authorship.md) section 3).
 - **In a fight**, the fight's unit comes first, and seconds come after for a time-based effect: "2 rounds (12 s)".
 - **On a map and in the spellbook** (the sheet's Moves page, the moves panel there), seconds, minutes or hours come first and
   rounds after: "5 min (50 rounds)".
