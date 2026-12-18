@@ -991,6 +991,14 @@ func draining():
 		if effect.type == EffectDefinition.EffectType.REVIVE:
 			reviving = effect
 	var alithia := who("alithia")
+	# The drain floors take precedence after weakening, the recorded drain kept (the designer, 2026-12-18): each Resuscitate
+	# weakens him, and what is left of his health and his attribute is held at the floor of the weakened figure, a quarter (and
+	# never under 10 for the attribute), while the whole of what was drained stays on record to be given back.
+	var key := Stats.stat_key(main)
+	var recorded: int = Combat.drain_recorded(cyrus, "max_hp")
+	var stat_recorded: int = Combat.drain_recorded(cyrus, key)
+	ok(recorded > 0 and stat_recorded > 0 and Combat.drained_of(cyrus, "max_hp") == recorded,
+		"drained to the floor: all of it counts until he is weakened", "%d health, %d %s" % [recorded, stat_recorded, key])
 	for time in 4:
 		combat.lose_hp(cyrus, 999, 0)
 		combat.combatant_die(cyrus)
@@ -1000,6 +1008,18 @@ func draining():
 		ok(cyrus.alive and most_now >= 1 and cyrus.hp == wanted,
 			"brought back drained (%d): %d of what is left of his health, %d" % [time + 1, wanted, most_now],
 			"%d of %d, %d drained" % [cyrus.hp, most_now, Combat.drained_of(cyrus, "max_hp")])
+		var floor_now: int = ceili(int(cyrus.max_hp) * 0.25)
+		ok(most_now == floor_now and Combat.drain_recorded(cyrus, "max_hp") == recorded,
+			"  held at a quarter of his weakened %d, %d, the whole %d drained kept on record" % [cyrus.max_hp, floor_now, recorded],
+			"%d, %d on record" % [most_now, Combat.drain_recorded(cyrus, "max_hp")])
+		var weakened_stat: int = int(cyrus.stats[key])
+		var stat_floor: int = mini(maxi(10, ceili(weakened_stat * 0.25)), weakened_stat)
+		ok(combat.stat_of(cyrus, main) == stat_floor and Combat.drain_recorded(cyrus, key) == stat_recorded,
+			"  his %s held at %d, the floor of his weakened %d, and its drain kept too" % [Stats.stat_name(main), stat_floor, weakened_stat],
+			"%d, %d on record" % [combat.stat_of(cyrus, main), Combat.drain_recorded(cyrus, key)])
+		# Nothing more is taken while he is held at the floor.
+		ok(combat.drain_health(boss, cyrus, 10, 0.25) == 0 and combat.drain_stat(boss, cyrus, 5, 10, 0.25) == 0,
+			"  and no more drained from him there")
 	var healed_to: int = combat.get_effective_stat(cyrus, "max_hp")
 	# A mend of 999 with no skill behind it (do_heal takes the effect's own flat range then).
 	var mend := EffectDefinition.new()
@@ -1008,6 +1028,25 @@ func draining():
 	mend.max_amount = 999
 	combat.do_heal(alithia, cyrus, mend)
 	ok(cyrus.alive and cyrus.hp == healed_to, "  and a heal fills him to it, no further and not to nothing", "%d of %d" % [cyrus.hp, healed_to])
+	# Torn open, the belly gives it all back: his most to his weakened figure, his attribute to its own, his health as it was, and
+	# the log says what he has back - what they rose by, less than was taken, since the floor held the rest.
+	ok(combat.belly_open(boss) and boss.belly.inside.any(func(record): return int(record.get("from", -1)) == cyrus.id),
+		"his belly holding what was taken from Cyrus")
+	var hp_before: int = cyrus.hp
+	var most_before: int = combat.get_effective_stat(cyrus, "max_hp")
+	var stat_before: int = combat.stat_of(cyrus, main)
+	combat.give_back_all(boss, "is torn open")
+	var most_back: int = combat.get_effective_stat(cyrus, "max_hp")
+	ok(most_back == int(cyrus.max_hp) and cyrus.hp == hp_before and Combat.drain_recorded(cyrus, "max_hp") == 0 \
+			and not cyrus.get("drain_floors", {}).has("max_hp"),
+		"torn open: his most back to his weakened %d, his health as it was" % cyrus.max_hp, "%d of %d" % [cyrus.hp, most_back])
+	ok(combat.stat_of(cyrus, main) == int(cyrus.stats[key]) and Combat.drain_recorded(cyrus, key) == 0,
+		"  his %s back to its weakened %d" % [Stats.stat_name(main), int(cyrus.stats[key])], "%d" % combat.stat_of(cyrus, main))
+	var back_line := "[color=yellow]Cyrus[/color] gets back %d maximum health" % (most_back - most_before)
+	var stat_back := "%d %s" % [combat.stat_of(cyrus, main) - stat_before, Stats.stat_name(main)]
+	ok(most_back - most_before < recorded and said.any(func(line): return line.begins_with(back_line) and stat_back in line),
+		"  \"Cyrus gets back %d maximum health ... %s\": what he has back, not the %d on record" % [most_back - most_before, stat_back, recorded],
+		"%s" % [said.slice(-3)])
 	game.queue_free()
 	await settle()
 	log_line("")

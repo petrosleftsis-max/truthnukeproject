@@ -51,9 +51,12 @@ Fixed: a Resuscitate on somebody he had drained stood them up over their most he
 "badly hurt" was never said by somebody drained under a third of their health; a belly torn by the blow that fells him stood him back
 up at the end of his death; his `belly_torn` animation could never play while his swollen frames were on; both his stages warned at
 every start that he could never get away, though he never breaks; and the danger view left out the six tiles his second set of blows
-springs, from Famished. The designer answered both on 2026-12-18, and nothing more is built: their Resuscitate answer is what the code
-already does, but once somebody is drained to the floor a weakening cannot keep both the whole drain and the quarter floor;
-the Feast wash waits on what "possible" and "guaranteed" should mean ([to_do.md](to_do.md)). Suite `erysichthon`, the probe `erysplay`. Committed on its own (`fc38f0f`); the designer approved it going to GitHub with
+springs, from Famished. The designer answered both on 2026-12-18. **The drain floors win after a weakening**, built in a commit
+of its own the same day: the whole drain stays on record (`Combat.drain_recorded`, `comb.drain_floors`), and only what is above
+the floor of the weakened figure counts (`drained_of`), so Cyrus drained to 22 of 86 stands up on 20, then 18, 16 and 14, his
+Self held at 10; torn open or fallen, the belly gives it all back, and the log says what each figure rose by. A drain is measured
+on the figure itself, not on a lift passing over it. The Feast wash (a translucent red background while he can Feast, Intuition
+staying a prediction) is to be built apart ([to_do.md](to_do.md)). Suite `erysichthon`, the probe `erysplay`. Committed on its own (`fc38f0f`); the designer approved it going to GitHub with
 the Caught Off Guard commit after it, once both were verified together with the sounds and music present (2026-12-18).
 
 ## Time, and the skill review (2026-12-18)

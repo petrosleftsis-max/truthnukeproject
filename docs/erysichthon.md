@@ -50,9 +50,13 @@ Every hit of his that lands drains 10 of the target's maximum health for the fig
 quarter of what they had; one hit may take them straight to that floor ("If a single hit reaches an ally to the quarter floor, then
 that's fine"). Their health drops to the new maximum if it is above it. What it drains goes into his belly. The health bars on the
 board show what has been drained as a dark end no heal reaches. Somebody drained and felled is Resuscitated on a share of what is
-left (2026-12-17; it was of the whole, over their most): its weakening comes off the whole, so each one takes them further under the
-quarter, down to 1 from the third - whether it should is the designer's (`docs/to_do.md`). Rules: `PassiveDefinition.devours_health`,
-`Combat._vitality_devour`, `drain_health`.
+left (2026-12-17; it was of the whole, over their most). **The floor wins after a weakening** (the designer, 2026-12-18: "the drain
+floors take precedence after weakening while preserving the recorded drain"): the whole drain stays on record, to come back as it was
+taken, and only what is above a quarter of the weakened figure counts, so Cyrus (86) drained to 22 stands up on 20, 18, 16 and 14 after
+one to four Resuscitates. Feast's attribute drain the same, at its own floor (10, or a quarter). A drain is measured on the figure
+itself, not on a lift passing over it, so the floor holds once a lift ends. Given back, the log says what each figure rose by. Rules:
+`PassiveDefinition.devours_health`, `Combat._vitality_devour`, `drain_health`, `drain_stat`, `drained_of` (what counts),
+`drain_recorded` (what was taken), `comb.drain_floors`.
 
 ## Starving (passive)
 

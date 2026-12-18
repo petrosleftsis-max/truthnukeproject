@@ -25520,9 +25520,12 @@ func part_marks() -> Array:
 ## eaten) - and the first time a prize falls out too (belly_prize); the next thing devoured grows it again. Everything comes
 ## back when they fall, and when the fight is over.
 ##
-## `comb.drained` is what has been drained from somebody, by stat key ("max_hp", "physical"...), taken off in
-## fold_stat_changes; `comb.devoured_spells` their spells devoured, key -> the devourer's id; `comb.belly` the belly's own:
-## {index (of the part), most, inside ([{kind, from, amount, key, free}]), prized, and what it grows by}.
+## `comb.drained` is what has been drained from somebody, by stat key ("max_hp", "physical"...): the record, kept whole until
+## it is given back (drain_recorded). `comb.drain_floors` is how far down the drains on each were let take it, {share, least}:
+## after a weakening the floor wins, and only what is above it counts (drained_of, which fold_stat_changes takes off; the
+## designer, 2026-12-18: "the drain floors take precedence after weakening while preserving the recorded drain").
+## `comb.devoured_spells` their spells devoured, key -> the devourer's id; `comb.belly` the belly's own: {index (of the part),
+## most, inside ([{kind, from, amount, key, free}]), prized, and what it grows by}.
 
 ## How much bigger the devourer looks for each thing inside, up to the most (CombatantSprite.set_swell).
 const BELLY_SWELL_EACH := 0.04
@@ -25573,8 +25576,20 @@ func belly_fed(comb: Dictionary) -> float:
 	return float(comb.belly.get("fed", comb.belly.most))
 
 
-## How much `stat` of `comb`'s has been drained ("max_hp", or an attribute's key).
+## How much of `stat` of `comb`'s ("max_hp", or an attribute's key) the drains on it take off now: what was drained, but never
+## past the floor they were let take it to, worked out on the figure as it is now. Weakened after a drain (a Resuscitate), the
+## floor wins and the rest of the drain stays on record, to come back as it was taken (the designer, 2026-12-18).
 static func drained_of(comb: Dictionary, stat: String) -> int:
+	var recorded := drain_recorded(comb, stat)
+	var rule: Dictionary = comb.get("drain_floors", {}).get(stat, {})
+	if recorded <= 0 or rule.is_empty():
+		return recorded
+	var base := _drained_base(comb, stat)
+	return clampi(base - _drain_floor_at(rule, base), 0, recorded)
+
+
+## How much of `stat` of `comb`'s has been drained, all of it, whether it counts now or not (drained_of): what comes back.
+static func drain_recorded(comb: Dictionary, stat: String) -> int:
 	return int(comb.get("drained", {}).get(stat, 0))
 
 
@@ -25583,7 +25598,36 @@ static func _drain_into(comb: Dictionary, stat: String, amount: int):
 	drained[stat] = maxi(int(drained.get(stat, 0)) + amount, 0)
 	if int(drained[stat]) == 0:
 		drained.erase(stat)
+		comb.get("drain_floors", {}).erase(stat)
 	comb["drained"] = drained
+
+
+## The figure a drain on `stat` of `comb`'s is measured on: their most health, or the attribute itself, as it is now (weakened or
+## not), with nothing passing over it - so a lift ending does not leave them under the floor.
+static func _drained_base(comb: Dictionary, stat: String) -> int:
+	if stat == "max_hp":
+		return int(comb.get("max_hp", 0))
+	return int(comb.get("stats", {}).get(stat, Stats.BASE_STAT))
+
+
+## Where `rule` ({share, least}) holds a drain on a figure of `base`: never under `least`, nor under `share` of it.
+static func _drain_floor_at(rule: Dictionary, base: int) -> int:
+	return maxi(int(rule.get("least", 0)), ceili(base * float(rule.get("share", 0.0))))
+
+
+## How much more of `stat` of `comb`'s a drain with floor `rule` may take.
+static func _drainable(comb: Dictionary, stat: String, rule: Dictionary) -> int:
+	var base := _drained_base(comb, stat)
+	return maxi(base - drained_of(comb, stat) - _drain_floor_at(rule, base), 0)
+
+
+## Notes `rule` as one of the floors on `stat` of `comb`'s. The lowest of them is kept, since every drain was let go that far.
+static func _note_drain_floor(comb: Dictionary, stat: String, rule: Dictionary):
+	var floors: Dictionary = comb.get("drain_floors", {})
+	var was: Dictionary = floors.get(stat, rule)
+	floors[stat] = {"share": minf(float(was.get("share", 0.0)), float(rule.get("share", 0.0))),
+		"least": mini(int(was.get("least", 0)), int(rule.get("least", 0)))}
+	comb["drain_floors"] = floors
 
 
 ## The most health `comb` had before anything drained it.
@@ -26759,13 +26803,12 @@ func _swell(devourer: Dictionary):
 func drain_health(devourer: Dictionary, target: Dictionary, amount: int, down_to: float) -> int:
 	if amount <= 0 or not _devourable(target):
 		return 0
-	var had := _undrained_most(target)
-	var now := get_effective_stat(target, "max_hp")
-	var floor_at := ceili(had * down_to)
-	var taken := mini(amount, maxi(now - floor_at, 0))
+	var rule := {"share": down_to, "least": 0}
+	var taken := mini(amount, _drainable(target, "max_hp", rule))
 	if taken <= 0:
 		return 0
 	_drain_into(target, "max_hp", taken)
+	_note_drain_floor(target, "max_hp", rule)
 	target.hp = mini(target.hp, get_effective_stat(target, "max_hp"))
 	float_number(target, "-%d maximum health" % taken, DEVOUR_COLOUR)
 	MoveFeel.drained(self, devourer, target, &"health")
@@ -26776,21 +26819,21 @@ func drain_health(devourer: Dictionary, target: Dictionary, amount: int, down_to
 	return taken
 
 
-## `devourer` drains `amount` of `target`'s main stat for the fight, never below `floor` or `floor_share` of what it was,
-## into the belly. What was drained.
+## `devourer` drains `amount` of `target`'s main stat for the fight, never below `floor` or `floor_share` of what it is, into
+## the belly. Measured on the attribute itself, not on a lift passing over it, so the floor holds once the lift is over. What
+## was drained.
 func drain_stat(devourer: Dictionary, target: Dictionary, amount: int, floor: int, floor_share: float) -> int:
 	if amount <= 0 or not _devourable(target) or not target.has("main_stat"):
 		return 0
 	var key := Stats.stat_key(target.main_stat)
 	if key == "":
 		return 0
-	var had: int = int(target.get("stats", {}).get(key, Stats.BASE_STAT))
-	var now := stat_of(target, target.main_stat)
-	var floor_at := maxi(floor, ceili(had * floor_share))
-	var taken := mini(amount, maxi(now - floor_at, 0))
+	var rule := {"share": floor_share, "least": floor}
+	var taken := mini(amount, _drainable(target, key, rule))
 	if taken <= 0:
 		return 0
 	_drain_into(target, key, taken)
+	_note_drain_floor(target, key, rule)
 	float_number(target, "-%d %s" % [taken, Stats.stat_name(target.main_stat)], DEVOUR_COLOUR)
 	MoveFeel.drained(self, devourer, target, &"stat")
 	update_information.emit("[color=red]%s[/color] devours %d of [color=yellow]%s[/color]'s %s.\n" % [
@@ -26944,10 +26987,21 @@ func _give_back(devourer: Dictionary, record: Dictionary) -> bool:
 	return true
 
 
+## The stat key a drain in `record` is kept under ("max_hp", an attribute's key), or "" for anything else.
+static func _stat_given_back(record: Dictionary) -> String:
+	match String(record.get("kind", "")):
+		"max_hp":
+			return "max_hp"
+		"stat":
+			return String(record.get("key", ""))
+	return ""
+
+
 ## What `record` gave back to `owner`, added to `back` (owner id -> {max_hp, stats (name -> how much), spells, items: names}), for
-## the lines saying who has what back (_given_back_line). False for anything nobody has back: a meal, somebody swallowed (they fall
-## out, and are said to), or an owner no longer in the fight.
-func _note_given_back(back: Dictionary, owner: Dictionary, record: Dictionary) -> bool:
+## the lines saying who has what back (_given_back_line); `risen`, for health or an attribute, is how much it rose by (the floor
+## having held some of the drain, less than the record). False for anything nobody has back: a meal, somebody swallowed (they
+## fall out, and are said to), or an owner no longer in the fight.
+func _note_given_back(back: Dictionary, owner: Dictionary, record: Dictionary, risen: int = -1) -> bool:
 	var kind: String = record.get("kind", "")
 	if owner.is_empty() or not kind in ["max_hp", "stat", "spell", "item"]:
 		return false
@@ -26958,10 +27012,10 @@ func _note_given_back(back: Dictionary, owner: Dictionary, record: Dictionary) -
 	var key := String(record.get("key", ""))
 	match kind:
 		"max_hp":
-			got.max_hp += int(record.get("amount", 0))
+			got.max_hp += risen if risen >= 0 else int(record.get("amount", 0))
 		"stat":
 			var called := Stats.stat_name(Stats.KEYS.find(key))
-			got.stats[called] = int(got.stats.get(called, 0)) + int(record.get("amount", 0))
+			got.stats[called] = int(got.stats.get(called, 0)) + (risen if risen >= 0 else int(record.get("amount", 0)))
 		"spell":
 			var spell: SkillDefinition = SkillDatabase.skills.get(key)
 			got.spells.append(spell.name if spell != null else key)
@@ -26978,7 +27032,8 @@ func _given_back_line(who: Dictionary, got: Dictionary) -> String:
 	if int(got.max_hp) > 0:
 		parts.append("%d maximum health" % int(got.max_hp))
 	for called in got.stats:
-		parts.append("%d %s" % [int(got.stats[called]), called])
+		if int(got.stats[called]) > 0:
+			parts.append("%d %s" % [int(got.stats[called]), called])
 	for spell in got.spells:
 		parts.append("the spell %s" % spell)
 	var counted := {}
@@ -26990,6 +27045,8 @@ func _given_back_line(who: Dictionary, got: Dictionary) -> String:
 			parts.append("%s (%d)" % [named, int(counted[item])])
 		else:
 			parts.append(("an " if named.length() > 0 and "AEIOU".contains(named[0]) else "a ") + named)
+	if parts.is_empty():
+		return ""
 	return "[color=yellow]%s[/color] gets back %s.\n" % [who.get("name", "?"), names_together(parts)]
 
 
@@ -27009,17 +27066,23 @@ func give_back_all(devourer: Dictionary, why: String = "", by: Dictionary = {}):
 	var back := {}
 	var order := 0
 	for record in inside:
+		var owner := combatant_with_id(int(record.get("from", -1)))
+		var drained_stat := _stat_given_back(record)
+		var counted := drained_of(owner, drained_stat) if drained_stat != "" and not owner.is_empty() else 0
 		if not _give_back(devourer, record):
 			continue
 		if why != "":
-			var owner := combatant_with_id(int(record.get("from", -1)))
-			if _note_given_back(back, owner, record):
+			# What they have back is what their figure rises by: past a floor that held after a weakening, less than was taken.
+			var risen := counted - (drained_of(owner, drained_stat) if drained_stat != "" and not owner.is_empty() else 0)
+			if _note_given_back(back, owner, record, risen):
 				MoveFeel.given_back(self, devourer, owner, record, order)
 				order += 1
 	if why != "" and not inside.is_empty():
 		update_information.emit("[color=red]%s[/color] %s - everything it devoured comes back out.\n" % [devourer.name, why])
 		for id in back:
-			update_information.emit(_given_back_line(combatant_with_id(id), back[id]))
+			var line := _given_back_line(combatant_with_id(id), back[id])
+			if line != "":
+				update_information.emit(line)
 	# Something an earlier victim carried, the first time it is torn open.
 	if not by.is_empty() and not belly.prized and not belly.prize.is_empty():
 		belly.prized = true

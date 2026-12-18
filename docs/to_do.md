@@ -70,10 +70,13 @@
       second, and 1 from the third (held at 1 now; it went below nothing). As it is, or never under the drain's own floor, a quarter of
       the weakened most (20, then 18, then 16)? Answered 2026-12-18: the weakening first, the drain kept and never cleansed, half of
       what results. That is what the code does now (13, 6, 1).
-- [ ] Then, once somebody is drained to the floor: which wins after a weakening, the whole drain (as now: 13, 6, 1) or the quarter
+- [x] Then, once somebody is drained to the floor: which wins after a weakening, the whole drain (as now: 13, 6, 1) or the quarter
       floor (20, 18, 16, with part of the drain no longer counting)? Your answer keeps both, and after a weakening both cannot hold.
       And the same for the attribute Feast drains, which can go below nothing (40 drained to 10 comes to 6, 2, then -1 after three
-      Resuscitates): at the least, hold it above nothing? (ledger, OPEN)
+      Resuscitates): at the least, hold it above nothing? Answered 2026-12-18: the floors take precedence after weakening, the
+      recorded drain preserved. Built: 20, 18, 16 and 14 (health 10, 9, 8 and 7), the attribute held at its floor (10), all of it
+      given back as taken. The log line for what comes back now says what each figure rose by (42, not the 64 on record).
+- [ ] Try it in play: Cyrus drained to the floor by Vitality Devour, felled and Resuscitated, then his belly torn.
 - [ ] Feast and the danger view: Feast lands on all of the party wherever they stand, but the danger view (the danger key) shows only
       where his Claw and Chomp reach, so while he can Feast it marks ground safe that is not. Leave it, or say he can Feast (in the danger
       view, or over the turn queue)? Painting the whole field red would say nothing about where to stand. Answered 2026-12-18: a

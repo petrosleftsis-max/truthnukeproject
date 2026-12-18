@@ -2991,7 +2991,7 @@ one section each, and every rule is a per-creature switch:
   again after moving. A body eaten gets `eaten` (fallen_at, prisoners skip it).
   `part_index_at` asks the newest part first; `part_marks` drops covered tiles.
 - **"Devouring"** and **"A turn of several blows"** (Erysichthon, started over 2026-11-27; `docs/erysichthon.md`; suite
-  `erysichthon`; his main stat is Self since 2026-12-10, and Claw, Chomp and Feast answer to it): `comb.drained` (by stat key) comes off in `fold_stat_changes`; what is gone of maximum health shows at the end of the board's bar
+  `erysichthon`; his main stat is Self since 2026-12-10, and Claw, Chomp and Feast answer to it): `comb.drained` (by stat key) is the record, kept whole to be given back (`drain_recorded`); what comes off in `fold_stat_changes` is `drained_of`, never past the floor the drains were let take it to (`comb.drain_floors`), worked out on the figure as it stands, so after a Resuscitate's weakening the floor wins (the designer, 2026-12-18), and a drain is measured on the figure, not on a lift over it (`_drainable`); what is gone of maximum health shows at the end of the board's bar
   (`health_bars`' `devoured`, `HEALTH_BAR_DEVOURED`) and on the sheet (`_show_health`: the bar as long as it usually is, "base N: M
   devoured", the designer, 2026-12-05); a drain only clamps health to the new most, after the blow's damage; `comb.devoured_spells` (key -> devourer id)
   makes `can_afford_skill` false and `wasted_on` say "Devoured by"; `comb.belly` is the GIVES_BACK part (absent while
