@@ -1,4 +1,12 @@
-# Prepared Actions: the first slice (revised proposal, nothing built)
+# Prepared Actions · first slice and original proposal
+
+## 21 December · Kindling retired
+
+The designer removed all three ranks. Earlier examples about counting spells no longer apply to either ordinary casts or prepared releases.
+
+## 20 December · playable Wind Shot experiment
+
+The designer authorised only the first playable slice described in the new handoff. The designer wants further tuning. Prepared Wind Shot starts off even though A and B now apply everywhere. Enable it under Equipped in the level 18 Enfina trial. The [trial guide](evergrove_trial.md) and [checkpoint](evergrove_checkpoint.md) give the current behaviour, evidence and limitations. The older approval status below is historical. Keep renewal, additional trigger builders, full chains, exploration preparation and later Intuition changes separate.
 
 For the designer, against Preparation Spec v0.2 and its implementation brief (2026-12-17), revised to their answers of
 2026-12-18, the addendum that came with them, and their answers to this proposal's five questions later that day. Compared

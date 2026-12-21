@@ -1,5 +1,38 @@
 # Your to-do list
 
+## 21 December · Adopted rules and remaining playtest work
+
+- [x] Check the release candidate with all 196 registered suites. See the [complete run and reruns](evergrove_checkpoint.md).
+- [x] Apply the designer’s Wildfire damage, contest, tether damage, description, direct Burn removal and Gate Nade tuning. Keep the existing Fire interactions and gate costs.
+- [x] Remove Kindling I, II and III before publishing. Retain the original progression sheet as history.
+
+- [x] Start with the shared clock, Detect Magic and reviewed Batch B settings. The designer chose 30 minutes and carried effects count at round end. These decisions supersede the December 18 approval questions below.
+- [x] After comparing A and B separately, make both standard. Keep Prepared Wind Shot an opt-in experiment. See [the trial guide](evergrove_trial.md), [checkpoint](evergrove_checkpoint.md) and [comparison](evergrove_growth.md).
+- [x] Run all 196 registered suites and four extra probes for the comparison build. See the [verification record](evergrove_checkpoint.md) for the initial failures, final results and coverage limits.
+- [ ] Tune preparation with the designer. Record where a player expects the shot to land, what they expect will trigger it and how often they cancel by mistake. Keep the current costs and timing until reviewed.
+- [ ] Complete the manual checks in the guide. Review the opening levels, Enfina’s full turn, wall route choices, guard reaction, six-second healing cadence and sections 30–31 wording. Supply the two optional result sounds when ready. Wildfire remains Loud with no Noise Tiles.
+- [ ] Later, design a Cyrus passive multiplying damage to enemy tethers. Decide level, multiplier and which attacks and poison or burn ticks qualify. See 641fb0e.
+- [ ] Later, design a boss whose sustained effect or summon leaves it vulnerable when the player breaks its tether. Test how players recognise and exploit the link with and without Cyrus. See 641fb0e.
+- [ ] Keep Alithia’s protection for tethers and Cyrus’s passive hiding a projectile’s origin for a later design pass. No values or unlocks assigned.
+
+## 19 December, working copy for review
+
+- [x] Repair the dimmed Arena trial screen and verify the actual click, Escape and launch sequence with the older Godot script list.
+- [x] Move the vertical targeting text into the ordinary hit preview. Check line wrapping, panel bounds and every HUD size.
+- [ ] Review the technique preview wording in section 29 and the feel of aiming during a live fight.
+
+- [x] Integrate the prepared trial techniques into Main and Secondary, choose targets on the field, add preview and protection feedback, and show reaction forecasts outside the trial.
+- [x] Prepare and compare the five choices, swap, undo, reset, manage local presets and review from the sheet.
+- [x] All 195 registered suites passed on the first integrated UI build. All 20 affected suites also passed on the final UI files. See the [verification record](enfina_trial.md#verification-of-the-interface).
+- [ ] Use the [comparison exercise](enfina_trial.md#technique-ui-comparison-19-december-2026) with mouse and controller. Review section 28 wording and placeholder labels. The designer will discuss art direction with the artist.
+
+- [x] Resume Claude’s [reliability pass](evergrove_pass.md). Walks, save during regrouping, interrupted terrain changes and local group checks are included.
+- [x] [Enfina trial](enfina_trial.md) available in Arena and through the Evergrove pause menu. Review the action picker limits, especially Keep Fighting.
+- [ ] Compare the three trial loadouts with the ordinary fight. Record what you gave up to spend each point. Check the actual map, controller comfort and a live network trial.
+- [ ] Review the trial’s provisional values and wording section 26. Empty-ground darts and AI valuation of damage sharing still need design decisions.
+- [x] Before the technique UI pass, combined results cover 195 of 195 suites. The reliability pass lists the failed checks and their reruns.
+- [ ] Keep the mixed changes uncommitted for review. Batch 7 is separate. Truth Studio completion and the cleanup warning investigation are scheduled for 26 December at 09:00 Athens time.
+
 ## Who wrote the game's words (2026-12-18)
 
 - [x] The record you asked for: `docs/wording_authorship.md`. Nothing in the game or in your answers has been reworded.
@@ -27,19 +60,14 @@
   turn, before the enemies after them act.
 - [ ] Go through the skill review's table (`docs/skill_review.md`): which moves keep their time between a map and a fight
   ("Open for the designer" column). Quicken waits on your decision about its use outside a fight.
-- [ ] Detect Magic as the pilot: the report is section 2.6 of the time document (one World casting would cover a whole fight,
-  and one cast just before a fight covers that fight too). Go ahead with five minutes, or another number?
-- [ ] The open points in section 9, each with my suggestion (questions 2 and 3 read again with the counting rule): ticking and turn-taking conditions on creatures with more
-  than one turn, a tether's fraying, the count back to seconds, which moves on guards start nothing, Detect Magic when
-  Alithia falls, "yet another day" on the same date, rests between a dungeon's stages, late arrivals.
-- [ ] Yes to building the first step (section 2.8: the machinery, with no move ticked), when you want it.
+- [x] Pilot, counting and rest decisions superseded by the 20 December handoff. Detect Magic is 30 minutes. See the updated time document.
 - [ ] The two rest sounds: yours to pick once the rests are built (empty slots until then).
 - [ ] Wildfire is marked Loud with no Noise Tiles, so on a map nobody hears it. It is in the skill review's "For review"
   list: a distance, or leave it so.
 
 ## Prepared Actions (2026-12-18)
 
-- [ ] The revised first slice (`docs/prepared_actions.md`): approve it or change it before anything is built.
+- [x] The designer approved the first Wind Shot slice in the 20 December handoff. See the trial guide for outstanding checks.
 - [x] Its five questions (section 17): who a prepared move is "against" for Reads the Form; the gate of a spell cancelled as
   it goes off; the trigger area's size; Reads the Form once her reaction is spent on somebody she has not studied;
   after-landing passives for ordinary reactions. Answered 2026-12-18 and written into the proposal, its ledger rows and its

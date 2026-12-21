@@ -1,6 +1,6 @@
 # The headless harness
 
-189 suites that boot the real game without a window, play something out and
+196 suites that boot the real game without a window, play something out and
 write down what happened.
 
 ```bash
@@ -8,6 +8,9 @@ tests/run.sh                 # every suite in suites.txt
 tests/run.sh dot flags       # just those two
 tests/run.sh studio          # authoring checks on in-memory terrain and scratch content in the harness copy
 tests/run.sh scale           # a probe, run the same way
+tests/run.sh grovetime       # standard hero damage, shared timers, tether hits, save migration and optional preparation
+tests/run.sh grovewalk grovebalance skillreview   # disposable orchard, level 1–64 report and skill table
+tests/run.sh groveready      # walking, Undo, Gate Devour, reactive hits and simultaneous Wind Shots
 tests/run.sh --list          # what there is
 ```
 
@@ -23,7 +26,7 @@ loading scenes, taking turns, writing settings - and doing that in place would
 leave its fingerprints on the thing being measured. `run.sh` tars a throwaway
 copy, drops the drivers into its root and edits *that* `project.godot`.
 
-Two details in there were each a bug first:
+Three earlier bugs shaped the harness.
 
 **The copy gets a `user://` of its own.** It declares the same project name as
 the real game, so `user://` resolved to the player's own save folder: suites
@@ -32,6 +35,14 @@ run holding one made the editor fail to read its own config.
 
 **The driver goes last in the autoload list.** Every database and autoload it
 reads has to be up before its `_ready` runs.
+
+**The Arena trial also has to work before the editor scans.** For
+`enfinatrial` only, the runner leaves EnfinaTrial and TechniquePicker out of the
+disposable copy’s global script list, then restores the list before the next
+suite. Use script paths in the driver and in the game. A fresh import used to
+conceal a failure that left only the dim background on screen. The trial driver
+checks that the choices and confirmation button are visible and that aiming
+text fits at each interface size.
 
 ## What a driver is
 

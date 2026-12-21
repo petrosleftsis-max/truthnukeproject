@@ -1,5 +1,7 @@
 # Who wrote the game's words
 
+**21 December 2026 · Wildfire.** The designer supplied the live description and corrected the spelling of “explosion”. The damage, contest, tether, Burn removal and Gate Nade settings are also the designer’s. No earlier wording file was edited.
+
 The record of who wrote every word a player reads, whether the designer has approved it, and whether it is in the game (the
 designer's request of 2026-12-18). It changes nothing: the words stay as they are, in the game and in the wording documents, which
 keep the designer's answers as they gave them. What looks wrong is flagged here, beside the words, for the designer to decide.
@@ -225,3 +227,28 @@ what is already in the game as a placeholder:
 7. **Duration for a move with no tether.** `How long a skill's effects persist.`, or your own words?
 8. **Section 3's lines.** Which are yours: the September lines, section O, the story's conversations and the credits?
 9. **wording_the_rest_2026-12-18.md.** Its 256 "can't tell" rows: which are yours?
+
+## 19 December 2026 addition
+
+Enfina’s trial is opt-in. Section 26 in `docs/wording_2026-12-10.md` tracks proposed names and action labels from the brief separately from Codex’s descriptions, buttons, forecasts, reasons, invitations and log lines. The mechanics are the designer’s trial decisions. Authorship of the brief’s proposed wording is unconfirmed. All trial wording awaits review.
+
+Section 28 records the new technique and reaction interface copy by Codex. The designer proposed integrating techniques into the skills panel and chose the interaction rules, implicit trade-offs and coverage of all reaction skills. The alternatives, previews and playtest plan were developed in discussion. Diagram colours and placeholder labels are provisional. The artist’s direction is still open.
+
+Section 29 records Codex’s revised preview labels. The designer identified the vertical text and requested the existing interface conventions. The shared hit preview supplies the established damage and reaction messages.
+
+## 20 December · Evergrove
+
+Designer’s approved wording from the implementation brief, used verbatim in B. Historical sources are left intact. The approved Calm correction is “confusion” and the approved Mesmerise contest is “Intellect”. On adoption, the live resources took the reviewed spell descriptions. Git retains the previous versions. Section 31 records the proposed character sheet explanation. Section 30 of [wording](wording_2026-12-10.md) records the separate Codex proposals including Shrink, targeting and result formatting. The existing controls and damage vocabulary are reused.
+
+|Where|Designer’s approved text|
+|---|---|
+|Damage Transfer, spell and condition, shared_burden|The caster shares the burden of a chosen ally, transferring half of any damage to their HP and tether they take onto her. This damage does not fray the caster's tether.|
+|Calm, spell|The caster comforts the targets, cleansing fear and confusion from them.|
+|Calmed, condition|No fear or confusion can take place in their mind.|
+|Arcane Eye, spell and familiar form|An immaterial and invisible sensor appears, which can be moved and perceived through. No physical detection works on it, but it's still magical.|
+|Sleep, spell|Bring out the fatigue of several creatures in an area. Contesting their Mindfulness, make them stunned as they fall asleep while standing. When one of them receives damage, that one wakes up.|
+|Mesmerise, spell|Distract enemies in an area, making them stunned if their Intellect fails the contest. When one of them receives damage, that one wakes up.|
+|Short Rest, results|The party manages to spend some time together and rest.|
+|Long Rest, results|The party makes it to yet another day|
+|Duration, inspection|How long a skill persists if its tether remains unharmed. 1 round = 6 seconds|
+|Danger view, existing legend|The area where an attack is possible by an enemy. This does not include consumables.|

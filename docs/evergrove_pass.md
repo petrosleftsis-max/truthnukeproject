@@ -1,5 +1,11 @@
 # The Evergrove technical pass
 
+## 20 December · superseding assignment
+
+The designer’s new brief authorises the level 18 trial. See [implementation and playtest route](evergrove_trial.md) and [checkpoint](evergrove_checkpoint.md). Earlier release, commitment and approval instructions below refer to their dated passes. After reviewing the comparisons the designer chose A and B for normal play and authorised a restricted playtest. Wind Shot preparation remains opt-in. The checkout already contained the Batch 5, later drain and Feast field work, Caught Off Guard, Enfina, regrouping, inventory and movement changes. No duplicate implementation. Truth Studio and resource cleanup retain their separate assignments.
+
+The first parallel pass had 188 of 196 suites passing. All 196 passed on the final combined build in one unfiltered run. The separate orchard, balance and skill reports also passed. See the checkpoint for the individual failures and the checks still requiring a player.
+
 The designer's brief of 2026-12-16, "Evergrove Demo Technical Development Pass", done by Claude in batches that are each tested and
 committed. This document is where it stands: what is done, what is left, what waits on the designer, and the next batch, so the work
 can be picked up after a break. Keep it current at the end of every batch.
@@ -18,7 +24,7 @@ words of Claude's are PROPOSAL, in `docs/design_status_ledger.csv` and `docs/wor
 | 3 | Creatures' routines, reactions and performances | section 3 | Done 2026-12-17 |
 | 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | Done 2026-12-17 |
 | 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | Done 2026-12-18 |
-| 6 | Reliability: previews against what happens, exploration | section 6 | **Next** |
+| 6 | Reliability: previews against what happens, exploration | section 6 | Working copy, Claude and Codex, 19 December |
 | 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | To do |
 | - | Tall objects, depth and the artist's specs | section 1 | Done in a separate session: trees in parts (`a209f46`), tall things as painted (`f9f6a77`); its wording is section 20 |
 
@@ -234,7 +240,25 @@ It is no stand-in for a player, and says nothing about his balance.
 - For what it is worth: played by the AI, the party lost his whole fight on both stages, in about twelve rounds, never tearing his belly
   or throwing a fruit. Nothing was changed for it.
 
-## Next: batch 6, reliability
+## Batch 6, reliability
+
+### Working copy on 19 December 2026
+
+Claude began this pass. The designer asked Codex to pick up the handoff. No map, tileset, balance or release setting changed in this pass. Enfina’s opt-in trial is tracked separately in [the playtest guide](enfina_trial.md).
+
+**Claude’s fixes** cover Stay Here’s stale list, actual healing in the log, spent skills and squeezed shapes in the danger view, off-board AI aim, blocked healing in forecasts and AI plans, and temporary HP when predicting a fall. The routine playing a turn now owns its handover. This prevents a second handover or a stuck turn after a trap, retaliation or forced walk fells someone. The detailed reproductions are in [the handoff](handoff_2026-12-19.md).
+
+**Movement continued by Codex.** The grid, path dots and paid walk use the mover’s own class, painted Cost with a floor of one, diagonal steps of one and double costs on the relevant ground or when squeezing. A tiny preference for straight paths affects route ties only. A raised walker still walks. Monstrous creatures still use their terrain exception. Reach for a non-acting creature uses their own size, fear and clearance. A one-tile flier can pass over a body but cannot land on it or fly through a standing wall. At equal distance the planner can bypass caltrops. The regression forces the hazardous route separately to verify that damage is unchanged.
+
+**Exploration continued by Codex.** The designer chose to restore separated positions and call again. A map save records a waiting or returning ally’s actual position, as well as other co-op leaders. Loading consumes that information once and discards the old route. A live join also carries the active call. Each next step is checked again. A blocked route gets a detour or stops until the way reopens. Existing stealth checkpoints, restrictions during held scenes and travel to another map are unchanged. A stored position which has become impassable uses the existing nearest-standing search.
+
+**Checks.** Before the walk fix, the new walks suite failed all eight checks, including 21 destinations over budget. Claude’s original 13-fight probe found 307 failures in 32,098 tiles. The repeat found **zero in 32,265 tiles over 268 turns**. No unexpected direct blow was reported. A body hurled into somebody is counted separately. The fights diverged after the path changes, so the two totals cover different routes. The tests now interrupt a map change and a draining sluice, rebuild from the flags or network state, reload a save mid-call and close the returning follower’s next step. The routines suite already interrupts a performance and checks that leaving it unfinished does not mark it played. Local co-op checks both group leaders and a separated companion. Joining during every animation on two live machines remains a manual check.
+
+**Read against the code.** Claude compared the guard’s sight to detection, stealth throws to their rings, MapElements to their descriptions, the weather notes, charges, shoves and thrown meals. No change to those rules.
+
+**For the designer.** A dart thrown at empty ground is drawn red and still consumed. Elsewhere red means refused. Should that target be refused, or should the preview warn that the dart will be lost? The AI’s damage estimate also omits some protection from Iron Hide, Last Wall and Shared Burden. Changing the AI’s valuation might change which ally is attacked. Neither behaviour changed here.
+
+### Original scope and findings
 
 Section 6 of the brief, technical defects fixed and tested and design questions written up apart, as in batch 5. First, what a player
 is told before they act against what then happens: the aim prompt (`predict_hit`, `charge_outcome`, `foresee_shoves`, `eaten_outcome`,
@@ -258,7 +282,6 @@ Found on the way (2026-12-18, while building the Feast wash), each of this batch
 
 ## Later batches
 
-- **6. Reliability**: look for previews that disagree with what happens; exploration's edge cases.
 - **7. Sight and sound, performance, stability, export**: the 19 areas of section 5 for Evergrove, visual noise and the artist's
   control; frame time on Evergrove; the export and the release check. Found on the way (2026-12-17): the release check fails
   because the Truth Studio editor plugin (`addons/truth_studio/plugin.gd`, since its own commit) names two files a release leaves
@@ -286,3 +309,7 @@ Found on the way (2026-12-18, while building the Feast wash), each of this batch
   suite saves a way out into its copy of the sewer fight and leaves it, so the check of a fight that still warns now works on a copy
   of the encounter with none. Then, on the final code, `editor erysichthon` in that order, both pass (`erysichthon` 0 failures), and
   `erysplay danger heights illusions triggers hitpreview`, all pass, the probe fighting as before (two of eight won on each stage).
+
+- 19 December, batch 6. The first combined run caught two regressions in checking a raised stance. Cyrus could not grow from Small back to Human on high ground and his answer to Erysichthon’s lunge stopped short of a barrel on tile five. Both now pass in `heights` and `erysichthon`. The standing check allows the raised landing only where flying clearance is present. The walker still pays the ground cost. `pad` now verifies real D-pad focus in Inventory and both Back steps. Its independent takedown setup puts the sentry back at his post after investigating a pebble. No guard behaviour was changed.
+
+- Combined verification on 19 December. Godot 4.7.2 console, disposable copies, `tests/run.sh`. The unfiltered run stopped after 151 registered suites plus the separate network joiner log. Continued from `combatview` through `walks` and reran affected suites. The newest complete results cover **195 of 195 registered suites passing**, across snapshots. There was no uninterrupted final run of all 195. The initial snapshots also flagged stale expectations in `encounter` (the additional trial card), `saves` (optional fields), `caltrops` and `hazards`. The latter now checks a cheaper route around the first costly tile for 3 movement and the direct route for 4. No change to damage or movement prices. Final separate `hazards pad dangerplay` run passed, including the 13-fight replay. There are still Godot resource warnings at shutdown. Their separate investigation is scheduled for Saturday 26 December.

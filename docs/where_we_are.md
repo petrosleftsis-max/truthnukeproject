@@ -1,6 +1,19 @@
 # Where we are
 
-> Another assistant (ChatGPT, Codex) carrying the work on: start with `docs/handoff_2026-12-12.md`, then this.
+**21 December 2026 · Prometheus.** The designer removed Kindling I, II and III. A spell gains no damage from previous casts in the fight. This includes prepared Wind Shot. The designer subsequently changed Wildfire to ×2.6, Intellect against Physical and 18 tether damage. It no longer applies Burn directly. The Gate Nade uses Item Power 40. Fire still interacts with terrain. All 196 registered suites have passing results across the [full run and focused reruns](evergrove_checkpoint.md).
+
+**20 December 2026 · A and B adopted.** Hero weapon damage and armour permissions, shared spell timers, fixed tether damage and the associated exploration and combat changes now apply in every game. Only Prepared Wind Shot remains optional in the Enfina trial. The designer may revisit the numbers. See the [tuning guide](evergrove_trial.md), [level comparison](evergrove_growth.md) and [verification checkpoint](evergrove_checkpoint.md). The designer requested a restricted playtest. The local orchard and its encounter design stay with the designer. A live two-machine session and visual review remain open.
+
+The two later design notes from 641fb0e were absent locally and are now in [the to-do list](to_do.md). The Cyrus tether multiplier and a boss dependent on its own tether are future work. Alithia’s tether protection and Cyrus concealing an attack’s origin also remain ideas only.
+
+**19 December 2026, follow-up after the designer’s Arena playtest.** The dimmed screen was a failure to load the trial UI before Godot had scanned its new script names. The sheet and rest screens now use paths. With a copy of the designer’s existing script list, a mouse click opened the picker, Escape returned to the Arena, and reopening it started the fight. Technique targeting now uses the standard hit preview and its screen positioning. See the [before and after checks](enfina_trial.md#follow-up-from-the-designers-arena-playtest) and wording section 29. Everything remains uncommitted.
+
+**Earlier on 19 December 2026, technique UI review.** In the [Enfina trial](enfina_trial.md) prepare a five-technique draft, swap, save local presets and inspect diagrams. The Main and Secondary panels now include prepared actions. Use the field or a portrait to choose a legal target and ally. Keep Fighting remains reactive. The reaction preview also applies in ordinary fights. The guide preserves the former flow, decision owners and observation tasks. Read section 28 of the wording review. Art direction remains with the designer and artist. All 195 registered suites passed. After UI refinements all 20 affected suites passed against the final scripts, including 182 trial checks and 31 reaction checks. No script errors were reported. Visual comfort and a live co-op trial remain unverified. Everything is uncommitted.
+
+**Earlier on 19 December 2026, Codex continuation, uncommitted.** [Trial and playtest guide](enfina_trial.md) and [Evergrove batch 6](evergrove_pass.md). The game boots again. In Arena Mode use the extra button under Erysichthon for Enfina’s twelve-technique trial. On Evergrove, opt in through Pause. Loading a map save restores separated positions and ends the old call. The AI movement replay found no unreachable highlighted tiles in 32,265 checks. Wording section 26 awaits review. The handoff lists ownership of the mixed working copy and outstanding checks. All 195 registered suites have passing results across the interrupted run and reruns. Enfina’s 141 trial checks include the real Arena launch. Manual playtesting is still due.
+
+> Another assistant (ChatGPT, Codex) carrying the work on: start with `docs/handoff_2026-12-19.md` (what is under way), then
+> `docs/handoff_2026-12-12.md` (how the project works), then this.
 
 A handoff for a new Claude session, local or in the cloud. Read this, then
 `CLAUDE.md` (which a session loads by itself) and the plans named below. Last
