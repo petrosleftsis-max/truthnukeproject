@@ -272,6 +272,7 @@ func run_test():
 			break
 		poison_turns += 1
 		combat.end_of_turn_effects(hero)
+		combat.round_number += 1
 	# N of their turns - and the rest of this one too, were it theirs.
 	var expected: int = condition("poisoned").duration + (1 if combat.on_whoever_acts(hero) else 0)
 	ok(poison_turns == expected,

@@ -286,8 +286,7 @@ func basic_armour():
 	log_line("")
 
 
-## Who wears what (the designer, 2026-11-20): Prometheus no armour, Cyrus light only,
-## Alithia light and medium, Enfina any (CombatantDefinition.armour_kinds).
+## Each character may also use lighter categories. Named gear still has its owner.
 func armour_by_character():
 	log_line("======== armour by character ========")
 	var armour := ["padded_jacket", "studded_leather", "hardened_leather", "mail_shirt", "scale_coat", "brigandine", "plate_harness"]
@@ -305,7 +304,7 @@ func armour_by_character():
 	var wears_cloth := {}
 	for who in allowed:
 		wears_cloth[who] = (CombatantDatabase.combatants[who] as CombatantDefinition).wears(cloth)
-	ok(wears_cloth == {"cyrus": false, "alithia": false, "prometheus": true, "enfina": true}, "cloth armour: Prometheus's kind, and Enfina's as any is",
+	ok(wears_cloth == {"cyrus": true, "alithia": true, "prometheus": true, "enfina": true}, "all four can wear cloth",
 		"%s" % [wears_cloth])
 	ok(Campaign.can_use("prometheus", cloth) and not Campaign.can_use("enfina", cloth), "his Basic Cloth Armour is his alone, as Enfina's heavy one is hers")
 	ok(Campaign.can_use("prometheus", EquipmentDefinition.named("rowan_staff")) and Campaign.can_use("prometheus", EquipmentDefinition.named("iron_charm"))

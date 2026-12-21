@@ -310,7 +310,7 @@ func on_a_stealth_map():
 
 	log_line("======== both castings back: both, and nobody sees anything ========")
 	Campaign.outside_spent.clear()
-	watch._unseen.clear()
+	watch._seen_again("cyrus")
 	await settle(2)
 	ok(watch.go_invisible(["cyrus", "prometheus"]), "both hidden, two castings")
 	settle_guard(watch, sentry)
@@ -327,8 +327,11 @@ func on_a_stealth_map():
 	log_line("")
 
 	log_line("======== it wears off ========")
-	watch._unseen["cyrus"] = 0.2
-	watch._unseen["prometheus"] = 0.2
+	for key in ["cyrus","prometheus"]:
+		var effect := Combat.Grove.find("invisibility",key)
+		ok(not effect.is_empty(), "a shared clock for " + key)
+		if not effect.is_empty():
+			effect.seconds = 0.2
 	await wait(0.4)
 	ok(not watch.anyone_unseen(), "after its time")
 	m.party.teleport(at(m, in_view))

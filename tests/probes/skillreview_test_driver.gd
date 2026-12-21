@@ -102,23 +102,13 @@ func _heading():
 	out.append("after any change, rather than editing this file. Nothing in it is a new decision: where a value is a")
 	out.append("PROPOSAL or a default nobody chose, it says so. The legend is at the end.")
 	out.append("")
-	out.append("**What carries between a fight and a map today, for everybody** (the same for every move below, so said once):")
+	out.append("**Shared time and tethers · standard rules**")
 	out.append("")
-	out.append("- *Into a fight*: health, the weakening of being brought back, castings and uses spent (`Campaign.party_state`);")
-	out.append("  invisibility still running on a watched map, as invisible from the start - the seconds left are not")
-	out.append("  kept, and in the fight it lasts until they act (`StealthWatch.build_fight`, `SpawnDefinition.invisible`);")
-	out.append("  an ambush's or a struck blow's opening hit, already paid for (`StealthWatch.strike`, `ambush_with`,")
-	out.append("  `open_fight_with`); caltrops strewn and fire, ice and water on a map's own ground (`Campaign.strewn`,")
-	out.append("  `Campaign.map_elements`), when the fight is on that ground. Every other running map effect - hurry,")
-	out.append("  flight, shrinking, a seeming, Company Unseen, Detect Magic, a lure, a flare, a hiding spot, a tether -")
-	out.append("  ends as the fight begins.")
-	out.append("- *Back to the map*: health, weakening, castings and uses spent, and the caltrops. No condition, buff,")
-	out.append("  zone, summon or tether outlasts the fight.")
-	out.append("- *In a fight* durations count the bearer's own turns (conditions, buffs), the caster's turns (zones, a")
-	out.append("  round each once the caster is down) or a tether's bar; thinking time never counts. *On a map* they count")
-	out.append("  seconds of play, whatever a map's own fast clock does; a tether frays %s a second there" % CharacterSheet._figure(OutsideMoves.TETHER_PER_SECOND))
-	out.append("  (`OutsideMoves.TETHER_PER_SECOND`). Most stop while the game is held (a menu, a conversation); a lure,")
-	out.append("  Detect Magic and a hiding spot go on counting through a conversation, and a flare through a menu too.")
+	out.append("One round is six active seconds. A carried effect loses time at round end, including a partial final round. A new combat effect counts only the first eligible turn per round. Damage and healing still trigger on extra turns.")
+	out.append("")
+	out.append("A timed tether spends its starting strength evenly over its unharmed lifetime. An eligible ordinary hit costs 12 independently of HP damage. Temporary HP at impact protects the whole hit. Composure prevents hit loss. Damage Transfer halves loss for the ally, with no transfer of wear to the caster. Poison Dart and Burning Shot cost 6 on impact and 6 per damaging tick. Catalyst counts the remaining ticks once per condition.")
+	out.append("")
+	out.append("Weapon attacks by the four heroes use the full relevant attribute. Spells, healing and enemy attacks retain their own calculations.")
 	out.append("")
 
 
@@ -254,6 +244,8 @@ func _in_a_fight(skill: SkillDefinition) -> String:
 
 
 func _lasts_in_a_fight(skill: SkillDefinition) -> String:
+	if Combat.skill_key_of(skill) in ["detect_magic","invisibility"]:
+		return Combat.Grove.detail(skill,true)
 	if skill.outside_only():
 		return "-"
 	var said := []
@@ -296,7 +288,9 @@ func _lasts_in_a_fight(skill: SkillDefinition) -> String:
 			EffectDefinition.EffectType.FAMILIAR:
 				said.append("-")
 	if skill.tethered:
-		said.append("tether %d, frays %d a turn and %s a point of damage" % [skill.tether_strength, skill.tether_per_turn, CharacterSheet._figure(skill.tether_per_damage)])
+		said.append(Combat.Grove.detail(skill,true))
+	elif skill.deals_damage:
+		said.append(Combat.Grove.detail(skill,true))
 	if said.is_empty():
 		return "at once"
 	var unique := []
@@ -307,7 +301,7 @@ func _lasts_in_a_fight(skill: SkillDefinition) -> String:
 
 
 func _on_a_map(skill: SkillDefinition, use: int) -> String:
-	var said: String = OutsideMoves.USE_NAMES.get(use, "-")
+	var said: String = OutsideMoves.use_label(use)
 	if skill.outside_use > 0:
 		said += " (set on the move)"
 	elif use != OutsideMoves.Use.NONE:
@@ -318,6 +312,12 @@ func _on_a_map(skill: SkillDefinition, use: int) -> String:
 
 
 func _lasts_on_a_map(skill: SkillDefinition, use: int) -> String:
+	if skill.tethered and use != OutsideMoves.Use.NONE and Combat.Grove.CARRIED.has(Combat.skill_key_of(skill)):
+		return Combat.Grove.detail(skill,false)
+	if use == OutsideMoves.Use.ARCANE_EYE:
+		return "%d s, including time perched" % skill.outside_seconds
+	if use == OutsideMoves.Use.FAMILIAR:
+		return "dismissal, detection or long rest"
 	if use == OutsideMoves.Use.SPEED:
 		var seconds := skill.outside_seconds if skill.outside_seconds > 0 else OutsideMoves.HURRY_SECONDS
 		return "%d s%s" % [seconds, "" if skill.outside_seconds > 0 else " (default)"]
@@ -332,6 +332,12 @@ func _lasts_on_a_map(skill: SkillDefinition, use: int) -> String:
 
 
 func _carries(skill: SkillDefinition, use: int) -> String:
+	if use == OutsideMoves.Use.ARCANE_EYE:
+		return "perched between maps, time continues until expiry or dismissal"
+	if use == OutsideMoves.Use.FAMILIAR:
+		return "same form until dismissal, detection or long rest"
+	if Combat.skill_key_of(skill) in ["invisibility","detect_magic","elemental_ward","shrink","shared_burden","daylight","light_void","wall_of_stone","kindled_hound","restorative_aura","blight","silence"]:
+		return "remaining time or strength where applicable, subject to early endings"
 	match use:
 		OutsideMoves.Use.INVISIBILITY:
 			return "into a fight: invisible from the start, until they act (the seconds left are dropped)"
@@ -393,7 +399,7 @@ func _open(skill: SkillDefinition, use: int) -> String:
 		open.append("whether what it does on a map has a counterpart in a fight")
 	if use in TIMED and skill.outside_seconds == 0 and not skill.tethered and use != OutsideMoves.Use.INVISIBILITY:
 		open.append("its seconds on a map are the default table's, a PROPOSAL")
-	if skill.tethered and use in TIMED:
+	if skill.tethered and use in TIMED and not Combat.Grove.CARRIED.has(Combat.skill_key_of(skill)):
 		open.append("whether the tether's bar is what carries")
 	if (use != OutsideMoves.Use.NONE or skill.outside_only()) and skill.noise == SkillDefinition.Loudness.UNMARKED:
 		open.append("noise unmarked")
@@ -462,7 +468,7 @@ func _legend():
 	out.append("- **Lasts in a fight**: from its effects - a condition's turns are the bearer's own, a zone's the caster's.")
 	out.append("- **On a map**: `OutsideMoves.use_of` - set on the move (its Outside Use), or worked out from its effects.")
 	out.append("- **Lasts on a map**: `OutsideMoves.seconds_of`; \"(default)\" is `OutsideMoves.SECONDS` or `HURRY_SECONDS`,")
-	out.append("  PROPOSAL test values; a tethered move lasts its Tether Strength over %s a second." % CharacterSheet._figure(OutsideMoves.TETHER_PER_SECOND))
+	out.append("  PROPOSAL test values. Reviewed tethers use one shared bar.")
 	out.append("- **Noise**: `OutsideMoves.noise_fact`, only for what can be used on a map.")
 	out.append("- **Carries over**: what of it crosses between a fight and a map today, beyond what is said at the top.")
 	out.append("- **Decided**: the latest DecisionStatus of a ledger row naming it (`docs/design_status_ledger.csv`), and")

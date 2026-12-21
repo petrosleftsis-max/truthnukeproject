@@ -86,7 +86,7 @@ static func paid_words(paid: Dictionary) -> String:
 
 ## Calls the familiar, in `form`, beside `by`, and hands it the player's
 ## control. Paying is the caller's.
-func summon(by: String, form: FamiliarForm) -> Familiar:
+func summon(by: String, form: FamiliarForm, restoring := false) -> Familiar:
 	var party = scene.get("party")
 	var sprite = party.sprite_for(by) if party != null else null
 	var at: Vector2 = sprite.global_position if sprite != null else scene.party_position()
@@ -96,6 +96,12 @@ func summon(by: String, form: FamiliarForm) -> Familiar:
 	familiar.setup(form, at, Callable(scene, "is_walkable_for"))
 	familiar.moved.connect(_on_moved)
 	caster = by
+	if not Net.follows():
+		var eye := form.resource_path == OutsideMoves.ARCANE_EYE_FORM
+		familiar.set_meta("grove",true)
+		Campaign.evergrove["companion"] = {"owner":by,"form":form.resource_path,"eye":eye}
+		if eye and not restoring:
+			Combat.Grove.begin("arcane_eye",by,SkillDatabase.skills.arcane_eye.outside_seconds)
 	take_control(true, _company_steerer() if _company_steerer() >= 0 else caster_player())
 	return familiar
 
@@ -277,6 +283,9 @@ func perched() -> bool:
 func dismiss(line: String = ""):
 	if familiar == null:
 		return
+	if not Net.follows():
+		Campaign.evergrove.erase("companion")
+		Combat.Grove.records().erase(Combat.Grove.find("arcane_eye"))
 	var what := familiar.form.name.to_lower()
 	take_control(false)
 	familiar.queue_free()

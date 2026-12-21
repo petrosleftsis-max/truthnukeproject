@@ -55,6 +55,10 @@ func run_test():
 		# An apostrophe has no place in a file name, and is left out of the key:
 		# Reality's Reflection is realitys_reflection.
 		var expected = skill.name.to_lower().replace(" ", "_").replace("'", "")
+		# Damage Transfer keeps the original key in equipment, saves and live effects.
+		if text == "shared_burden":
+			ok(expected == "damage_transfer", "shared_burden is displayed as Damage Transfer", expected)
+			continue
 		ok(text == expected, "'%s' matches its name %s" % [text, skill.name], expected)
 	log_line("")
 

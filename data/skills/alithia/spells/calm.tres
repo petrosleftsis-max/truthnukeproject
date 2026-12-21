@@ -12,28 +12,20 @@
 script = ExtResource("1_effect")
 type = 8
 condition = ExtResource("5_calmed")
-held_by_tether = true
+condition_duration = 3
 lifts = Array[ExtResource("4_condition_script")]([ExtResource("6_fear"), ExtResource("7_confused")])
 lands_on = 1
-
-[sub_resource type="Resource" id="Effect_1"]
-script = ExtResource("1_effect")
-type = 4
-dispel_scope = 1
-lands_on = 2
 
 [resource]
 script = ExtResource("3_skill")
 name = "Calm"
-description = "An area: fear and confusion come off her side, and cannot come back while she holds the tether. Whatever the other side there has worked itself up with comes off them."
+description = "The caster comforts the targets, cleansing fear and confusion from them."
 min_range = 0
 max_range = 8
 icon = ExtResource("2_icon")
-effects = Array[ExtResource("1_effect")]([SubResource("Effect_0"), SubResource("Effect_1")])
+effects = Array[ExtResource("1_effect")]([SubResource("Effect_0")])
 deals_damage = false
-affects_both_sides = true
+targets_ally = true
 impact_look = 13
 spell_slot_level = 2
-tethered = true
-tether_strength = 200
 aoe_radius = 3

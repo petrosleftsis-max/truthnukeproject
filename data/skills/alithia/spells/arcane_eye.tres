@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("3_skill")
 name = "Arcane Eye"
-description = "Only out of a fight. An eye that she steers and sees through as she would a familiar. It flies, and nothing can see, smell or sense it, a magic sensor included. It touches nothing, and goes to her shoulder when she sends it."
+description = "An immaterial and invisible sensor appears, which can be moved and perceived through. No physical detection works on it, but it's still magical."
 icon = ExtResource("2_icon")
 can_be_copied = false
 deals_damage = false
@@ -15,3 +15,4 @@ never_in_a_fight = true
 out_of_combat = true
 noise = 1
 outside_use = 21
+outside_seconds = 600

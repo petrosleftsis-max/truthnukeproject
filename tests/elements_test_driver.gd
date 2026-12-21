@@ -149,6 +149,7 @@ func run_test():
 	var turns = 0
 	while combat.resistance_of(victim, Damage.Type.FIRE) != before and turns < 10:
 		combat.process_status_effects(victim)
+		combat.round_number += 1
 		turns += 1
 	ok(combat.resistance_of(victim, Damage.Type.FIRE) == before,
 		"and it wears off", "after %d turns" % turns)

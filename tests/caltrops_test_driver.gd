@@ -148,6 +148,13 @@ func walked():
 	ok(foe.hp == 900, "standing on them does nothing")
 	up(foe, spot(8, 3))
 	await controller.ai_move(spot(11, 3))
+	# The two diagonal steps around the last patch cost the same as walking straight.
+	ok(foe.position == spot(11, 3) and foe.hp == 900, "out by the clear route at equal cost")
+	# Still test the original damage expectation when the straight route is taken.
+	up(foe, spot(8, 3))
+	controller.walk_along(range(8, 12).map(func(x): return spot(x, 3)))
+	while not controller._arrived:
+		await settle(1)
 	ok(foe.position == spot(11, 3) and 900 - foe.hp == each, "out of the middle: one step on them, one off", "%d of %d at %s" % [900 - foe.hp, each, foe.position])
 	foe.hp = 900
 	# Straight through, with walls of nothing to go round by: told to take that way.

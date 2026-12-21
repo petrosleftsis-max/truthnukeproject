@@ -269,6 +269,7 @@ func turns_down(foe: Dictionary, skill: SkillDefinition, stat: String) -> Array:
 			break
 		turns += 1
 		combat.end_of_turn_effects(foe)
+		combat.round_number += 1
 	return [turns, said, plain]
 
 
@@ -334,6 +335,7 @@ func corrosion():
 		ok(combat.stat_of(foe, Stats.Type.DEFENSE) == roundi(plain * 0.75), "  turn %d: Corroded, and a quarter down" % (i + 1))
 		down += 1
 		combat.end_of_turn_effects(foe)
+		combat.round_number += 1
 	ok(combat.stat_of(foe, Stats.Type.DEFENSE) == plain, "gone with it, Defense is whole again", "%d" % combat.stat_of(foe, Stats.Type.DEFENSE))
 	combat.apply_effect(cyrus, foe, round.effects[0], round, false)
 	var cleanse: SkillDefinition = SkillDatabase.skills.cleanse

@@ -106,7 +106,7 @@ const DISCOVERY_PORT := 24701
 const BEACON := "MOT-HOST"
 ## What the two machines say to each other. Bumped whenever that changes; a
 ## joiner with another is turned away.
-const PROTOCOL := 11
+const PROTOCOL := 13
 const BEACON_SECONDS := 1.0
 ## How long a game goes unheard before the Join list forgets it.
 const FORGET_SECONDS := 4.0
@@ -131,7 +131,7 @@ const WATCHES_A_SECOND := 10.0
 const FIGHT_SCENE := "res://scenes/game.tscn"
 ## The moves a fight sends - and "steer", who steers whom changing at that
 ## point of the fight (the host's alone to send).
-const FIGHT_MOVES := ["walk", "skill", "end_turn", "undo", "ready", "deployed", "steer", "prone", "let_go", "land"]
+const FIGHT_MOVES := ["walk", "skill", "technique", "end_turn", "undo", "ready", "prepare_wind", "unready", "deployed", "steer", "prone", "let_go", "land"]
 ## How much faster a fight joined under way is played through, catching up.
 const CATCH_UP_SPEED := 8.0
 ## The presses on a map that do something to the world, which on a joiner are
@@ -1131,6 +1131,8 @@ func _welcome(peer: int):
 		# Where the host's party stands now, not where it came in.
 		state.return_position = scene.party_position()
 		state.return_to_position = true
+		if not scene.staying.is_empty() or scene.groups.size() > 1:
+			state["separated"] = scene.separated_positions(true)
 	_follow.rpc_id(peer, path, _with_acks(state), true)
 
 
@@ -1226,6 +1228,9 @@ func _kept_here() -> Array:
 	var kept: Array = MENU_KEYS.duplicate() if _menu_open else []
 	if in_a_shared_fight() or _fight_coming:
 		kept.append("controllers")
+		# During combat the recorded moves spend these points on both machines.
+		# A later state packet must not pay again before the replay does.
+		kept.append("enfina_trial")
 	if not _hack_costs.is_empty():
 		kept.append_array(HACK_KEYS)
 	return kept
@@ -1408,6 +1413,9 @@ func _make(combat: Combat, kind: String, args: Array):
 					and typeof(args[3]) == TYPE_VECTOR2I and typeof(args[4]) == TYPE_INT:
 				combat.aim_choice = args[4]
 				await combat.use_skill(args[0], comb, args[1], true, args[2], args[3])
+		"technique":
+			if combat.trial != null and args.size() == 4 and args[0] is String and args[1] is int and args[2] is Vector2i and args[3] is int:
+				await combat.trial.perform(args[0], args[1], args[2], args[3])
 		"end_turn":
 			await combat.advance_turn()
 		"undo":
@@ -1421,6 +1429,12 @@ func _make(combat: Combat, kind: String, args: Array):
 		"land":
 			if args.size() == 1 and typeof(args[0]) == TYPE_BOOL:
 				controller.change_flight(args[0])
+		"prepare_wind":
+			if args.size() == 3 and args[0] is Vector2i and args[1] is Vector2i and args[2] is int:
+				await combat.prepare_wind(comb,args[0],args[1],args[2])
+		"unready":
+			if args.size() == 1 and args[0] == comb.get("id"):
+				combat.cancel_wind(comb)
 		"ready":
 			if args.size() == 6 and typeof(args[0]) == TYPE_INT and typeof(args[1]) == TYPE_STRING \
 					and typeof(args[2]) == TYPE_INT and typeof(args[3]) == TYPE_VECTOR2I and typeof(args[4]) == TYPE_INT \
@@ -2025,7 +2039,7 @@ func send_now():
 ## steers whom - and but what a menu open here keeps for itself meanwhile.
 func _picture_keys() -> Array:
 	var kept := _kept_here()
-	return Campaign.SAVED.filter(func(key): return key != "controllers" and not kept.has(key))
+	return Campaign.SAVED.filter(func(key): return key not in ["controllers","evergrove"] and not kept.has(key))
 
 
 ## The joiner: the picture played here for the host is over - the last of what
@@ -2768,7 +2782,7 @@ func _changes(number, changes):
 	var merged := {}
 	var clashed := false
 	for key in changes:
-		var allowed: bool = MENU_KEYS.has(key) or (picture_there and Campaign.SAVED.has(key) and key != "controllers")
+		var allowed: bool = MENU_KEYS.has(key) or (picture_there and Campaign.SAVED.has(key) and key not in ["controllers","evergrove"])
 		var result: Array = _merged(Campaign.get(key), changes[key]) if allowed and changes[key] is Dictionary else [false]
 		if not result[0]:
 			clashed = true
@@ -3263,7 +3277,7 @@ func _use_move(key, move, pointed):
 ## machine's own.
 
 ## What may be done on the host this way.
-const DONE_AFAR := ["throw", "click", "ready", "invisible", "summon_familiar", "dismiss_familiar", "strike", "let_go", "quest", "connect"]
+const DONE_AFAR := ["throw", "click", "ready", "invisible", "summon_familiar", "dismiss_familiar", "strike", "grove", "let_go", "quest", "connect"]
 
 ## The host: the guard each other machine's player last pointed at, by player.
 var _pointing := {}
@@ -3344,6 +3358,13 @@ func _done_afar(id, what, args, pointed):
 			# Theirs to end, or agreed by whoever plays it, who sends this.
 			if watch != null and args.size() == 1 and typeof(args[0]) == TYPE_STRING and Coop.controller_of(args[0]) == id:
 				watch.let_go_outside(args[0])
+		"grove":
+			if args.size() == 4 and args[0] is String and args[1] is String and Coop.controller_of(args[0]) == id:
+				var actions = load("res://exploration/GroveMap.gd")
+				if args[2] is String and args[3] is int:
+					actions.party_cast(scene,args[0],args[1],args[2],args[3])
+				elif args[2] is Vector2i and args[3] is Vector2i and args[1] == "wall_of_stone":
+					actions.place(scene,args[0],args[1],args[2],args[3])
 		"strike":
 			if args.size() == 3 and typeof(args[0]) == TYPE_STRING and typeof(args[1]) == TYPE_STRING and typeof(args[2]) == TYPE_VECTOR2I \
 					and Coop.controller_of(args[0]) == id:

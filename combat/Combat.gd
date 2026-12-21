@@ -69,6 +69,7 @@ const FUTURE_HIT_STOP := 0.12
 ## so one scene plays every encounter - there is no per-encounter copy of this
 ## script or of game.tscn.
 var encounter: EncounterDefinition = null
+var trial
 
 ## Tiles the party may start on, from the encounter's side-0 spawns. Also what
 ## the player is allowed to rearrange across during deployment.
@@ -118,8 +119,14 @@ func _shuffle(array: Array):
 func fight_state() -> String:
 	var acting: Dictionary = combatants[current_combatant] if current_combatant < combatants.size() else {}
 	var lines := ["round %d, the turn of %d" % [round_number, acting.get("id", -1)]]
+	if trial != null:
+		lines.append(str([trial.run.points, trial.run.equipped, trial.moved, trial.owes, turn_queue]))
 	for comb in combatants:
 		var effects := []
+		if trial != null:
+			for mark in ["trial_open", "trial_count", "trial_stand", "trial_endure", "trial_over", "trial_protect", "trial_rally"]:
+				if comb.has(mark):
+					effects.append(str([mark, comb[mark]]))
 		for entry in comb.get("status_effects", []):
 			var condition = entry.get("condition")
 			var named := ""
@@ -137,13 +144,19 @@ func _state_value(value) -> String:
 	return "%.4f" % value if value is float else str(value)
 
 
+const Grove = preload("res://campaign/Evergrove.gd")
+
 func _ready():
+	if reaction_prompt != null:
+		reaction_prompt.battle = self
 	emit_signal("register_combat", self)
 	update_combatants.connect(_show_conditions_on_figures)
 	update_combatants.connect(_pace_idles)
 	update_combatants.connect(_turn_the_music)
 	seed_rolls(_seed_wanted())
 	# Played on another machine too, it is told of every turn (Net).
+	if not Campaign.enfina_trial.is_empty():
+		trial = load("res://combat/EnfinaTrial.gd").for_fight(self)
 	Net.fight_begins(self)
 
 	if encounter == null:
@@ -245,6 +258,7 @@ func _ready():
 			with_the_party.append(enemy)
 
 	_deploy_party(player_tiles, fallback_party, player_loadouts)
+	Grove.enter(self)
 	_begin_invisible()
 	# Whoever brings a summon into every fight, with it beside them ("Summons").
 	_bring_starting_summons()
@@ -520,7 +534,10 @@ func _open_the_ambush():
 			(distance_to(who, aim) <= effective_max_range(who, skill) and distance_to(who, aim) >= skill.min_range))
 		if lands:
 			update_information.emit("[color=yellow]%s[/color] opens with %s!\n" % [who.name, skill.name])
+			# Nobody's turn yet: felled by it, there is none to hand on ("Felled on their own turn").
+			_opening_blow = true
 			await use_skill(opener.move, who, aim, false, false, NO_AREA, anywhere or aimed)
+			_opening_blow = false
 			_struck_first = []
 			if not still_running():
 				return
@@ -585,6 +602,10 @@ func start_first_turn():
 	for comb in combatants:
 		_announce_boss(comb)
 	_arena_round_begins()
+	if not first.get("alive", false):
+		# Down before the first turn, by the blow that opened the fight: it is whoever is next ("Felled on their own turn").
+		advance_turn.call_deferred()
+		return
 	# Caught off guard: able to react again, and this first turn without its main action ("Caught off guard").
 	_off_guard_passes(first)
 	_turn_begins_for(first)
@@ -988,6 +1009,8 @@ func _spread_turn_queue():
 			keyed.append([fposmod(p + float(j) * n / turns, float(n)) + 0.5, index])
 	keyed.sort_custom(func(a, b): return a[0] < b[0])
 	turn_queue = keyed.map(func(pair): return pair[1])
+	if trial != null:
+		trial.apply_order()
 
 
 ## --- A turn after one of theirs ---
@@ -1153,7 +1176,7 @@ func add_combatant(combatant: Dictionary, side: int, position: Vector2i):
 	if not combatant.has("object") and not combatant.has("summoner"):
 		_base_queue.append(combatants.size() - 1)
 		_base_queue.sort_custom(sort_turn_queue)
-		if _anybody_has_more_turns():
+		if _anybody_has_more_turns() or (trial != null and (not trial.moved.is_empty() or not trial.owes.is_empty())):
 			_spread_turn_queue()
 		else:
 			# Exactly as the order has always been kept, while nobody needs more.
@@ -1577,6 +1600,10 @@ func threat_skills(enemy: Dictionary) -> Array:
 			continue
 		if not can_afford_skill(enemy, skill) or not meets_level_for(enemy, skill):
 			continue
+		# Nor a move spent until a short rest, which refusal_for turns away and so the AI never plans (found 2026-12-18: the view
+		# painted where it would reach, spent or not; can_afford_skill counts castings, not uses).
+		if uses_left(enemy, skill) == 0:
+			continue
 		found.append(skill)
 	return found
 
@@ -1657,6 +1684,9 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 			if has_restriction(enemy, "prevents_approach"):
 				standing = standing.filter(func(tile): return fear_allows(enemy, tile))
 			var theirs := {}
+			# The ground they would cover standing anywhere they could, in the shape they would take there (_tiles_standing).
+			var shapes := {}
+			var covered := _tiles_standing(enemy, standing, shapes)
 			# Several skills often share a reach - the Sorcerer's three bolts all
 			# go twenty tiles - and the sight lines are the expensive part.
 			var aimed := {}
@@ -1673,7 +1703,8 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 				var windy := wind_carries(skill)
 				var key = Vector3i(far * (-1 if windy else 1), near, int(skill.respects_blocking))
 				if not aimed.has(key):
-					aimed[key] = _aim_points(enemy, standing, _furthest(enemy, skill, far), near, skill.respects_blocking, sight, far if windy else -1, skill)
+					aimed[key] = _aim_points(enemy, standing, _furthest(enemy, skill, far), near, skill.respects_blocking, sight, far if windy else -1, skill,
+						covered, shapes)
 				var landing: Dictionary = aimed[key]
 				# And the other floors, for anything aimed at a tile - through a gap
 				# in the floor between ("Heights"). A line or a cone keeps to its own.
@@ -1687,8 +1718,9 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 					if aoe_shape_of(enemy, skill) == SkillDefinition.AoEShape.DIAMOND:
 						landing = _spread(landing.keys(), radius)
 					else:
-						# A line or a cone starts at the caster and runs its length.
-						landing = landing.merged(_spread(standing, radius))
+						# A line or a cone starts at the caster and runs its length: from the tile of their square nearest the aim,
+						# so from all of it, not its corner alone.
+						landing = landing.merged(_spread(covered, radius))
 				theirs.merge(landing)
 			sight.stand_back(enemy)
 			_believer = {}
@@ -1783,19 +1815,39 @@ func _reach_across_floors(enemy: Dictionary, skill: SkillDefinition, far: int) -
 	return _aims_across_floors(enemy, [enemy.position], far, skill.min_range, skill.respects_blocking).keys()
 
 
-## Every tile `enemy` could aim at from somewhere in `standing`, between `near`
-## and `far` steps away - with a clear line to it, when `needs_sight`.
-func _aim_points(enemy: Dictionary, standing: Array, far: int, near: int, needs_sight: bool, sight: _SightGrid, windless_reach: int = -1, skill: SkillDefinition = null) -> Dictionary:
-	# Somebody bigger than a tile reaches, and looks, from every edge of the
-	# square they would stand in - not from its corner, past their own body.
+## Every tile `enemy` would cover standing at any of `standing`, on the board: their square, or a squeezer the shape it would take
+## there (shape_at: folded where only a fold fits, as its own planning has it). `shapes` is given anchor -> shape for a squeezer. Found
+## 2026-12-18: spread from Erysichthon's whole square where he would stand only folded (Hollow Frame), the danger view reached further
+## than he could, thirteen tiles of it past the board's east edge.
+func _tiles_standing(enemy: Dictionary, standing: Array, shapes: Dictionary) -> Array:
+	var squeezes := can_squeeze(enemy)
 	var shape := footprint(enemy)
-	var covered: Array = standing
-	if shape != Vector2i.ONE:
-		var seen := {}
-		for anchor in standing:
-			for tile in tiles_of(enemy, anchor):
-				seen[tile] = true
-		covered = seen.keys()
+	if shape == Vector2i.ONE and not squeezes:
+		return standing
+	var seen := {}
+	for anchor in standing:
+		var here: Vector2i = shape_at(enemy, anchor) if squeezes else shape
+		if squeezes:
+			shapes[anchor] = here
+		for y in here.y:
+			for x in here.x:
+				var tile: Vector2i = anchor + Vector2i(x, y)
+				if controller.is_in_bounds(tile):
+					seen[tile] = true
+	return seen.keys()
+
+
+## Every tile `enemy` could aim at from somewhere in `standing`, between `near`
+## and `far` steps away - with a clear line to it, when `needs_sight`. `covered`
+## and `shapes` as _tiles_standing gives them, worked out here when not given.
+func _aim_points(enemy: Dictionary, standing: Array, far: int, near: int, needs_sight: bool, sight: _SightGrid, windless_reach: int = -1, skill: SkillDefinition = null,
+		covered = null, shapes: Dictionary = {}) -> Dictionary:
+	# Somebody bigger than a tile reaches, and looks, from every edge of the
+	# square they would stand in - not from its corner, past their own body - and
+	# a squeezer from the shape it would take there.
+	var shape := footprint(enemy)
+	if covered == null:
+		covered = _tiles_standing(enemy, standing, shapes)
 	var candidates := _spread(covered, far)
 	if not needs_sight and windless_reach < 0:
 		return candidates
@@ -1805,8 +1857,9 @@ func _aim_points(enemy: Dictionary, standing: Array, far: int, near: int, needs_
 			continue
 		for from in standing:
 			var source: Vector2i = from
-			if shape != Vector2i.ONE:
-				var square := rect_of(enemy, from)
+			var here: Vector2i = shapes.get(from, shape)
+			if here != Vector2i.ONE:
+				var square := Rect2i(from, here)
 				source = Vector2i(clampi(tile.x, square.position.x, square.end.x - 1), clampi(tile.y, square.position.y, square.end.y - 1))
 			var gap = absi(source.x - tile.x) + absi(source.y - tile.y)
 			var reach_here: int = far if windless_reach < 0 else _wind_reach(enemy, skill, windless_reach, source, tile)
@@ -1965,6 +2018,10 @@ class _SightGrid:
 			from = to
 			to = swap
 		var terrain := _terrain_for(movement_class)
+		# With both ends on the board every step between is on it too, the board being a rectangle. A line with an end past its
+		# edge steps over ground that is not there: nothing stops it there, as has_line_of_sight has it, and there is nothing to read
+		# (found 2026-12-18 by the dangerplay probe: a caster weighing a blast aimed past the City Fight's edge read past the grid).
+		var past_the_edge := _index(from) < 0 or _index(to) < 0
 		var dx = absi(to.x - from.x)
 		var dy = -absi(to.y - from.y)
 		var sx = 1 if from.x < to.x else -1
@@ -1981,6 +2038,8 @@ class _SightGrid:
 				err += dx
 				y += sy
 			if x == to.x and y == to.y:
+				continue
+			if past_the_edge and (x < _origin.x or y < _origin.y or x >= _origin.x + _width or y >= _origin.y + _height):
 				continue
 			var at = (y - _origin.y) * _width + (x - _origin.x)
 			# A body is cover to nobody two sizes bigger than it (CController.blocks_sight).
@@ -2032,6 +2091,10 @@ func board_fingerprint(walker: Dictionary) -> String:
 	# A blazed trail is left on the board: no walking that back ("Enfina").
 	parts.append(zones.filter(func(zone): return zone.has("blazed_by")).map(func(zone): return zone.tiles.size()))
 	for comb in combatants:
+		if wind_trial():
+			# Cancelling by walking is reversible. Consuming even a free
+			# response or a spare capacity is an ordinary undo barrier.
+			parts.append([comb.get("free_reaction_spent",false),comb.get("reactions_spent",0)])
 		var working := []
 		for passive in active_passives(comb):
 			working.append(passive.resource_path)
@@ -2061,10 +2124,36 @@ func casts_without_gates(comb: Dictionary) -> bool:
 	return comb.has("status_effects") and has_restriction(comb, "casts_freely")
 
 
+## --- Felled on their own turn ---
+##
+## Somebody can be down before their own turn is over: on a step of their walk, by ground that hurts or a trap that bursts; by what
+## answers a blow of theirs, or a spell before it is cast; by their own bomb. Whoever was playing that turn hands it on, and nobody
+## else does, so that it is handed on once: ai_process for the AI's, whatever its creature was in the middle of; _advance_turn for a
+## turn played for somebody (under orders, confused, deceived) and for a walk or a landing that opens one; and for the player's own,
+## the walk's last step (CController) or use_skill as it ends.
+##
+## Found 2026-12-19, both ways of getting it wrong. A walk that was its walker's end handed the turn on by itself, and so did the AI
+## that was playing it: two turns ran side by side from then on, whoever was next lost theirs, and a fight played again from its seed
+## came out otherwise. And Erysichthon felled by a counter on his own turn with a Gnawer still standing, or a caster by a trap's
+## burst, left a turn that nobody ended: the fight stood still.
+
+## How many turns have begun this fight, for whoever has to know whether the one they were playing is still going on: the same
+## combatant may be up again by the time everybody between has had theirs.
+var _turns_begun := 0
+## While an ambush's opening blow is struck: nobody's turn has begun yet (_open_the_ambush).
+var _opening_blow := false
+
+
 ## Whether `comb`, the one whose turn it is, is down - felled by their own move, or by what it set off - with the fight still on:
-## their turn has nothing left in it (the designer, 2026-12-05). A walk felled midway hands the turn on in CController.
+## their turn has nothing left in it (the designer, 2026-12-05).
 func _fell_on_their_own_turn(comb: Dictionary) -> bool:
-	return not comb.get("alive", false) and not combat_over and still_running() and is_same(get_current_combatant(), comb)
+	return not comb.get("alive", false) and not combat_over and not _opening_blow and still_running() and is_same(get_current_combatant(), comb)
+
+
+## `comb`'s turn handed on, if they are down in the middle of it and it has not been already.
+func hand_on_if_felled(comb: Dictionary):
+	if _fell_on_their_own_turn(comb):
+		await advance_turn()
 
 
 ## Whether `comb` still has either action available. Used to decide when a turn
@@ -2089,6 +2178,10 @@ func has_action_left(comb: Dictionary) -> bool:
 		for key in castable:
 			if SkillDatabase.skills[key].is_secondary:
 				return true
+		if trial != null and comb.get("combatant_key") == "enfina":
+			for key in trial.run.equipped:
+				if trial.ROSTER[key][1] == "Secondary" and not trial.options(key).is_empty():
+					return true
 	return false
 
 
@@ -2180,6 +2273,8 @@ func use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2
 	ai_believes = false
 	await _use_skill(skill_key, attacker, impact_position, end_turn_after, as_secondary, destination, landing)
 	ai_believes = believed
+	if still_running():
+		await check_prepared()
 	# A move that brought somebody low enough for their last lunge: it comes now ("A last lunge").
 	await _lunge_if_due()
 	_end_the_frame()
@@ -2187,9 +2282,14 @@ func use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2
 	# the middle of her turn; the designer, 2026-12-06), a root lifted, a thing gone. Only a step or a new turn did it before.
 	if controller != null and still_running() and get_current_combatant().get("alive", false):
 		controller.update_points_weight()
+	# Felled by what answered it, or by a lunge it brought on: the player's own turn is handed on here; the AI's, by ai_process.
+	if not ai_plays(attacker):
+		await hand_on_if_felled(attacker)
 
 
-func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2i, end_turn_after: bool, as_secondary: bool, destination: Vector2i, landing: bool):
+func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector2i, end_turn_after: bool, as_secondary: bool, destination: Vector2i, landing: bool, technique: Dictionary = {}):
+	var trial_key := skill_key.trim_prefix("trial_") if not technique.is_empty() else ""
+	var last_action: bool = trial != null and trial.intervening
 	_wall_ends_at = destination
 	# An item used from where it lies rather than out of a bag ("Lying on the ground").
 	var off_the_ground := _off_the_ground
@@ -2199,7 +2299,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 	# already been freed.
 	if not still_running():
 		return
-	var skill: SkillDefinition = SkillDatabase.skills[skill_key]
+	var skill: SkillDefinition = SkillDatabase.skills[skill_key] if technique.is_empty() else trial.skills[trial_key]
 	var distance = distance_to(attacker, impact_position)
 	# Whether this comes from hiding, for whoever slips away after felling somebody so (_slips_away).
 	attacker["hidden_as_it_began"] = is_hidden(attacker)
@@ -2408,9 +2508,10 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		game_ui.refresh_action_buttons()
 		if not attacker.alive:
 			# Something else killed them while their own skill's animation
-			# was still playing - nothing left to resolve, and their turn is over.
-			if _fell_on_their_own_turn(attacker):
-				await advance_turn()
+			# was still playing - nothing left to resolve, and their turn is over. An AI's is handed on by whoever is playing it
+			# ("Felled on their own turn").
+			if not ai_plays(attacker):
+				await hand_on_if_felled(attacker)
 			return
 		if attacker.side == 0 and skill.can_be_copied:
 			# The Mimic copies the last thing it can: Run, Study and the like
@@ -2558,7 +2659,11 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		var quick := await quick_time_power(attacker, targets, skill)
 		if not still_running():
 			return
+		if trial_key == "relentless" and targets.size() == 1 and is_same(targets[0], technique.target):
+			targets = [targets[0], targets[0], targets[0]]
 		for target in targets:
+			if trial_key == "relentless" and (not is_same(target, technique.target) or not trial.still_legal(attacker, technique)):
+				break
 			if not skill.uses_stat_contest and (rng.randi() % 100) >= hit_chance(attacker, skill, target):
 				update_information.emit("[color=yellow]%s[/color] missed [color=red]%s[/color].\n" % [
 					attacker.name, target.name])
@@ -2585,7 +2690,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			# multi-effect hit reads as one action rather than repeating
 			# "used Poison Dart" for every effect it carries.
 			var mention_skill = true
-			var grazed = skill.uses_stat_contest and not wins_contest(attacker, target, skill)
+			var grazed = skill.uses_stat_contest and not resolve_contest(attacker, target, skill)
 			if grazed:
 				update_information.emit(_contest_lost_line(attacker, target, skill))
 			# How it lands on them, for the eye (MoveFeel): a swing's arc, a column of
@@ -2649,6 +2754,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 				# An area skill shoves everyone caught outward from where it
 				# landed, so the shape of the blast reads off the recoil.
 				apply_effect(attacker, target, effect, skill, mention_skill, (0.5 if grazed else 1.0) * warded * (quick if quick_time_governs(skill, target) else 1.0), impact_position if radius > 0 else attacker.position)
+				if trial != null:
+					await trial.flush()
 				mention_skill = false
 			_grazing = false
 			_aimed_tile = null
@@ -2658,8 +2765,12 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			_lift_picks = []
 			if not grazed:
 				_after_landing(attacker, target, skill)
+			if trial_key != "":
+				trial.struck(trial_key, technique, target)
 			if skill.deals_damage and target.get("side", -1) != attacker.get("side", -1):
 				struck.append(target)
+				if trial_key == "relentless":
+					await _react_after(attacker, [target])
 			landed_on.append([target, CONDUCTED_SHARE * (0.5 if grazed else 1.0) * warded * (quick if quick_time_governs(skill, target) else 1.0)])
 		# A barrel, a crate - whatever the map has that breaks - under the blow or in the blast (see "Things that break").
 		# Not under a move over the whole field, which goes at people and at no tile: a Feast broke the barrels Erysichthon stood on.
@@ -2748,7 +2859,12 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		if skill is GateNadeDefinition and not stopped:
 			_count_the_nade(attacker, skill, as_secondary, not off_the_ground.is_empty(), landed_on.map(func(each): return each[0]))
 		# And whoever it hurt answers it, if they can (Struck).
-		await _react_after(attacker, struck)
+		if trial_key != "relentless":
+			await _react_after(attacker, struck)
+		if trial_key == "coordinate" and still_running() and attacker.alive and not stopped and not combat_over:
+			await trial.coordinate(technique)
+		if trial_key == "over":
+			attacker["trial_over"] = true
 		if not still_running():
 			return
 		if skill.kills_caster and attacker.alive:
@@ -2760,7 +2876,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		attacker["amplify"] = 0
 		# A step away after striking (the Swashbuckler's), for the player to
 		# choose - or to stay put.
-		if connected and attacker.alive and attacker.side == 0 and not has_restriction(attacker, "confuses") \
+		if not last_action and connected and attacker.alive and attacker.side == 0 and not has_restriction(attacker, "confuses") \
 				and controller.has_method("choose_step"):
 			var steps := step_tiles_after(attacker, skill)
 			if not steps.is_empty():
@@ -2824,6 +2940,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		# still in the bag, and one that missed is still gone. One used from where it lay was in nobody's.
 		if is_item(skill_key) and off_the_ground.is_empty():
 			consume_item(attacker, skill_key)
+		if last_action or trial_key != "":
+			return
 		if ai_plays(attacker):
 			if end_turn_after:
 				await advance_turn()
@@ -2911,14 +3029,28 @@ func _pay_for_cast(attacker: Dictionary, skill: SkillDefinition):
 ## triggered reaction has genuinely finished playing and resolving - the
 ## caller (CController's per-step movement handler) depends on that to know
 ## mover's actual alive state before deciding whether to continue moving.
-func check_reactive_skills(mover: Dictionary, previous_position: Vector2i, new_position: Vector2i):
+func check_reactive_skills(mover: Dictionary, previous_position: Vector2i, new_position: Vector2i, only: Dictionary = {}):
+	# A single step is one event. The offer to spend a reserved reaction
+	# precedes that owner's automatic shot. Recheck occupancy after each actor.
+	if wind_trial() and only.is_empty():
+		for actor in _by_initiative(combatants):
+			if not still_running() or combat_over or not mover.alive or mover.position != new_position:
+				return
+			await check_reactive_skills(mover,previous_position,new_position,actor)
+			if not still_running() or combat_over:
+				return
+			if mover.alive and mover.position == new_position and not (in_cover(mover) and active_passives(mover).any(func(p): return p.slips_into_cover)):
+				await _react_to_step(mover,previous_position,new_position,actor)
+			if still_running() and prepared(actor):
+				await check_prepared(actor)
+		return
 	if mover.get("reactions_suppressed", false):
 		# Slipped past: leaving somebody's reach is not an opening this turn.
 		return
 	# Into cover, for somebody whose stepping into it sets nothing off (Agile).
 	if in_cover(mover) and active_passives(mover).any(func(passive): return passive.slips_into_cover):
 		return
-	for reactor in _by_initiative(combatants):
+	for reactor in (_by_initiative(combatants) if only.is_empty() else [only]):
 		if not _can_react_as_they_leave(reactor, mover):
 			continue
 		# Every reaction of theirs this move sets off - a swing, or a grab
@@ -2958,7 +3090,7 @@ func check_reactive_skills(mover: Dictionary, previous_position: Vector2i, new_p
 			offered.append(skill_key)
 		# Passed on, the reaction stays unspent, so the next enemy to break away
 		# this round asks again - but this reactor is done with *this* move.
-		var chosen := await choose_reaction(reactor, mover, offered)
+		var chosen := await choose_reaction(reactor, mover, offered) # declining leaves the reservation intact
 		if chosen == "":
 			continue
 		await use_reactive_skill(chosen, reactor, mover, previous_position)
@@ -2969,7 +3101,8 @@ func check_reactive_skills(mover: Dictionary, previous_position: Vector2i, new_p
 			_drag_back(mover, reactor, previous_position)
 			return
 	# Stepping into somebody's reach, or into an area marked for it ("Reactions").
-	await _react_to_step(mover, previous_position, new_position)
+	if only.is_empty():
+		await _react_to_step(mover, previous_position, new_position)
 
 
 ## Whether `reactor` should spend their one reaction on `mover` right now.
@@ -3006,14 +3139,20 @@ func confirm_reaction(reactor: Dictionary, mover: Dictionary, skill: SkillDefini
 ## callers that need to know it's truly finished (check_reactive_skills does,
 ## since the mover it's reacting to shouldn't continue moving mid-animation)
 ## must await it.
-func use_reactive_skill(skill_key: String, attacker: Dictionary, target: Dictionary, trigger_position: Vector2i, why: String = ""):
+func use_reactive_skill(skill_key: String, attacker: Dictionary, target: Dictionary, trigger_position: Vector2i, why: String = "", part_aim = null):
 	var skill: SkillDefinition = SkillDatabase.skills[skill_key]
 	if skill.respects_blocking and not is_same(attacker, target) and not sees_tile(attacker, trigger_position, target):
 		return
 	# Further than beside them, burning: she runs to them first (Intercept).
 	if skill.steps_in and rect_gap(rect_of(attacker), rect_of(target)) > 1 and not _intercept_to(attacker, target):
 		return
-	_spend_the_reaction(attacker, target)
+	var affected := reaction_targets(attacker,target,skill,trigger_position)
+	var free := free_against(attacker,affected) if wind_trial() else target
+	if wind_trial() and attacker.get("reaction_used",false) and free.is_empty():
+		return
+	if reserved_by(attacker,affected):
+		drop_readied(attacker,"another reaction")
+	_spend_the_reaction(attacker, free)
 	# Taking it for them: nothing flies, and the blow is hers as it lands (_take_blows_stepped_into).
 	if skill.steps_in:
 		_stepped_in[target.get("id", -1)] = attacker
@@ -3060,7 +3199,13 @@ func use_reactive_skill(skill_key: String, attacker: Dictionary, target: Diction
 		for other in combatants:
 			carried_before.append([other, other.get("status_effects", []).duplicate()])
 	attacker["reacting"] = true
-	await _land_reaction(attacker, skill, target)
+	var previous_aim = _aimed_tile
+	if part_aim != null:
+		_aimed_tile = part_aim
+	for victim in affected:
+		if still_running() and attacker.get("alive",false) and victim.get("alive",false):
+			await _land_reaction(attacker, skill, victim, false, trial != null and part_aim != null)
+	_aimed_tile = previous_aim
 	attacker.erase("reacting")
 	if skill.tethered:
 		_hold_reaction_on_tether(attacker, skill_key, skill, carried_before)
@@ -3085,7 +3230,7 @@ func _hold_reaction_on_tether(attacker: Dictionary, skill_key: String, skill: Sk
 
 ## A reaction's skill landing on `target`: the roll (or the contest), and what
 ## it does - the same for a reactive skill and a readied move. `sure`: no roll and no contest, it lands (A last lunge's bites).
-func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false):
+func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false, coordinated := false):
 	# Whether something was seen flying at them (Projectile), which lands for itself.
 	var flown := Projectile.style_for(self, attacker, skill, target.get("position", attacker.position)) != SkillDefinition.ProjectileStyle.NONE
 	var connected = true
@@ -3099,7 +3244,7 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 		return
 	if connected:
 		var mention_skill = true
-		var grazed = skill.uses_stat_contest and not sure and not wins_contest(attacker, target, skill)
+		var grazed = skill.uses_stat_contest and not sure and not resolve_contest(attacker, target, skill)
 		if grazed:
 			update_information.emit(_contest_lost_line(attacker, target, skill))
 		Projectile.verdict(target, Projectile.Verdict.GRAZED if grazed else Projectile.Verdict.HIT)
@@ -3128,10 +3273,17 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 			if grazed and effect.type != EffectDefinition.EffectType.DAMAGE:
 				continue
 			apply_effect(attacker, target, effect, skill, mention_skill, 0.5 if grazed else 1.0)
+			if trial != null:
+				await trial.flush()
 			mention_skill = false
 		_grazing = false
 		if not grazed:
-			_swept_along(attacker, target, skill)
+			# The coordinated attack is an ordinary attack. _after_landing includes
+			# the sweep. Keep other reactions on their existing path outside the trial.
+			if coordinated or wind_trial():
+				_after_landing(attacker, target, skill)
+			else:
+				_swept_along(attacker, target, skill)
 		if skill.deals_damage:
 			_note_struck(attacker, [target])
 			var opened: Array = attacker.get("opened_on", [])
@@ -3760,6 +3912,12 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 					carried["way"] = _way_given if _way_given != Vector2i.ZERO else _away_from(attacker, target)
 					carried["shoves_for"] = roundi(float(base_skill_damage(attacker, skill)) * SLIDE_SHARE) if skill != null else 0
 					_way_given = Vector2i.ZERO
+				carried["tether_tick"] = Grove.tick(skill)
+				if effect.condition.sees_magic and attacker.get("combatant_key") == "alithia":
+					var record := Grove.begin("detect_magic", "alithia", SkillDatabase.skills.detect_magic.outside_seconds, true)
+					carried["shared_uid"] = record.uid
+					carried.duration = ceili(SkillDatabase.skills.detect_magic.outside_seconds / Grove.ROUND)
+					target.status_effects = target.status_effects.filter(func(e): return not e.has("shared_uid"))
 				target.status_effects.append(carried)
 				if effect.condition.looks_dead:
 					_begin_looking_dead(target)
@@ -3841,6 +3999,9 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 			update_information.emit(describe_condition(attacker, target, effect, skill, mention_skill, resisted))
 		EffectDefinition.EffectType.INVISIBLE:
 			make_invisible(target)
+			if skill_key_of(skill) == "invisibility" and is_invisible(target) and target.side == 0:
+				var veil := Grove.begin("invisibility", target.combatant_key, 600, true)
+				veil["source"] = attacker.combatant_key
 			if effect.unnoticed_until_acting and is_invisible(target):
 				target["until_acting"] = true
 				_dress_as_the_other_side(target)
@@ -4266,6 +4427,8 @@ func set_hidden(comb: Dictionary, hidden: bool):
 		return
 	if not hidden:
 		comb.erase("invisible")
+		if comb.side == 0:
+			Grove.records().erase(Grove.find("invisibility", comb.get("combatant_key","")))
 		_seen_for_who_they_are(comb)
 	if comb.get("hidden", false) == hidden:
 		return
@@ -5006,6 +5169,8 @@ static func ranks_reached(comb: Dictionary, skill: SkillDefinition) -> Array:
 		return []
 	var level: int = comb.get("level", 1)
 	var reached: Array = skill.ranks.filter(func(rank): return rank != null and rank.level <= level)
+	if comb.get("combatant_key","") != "enfina" and skill_key_of(skill) == "greatsword_attack":
+		reached = reached.filter(func(rank): return rank.title != "Titanfall")
 	reached.sort_custom(func(a, b): return a.level < b.level)
 	return reached
 
@@ -5430,6 +5595,11 @@ static func nearest_from(comb: Dictionary, anchor: Vector2i, tile: Vector2i) -> 
 ## stops their sight. Their own, save for anything Monstrous or bigger: too big
 ## for a map's walls to matter, it goes and sees wherever a flier could - only
 ## what stops a flier stops it. It still cannot walk through anybody.
+static func walking_class(comb: Dictionary) -> int:
+	# High ground changes what a walker sees. Only actual flight and Monstrous+ change the cost.
+	return 1 if comb.get("size", Sizes.Size.HUMAN) >= Sizes.Size.MONSTROUS else comb.get("movement_class", 0)
+
+
 static func terrain_class(comb: Dictionary) -> int:
 	if comb.get("size", Sizes.Size.HUMAN) >= Sizes.Size.MONSTROUS:
 		return 1
@@ -6123,7 +6293,9 @@ func start_of_turn_effects(comb: Dictionary, paced: bool = false):
 		if wound:
 			tick_damage_over_time(comb, eff)
 		else:
-			tick_condition_damage(comb, eff.condition, eff.get("dot_base", 0.0), 1.0, _combatant_by_id(eff.get("source_id", -1)), eff.get("flat_of"))
+			tick_condition_damage(comb, eff.condition, eff.get("dot_base", 0.0), 1.0, _combatant_by_id(eff.get("source_id", -1)), eff.get("flat_of"), eff.get("tether_tick", Grove.HAZARD_TICK))
+		if trial != null:
+			await trial.flush()
 		if paced:
 			await get_tree().create_timer(TICK_BEAT).timeout
 			if not still_running():
@@ -6179,12 +6351,25 @@ func _effect_index(comb: Dictionary, eff: Dictionary) -> int:
 func end_of_turn_effects(comb: Dictionary):
 	# Before the turns come off, so Exposed lasts until their next one begins.
 	_expose_at_turn_end(comb)
+	if comb.get("side") == 0 and comb.has("combatant_key"):
+		var veil := Grove.find("invisibility", comb.combatant_key)
+		if veil.get("clock") == "turn":
+			Grove.counted(veil, round_number)
+			if veil.seconds <= 0:
+				set_hidden(comb, false)
 	# Ending it in water, soaked for as long as starting a turn there would ("Water").
 	_soak_in_water(comb)
 	var i = comb.status_effects.size() - 1
 	while i >= 0:
 		var eff = comb.status_effects[i]
-		eff.duration -= 1
+		if eff.has("shared_uid"):
+			var shared := Grove.find("detect_magic")
+			if not shared.is_empty() and shared.clock == "turn":
+				Grove.counted(shared, round_number)
+			eff.duration = ceili(Grove.remaining(shared) / Grove.ROUND)
+		elif (not eff.get("held_by_tether", false) and eff.get("counted_round", -1) != round_number):
+			eff.duration -= 1
+			eff["counted_round"] = round_number
 		if eff.duration <= 0 and not eff.get("ends_at_start", false):
 			comb.status_effects.remove_at(i)
 		i -= 1
@@ -6228,7 +6413,7 @@ func _who_a_tick_lands_on(comb: Dictionary, condition: ConditionDefinition, by: 
 
 
 ## `flat_of`: whose flat range it ticks for with no skill behind it, when that is another's - a renewed upgraded one's.
-func tick_condition_damage(comb: Dictionary, condition: ConditionDefinition, dot_base: float = 0.0, times: float = 1.0, by: Dictionary = {}, flat_of: ConditionDefinition = null):
+func tick_condition_damage(comb: Dictionary, condition: ConditionDefinition, dot_base: float = 0.0, times: float = 1.0, by: Dictionary = {}, flat_of: ConditionDefinition = null, tether_points: float = Grove.HAZARD_TICK):
 	if not comb.alive:
 		return
 	comb = _who_a_tick_lands_on(comb, condition, by)
@@ -6236,7 +6421,7 @@ func tick_condition_damage(comb: Dictionary, condition: ConditionDefinition, dot
 	var flat := flat_of if flat_of != null else condition
 	var amount = resisted_damage(comb, condition.dot_type, roundi(dot_tick(comb, dot_base, flat.dot_min, flat.dot_max) * times))
 	amount = _burden_share(comb, amount, condition.dot_type, by)
-	lose_hp(comb, amount, condition.dot_type, by, condition.display_name)
+	lose_hp(comb, amount, condition.dot_type, by, condition.display_name, tether_points)
 	show_damage(comb, amount, condition.dot_type, true)
 	update_combatants.emit(combatants)
 	# Nothing to somebody immune to it: the number over them says so, and the log has better to say every turn (Burn on Erysichthon).
@@ -6257,7 +6442,7 @@ func tick_damage_over_time(comb: Dictionary, eff: Dictionary):
 	var type = eff.get("damage_type", Damage.Type.PHYSICAL)
 	var resistance = resistance_of(comb, type)
 	var amount = resisted_damage(comb, type, dot_tick(comb, eff.get("dot_base", 0.0), eff.min_amount, eff.max_amount))
-	lose_hp(comb, amount, type, _combatant_by_id(eff.get("source_id", -1)), "a lingering wound")
+	lose_hp(comb, amount, type, _combatant_by_id(eff.get("source_id", -1)), "a lingering wound", eff.get("tether_tick", Grove.HAZARD_TICK))
 	show_damage(comb, amount, type, true)
 	update_combatants.emit(combatants)
 	update_information.emit("[color=red]%s[/color] took [color=%s]%d %s damage%s[/color] from a lingering effect (%s).\n" % [
@@ -6339,11 +6524,16 @@ func fold_stat_changes(comb: Dictionary, stat: String, value: int) -> int:
 
 func set_next_combatant():
 	turn += 1
+	_turns_begun += 1
 	if turn >= turn_queue.size():
 		for comb in combatants:
 			comb.turn_taken = false
 		turn = 0
+		Grove.close_round(self)
 		round_number += 1
+		if wind_trial():
+			for body in combatants:
+				body.erase("free_reaction_spent")
 		_metric("round", {"round": round_number})
 		_words_due("round:%d" % round_number)
 		# A zone whose caster is down counts its turns by the round ("Zones").
@@ -6367,6 +6557,8 @@ func set_next_combatant():
 			update_turn_queue.emit(combatants, turn_queue)
 		if _turns_after_one_of_them():
 			update_turn_queue.emit(combatants, turn_queue)
+		if trial != null:
+			trial.next_round()
 		_drain_stagger_bars()
 		_arena_round_begins()
 	current_combatant = turn_queue[turn]
@@ -6701,6 +6893,11 @@ func advance_turn():
 
 
 func _advance_turn():
+	if trial != null:
+		if trial.intervening:
+			await trial.resolved
+		else:
+			await trial.flush()
 	# The fight may have been walked out of while somebody was mid-move. The
 	# enemy's turn is a coroutine several awaits deep, and the scene it stands
 	# on is freed the moment the title screen is asked for - but ai_move returns
@@ -6711,7 +6908,13 @@ func _advance_turn():
 		return
 	# A summon's moment of its summoner's turn over (Command): back to them.
 	if not _commanding.is_empty() and combatants[current_combatant] == _commanding.summon:
+		var summoner: Dictionary = _commanding.summoner
+		var alone: bool = _commanding.alone
 		_end_command()
+		# Whoever called it down meanwhile, by what it did: their turn is handed on. The AI's is by ai_process, and one that was lost
+		# goes on by itself (_summons_fend).
+		if not alone and not ai_plays(summoner):
+			await hand_on_if_felled(summoner)
 		return
 	# The last of this turn seen out before anything else begins ("Carried off, seen").
 	await _let_it_be_seen()
@@ -6736,6 +6939,8 @@ func _advance_turn():
 		end_of_turn_effects(ending)
 		_carried_off_waits = true
 		_zones_at_turn_end(ending)
+		if trial != null:
+			await trial.flush()
 		_carried_off_waits = false
 		await _show_the_carried_off()
 		if not still_running():
@@ -6755,6 +6960,8 @@ func _advance_turn():
 	_bring_in_arrivals(true)
 	_carried_off_waits = true
 	set_next_combatant()
+	if trial != null:
+		await trial.flush()
 	_carried_off_waits = false
 	# Water on its way, and whoever it took along ("Levers and sluices").
 	if sluices != null:
@@ -6781,6 +6988,8 @@ func _advance_turn():
 				await sluices.let_it_be_seen()
 			comb = combatants[current_combatant]
 			continue
+		if trial != null:
+			trial.begin_turn(comb)
 		comb.skill_used_this_turn = false
 		comb.secondary_used_this_turn = false
 		comb.reaction_used = false
@@ -6788,7 +6997,8 @@ func _advance_turn():
 		comb.erase("set_reach")
 		# A boss Reeling since this one's last turn steadies now (stagger, The Staggerer's Next Turn).
 		_reeling_ends_for(comb)
-		comb.erase("free_reaction_spent")
+		if not wind_trial() or comb.get("free_round",-1) != round_number:
+			comb.erase("free_reaction_spent")
 		comb.reactions_suppressed = false
 		# Caught off guard: able to react again from now, and this turn's main action is gone ("Caught off guard").
 		comb.erase("off_guard_turn")
@@ -6821,6 +7031,8 @@ func _advance_turn():
 			update_combatants.emit(combatants)
 		# Whatever is still burning them lands first, one tick at a time.
 		await start_of_turn_effects(comb, true)
+		if still_running():
+			await check_prepared()
 		if not still_running() or combat_over:
 			return
 		# A turn of theirs begun (for what the other side has declared), an aura
@@ -6918,10 +7130,12 @@ func _advance_turn():
 		if not still_running():
 			return
 		await _summons_fend(comb)
-		if not still_running() or not comb.alive:
+		if not still_running():
 			return
-		await _obey_order(comb)
+		if comb.alive:
+			await _obey_order(comb)
 		stop_watching()
+		await hand_on_if_felled(comb)
 		return
 	if comb.alive and has_restriction(comb, "confuses"):
 		# Confused, whichever side: the turn is played for them - and what they
@@ -6936,10 +7150,12 @@ func _advance_turn():
 			return
 		# Theirs not to give, their summons fend for themselves (see "Summons").
 		await _summons_fend(comb)
-		if not still_running() or not comb.alive:
+		if not still_running():
 			return
-		await ai_confused(comb)
+		if comb.alive:
+			await ai_confused(comb)
 		stop_watching()
+		await hand_on_if_felled(comb)
 		return
 	if comb.alive and has_restriction(comb, "turns_on_own_side"):
 		# Deceived (Deceive), whichever side: played for them, at their own.
@@ -6952,10 +7168,12 @@ func _advance_turn():
 		if not still_running():
 			return
 		await _summons_fend(comb)
-		if not still_running() or not comb.alive:
+		if not still_running():
 			return
-		await ai_deceived(comb)
+		if comb.alive:
+			await ai_deceived(comb)
 		stop_watching()
+		await hand_on_if_felled(comb)
 		return
 	# What they declared lands now, spending this turn's action - once every one
 	# of the other side has had a turn to get out of the way (declared_due).
@@ -6965,11 +7183,13 @@ func _advance_turn():
 			await get_tree().create_timer(0.6).timeout
 			if not still_running():
 				return
+		var landing_in: int = _turns_begun
 		await land_declared(comb)
 		if not still_running():
 			return
-		if not comb.alive:
-			await advance_turn()
+		if not comb.alive or _turns_begun != landing_in:
+			# Down by it; or with nothing left to do after it, and the turn handed on already (use_skill).
+			await hand_on_if_felled(comb)
 			return
 	# Running from what terrified them, before anything else, and then on with the turn.
 	if comb.alive and not _terror_of(comb).is_empty():
@@ -7324,6 +7544,9 @@ func party_places() -> Dictionary:
 
 
 func combat_finish():
+	if trial != null and (trial.intervening or not trial.pending.is_empty()):
+		trial.finishing = true
+		return
 	# Nothing left buzzing in the hands once it is over (Rumble), and the music whole again (The turn of a fight, in the music).
 	Rumble.stop()
 	Music.thin(false)
@@ -7336,6 +7559,7 @@ func combat_finish():
 	if combat_over:
 		return
 	combat_over = true
+	Grove.close_round(self, true)
 	# Nothing devoured outlasts the fight: the items back in their bags before anything is kept ("Devouring").
 	_give_back_everything()
 	# Nor does anything the party put down to make room ("Lying on the ground").
@@ -7516,6 +7740,8 @@ func resisted_damage(target: Dictionary, type: int, amount: int) -> int:
 
 
 func resistance_of(target: Dictionary, type: int) -> int:
+	if type == Damage.Type.PSYCHIC and is_structure(target) and not target.object.fed_on:
+		return 100
 	var standing = target.get("resistances", {}).get(type, 0)
 	# Anything raising or lowering it for a while. Stored under the same name
 	# the definition uses - "resist_fire" - so it dispels, expires and shows on
@@ -8000,16 +8226,25 @@ func stat_of(comb: Dictionary, type: int) -> int:
 ## scaling stat is weighed against whichever stat the skill names - so the same
 ## Wildfire that overwhelms a frail sorcerer only singes an armoured knight,
 ## with no dice involved either way.
+# A prediction must not consume Make It Count. Only the actual contest does.
+func resolve_contest(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, doubt: int = 0) -> bool:
+	var won := wins_contest(attacker, target, skill, doubt)
+	if trial != null and trial.contest(attacker, target) > 0:
+		target.erase("trial_count")
+	return won
+
+
 func wins_contest(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, doubt: int = 0) -> bool:
+	var bonus: int = trial.contest(attacker, target) if trial != null else 0
 	if skill is ItemDefinition:
 		# Nothing of the thrower. The bottle's own power against them, the same
 		# way its damage is its own - see ItemDefinition.item_power for what the
 		# thrower's hidden scaling_stat used to do to this.
-		return stat_of(target, skill.contest_stat) < skill.item_power
+		return stat_of(target, skill.contest_stat) < skill.item_power + bonus
 	# A grip on a friend always takes (Grab on an ally, the designer, 2026-11-26): they let themselves be taken hold of.
 	if _grabs_a_friend(attacker, target, skill):
 		return true
-	return stat_of(target, skill.contest_stat) + doubt < stat_of(attacker, scaling_stat_of(attacker, skill)) + contest_bonus_of(attacker, target)
+	return stat_of(target, skill.contest_stat) + doubt < stat_of(attacker, scaling_stat_of(attacker, skill)) + contest_bonus_of(attacker, target) + bonus
 
 
 ## Whether `skill` (Grab) takes hold of `target` as a friend of `user`'s: one of their own side, not a thing.
@@ -8039,9 +8274,16 @@ func power_behind(attacker: Dictionary, skill: SkillDefinition) -> float:
 		attacker.get("weapon_base", Stats.WEAPON_BASE))
 
 
-## `element` is the part of the blow being worked out (a blow may hurt with more than one); below 0, the skill's own.
+## Direct attacks use the hero coefficient. Spells, healing and structural damage keep their base.
+func attack_power(attacker: Dictionary, skill: SkillDefinition) -> float:
+	# The four heroes use their full live attribute for weapon attacks only.
+	if skill != null and not skill is ItemDefinition and skill.spell_slot_level == 0 and attacker.get("side") == Group.PLAYERS and attacker.get("combatant_key") in ["enfina", "cyrus", "prometheus", "alithia"]:
+		return Stats.hero_weapon_damage(stat_of(attacker, scaling_stat_of(attacker, skill)), attacker.get("weapon_base", Stats.WEAPON_BASE))
+	return power_behind(attacker, skill)
+
+## A negative element uses the skill’s own damage type.
 func skill_damage(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, power: float = 1.0, element: int = -1) -> int:
-	return Stats.final_damage(power_behind(attacker, skill),
+	return Stats.final_damage(attack_power(attacker, skill),
 		modifier_of(attacker, skill) * power * damage_dealt_multiplier(attacker, target, skill, element),
 		0 if _pierces_read(attacker, target, skill) else defense_against(target, skill))
 
@@ -8080,7 +8322,14 @@ func damage_dealt_multiplier(attacker: Dictionary, target: Dictionary, skill: Sk
 	# Staggered, a boss is hit harder (StaggerDefinition.damage_taken); and a ward of only some elements (Braced) by the part landing.
 	if element < 0 and skill != null:
 		element = effective_damage_type(attacker, skill.damage_type)
-	multiplier *= damage_taken_multiplier(target, element)
+	var extra := 0.0
+	if trial != null:
+		extra = trial.mitigation(attacker, target, skill)
+		if trial.opens(attacker, target, skill):
+			multiplier *= 1.5
+		if skill == trial.skills.destroy and target.has("object"):
+			multiplier *= trial.PART
+	multiplier *= damage_taken_multiplier(target, element, extra)
 	# Broken parts - arms that hit for less, a plate that lets more through -
 	# and a blow struck from on top of whoever it lands on.
 	multiplier *= parts_multiplier(attacker, target)
@@ -8153,7 +8402,7 @@ func _weapon_attack_made(attacker: Dictionary, skill: SkillDefinition):
 ## mirror of heal_amount: a heal has never had a target's defence in it either,
 ## which is why the two now read the same way on the panel.
 func base_skill_damage(attacker: Dictionary, skill: SkillDefinition) -> int:
-	return maxi(roundi(power_behind(attacker, skill) * modifier_of(attacker, skill)), 0)
+	return maxi(roundi(attack_power(attacker, skill) * modifier_of(attacker, skill)), 0)
 
 
 ## A share of `target`'s own health a heal gives on top of its amount
@@ -8240,7 +8489,7 @@ func transpose(caster: Dictionary, skill: SkillDefinition, one: Dictionary, othe
 		if immune_to(each, Immunity.Kind.TELEPORTED):
 			shrug_off(each, Immunity.name_of(Immunity.Kind.TELEPORTED))
 			return
-		if each.get("side", -1) != caster.get("side", -2) and not wins_contest(caster, each, skill):
+		if each.get("side", -1) != caster.get("side", -2) and not resolve_contest(caster, each, skill):
 			update_information.emit("[color=red]%s[/color] holds on to where they are.\n" % each.name)
 			float_number(each, "Resists", Color("f4e7a1"))
 			return
@@ -8414,9 +8663,15 @@ func _take_blows_stepped_into(targets: Array) -> Array:
 
 
 ## A reaction is spent: unless it was the free one, on somebody studied (Reads the Form).
+func reaction_is_free(reactor: Dictionary, target: Dictionary) -> bool:
+	return target.get("studied", false) and not reactor.get("free_reaction_spent", false) and _has_passive_switch(reactor, &"reads_the_form")
+
+
 func _spend_the_reaction(reactor: Dictionary, target: Dictionary):
-	if target.get("studied", false) and not reactor.get("free_reaction_spent", false) and _has_passive_switch(reactor, &"reads_the_form"):
+	if reaction_is_free(reactor, target):
 		reactor["free_reaction_spent"] = true
+		if wind_trial():
+			reactor["free_round"] = round_number
 		update_information.emit("[color=yellow]%s[/color] knows this one, and it costs her nothing.\n" % reactor.name)
 		return
 	use_up_a_reaction(reactor)
@@ -8497,7 +8752,7 @@ func dot_base_damage(attacker: Dictionary, skill: SkillDefinition, modifier: flo
 	# and heal_amount all read. Left out, a tick was always worked out as though
 	# whoever inflicted it carried the default weapon - so a spawn given a
 	# heavier one hit harder with its attacks and burned exactly as before.
-	var base = power_behind(attacker, skill)
+	var base = attack_power(attacker, skill)
 	# The skill's own ability_modifier is deliberately not in here. It sizes what
 	# the skill does on impact, and a tick has its own dial - so a burn that
 	# lingers too long can be turned down without weakening the blow that set it,
@@ -8544,6 +8799,13 @@ func targets_if_reached(caster: Dictionary, skill: SkillDefinition, aim: Vector2
 		func(target): return target.side == caster.side or not hidden_from(caster, target))
 
 
+## Whether `damage` would finish `target`: past their health and whatever overheal is taken before it (False Life, lose_hp). Found
+## 2026-12-18: the aim prompt, the AI's reckoning and the shoves foreseen counted health alone, and called a blow the overheal soaks
+## a felling one.
+static func fells(target: Dictionary, damage: int) -> bool:
+	return damage >= int(target.get("hp", 0)) + int(target.get("temp_hp", 0))
+
+
 ## What `skill` would do to `target` if it connected:
 ##
 ##   hit_chance   the roll it has to make, or 100 for a contested skill, which
@@ -8555,7 +8817,7 @@ func targets_if_reached(caster: Dictionary, skill: SkillDefinition, aim: Vector2
 ##                the contest weighs, and what they are called
 ##   damage       after the target's defence and resistance, as do_damage does
 ##   heal         what a heal on it would mend
-##   lethal       whether the damage alone would finish them
+##   lethal       whether the damage alone would finish them (fells)
 ##   also         the conditions that would land with it
 ##   dropped      what a graze keeps from landing
 ##   prone        what their lying down does to it, for the prompt, or ""
@@ -8577,6 +8839,8 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 		else:
 			result.our_stat = stat_of(attacker, scaling_stat_of(attacker, skill))
 			result.our_stat_name = Stats.stat_name(scaling_stat_of(attacker, skill))
+		if trial != null:
+			result.our_stat += trial.contest(attacker, target)
 		if not result.wins:
 			power = 0.5
 	else:
@@ -8593,7 +8857,10 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 				result.damage += resisted_damage(target, element, skill_damage(attacker, target, skill, power, element))
 			EffectDefinition.EffectType.HEAL:
 				if result.wins:
-					result.heal += roundi(float((0 if effect.heals_share_only else heal_amount(attacker, skill, effect)) + heal_share_from(attacker, target, skill, effect)) * _blessed_factor(attacker, target))
+					# As do_heal works it out, what reaches them too (Withering Touch, Blight: found 2026-12-18, the prompt said a heal
+					# on somebody withered mended in full).
+					result.heal += roundi(float((0 if effect.heals_share_only else heal_amount(attacker, skill, effect)) + heal_share_from(attacker, target, skill, effect))
+						* _blessed_factor(attacker, target) * healing_taken_share(target))
 				else:
 					result.dropped.append("the heal")
 			EffectDefinition.EffectType.CONDITION:
@@ -8610,13 +8877,23 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 	# Something on the map: as do_damage treats it - no harm to what does not break, nor to a wall but from a spell, a bomb or the
 	# strong; twice from whoever is made for breaking things (Breaker).
 	if target.has("object"):
-		if not target.object.breakable or (target.object.wall and not breaks_wall(attacker, skill)):
+		if not target.object.breakable or (reinforced(target) and not breaks_wall(attacker, skill)):
 			result.damage = 0
 		else:
 			result.damage = roundi(float(result.damage) * structure_factor(attacker))
-			if breaks_things(attacker) and result.deals_damage:
+			if breaks_things(attacker) and result.deals_damage and (result.damage > 0):
 				result.damage = maxi(result.damage, int(target.get("hp", 0)))
-	result.lethal = result.damage >= target.hp
+	if holds_tether(target) and result.deals_damage:
+		var loss := tether_loss(target, Grove.impact(skill)) if result.damage > 0 else 0.0
+		result["tether_loss"] = loss
+		if result.damage > 0 and target.get("temp_hp",0) > 0:
+			result["tether_note"] = "Temporary HP"
+		elif result.damage > 0 and loss > 0 and loss < Grove.impact(skill):
+			result["tether_note"] = "Damage Transfer"
+		elif result.damage <= 0 and resistance_of(target,skill.damage_type) >= 100:
+			result["tether_note"] = "Immune"
+		result["tether_left"] = maxf(0, target.tether.bar - loss)
+	result.lethal = fells(target, result.damage)
 	if result.deals_damage:
 		result.prone = prone_note(attacker, target, skill)
 	return result
@@ -8628,7 +8905,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 		update_information.emit("The [color=orange]%s[/color] takes no harm.\n" % target.name)
 		return
 	# A wall only to a spell, an item, or the strong (breaks_wall).
-	if target.has("object") and target.object.wall and not breaks_wall(attacker, skill):
+	if target.has("object") and reinforced(target) and not breaks_wall(attacker, skill):
 		update_information.emit("The [color=orange]%s[/color] holds. %s\n" % [target.name, WALL_HOLDS])
 		return
 	# The raised element while an upgrade is being spent on this cast, and the
@@ -8645,7 +8922,7 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 	# of anybody who breaks things outright.
 	if is_structure(target):
 		damage = roundi(float(damage) * structure_factor(attacker))
-		if breaks_things(attacker):
+		if breaks_things(attacker) and (damage > 0):
 			damage = maxi(damage, target.hp)
 	var flavour = "%s damage%s" % [Damage.type_name(element).to_lower(), Damage.describe_resistance(resistance)]
 	# Being hit gives you away, whoever was aimed at. A blast thrown at somebody
@@ -8656,6 +8933,14 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 		set_hidden(target, false)
 		update_information.emit("[color=yellow]%s[/color] is caught, and their cover is blown!
 " % target.name)
+	var part_amount := -1
+	if trial != null and damage > 0:
+		if trial.opens(attacker, target, skill):
+			target.erase("trial_open")
+		if target.get("trial_protect", -1) == attacker.get("id", -2):
+			target.erase("trial_protect")
+		if skill == trial.skills.destroy and _aimed_tile != null and target.has("parts"):
+			part_amount = trial.part_damage(attacker, target, skill, power)
 	# Somebody guarding them takes their share first (the Guardian's).
 	damage = _guard_share(target, damage)
 	# And whoever has taken up their burden (Shared Burden).
@@ -8663,13 +8948,13 @@ func do_damage(attacker: Dictionary, target: Dictionary, effect: EffectDefinitio
 	# And a blow that would fell them stops short, somebody walling them (Last Wall).
 	damage = _last_wall(target, damage)
 	var hp_before: int = target.hp
-	lose_hp(target, damage, element, attacker)
+	lose_hp(target, damage, element, attacker, "", Grove.impact(skill))
 	if target.get("side", -1) != attacker.get("side", -2):
 		_dealt_now += damage
 	# A bite off a sacred tree, for whoever feeds with this blow ("Devouring").
 	_eat_from(attacker, target, skill, mini(damage, maxi(hp_before, 0)))
 	# Aimed at a part of somebody big, the part takes it too (see "Body parts").
-	_hit_part(target, damage, attacker)
+	_hit_part(target, part_amount if part_amount >= 0 else damage, attacker)
 	# A hit on a boss counts on its stagger bar, beyond the damage it did.
 	_stagger_from_hit(target, skill)
 	# Resisted, or found weak: the number says which (FloatingNumber).
@@ -8721,11 +9006,16 @@ func do_heal(attacker: Dictionary, target: Dictionary, effect: EffectDefinition,
 	amount += heal_share_from(attacker, target, skill, effect)
 	amount = roundi(float(amount) * _blessed_factor(attacker, target) * healing_taken_share(target))
 	var before_heal: int = target.hp
-	target.hp = mini(target.hp + amount, get_effective_stat(target, "max_hp"))
-	_metric("heal", {"who": attacker, "target": target, "amount": target.hp - before_heal, "skill": skill})
+	# Never past their most health as it stands (less what has been devoured of it), and never lowering what they have.
+	target.hp = mini(target.hp + amount, maxi(target.hp, get_effective_stat(target, "max_hp")))
+	# What it mended is what is floated and said: the heal as worked out can be far more than they were short of (found 2026-12-18,
+	# "healed Cyrus for 1099" as his health rose from 7 to 14). A heal on a map says what it mended already (OutsideMoves,
+	# Campaign.mend).
+	var mended: int = target.hp - before_heal
+	_metric("heal", {"who": attacker, "target": target, "amount": mended, "skill": skill})
 	# What the healer's heals do besides (Mercy I and II - "Progression").
 	_after_heal(attacker, target)
-	float_number(target, "+" + str(amount), Color("7fe08a"))
+	float_number(target, "+" + str(mended), Color("7fe08a"))
 	# Motes rising off them; their health bar is seen filling (MoveFeel, HealthBarMarks.fill).
 	if target.hp > before_heal:
 		MoveFeel.mended(self, target)
@@ -8734,18 +9024,19 @@ func do_heal(attacker: Dictionary, target: Dictionary, effect: EffectDefinition,
 	update_combatants.emit(combatants)
 	if mention_skill and skill != null:
 		update_information.emit("[color=yellow]%s[/color] used %s on [color=lightgreen]%s[/color], healing [color=lightgreen]%d[/color].\n" % [
-			attacker.name, skill.name, target.name, amount
+			attacker.name, skill.name, target.name, mended
 		])
 	else:
 		update_information.emit("[color=yellow]%s[/color] healed [color=lightgreen]%s[/color] for [color=lightgreen]%d[/color].\n" % [
-			attacker.name, target.name, amount
+			attacker.name, target.name, mended
 		])
-	# A share of it back to the healer (the Carer's), for mending somebody else.
+	# A share of what it mended back to the healer (the Carer's), for mending somebody else, as the passive says
+	# (PassiveDefinition.heal_self_share; nobody has it yet).
 	if target != attacker and attacker.get("alive", false):
 		var share := 0.0
 		for passive in active_passives(attacker):
 			share += passive.heal_self_share
-		var back := roundi(amount * share)
+		var back := roundi(mended * share)
 		if back > 0:
 			attacker.hp = mini(attacker.hp + back, get_effective_stat(attacker, "max_hp"))
 			float_number(attacker, "+" + str(back), Color("7fe08a"))
@@ -8844,6 +9135,7 @@ func combatant_die(combatant: Dictionary):
 	var	comb_id = combatants.find(combatant)
 	if comb_id != -1:
 		combatant.alive = false
+		Grove.fallen(combatant)
 		groups[combatant.side].erase(comb_id)
 		update_information.emit("[color=red]{0}[/color] died.\n".format([
 			combatant.name
@@ -9286,9 +9578,11 @@ func free_items_of(comb: Dictionary) -> Array:
 ## `lingering` names what was burning on them (a condition's name) - both only
 ## for the metric, so a tick is laid at its source's door, and a reaction at
 ## the reactor's, rather than at whoever's turn it is.
-func lose_hp(target: Dictionary, amount: int, element: int = -1, by: Dictionary = {}, lingering: String = "") -> int:
+func lose_hp(target: Dictionary, amount: int, element: int = -1, by: Dictionary = {}, lingering: String = "", tether_points: float = Grove.ORDINARY_HIT) -> int:
 	# Nothing hurts the untouchable (Illusory Dragon).
 	if target.get("untouchable", false):
+		return 0
+	if trial != null and trial.reserve(target, amount, element, by, lingering, 0.0 if _bearing_a_burden else tether_points):
 		return 0
 	# For a grudge ("Ways of its own").
 	if amount > 0 and by.has("id") and by.get("side", -1) != target.get("side", -2):
@@ -9312,7 +9606,7 @@ func lose_hp(target: Dictionary, amount: int, element: int = -1, by: Dictionary 
 	# type, for a bar only one type fills.
 	_after_hp_lost(target, amount - absorbed, element)
 	# What they were holding on a tether, frayed (see "Tethers").
-	_tether_hurt(target, amount - absorbed)
+	_tether_hurt(target, amount - absorbed, tether_points, shield)
 	# Held only until they are hurt, by anything (Comes Off When Hurt - Mesmerise).
 	if amount - absorbed > 0 and target.get("status_effects", []).any(func(entry): return entry.get("ends_when_hit", false)):
 		target.status_effects = target.status_effects.filter(func(entry): return not entry.get("ends_when_hit", false))
@@ -9364,6 +9658,22 @@ func _guard_share(target: Dictionary, damage: int) -> int:
 	# to - is on no side, and nobody guards them.
 	if damage <= 0 or not target.has("side") or not target.has("position"):
 		return damage
+	# One share only, before Shared Burden. Rally snapshots allies, Iron Hide checks current range.
+	if trial != null and target.erase("trial_rally"):
+		var e: Dictionary = trial.hero()
+		if not e.is_empty():
+			var share: float = trial.SHARE
+			for passive in active_passives(e):
+				if get_position_distance(e.position, target.position) <= passive.guards_within:
+					share = maxf(share, passive.guard_share)
+			var part := mini(damage, roundi(damage * share))
+			lose_hp(e, part)
+			show_damage(e, part, Damage.Type.PHYSICAL, true)
+			trial.redirected(target)
+			trial.say("Rally · %s takes %d for %s" % [e.name, part, target.name])
+			if e.hp <= 0:
+				combatant_die(e)
+			return damage - part
 	for guard in combatants:
 		if not guard.get("alive", false) or guard == target or guard.get("side", -1) != target.side \
 				or guard.get("illusion", false) or not guard.has("position"):
@@ -9751,7 +10061,7 @@ func _order_on(comb: Dictionary) -> Dictionary:
 
 ## `comb`'s turn, under orders: done, and the turn over.
 func _obey_order(comb: Dictionary):
-	var acting: int = current_combatant
+	var acting: int = _turns_begun
 	var entry := _order_on(comb)
 	var order: int = entry.get("order", Order.NOTHING)
 	var giver := _combatant_by_id(entry.get("order_by", -1))
@@ -9764,7 +10074,7 @@ func _obey_order(comb: Dictionary):
 		Order.APPROACH, Order.GO_AWAY:
 			if not giver.is_empty():
 				await _walk_as_ordered(comb, giver, order == Order.APPROACH)
-	if still_running() and not combat_over and current_combatant == acting:
+	if still_running() and not combat_over and _turns_begun == acting:
 		await advance_turn()
 
 
@@ -9819,7 +10129,7 @@ func _nearest_of_own_side(comb: Dictionary) -> Dictionary:
 ## `comb` goes for `target` with the first thing they have that hurts and
 ## reaches, walking in first if it does not reach yet - and nothing else.
 func _ai_lash_out(comb: Dictionary, target: Dictionary):
-	var acting: int = current_combatant
+	var acting: int = _turns_begun
 	if target.is_empty():
 		await advance_turn()
 		return
@@ -9839,7 +10149,7 @@ func _ai_lash_out(comb: Dictionary, target: Dictionary):
 				return
 		await use_skill(key, comb, target.position, false)
 		# Their own side's turns can end themselves once nothing is left to do.
-		if still_running() and current_combatant == acting:
+		if still_running() and _turns_begun == acting:
 			await advance_turn()
 		return
 	# Nothing reaches: they go at them.
@@ -9847,7 +10157,7 @@ func _ai_lash_out(comb: Dictionary, target: Dictionary):
 	var closer := find_best_reachable_tile(comb, budget, func(tile): return -_ai_left_to_walk(way, tile, target.position))
 	if closer != comb.position:
 		await controller.ai_move(closer)
-	if still_running() and current_combatant == acting:
+	if still_running() and _turns_begun == acting:
 		await advance_turn()
 
 
@@ -10628,9 +10938,13 @@ func _summon_beside(comb: Dictionary, key: String):
 
 ## add_combatant in the middle of somebody's turn: the order may move round
 ## whoever is acting, so the turn is kept on them.
+var grove_closed := false
+
 func add_mid_round(arrival: Dictionary, side: int, tile: Vector2i):
 	var acting: int = current_combatant
 	add_combatant(arrival, side, tile)
+	if side == Group.PLAYERS and not arrival.has("object") and arrival.get("combatant_key","") != "":
+		Grove.arrive(self,arrival.combatant_key)
 	if turn < turn_queue.size() and turn_queue[turn] != acting:
 		var best := -1
 		for i in turn_queue.size():
@@ -10665,10 +10979,11 @@ func is_staggered(comb: Dictionary) -> bool:
 
 ## How much harder `target` is hit right now: more while staggered. `element`, the hit's, for a condition warding only some
 ## (Damage Taken Only From); below 0, every one counts.
-func damage_taken_multiplier(target: Dictionary, element: int = -1) -> float:
+func damage_taken_multiplier(target: Dictionary, element: int = -1, extra := 0.0) -> float:
 	var staggered: float = target.get("stagger_hit_bonus", 1.0) if is_staggered(target) else 1.0
 	# Iron Hide, Bulwark, Radiant Guardian and the like ("Progression").
-	return staggered * (1.0 - damage_reduction_of(target, element))
+	var result := staggered * (1.0 - clampf(damage_reduction_of(target, element) + extra, -1.0, 0.9))
+	return result * 1.25 if target.has("trial_over") else result
 
 
 ## Adds `amount` to `comb`'s stagger bar - more while they are readying
@@ -11026,7 +11341,7 @@ func hit_by_the_arena(target: Dictionary, damage: int, type: int, condition: Con
 		var raw := Stats.final_damage(float(damage), damage_taken_multiplier(target, type), stat_of(target, Stats.Type.DEFENSE))
 		var amount := _burden_share(target, resisted_damage(target, type, raw), type, {})
 		flash_target({}, target, Damage.type_colour(type), target.position)
-		lose_hp(target, amount, type)
+		lose_hp(target, amount, type, {}, "", Grove.HAZARD_TICK)
 		show_damage(target, amount, type)
 		update_information.emit("[color=orange]%s[/color] deals [color=%s]%d %s damage[/color] to [color=red]%s[/color].\n" % [
 			source, damage_colour(type), amount, Damage.type_name(type).to_lower(), target.name])
@@ -11341,6 +11656,8 @@ func _hack_in_fight(attacker: Dictionary, skill_key: String, skill: SkillDefinit
 
 ## The action a hack took, spent, and the turn on from there as after any skill.
 func _hack_spends_action(attacker: Dictionary, as_secondary: bool, end_turn_after: bool):
+	if trial != null and trial.intervening:
+		return
 	if as_secondary:
 		attacker.secondary_used_this_turn = true
 	else:
@@ -11359,13 +11676,16 @@ func _hack_spends_action(attacker: Dictionary, as_secondary: bool, end_turn_afte
 
 ## Whether `attacker`'s `skill` can hurt a breakable wall: a spell, an item, or
 ## anything of somebody who Breaks Walls (CombatantDefinition.breaks_walls).
-func breaks_wall(attacker: Dictionary, skill: SkillDefinition) -> bool:
-	if skill == null:
+static func reinforced(target: Dictionary) -> bool:
+	return target.has("object") and (target.object.wall or (target.object.reinforced))
+
+static func qualifies_for_reinforced(attacker: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null or not skill.deals_damage:
 		return false
-	if skill is ItemDefinition or is_spell(skill):
-		return true
-	var definition: CombatantDefinition = CombatantDatabase.combatants.get(attacker.get("combatant_key", ""))
-	return definition != null and definition.breaks_walls
+	return skill is ItemDefinition or is_spell(skill) or skill.breaks_reinforced_objects or ranks_reached(attacker,skill).any(func(rank): return rank.breaks_reinforced_objects)
+
+func breaks_wall(attacker: Dictionary, skill: SkillDefinition) -> bool:
+	return qualifies_for_reinforced(attacker,skill)
 
 
 ## Takes `thing` off the board - spent, or broken - saying `how`.
@@ -12055,7 +12375,7 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 				continue
 			# Contested (Breakthrough, the designer, 2026-12-04): whoever holds against it stops the charge before them, and is only
 			# grazed - half the blow, and nothing else of it.
-			if not _charge_wins(charger, there, skill):
+			if not _charge_wins(charger, there, skill, true):
 				held = there
 				blocked = true
 				break
@@ -12151,10 +12471,10 @@ func _charge_blow(charger: Dictionary, target: Dictionary, skill: SkillDefinitio
 
 ## Whether `charger`'s charge gets past `there`: never past somebody bigger; past anybody else always, for a charge that is not
 ## contested, and by the contest (Physical against Physical, Breakthrough's) for one that is, nothing rolled.
-func _charge_wins(charger: Dictionary, there: Dictionary, skill: SkillDefinition) -> bool:
+func _charge_wins(charger: Dictionary, there: Dictionary, skill: SkillDefinition, resolving := false) -> bool:
 	if there.get("size", Sizes.Size.HUMAN) > charger.get("size", Sizes.Size.HUMAN) or footprint(there) != Vector2i.ONE:
 		return false
-	return not skill.uses_stat_contest or wins_contest(charger, there, skill)
+	return not skill.uses_stat_contest or (resolve_contest(charger, there, skill) if resolving else wins_contest(charger, there, skill))
 
 
 ## What `charger`'s charge with `skill` at `aimed` would come to, as it stands, for the aim preview - the same walk as
@@ -12238,6 +12558,8 @@ func ai_process(comb: Dictionary):
 	_ai_thinker = thinking
 	ai_believes = believed
 	_believer = mind_was
+	# Felled in the middle of it, whatever it was doing: handed on from here, and nowhere else ("Felled on their own turn").
+	await hand_on_if_felled(comb)
 
 
 func _ai_turn(comb: Dictionary):
@@ -13201,13 +13523,13 @@ func can_shoot_from_anywhere_reachable(comb: Dictionary, target_position: Vector
 
 ## How much is left to walk to `target` from everywhere `comb` could stand, as {anchor: cost}; {} when they are on another floor,
 ## or nowhere on the board, for going by the straight distance as before.
-func _ai_way_to(comb: Dictionary, target: Dictionary) -> Dictionary:
+func _ai_way_to(comb: Dictionary, target: Dictionary, openings: Array = [], approach: Dictionary = {}) -> Dictionary:
 	var at: Vector2i = target.get("position", NO_AREA)
 	if at == NO_AREA or not comb.has("position") or not controller.is_in_bounds(at) or (_floored and floor_of(at) != floor_of(comb.position)):
 		return {}
 	var shut := false_ground_for(comb).duplicate()
 	for thing in combatants:
-		if thing.get("alive", false) and thing.has("object") and not is_same(thing, target) and not (thing.get("illusion", false) and not_fooled_by(comb, thing)):
+		if thing.get("alive", false) and thing.has("object") and thing.get("id",-1) not in openings and not is_same(thing, target) and not (thing.get("illusion", false) and not_fooled_by(comb, thing)):
 			for tile in tiles_of(thing):
 				shut[tile] = true
 	var dear := twice_as_dear(comb)
@@ -13263,6 +13585,7 @@ func _ai_way_to(comb: Dictionary, target: Dictionary) -> Dictionary:
 				if not reached.has(next) and stance.call(next) != Vector2i.ZERO and steps.call(tile, next):
 					reached[next] = true
 					frontier.append(next)
+	approach["gap"] = nearest
 	# And back from there, by what each step costs.
 	var left := {}
 	var buckets := {0: ends}
@@ -13275,7 +13598,7 @@ func _ai_way_to(comb: Dictionary, target: Dictionary) -> Dictionary:
 		for tile in here:
 			if left[tile] != level:
 				continue
-			var cost: int = level + maxi(controller.get_tile_cost_for_class(tile, terrain_class(comb)), 1) * (2 if dear.has(tile) else 1) \
+			var cost: int = level + maxi(controller.get_tile_cost_for_class(tile, walking_class(comb)), 1) * (2 if dear.has(tile) else 1) \
 				* (2 if stands[tile] != shapes[0] else 1)
 			for dy in [-1, 0, 1]:
 				for dx in [-1, 0, 1]:
@@ -13725,7 +14048,11 @@ func _ai_aim_scores(comb: Dictionary, skill: SkillDefinition, worth: Dictionary)
 		for dx in range(-radius, radius + 1):
 			var span = radius - absi(dx)
 			for dy in range(-span, span + 1):
-				scores[_ai_pos(other) + Vector2i(dx, dy)] = 0.0
+				# Only on the board, where the player can aim too (found 2026-12-18: the City Fight's casters weighed blasts aimed
+				# past its edge, and the sight grid's walk went off its end).
+				var aim: Vector2i = _ai_pos(other) + Vector2i(dx, dy)
+				if controller.is_in_bounds(aim):
+					scores[aim] = 0.0
 	if not blast:
 		return scores
 	for aim in scores:
@@ -15060,7 +15387,7 @@ func _wear_spawn_equipment(comb: Dictionary, spawn: SpawnDefinition):
 			if piece == null:
 				continue
 			# Armour of a kind they cannot wear stays off (CombatantDefinition.armour_kinds).
-			if definition != null and not definition.wears(piece):
+			if definition != null and not Campaign.wears_kind(comb.get("combatant_key", ""), piece):
 				push_warning("%s cannot wear %s (Armour Kinds), so the encounter's %s is left off." % [definition.name, piece.kind().to_lower(), piece.name])
 				continue
 			keys.append(key)
@@ -16192,6 +16519,11 @@ func _ai_mind_takes_over(comb: Dictionary) -> bool:
 		return true
 	if not still_running() or not comb.alive or combat_over:
 		return true
+	if not comb.get("skill_used_this_turn",false) and await _grove_breach(comb):
+		if still_running() and comb.alive and not combat_over:
+			await ai_secondary_attack(comb)
+			await advance_turn()
+		return true
 	if knows == 0 and not _zones_laid and comb.get("ai_fears", []).is_empty():
 		return false
 	# Somebody seen going into the dark, nearer than anybody in sight, for whoever fights close and hunts there.
@@ -16828,7 +17160,8 @@ func _ai_patient(comb: Dictionary) -> Dictionary:
 			continue
 		var coming := _ai_blows_coming(ally)
 		var margin := coming - float(ally.hp)
-		if margin >= 0.0 and minf(most, float(ally.hp) + mends) > coming and margin > best_margin:
+		# What would reach them (healing_taken_share): no heal saves somebody withered (found 2026-12-18).
+		if margin >= 0.0 and minf(most, float(ally.hp) + mends * healing_taken_share(ally)) > coming and margin > best_margin:
 			best_margin = margin
 			best = ally
 	return best if not best.is_empty() else find_most_injured_ally(comb)
@@ -17159,11 +17492,13 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 	# A standing breakable wall is a wall: nothing is done to it but knocking it
 	# down - by a spell, an item, or somebody who Breaks Walls (breaks_wall).
 	var aimed_at := get_combatant_at(impact)
-	if is_wall(aimed_at) and not aimed_at.get("illusion", false) and aoe_radius_of(attacker, skill) == 0 and not studies_with(skill):
+	if reinforced(aimed_at) and not aimed_at.get("illusion", false) and aoe_radius_of(attacker, skill) == 0 and not studies_with(skill):
 		if not skill.deals_damage:
 			return "That is a wall"
 		if not breaks_wall(attacker, skill):
 			return WALL_HOLDS
+		if skill.damage_type == Damage.Type.PSYCHIC and not aimed_at.object.fed_on:
+			return "Immune"
 	# Only so often a short rest (Recant, Grand Design, Minefield, Catalyst,
 	# Stunning Blow).
 	if uses_left(attacker, skill) == 0:
@@ -18192,6 +18527,10 @@ func choose_reaction(reactor: Dictionary, mover: Dictionary, offered: Array) -> 
 				most = worth
 				best = key
 		return best
+	if prepared(reactor):
+		var options := offered.map(func(key): return {"key":key,"skill":SkillDatabase.skills[key],"target":mover,"readied":false,"source":mover,"protected":reactor})
+		var choice := await _choose_option(reactor,mover,options,"%s leaves reach" % mover.name)
+		return "" if choice < 0 else offered[choice]
 	if offered.size() == 1:
 		return offered[0] if await confirm_reaction(reactor, mover, SkillDatabase.skills[offered[0]]) else ""
 	var picked: int = await reaction_prompt.choose(reactor, mover, offered.map(func(key): return SkillDatabase.skills[key]))
@@ -18327,7 +18666,11 @@ static func steps_over_size(size: int, movement_class: int) -> bool:
 func blocks_for(comb: Dictionary, tile: Vector2i, size: int = -1) -> bool:
 	if size < 0:
 		size = comb.get("size", Sizes.Size.HUMAN)
-	if not controller.is_tile_blocking(tile, terrain_class(comb)):
+	if not controller.is_tile_blocking(tile, walking_class(comb)):
+		return false
+	# A stance may already be high, including the projected landing of a leap.
+	# Only high tiles support it. Other blocked ground stays blocked.
+	if comb.get("up", false) and is_high(tile) and not controller.is_tile_blocking(tile, 1):
 		return false
 	return not (steps_over_size(size, comb.get("movement_class", 0)) and is_high(tile))
 
@@ -18785,7 +19128,7 @@ func _afflicted_by(comb: Dictionary, by: Dictionary) -> bool:
 func damage_reduction_of(target: Dictionary, element: int = -1) -> float:
 	if not target.has("status_effects"):
 		return 0.0
-	var reduction := 0.0
+	var reduction: float = trial.COVER if target.has("trial_endure") else 0.0
 	for passive in active_passives(target):
 		reduction += passive.damage_reduction
 		if passive.damage_reduction_in_cover > 0.0 and in_cover(target):
@@ -18927,7 +19270,7 @@ func _mend_at_turn_start(comb: Dictionary):
 	if share <= 0.0 or not comb.get("alive", false):
 		return
 	var most := get_effective_stat(comb, "max_hp")
-	var amount := mini(roundi(most * share), most - comb.hp)
+	var amount := mini(roundi(most * share * healing_taken_share(comb)), most - comb.hp)
 	if amount <= 0:
 		return
 	comb.hp += amount
@@ -19256,7 +19599,8 @@ func _falls_instead(attacker: Dictionary, target: Dictionary, skill: SkillDefini
 		return not is_same(reactor, target) and reactor.get("side", -1) == target.get("side", -2) and not has_restriction(target, "cannot_hide")
 	var them := func(_reactor: Dictionary) -> Dictionary:
 		return target
-	await _react(SkillDefinition.Trigger.WOULD_FALL, attacker, "%s's %s would fell %s" % [attacker.name, skill.name, target.name], them, an_ally)
+	await _react_all(attacker, [{"trigger": SkillDefinition.Trigger.WOULD_FALL, "why": "%s's %s would fell %s" % [attacker.name, skill.name, target.name],
+		"protected_for": them, "fits": an_ally, "incoming": skill, "power": power}])
 	return target.get("looks_dead", false)
 
 
@@ -19575,7 +19919,7 @@ func catalyst(attacker: Dictionary, effect: EffectDefinition):
 			any = true
 			var left := ticks_left(other, entry)
 			if left > 0 and other.alive:
-				tick_condition_damage(other, condition, entry.get("dot_base", 0.0), left * effect.catalyst_times, attacker)
+				tick_condition_damage(other, condition, entry.get("dot_base", 0.0), left * effect.catalyst_times, attacker, null, left * entry.get("tether_tick", Grove.HAZARD_TICK))
 			if other.alive:
 				entry.duration = entry.get("full_duration", entry.duration)
 	if not any:
@@ -20073,7 +20417,7 @@ func _zone_strikes_as(zone: Dictionary, comb: Dictionary, effect: EffectDefiniti
 		return
 	var amount := _burden_share(comb, _zone_damage(comb, effect, skill, caster, element), element, caster)
 	flash_target({}, comb, Damage.type_colour(element), comb.position)
-	lose_hp(comb, amount, element, caster, zone.name)
+	lose_hp(comb, amount, element, caster, zone.name, Grove.tick(skill))
 	show_damage(comb, amount, element)
 	update_information.emit("The %s %s [color=%s]%d %s damage[/color] to [color=red]%s[/color].\n" % [
 		zone.name, "deal" if _said_as_many(zone.name) else "deals", damage_colour(element), amount, Damage.type_name(element).to_lower(), comb.name])
@@ -23010,6 +23354,9 @@ func summon(caster: Dictionary, effect: EffectDefinition, tile: Vector2i, skill:
 	if at.x == -99999:
 		update_information.emit("There is no room for [color=yellow]%s[/color] to call %s.\n" % [caster.name, called.name])
 		return {}
+	if effect.summons == "wall_of_stone":
+		called.max_hp = 15 + 2 * stat_of(caster, Stats.Type.INTELLECT)
+		called.hp = called.max_hp
 	add_combatant(called, caster.side, at)
 	_summoned_now.append(called)
 	if effect.summon_as_images and called.get("sprite") != null:
@@ -23358,9 +23705,9 @@ func _distance_to_nearest_foe(comb: Dictionary, tile: Vector2i) -> int:
 ## A spell that is Tethered (SkillDefinition) is held on a tether to its caster:
 ## `comb.tether` while they hold one - {"skill", "name", "bar", "max",
 ## "per_turn", "per_damage", "id"}, a bar drawn under their health (the portrait,
-## and the map). It frays by Tether Per Turn as each of their turns begins
-## (_tether_turn), and by Tether Per Damage for every hundredth of their health
-## they lose (lose_hp). Worn through, it snaps (snap_tether): everything the spell
+## and the map). Time wears it once per eligible round, unless held until rest.
+## Damaging hits deduct fixed amounts independently of HP lost. The old per_damage
+## key is retained only for save compatibility. When it snaps (snap_tether): everything the spell
 ## put on anybody comes off - each entry it added is marked `tether_of` its id
 ## (use_skill) - and everything it summoned or laid on the ground goes, but for
 ## somebody it knocked down, who stays down. One at a time: tethering another lets go
@@ -23387,8 +23734,7 @@ func tie_tether(caster: Dictionary, skill_key: String, skill: SkillDefinition) -
 	snap_tether(caster, "%s turns to %s" % [caster.name, skill.name])
 	var id := _next_tether_id
 	_next_tether_id += 1
-	caster["tether"] = {"skill": skill_key, "name": skill.name, "bar": float(skill.tether_strength), "max": float(skill.tether_strength),
-		"per_turn": float(skill.tether_per_turn), "per_damage": skill.tether_per_damage, "id": id}
+	caster["tether"] = Grove.bar(skill_key, skill, id)
 	update_information.emit("[color=yellow]%s[/color] holds %s on a tether.\n" % [caster.name, skill.name])
 	update_combatants.emit(combatants)
 	return id
@@ -23400,7 +23746,7 @@ func fray_tether(comb: Dictionary, amount: float, why: String):
 	if not holds_tether(comb) or amount <= 0.0:
 		return
 	comb.tether.bar = maxf(comb.tether.bar - amount, 0.0)
-	if comb.tether.bar <= 0.0:
+	if comb.tether.bar <= 0.0000001:
 		snap_tether(comb, why)
 	else:
 		update_combatants.emit(combatants)
@@ -23409,15 +23755,35 @@ func fray_tether(comb: Dictionary, amount: float, why: String):
 ## As `comb`'s turn begins, a turn's wear on their tether.
 func _tether_turn(comb: Dictionary):
 	if holds_tether(comb):
+		if comb.tether.get("clock") == "round" or comb.tether.get("counted") == round_number:
+			return
+		comb.tether.counted = round_number
 		fray_tether(comb, comb.tether.per_turn, "worn through")
 
 
 ## Health `comb` lost, off their tether.
-func _tether_hurt(comb: Dictionary, lost: int):
+## Both the forecast and the hit ask here. Damage Transfer and Composure
+## are independent of ordinary Defense, mitigation and Output Efficiency.
+func tether_loss(comb: Dictionary, points: float, shield: int = -1) -> float:
+	if not holds_tether(comb) or has_restriction(comb, "keeps_tether_when_hurt"):
+		return 0.0
+	if (comb.get("temp_hp", 0) if shield < 0 else shield) > 0:
+		return 0.0
+	for entry in comb.get("status_effects", []):
+		if entry.get("condition") != null and entry.condition.source_takes_share > 0:
+			var bearer := _combatant_by_id(entry.get("source_id", -1))
+			if bearer.get("alive", false) and not is_same(comb, bearer):
+				return points * (1.0 - entry.condition.source_takes_share)
+	return points
+
+func _tether_hurt(comb: Dictionary, lost: int, points: float = Grove.ORDINARY_HIT, shield: int = 0):
 	if not holds_tether(comb) or lost <= 0 or _bearing_a_burden or has_restriction(comb, "keeps_tether_when_hurt"):
 		return
-	var most := maxf(float(get_effective_stat(comb, "max_hp")), 1.0)
-	fray_tether(comb, 100.0 * float(lost) / most * comb.tether.per_damage, "torn by the pain")
+	var loss := tether_loss(comb, points, shield)
+	if loss > 0.0:
+		# PROPOSAL log line.
+		update_information.emit("%s · %s −%s · %s/%s\n" % [comb.name, comb.tether.name, String.num(minf(loss, comb.tether.bar), 2), String.num(maxf(0, comb.tether.bar - loss), 2), String.num(comb.tether.max, 2)])
+		fray_tether(comb, loss, "torn by the pain")
 
 
 ## Lets go of every tether that holds nothing any more: what it put on anybody has worn
@@ -23431,6 +23797,8 @@ func _release_idle_tethers():
 
 
 func _tether_holds_anything(comb: Dictionary) -> bool:
+	if comb.tether.get("off_map", false):
+		return true
 	var id: int = comb.tether.id
 	for other in combatants:
 		if not other.get("alive", false):
@@ -24048,7 +24416,7 @@ func _meal(comb: Dictionary, heals: bool = true):
 	var share: float = comb.get("meal_heals", 0.0)
 	if heals and share > 0.0:
 		var most: int = get_effective_stat(comb, "max_hp")
-		var amount := mini(roundi(most * share), most - comb.hp)
+		var amount := mini(roundi(most * share * healing_taken_share(comb)), most - comb.hp)
 		if amount > 0:
 			comb.hp += amount
 			float_number(comb, "+%d" % amount, Color("7fe08a"))
@@ -24151,8 +24519,9 @@ const Trigger := SkillDefinition.Trigger
 ## Whether `reactor` is in a state to react at all: standing, their reaction
 ## unspent, not hidden (nobody hidden gives themselves away by striking), and not
 ## sick, stunned, confused or deceived.
-func _can_react(reactor: Dictionary) -> bool:
-	if not reactor.get("alive", false) or reactor.get("reaction_used", false) \
+func _can_react(reactor: Dictionary, against: Dictionary = {}, checking_area := false) -> bool:
+	var possible: bool = checking_area and wind_trial() and not reactor.get("free_reaction_spent",false) and _has_passive_switch(reactor,&"reads_the_form")
+	if not reactor.get("alive", false) or (reactor.get("reaction_used", false) and not possible and not (wind_trial() and reaction_is_free(reactor,against))) \
 			or reactor.get("illusion", false) or reactor.has("object") or is_hidden(reactor) or is_inside(reactor):
 		return false
 	for restriction in ["prevents_reactions", "skips_turn", "confuses", "turns_on_own_side"]:
@@ -24163,7 +24532,7 @@ func _can_react(reactor: Dictionary) -> bool:
 
 ## Leaving reach has its own existing readiness checks, shared by the board and the blow.
 func _can_react_as_they_leave(reactor: Dictionary, mover: Dictionary) -> bool:
-	return reactor.alive and not is_same(reactor, mover) and not reactor.reaction_used \
+	return reactor.alive and not is_same(reactor, mover) and (not reactor.reaction_used or (wind_trial() and reaction_is_free(reactor,mover))) \
 		and not is_inside(reactor) and not has_restriction(reactor, "prevents_reactions") \
 		and not is_hidden(reactor) and not hidden_from(reactor, mover)
 
@@ -24275,14 +24644,14 @@ func _by_initiative(among: Array) -> Array:
 ## The same moment setting off several kinds of reaction - a blow foreseen, the one it is aimed at, their allies - as one:
 ## everybody, by initiative (_by_initiative), with whatever of theirs answers any of `asks` ({"trigger", "why",
 ## "protected_for", "fits"}, as `_react` takes them) to choose from. Each reacts once at most.
-func _react_all(source: Dictionary, asks: Array):
+func _react_all(source: Dictionary, asks: Array, only: Dictionary = {}):
 	if source.is_empty():
 		return
-	for reactor in _by_initiative(combatants):
+	for reactor in (_by_initiative(combatants) if only.is_empty() else [only]):
 		# Over once whoever set it off is down - or the fight itself is.
 		if not still_running() or combat_over or not source.get("alive", false):
 			return
-		if is_same(reactor, source) or not _can_react(reactor):
+		if is_same(reactor, source) or not _can_react(reactor,source,true):
 			continue
 		var ally: bool = reactor.get("side", -1) == source.get("side", -1)
 		if not ally and hidden_from(reactor, source):
@@ -24304,7 +24673,7 @@ func _react_all(source: Dictionary, asks: Array):
 					continue
 				var target := _reaction_target(reactor, skill, source, protected)
 				if not target.is_empty():
-					options.append({"key": key, "skill": skill, "target": target, "readied": false, "why": ask.why})
+					options.append({"key": key, "skill": skill, "target": target, "readied": false, "why": ask.why, "incoming": ask.get("incoming"), "power": ask.get("power", 1.0), "protected": protected, "source": source})
 			var readied: Dictionary = reactor.get("readied", {})
 			if not readied.is_empty() and readied.trigger == trigger and not options.any(func(option): return option.readied) \
 					and SkillDefinition.sets_off(trigger, readied.get("by", SkillDefinition.SetOffBy.ENEMIES), reactor.side, source.side):
@@ -24319,9 +24688,13 @@ func _react_all(source: Dictionary, asks: Array):
 							and (not skill.respects_blocking or sees_tile(reactor, nearest_across(source, reactor.position), source)):
 						target = source
 					if not target.is_empty():
-						options.append({"key": readied.skill, "skill": skill, "target": target, "readied": true, "why": ask.why})
+						options.append({"key": readied.skill, "skill": skill, "target": target, "readied": true, "why": ask.why, "incoming": ask.get("incoming"), "power": ask.get("power", 1.0), "protected": protected, "source": source})
 		if options.is_empty():
 			continue
+		if wind_trial() and reactor.get("reaction_used",false):
+			options = options.filter(func(option): return not option.readied and not free_against(reactor,reaction_targets(reactor,option.target,option.skill,option.target.position)).is_empty())
+			if options.is_empty():
+				continue
 		var picked := await _choose_option(reactor, source, options, options[0].why)
 		if picked < 0 or not still_running():
 			continue
@@ -24336,6 +24709,9 @@ func _react_all(source: Dictionary, asks: Array):
 ## the AI takes whichever it rates highest.
 func _choose_option(reactor: Dictionary, enemy: Dictionary, options: Array, why: String) -> int:
 	var labels: Array = options.map(func(option): return ("Ready: %s" if option.readied else "%s") % option.skill.name)
+	for i in options.size():
+		if prepared(reactor) and reserved_by(reactor,reaction_targets(reactor,options[i].target,options[i].skill,options[i].target.position)):
+			labels[i] += " · Gives up the prepared Wind Shot and its casting"
 	if reactor.side != 0 or reaction_prompt == null:
 		var best := -1
 		var most := -INF
@@ -24359,11 +24735,11 @@ func _choose_option(reactor: Dictionary, enemy: Dictionary, options: Array, why:
 				best = i
 		return best
 	if options.size() == 1:
-		var yes: bool = await reaction_prompt.ask(reactor, options[0].target, options[0].skill, why, labels[0])
+		var yes: bool = await reaction_prompt.ask(reactor, options[0].target, options[0].skill, why, labels[0], options[0])
 		if not yes:
 			update_information.emit("[color=yellow]%s[/color] holds their reaction.\n" % reactor.name)
 		return 0 if yes else -1
-	var picked: int = await reaction_prompt.choose(reactor, enemy, options.map(func(option): return option.skill), why, labels)
+	var picked: int = await reaction_prompt.choose(reactor, enemy, options.map(func(option): return option.skill), why, labels, options)
 	if picked < 0 or picked >= options.size():
 		update_information.emit("[color=yellow]%s[/color] holds their reaction.\n" % reactor.name)
 		return -1
@@ -24372,7 +24748,7 @@ func _choose_option(reactor: Dictionary, enemy: Dictionary, options: Array, why:
 
 ## A mover's step from `from` to `to`, on their own turn: into somebody's reach
 ## (Enters Reach), or into an area somebody marked (Ready).
-func _react_to_step(mover: Dictionary, from: Vector2i, to: Vector2i):
+func _react_to_step(mover: Dictionary, from: Vector2i, to: Vector2i, only: Dictionary = {}):
 	if mover.get("reactions_suppressed", false) or not mover.get("alive", false):
 		return
 	var stepped_in := func(reactor: Dictionary, skill: SkillDefinition, readied: Dictionary) -> bool:
@@ -24382,7 +24758,7 @@ func _react_to_step(mover: Dictionary, from: Vector2i, to: Vector2i):
 		var after = reach_gap(reactor, mover, skill, to)
 		var reach := effective_max_range(reactor, skill)
 		return not (before >= skill.min_range and before <= reach) and after >= skill.min_range and after <= reach
-	await _react(Trigger.ENTERS_REACH, mover, "%s steps into reach" % mover.name, Callable(), stepped_in)
+	await _react_all(mover,[{"trigger":Trigger.ENTERS_REACH,"why":"%s steps into reach" % mover.name,"fits":stepped_in}],only)
 	if not mover.get("alive", false):
 		return
 	var into_area := func(_reactor: Dictionary, _skill: SkillDefinition, readied: Dictionary) -> bool:
@@ -24392,7 +24768,7 @@ func _react_to_step(mover: Dictionary, from: Vector2i, to: Vector2i):
 		var was_in := tiles_of(mover, from).any(func(tile): return tile in area)
 		var now_in := tiles_of(mover, to).any(func(tile): return tile in area)
 		return now_in and not was_in
-	await _react(Trigger.ENTERS_AREA, mover, "%s steps into the watched cone" % mover.name, Callable(), into_area)
+	await _react_all(mover,[{"trigger":Trigger.ENTERS_AREA,"why":"%s steps into the watched cone" % mover.name,"fits":into_area}],only)
 
 
 ## Whether `skill` is a spell: something that normally takes a gate - cast
@@ -24522,6 +24898,8 @@ func _attack_reaction_asks(attacker: Dictionary, skill: SkillDefinition, skill_k
 				and victims.any(func(victim): return victim.get("side", -1) == reactor.get("side", -1))
 		asks.append({"trigger": Trigger.ALLY_ATTACKED, "why": "%s is about to hit %s" % [attacker.name,
 			", ".join(victims.map(func(victim): return victim.name))], "protected_for": victim_of, "fits": not_them})
+	for ask in asks:
+		ask["incoming"] = skill
 	return asks
 
 
@@ -26973,6 +27351,7 @@ func _mend_by(comb: Dictionary, amount: int, said: String = "", how: Dictionary 
 	if amount <= 0 or not comb.get("alive", false):
 		return 0
 	var before: int = comb.hp
+	amount = roundi(amount * healing_taken_share(comb))
 	comb.hp = mini(comb.hp + amount, get_effective_stat(comb, "max_hp"))
 	if comb.hp > before:
 		float_number(comb, "+%d%s" % [comb.hp - before, said], Color("7fe08a"), how)
@@ -28007,3 +28386,227 @@ func _bring_back_the_fled():
 	if came:
 		emit_signal("update_turn_queue", combatants, turn_queue)
 		emit_signal("update_combatants", combatants)
+
+## --- Prepared Actions, independent first trial (20 December) ---
+## A paid spell waiting for perceived occupancy. Its impact and watched area
+## are two independent selections. PROPOSAL labels for the trial controls.
+const PREPARED_AREA := -2
+var _answering_preparation := false
+
+func wind_trial() -> bool:
+	return Campaign.evergrove.get("ready",false)
+
+func prepared(body: Dictionary) -> bool:
+	return body.get("readied",{}).get("trigger") == PREPARED_AREA
+
+func wind_area(centre: Vector2i, radius: int) -> Array:
+	return Grove.diamond(centre,clampi(radius,0,1)).filter(func(t): return controller.is_on_map(t))
+
+func wind_witness(owner: Dictionary, area: Array) -> bool:
+	for body in combatants:
+		if not body.get("alive",false) or body.side == owner.side or body.has("object"):
+			continue
+		if body.get("illusion",false) and not_fooled_by(owner, body): # perception, never accuracy
+			continue
+		if hidden_from(owner,body):
+			continue
+		for tile in tiles_of(body):
+			if tile in area and sees_tile(owner,tile,body):
+				return true
+	return false
+
+func wind_legal(owner: Dictionary, aim: Vector2i) -> bool:
+	var skill: SkillDefinition = SkillDatabase.skills.wind_shot
+	if not owner.get("alive",false) or not owner.get("skill_list",[]).has("wind_shot") or not controller.is_on_map(aim):
+		return false
+	if cannot_cast_here(owner) or not devoured_by(owner,skill).is_empty() or is_inside(owner) or owner.get("off_guard_turn",false):
+		return false
+	for key in ["prevents_reactions","skips_turn","confuses","turns_on_own_side"]:
+		if has_restriction(owner,key):
+			return false
+	return is_effectively_in_range(skill,owner.position,aim,terrain_class(owner),owner) and (not skill.respects_blocking or sees_tile(owner,aim))
+
+func prepare_wind(owner: Dictionary, aim: Vector2i, centre: Vector2i, radius: int) -> bool:
+	if not wind_trial() or combat_over or not is_same(owner,get_current_combatant()) or owner.get("side") != Group.PLAYERS:
+		return false
+	if owner.get("reaction_used",false) or owner.get("off_guard_turn",false) or owner.has("readied") or radius not in [0,1]:
+		return false
+	if not wind_legal(owner,aim) or not controller.is_on_map(centre) or not sees_tile(owner,centre):
+		return false
+	if ready_refusal(owner,"wind_shot",Trigger.TARGETED) != "":
+		return false
+	var skill: SkillDefinition = SkillDatabase.skills.wind_shot
+	var slots: Array = owner.spell_slots.duplicate()
+	var spares: int = owner.get("spare_spent",0)
+	var previous = _casting_skill
+	var depth := _casting_gate
+	_pay_for_cast(owner,skill)
+	var paid := []
+	for i in slots.size():
+		paid.append(int(slots[i]) - int(owner.spell_slots[i]))
+	owner.readied = {"skill":"wind_shot","trigger":PREPARED_AREA,"aim":aim,"centre":centre,
+		"area":wind_area(centre,radius), "gate":_casting_gate, "paid":paid,
+		"spare":owner.get("spare_spent",0)-spares, "by":SkillDefinition.SetOffBy.ENEMIES}
+	owner.skill_used_this_turn = true
+	_metric("prepared",{"who":owner,"skill":skill,"gate":_casting_gate})
+	_casting_skill = previous
+	_casting_gate = depth
+	controller.settle_undo_point()
+	update_combatants.emit(combatants)
+	controller.queue_redraw()
+	await check_prepared()
+	return true
+
+func cancel_wind(owner: Dictionary) -> bool:
+	if not prepared(owner) or _answering_preparation or controller.action_locked:
+		return false
+	drop_readied(owner,"cancelled")
+	controller.clear_prepared_undo()
+	return true
+
+func wind_targets(owner: Dictionary) -> Array:
+	var skill: SkillDefinition = SkillDatabase.skills.wind_shot
+	var tiles := get_impact_tiles(skill,owner.position,owner.readied.aim,terrain_class(owner),owner.get("size",Sizes.Size.HUMAN),owner)
+	return get_targets_in_tiles(tiles,owner,false,skill.affects_both_sides)
+
+func reaction_targets(reactor: Dictionary, target: Dictionary, skill: SkillDefinition, tile: Vector2i) -> Array:
+	if not wind_trial() or skill.aoe_radius == 0 or tile not in tiles_of(target):
+		return [target]
+	var area := get_impact_tiles(skill,reactor.position,tile,terrain_class(reactor),reactor.get("size",Sizes.Size.HUMAN),reactor)
+	return get_targets_in_tiles(area,reactor,skill.targets_ally,skill.affects_both_sides)
+
+func free_against(reactor: Dictionary, targets: Array) -> Dictionary:
+	for target in targets:
+		if target.get("side") != reactor.side and reaction_is_free(reactor,target):
+			return target
+	return {}
+
+func reserved_by(owner: Dictionary, targets: Array) -> bool:
+	return prepared(owner) and free_against(owner,targets).is_empty() and owner.get("reactions_spent",0)+1 >= owner.get("reactions_per_round",1)
+
+func check_prepared(only: Dictionary = {}):
+	if not wind_trial() or _answering_preparation or combat_over:
+		return
+	_answering_preparation = true
+	for owner in (_by_initiative(combatants) if only.is_empty() else [only]):
+		if not still_running() or combat_over:
+			break
+		if not prepared(owner) or not wind_legal(owner,owner.readied.aim) or not wind_witness(owner,owner.readied.area):
+			continue
+		var targets := wind_targets(owner)
+		var free := free_against(owner,targets)
+		if owner.get("reaction_used",false) and free.is_empty():
+			continue
+		await _release_wind(owner,targets,free)
+	_answering_preparation = false
+
+func _release_wind(owner: Dictionary, targets: Array, free: Dictionary):
+	var shot: Dictionary = owner.readied
+	var skill: SkillDefinition = SkillDatabase.skills.wind_shot
+	owner.erase("readied")
+	if is_same(owner,get_current_combatant()):
+		controller.clear_prepared_undo()
+	_spend_the_reaction(owner,free)
+	var locked: bool = controller.action_locked
+	controller.action_locked = true
+	var previous = _casting_skill
+	var depth := _casting_gate
+	_casting_skill = skill
+	_casting_gate = shot.gate
+	_metric("prepared_fired",{"who":owner,"skill":skill,"gate":shot.gate})
+	if await _react_to_casting(owner,"wind_shot",skill):
+		for i in shot.paid.size():
+			owner.spell_slots[i] += shot.paid[i]
+		if shot.spare > 0:
+			owner.spare_spent = maxi(0,owner.get("spare_spent",0)-shot.spare)
+	elif still_running() and owner.alive:
+		if is_hidden(owner):
+			set_hidden(owner,false)
+		last_player_skill_used = "wind_shot"
+		play_skill_sound(skill,owner)
+		MoveFeel.hand(self,owner,skill,shot.aim)
+		await Projectile.fly(self,owner,skill,shot.aim,wind_area(shot.aim,1),{})
+		owner["reacting"] = true
+		for victim in targets:
+			if still_running() and owner.alive and victim.get("alive",false):
+				await _land_reaction(owner,skill,victim)
+		owner.erase("reacting")
+		Projectile.settle()
+	_casting_skill = previous
+	_casting_gate = depth
+	if still_running():
+		controller.action_locked = locked
+		update_combatants.emit(combatants)
+		controller.queue_redraw()
+		if game_ui != null:
+			game_ui.refresh_action_buttons()
+
+# PROPOSAL decision policy. A trained creature tries a breach only when
+# blocked. Cunning and above compare turns of detour with whole blows.
+# The path search tests actual stances, stairs and costs with sections absent.
+func breach_cost(body: Dictionary, goal: Dictionary, openings: Array) -> float:
+	var result := {}
+	var path := _ai_way_to(body,goal,openings,result)
+	return float(path.get(body.position,INF)) if result.get("gap",INF) <= 1 else INF
+
+func _grove_breach(body: Dictionary) -> bool:
+	var smarts: int = body.get("ai_smarts",0)
+	if smarts < CombatantDefinition.AiSmarts.TRAINED or body.side == Group.PLAYERS or body.has("object"):
+		return false
+	var walls := combatants.filter(func(c): return is_wall(c) and not c.get("illusion",false) and c.side != body.side)
+	if walls.is_empty():
+		return false
+	var goal := find_nearest_enemy_of(body)
+	if goal.is_empty() or goal.has("object"):
+		return false
+	var keys := _ai_main_keys(body)
+	var budget := movement_budget_of(body)
+	if ai_plan_attack(body,keys,budget).skill != "":
+		return false # never trade away a legal attack on the party for an easy wall
+	var detour := breach_cost(body,goal,[])
+	if detour < INF and smarts < CombatantDefinition.AiSmarts.CUNNING:
+		return false
+	var best := {}
+	var cheapest := detour
+	var stride := maxi(1,budget)
+	for wall in walls:
+		var strikes := {}
+		for key in keys:
+			var move: SkillDefinition = SkillDatabase.skills.get(key)
+			if not qualifies_for_reinforced(body,move) or not _ai_plannable(body,move) or not can_afford_skill(body,move) or not meets_level_for(body,move):
+				continue
+			if not is_effectively_in_range(move,body.position,wall.position,terrain_class(body),body):
+				continue
+			if move.respects_blocking and not sees_tile(body,wall.position,wall):
+				continue
+			var hurt: int = predict_hit(body,wall,move).damage
+			if hurt > strikes.get("hurt",0):
+				strikes = {"hurt":hurt,"key":key}
+		if strikes.is_empty():
+			continue
+		# A wider footprint may need adjacent sections as well. A wall
+		# beyond the useful opening cannot improve its price.
+		var group := [wall.id]
+		var blows := ceili(float(wall.hp)/strikes.hurt)
+		var adjacent := walls.filter(func(c): return not is_same(c,wall))
+		adjacent.sort_custom(func(a,b): return wall.position.distance_squared_to(a.position) < wall.position.distance_squared_to(b.position))
+		var width := maxi(footprint(body).x,footprint(body).y)
+		for count in mini(width,adjacent.size()+1):
+			if count > 0:
+				var next: Dictionary = adjacent[count-1]
+				if not walls.any(func(c): return c.id in group and c.position.distance_squared_to(next.position) == 1):
+					break
+				group.append(next.id)
+				blows += ceili(float(next.hp)/strikes.hurt)
+			if blows*stride >= cheapest:
+				break
+			var cost := breach_cost(body,goal,group) + blows*stride
+			if cost < cheapest:
+				cheapest = cost
+				best = {"wall":wall,"move":strikes.key}
+	if best.is_empty():
+		return false
+	_ai_shooting_thing = best.wall.id
+	await use_skill(best.move,body,best.wall.position,false)
+	_ai_shooting_thing = -1
+	return true

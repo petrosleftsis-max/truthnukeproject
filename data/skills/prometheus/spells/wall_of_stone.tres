@@ -21,5 +21,6 @@ can_be_copied = false
 deals_damage = false
 spell_slot_level = 3
 tethered = true
-tether_strength = 200
+tether_strength = 60
+tether_seconds = 600.0
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_wall")])

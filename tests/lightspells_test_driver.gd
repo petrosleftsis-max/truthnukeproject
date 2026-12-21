@@ -271,7 +271,7 @@ func daylight():
 	await combat.use_skill("daylight", alithia, at, false)
 	await settle()
 	ok(combat.zones.size() == 2, "and Daylight over it", "%d" % combat.zones.size())
-	ok(Combat.holds_tether(alithia) and alithia.tether.max == 200, "on her tether")
+	ok(Combat.holds_tether(alithia) and alithia.tether.max == 60 and alithia.tether.per_turn == 0, "Daylight wears only on a hit until rest")
 	ok(combat.light.level_at(at) == Light.Level.BRIGHT, "it wins, where it lies", "%d" % combat.light.level_at(at))
 	var void_only: Vector2i = Combat.NO_AREA
 	var the_void: Dictionary = combat.zones[0]

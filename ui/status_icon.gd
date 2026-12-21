@@ -37,7 +37,10 @@ func _ready():
 
 
 func _get_tooltip(_at_position: Vector2) -> String:
-	return tip_source.call() if tip_source.is_valid() else tooltip_text
+	var words: String = tip_source.call() if tip_source.is_valid() else tooltip_text
+	if _held.has("clock"):
+		words += "\n%s · %s" % [_held.name,Combat.Grove.live_detail(_held,_in_fight)]
+	return words.strip_edges() if _held.has("clock") else words
 
 
 ## Whether it is lit up under the cursor right now.
@@ -115,7 +118,12 @@ func set_health(hp: int, hp_max: int, overheal: int = 0, devoured: int = 0):
 ## bar under the health, there only while they hold one - `most` 0 for none.
 const TETHER := Color("9d7fe0")
 
-func set_tether(value: float, most: float):
+var _held := {}
+var _in_fight := true
+
+func set_tether(value: float, most: float, current: Dictionary = {}, tactical := true):
+	_held = current
+	_in_fight = tactical
 	var bar := get_node_or_null("Layout/Tether") as ProgressBar
 	if most <= 0.0:
 		if bar != null:

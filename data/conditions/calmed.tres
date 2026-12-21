@@ -8,7 +8,7 @@
 script = ExtResource("1_cond")
 display_name = "Calmed"
 tag = "Cn"
-description = "Nothing frightens or confuses them while the tether holds."
+description = "No fear or confusion can take place in their mind."
 duration = 4
 immune_to_conditions = Array[ExtResource("1_cond")]([ExtResource("2_fear"), ExtResource("3_confused")])
 off_them = 4

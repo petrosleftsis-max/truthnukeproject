@@ -76,7 +76,7 @@ func _ready():
 	var in_dungeon := Campaign.in_dungeon()
 	# Joining a game under way on this map, the party and its bags are the
 	# host's as they stand (Net), not set up again as arriving sets them.
-	var as_it_stands := Net.arrives_as_it_stands()
+	var as_it_stands: bool = Net.arrives_as_it_stands() or Campaign.separated_on_arrival.get("map") == map_path()
 	if in_dungeon or as_it_stands:
 		pass
 	elif setup != null and setup.is_set():
@@ -160,6 +160,8 @@ func _ready():
 		moves_panel.scene = self
 		game_ui.show_outside_moves(moves_panel)
 	_back_from_the_fight()
+	restore_separated(Campaign.separated_on_arrival)
+	Campaign.separated_on_arrival = {}
 	scouting = preload("res://exploration/scout_tools.gd").new()
 	add_child(scouting)
 	_refresh_party_panel()
@@ -178,6 +180,8 @@ func _ready():
 ## stands, so a new recruit falls in behind rather than the party jumping back
 ## to the map's entry point.
 func _on_party_changed():
+	if not grove_small.is_empty():
+		_draw_the_party_shrunk.call_deferred(true)
 	_paths_due = true
 	if party == null or not is_inside_tree() or _passing_lead:
 		return
@@ -445,11 +449,12 @@ func flare_up(at: Vector2, seconds: float):
 	map.add_child(flare)
 	flare.global_position = at
 	_relit_for_a_flare()
-	get_tree().create_timer(seconds).timeout.connect(func():
+	var fade := func():
 		if is_instance_valid(flare):
 			flare.get_parent().remove_child(flare)
 			flare.queue_free()
-			_relit_for_a_flare())
+			_relit_for_a_flare()
+	effect_deadlines.append({"left":seconds,"end":fade})
 
 
 func _relit_for_a_flare():
@@ -470,11 +475,6 @@ func relight_map(watch = null):
 	if watch != null and watch.setup != null and watch.setup.dark:
 		base = Light.Level.DARK
 	var gathered := Light.gather(map, _tile_map, time, Campaign.no_moon_now(), Campaign.minute_of_day(), Campaign.season_shift())
-	if base == Light.Level.BRIGHT and gathered.areas.is_empty():
-		if light.varies or not light.glow.is_empty():
-			light.clear()
-			_light_map_shown()
-		return
 	var sources: Array = gathered.sources
 	if watch != null:
 		sources.append_array(watch.lights_for_the_map())
@@ -489,6 +489,8 @@ func relight_map(watch = null):
 			_light_sight = StealthSight.new(_tile_map)
 		blocks = _light_sight.stops_sight
 	light.rebuild(base, gathered.areas, sources, [], blocks)
+	if party != null:
+		load("res://exploration/GroveMap.gd").lights(self,light)
 	_light_map_shown()
 
 
@@ -605,6 +607,8 @@ func is_walkable(world_position: Vector2) -> bool:
 	# Flying (Fly - OutsideMoves), over whatever stops only walkers.
 	var walls: Dictionary = _blocking_fliers if flying() else _blocking
 	# Ground given over for a while: a frozen pond walked on (WaterPatch), a path the flood has left.
+	if grove_walls.has(tile):
+		return false
 	if tile_opened(tile):
 		return true
 	# Raised ground is stood on, on a map; getting up onto it is may_cross's to say: a ladder, or Cyrus alone (the designer, 2026-11-19).
@@ -660,6 +664,15 @@ func may_cross(from: Vector2, to: Vector2, group: ExplorationParty = null) -> bo
 		return true
 	var a := _tile_map.local_to_map(_tile_map.to_local(from))
 	var b := _tile_map.local_to_map(_tile_map.to_local(to))
+	if a != b and is_small_gap(b):
+		var moving := group if group != null else party
+		if moving == null or moving.leader == null:
+			return false
+		var key: String = moving.leader.get_meta("combatant_key","")
+		var charm := Combat.Grove.find("shrink")
+		if not grove_small.has(key) or (charm.get("target","") != key and not is_small_gap(a)):
+			return false
+		_climbs_alone(moving)
 	if a == b or not climbs_up(a, b) or flying():
 		return true
 	if not by_ladder(a, b):
@@ -783,6 +796,7 @@ var _shut := {}
 
 ## Shuts `tile` to the party, or opens it again.
 func set_tile_shut(tile: Vector2i, shut: bool):
+	_call_checked_ms = -1000000
 	if shut:
 		_shut[tile] = true
 	else:
@@ -1633,6 +1647,8 @@ func _process(delta):
 		group.held_to_look = held_to_look
 	if picker != null or store_screen != null or is_holding() or get_tree().paused or SceneTransition.is_changing():
 		return
+	if not is_instance_valid(preparing) and not held_to_look:
+		load("res://campaign/Evergrove.gd").map_step(self, delta)
 	_light_goes_on(delta)
 	# Spells to prepare: a long rest taken, or a dungeon begun (Campaign "Preparing spells").
 	if Campaign.prepare_due and Campaign.asks_to_prepare and not is_instance_valid(preparing):
@@ -2205,7 +2221,9 @@ func stay_here() -> bool:
 			next = key
 			break
 	if next == "":
-		# Alone, with somebody waiting who can reach them, it calls them over instead (a pad's only way to: Touchpad).
+		# Alone, with somebody waiting who can reach them, it calls them over instead (a pad's only way to: Touchpad). Decided on how
+		# things stand now, never on the list the moves panel had made a moment before.
+		_call_checked_ms = -1000000
 		if can_call_party():
 			return call_party()
 		log_message("Nobody else to lead - [color=yellow]%s[/color] keeps the lead.\n" % Campaign.display_name_of(leading))
@@ -2303,6 +2321,50 @@ func _all_lost():
 
 
 ## Puts everybody staying back where they stay, after the line is rebuilt.
+func separated_positions(live_join := false) -> Dictionary:
+	var places := {}
+	for group in all_groups():
+		if group != _main_party and group.leader != null:
+			places[group.leader.get_meta("combatant_key", "")] = group.leader.global_position
+		for sprite in group.stayers:
+			var key: String = sprite.get_meta("combatant_key", "")
+			if staying.has(key):
+				places[key] = sprite.global_position
+	var state := {"map": map_path(), "positions": places}
+	if live_join:
+		state["calling"] = coming.keys()
+	return state
+
+
+func restore_separated(state: Dictionary):
+	if state.get("map") != map_path() or not state.get("positions") is Dictionary or _tile_map == null:
+		return
+	for key in Campaign.living_party():
+		var point = state.positions.get(key)
+		if not point is Vector2 or not point.is_finite():
+			continue
+		var group := _group_of(key)
+		if group == null:
+			continue
+		var sprite := group.own_sprite_for(key)
+		if sprite == null:
+			continue
+		if not _may_stand_at(point):
+			point = nearest_standing(point)
+			if point == Vector2.INF:
+				continue
+		if sprite == group.leader:
+			group.teleport(group.to_local(point))
+			continue
+		staying[key] = group.to_local(point)
+		group.stay(sprite, staying[key])
+		# Only a live join catches up with a call. On load the designer wants to call again.
+		if Net.follows() and state.get("calling") is Array and key in state.calling:
+			coming[key] = {"route": [], "next": 0}
+			sprite.play_walk()
+	_call_checked_ms = -1000000
+
+
 func _keep_stayers():
 	for key in staying.keys():
 		var group := _group_of(key)
@@ -2367,6 +2429,8 @@ const STEPS := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
 var coming := {}
 var _callable: Array = []
 var _call_checked_ms := -1000000
+## What `_callable` was worked out for (_call_state).
+var _call_checked_for: Array = []
 
 
 ## The tile a point of the party's (the groups' own space, which is the map's) stands on.
@@ -2385,6 +2449,9 @@ func _middle_of(tile: Vector2i) -> Vector2:
 func steps_between(a: Vector2i, b: Vector2i) -> bool:
 	if a == b:
 		return true
+	# Regroup routes are for those left behind, never borrowed Shrink.
+	if (is_small_gap(a) or is_small_gap(b)):
+		return false
 	if absi(a.x - b.x) > 1 or absi(a.y - b.y) > 1 or not is_walkable(_tile_map.map_to_local(b)):
 		return false
 	if climbs_up(a, b) and not by_ladder(a, b):
@@ -2528,12 +2595,16 @@ func _back_from_the_fight():
 
 
 ## Those staying with the party's leader whom a call would bring: not on their way already, and with a way to the leader. Worked
-## out again at most every CALL_CHECK_SECONDS, since the moves panel asks every frame.
+## out again at most every CALL_CHECK_SECONDS, since the moves panel asks every frame, and at once whenever what it was worked out
+## for has changed (_call_state). It once answered from a list made before somebody stayed, so that Stay Here kept the lead or
+## called them over by how long ago the panel had last asked (the `outside` suite, 2026-12-18).
 func callable_keys() -> Array:
 	var now := Time.get_ticks_msec()
-	if now - _call_checked_ms < CALL_CHECK_SECONDS * 1000.0:
+	var state := _call_state()
+	if state == _call_checked_for and now - _call_checked_ms < CALL_CHECK_SECONDS * 1000.0:
 		return _callable
 	_call_checked_ms = now
+	_call_checked_for = state
 	_callable = []
 	if party == null or party.leader == null or _tile_map == null:
 		return _callable
@@ -2544,6 +2615,19 @@ func callable_keys() -> Array:
 				and not walking_route(_tile_of(sprite.position), to).is_empty():
 			_callable.append(key)
 	return _callable
+
+
+## What callable_keys' list holds good for: the group asked about (each player's own in co-op), the leader's tile, and each of those
+## staying: where they stand, whether they stand there still, whether they are on their way and whether they are up.
+func _call_state() -> Array:
+	if party == null or party.leader == null or _tile_map == null:
+		return []
+	var waiting := []
+	for key in staying.keys():
+		var sprite = party.own_sprite_for(key)
+		var at := _tile_of(sprite.position) if sprite != null else Vector2i(-99999, -99999)
+		waiting.append([key, at, sprite != null and party.stayers.has(sprite), coming.has(key), Campaign.is_alive(key)])
+	return [party.get_instance_id(), _tile_of(party.position_of_leader()), waiting]
 
 
 func can_call_party() -> bool:
@@ -2599,6 +2683,9 @@ func _bring_the_called(delta: float):
 			log_message("[color=yellow]%s[/color] falls in behind.\n" % Campaign.display_name_of(key))
 			continue
 		var walk: Dictionary = coming[key]
+		# A door, flood or MapChange can close the next step after a call was made.
+		if walk.next < walk.route.size() and not steps_between(_tile_of(sprite.position), walk.route[walk.next]):
+			walk.next = walk.route.size()
 		if walk.next >= walk.route.size():
 			var here := _tile_of(sprite.position)
 			var again := walking_route(here, _tile_of(leader_at))
@@ -2725,6 +2812,19 @@ var _landing := false
 ## For so many seconds the party goes through small gaps (OutsideMoves Use.SHRINK). Drawn smaller meanwhile. With its time up in the middle
 ## of a grate, it waits until they are out of it.
 const SHRUNK_SCALE := 0.65
+var effect_deadlines := []
+
+func elapse_effects(seconds: float):
+	for timer in effect_deadlines.duplicate():
+		timer.left -= seconds
+		if timer.left <= 0.0:
+			effect_deadlines.erase(timer)
+			if timer.end.is_valid():
+				timer.end.call()
+
+var grove_signature := []
+var grove_small := []
+var grove_walls := {}
 var _shrunk_left := 0.0
 
 
@@ -2737,7 +2837,7 @@ func shrink_party(seconds: float):
 
 
 func shrunk() -> bool:
-	return _shrunk_left > 0.0
+	return grove_small.has(Campaign.lead_here())
 
 
 func _draw_the_party_shrunk(on: bool):
@@ -2747,10 +2847,11 @@ func _draw_the_party_shrunk(on: bool):
 		var figure = party.sprite_for(key)
 		if figure == null:
 			continue
-		if on and not figure.has_meta("scale_when_full"):
+		var chosen := on and (grove_small.has(key))
+		if chosen and not figure.has_meta("scale_when_full"):
 			figure.set_meta("scale_when_full", figure.scale)
 			figure.scale *= SHRUNK_SCALE
-		elif not on and figure.has_meta("scale_when_full"):
+		elif not chosen and figure.has_meta("scale_when_full"):
 			figure.scale = figure.get_meta("scale_when_full")
 			figure.remove_meta("scale_when_full")
 
@@ -3035,6 +3136,7 @@ func ground_changed(tiles: Array, things: bool = false):
 	if _tile_map == null:
 		return
 	ground_reads += 1
+	_call_checked_ms = -1000000
 	_build_blocking()
 	_gather_climbing()
 	if things:

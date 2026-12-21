@@ -37,3 +37,6 @@ class_name SkillRank
 @export_range(0.0, 10.0, 0.05, "or_greater") var splash_modifier: float = 0.0
 ## And how many tiles it shoves them, away from the one who struck.
 @export_range(0, 6) var splash_shove: int = 0
+
+## Breaks Reinforced Objects from this rank onward.
+@export var breaks_reinforced_objects := false

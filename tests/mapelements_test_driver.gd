@@ -57,8 +57,9 @@ func open_rect() -> Vector2i:
 
 func read_again():
 	m.scene._build_blocking()
-	m.scene.map_sight()
 	m.sight = StealthSight.new(m.tile_map)
+	# Our temporary floor also replaces the walls cached when the map opened.
+	m.scene._light_sight = m.sight
 	for y in 7:
 		for x in 14:
 			Actors.refresh_tile(origin + Vector2i(x - 1, y - 1))

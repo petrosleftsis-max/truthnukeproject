@@ -4,9 +4,8 @@
 
 [resource]
 script = ExtResource("1_cond")
-display_name = "Burden Shared"
+display_name = "Damage Transfer"
 tag = "Bd"
-description = "Whoever put this on them takes 50% of what would hurt them, and neither of their tethers frays for it."
+description = "The caster shares the burden of a chosen ally, transferring half of any damage to their HP and tether they take onto her. This damage does not fray the caster's tether."
 duration = 1
 source_takes_share = 0.5
-keeps_tether_when_hurt = true

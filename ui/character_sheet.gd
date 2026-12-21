@@ -72,6 +72,7 @@ const HIDDEN_TEXT := "Out of sight: the other side treats them as not being ther
 const INVISIBLE_TEXT := "Out of sight even in plain view: the other side treats them as not being there, and nothing can react to them. Being seen or hit does not end it - doing anything to an enemy does, and so does nobody else on their side being left in sight."
 
 var _open := false
+var _technique_review: CanvasLayer
 var _index := 0
 var _entries: Array = []
 
@@ -386,7 +387,7 @@ func _name_keys():
 ## the next, as the buttons along the bottom do. Tab or the right trigger
 ## turns the page - taken here, before the focus moves on Tab.
 func _input(event):
-	if not _open:
+	if not _open or is_instance_valid(_technique_review):
 		return
 	# Any press finishes a reveal at once ("A new kind, studied").
 	if is_revealing() and event.is_pressed() and not event.is_echo() and (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
@@ -404,7 +405,7 @@ func _input(event):
 
 
 func _process(delta):
-	if not _open or not Pad.using_pad:
+	if not _open or not Pad.using_pad or is_instance_valid(_technique_review):
 		return
 	var way := Input.get_axis(&"ui_up", &"ui_down")
 	if way != 0.0:
@@ -965,15 +966,18 @@ func _show_object(entry: Dictionary):
 		return
 	var thing: Dictionary = entry.combatant
 	var object: BattleObjectDefinition = thing.object
-	if not object.glossary_text.is_empty():
+	if thing.get("combatant_key") == "wall_of_stone":
+		# PROPOSAL use the actual section instead of the legacy fixed-400 glossary.
+		_object_detail("Wall of Stone", "%d/%d HP" % [thing.hp,thing.max_hp])
+	elif not object.glossary_text.is_empty():
 		var glossary := _value_label(object.glossary_text)
 		glossary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_stat_rows.add_child(glossary)
 	var damage := "Can be damaged by attacks."
 	if not object.breakable:
 		damage = "Cannot be damaged."
-	elif object.wall:
-		damage = Combat.WALL_HOLDS
+	elif Combat.reinforced(thing):
+		damage = "Breaks Reinforced Objects"
 	_object_detail("Damage", damage)
 	if object.physical_to_burst > 0:
 		_object_detail("Burst through", "%d Physical" % object.physical_to_burst)
@@ -1170,11 +1174,16 @@ func _show_attributes(entry: Dictionary):
 			reading += "\n%d usually: %+d from what is on them." % [base, now - base]
 			note = ("base %d" % base) + ("  " + note if note != "" else "")
 		grid.add_child(_attribute_cell(Stats.NAMES[i], now, note, GOOD if now > base else (BAD if now < base else INK), reading, lit))
-	# Weapon base belongs with them: it is half of every damage number they
-	# produce, and unlike the attributes it is set per encounter.
+	# The weapon base is set per encounter. Show the coefficient for this attacker.
 	var weapon: int = entry.get("weapon_base", Stats.WEAPON_BASE)
+	var fighter: Dictionary = entry.get("combatant", {})
+	var who: String = entry.get("key",fighter.get("combatant_key",""))
+	var scaling := Stats.STAT_SCALING
+	if fighter.get("side", Combat.Group.PLAYERS) == Combat.Group.PLAYERS and who in ["prometheus","alithia","cyrus","enfina"]:
+		scaling = Stats.HERO_WEAPON_SCALING
+	# PROPOSAL wording. A weapon preview should not imply that spells changed.
 	grid.add_child(_attribute_cell("Weapon base", weapon, "", INK,
-		"Weapon base %d\nA skill's base is weapon base + %s x its stat." % [weapon, CharacterSheet._figure(Stats.STAT_SCALING)]))
+		"Weapon base %d\nWeapon attacks add %s%% of the relevant attribute." % [weapon, CharacterSheet._figure(scaling * 100.0)]))
 	_stat_rows.add_child(row)
 
 
@@ -1255,6 +1264,22 @@ func _attribute_cell(name_text: String, value: int, note: String, colour: Color,
 ## many uses a short rest. In a fight, what is left of it now; out of one, what a
 ## fight starts with - or, in a dungeon, what the last one left.
 func _show_castings(entry: Dictionary):
+	# PROPOSAL a read-only review alongside the other resource pools.
+	var run := Campaign.enfina_trial
+	var trial = load("res://combat/EnfinaTrial.gd") if entry.get("key") == "enfina" and not run.is_empty() else null
+	if trial != null and (run.get("arena", false) or trial.in_grove()):
+		var row := _labelled_tags("Techniques")
+		var details := Button.new()
+		details.name = "ViewTechniques"
+		details.text = "%s  %d/%d · View techniques" % [FieldGuide.marks(run.points, trial.POINTS), run.points, trial.POINTS]
+		details.tooltip_text = "Technique Points return on a short or long rest."
+		row.add_child(details)
+		details.pressed.connect(func():
+			if is_instance_valid(_technique_review):
+				return
+			var picker = load("res://ui/technique_picker.gd").open(self, "")
+			_technique_review = picker
+			picker.edit(run.equipped, false, true))
 	var pools := _pools_of(entry)
 	if pools.is_empty():
 		return
@@ -2143,8 +2168,9 @@ static func facts_of(skill: SkillDefinition, comb: Dictionary) -> Array:
 			facts.append("x%s %s a step" % [_figure(effect.zone_turn_damage), Damage.type_name(effect.damage_type)])
 	if Combat.is_spell(skill):
 		facts.append(Stats.short_gate_name(skill.spell_slot_level))
-	if skill.tethered:
-		facts.append("Tether %d" % skill.tether_strength)
+	var timing := Combat.Grove.detail(skill,comb.get("in_battle",false))
+	if timing != "":
+		facts.append(timing)
 	if skill.uses_per_short_rest > 0:
 		var uses := Combat.uses_a_rest(comb, skill)
 		facts.append("%d use%s a short rest" % [uses, "" if uses == 1 else "s"])
@@ -2178,7 +2204,12 @@ static func damage_on_the_map(entry: Dictionary, skill: SkillDefinition) -> int:
 		if passive != null and passive.scales_every_skill_with >= 0 and passive.required_level <= entry.get("level", 1):
 			stat = passive.scales_every_skill_with
 	var value: int = entry.get("stats", {}).get(Stats.KEYS[stat], Stats.BASE_STAT)
-	return roundi(Stats.base_damage(value, entry.get("weapon_base", Stats.WEAPON_BASE)) * Combat.modifier_of({"level": entry.get("level", 1)}, skill))
+	var weapon: int = entry.get("weapon_base", Stats.WEAPON_BASE)
+	var power := Stats.base_damage(value,weapon)
+	var who := {"level":entry.get("level",1),"combatant_key":entry.get("key","")}
+	if skill.spell_slot_level == 0 and who.combatant_key in ["enfina","cyrus","prometheus","alithia"]:
+		power = Stats.hero_weapon_damage(value,weapon)
+	return roundi(power * Combat.modifier_of(who,skill))
 
 
 ## What `skill`'s heal mends in `entry`'s hands, not counting any share of the

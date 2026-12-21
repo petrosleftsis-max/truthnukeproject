@@ -27,3 +27,4 @@ aoe_radius = 2
 aoe_shape = 1
 aoe_width = 3
 melee = true
+breaks_reinforced_objects = true

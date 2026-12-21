@@ -181,6 +181,7 @@ func run_test():
 			break
 		turns += 1
 		combat.end_of_turn_effects(walker)
+		combat.round_number += 1
 	ok(walker.movement_class == GROUND, "it wears off and they come down",
 		Stats.movement_class_name(walker.movement_class))
 	ok(turns == effect.duration,

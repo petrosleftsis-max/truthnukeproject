@@ -142,10 +142,10 @@ func tether_and_command():
 	var most: int = combat.get_effective_stat(prometheus, "max_hp")
 	combat.lose_hp(prometheus, most / 4)
 	var after_hit: float = prometheus.tether.bar
-	ok(absf(after_hit - (float(hound_spell.tether_strength) - 25.0 * hound_spell.tether_per_damage)) < 1.5, "a quarter of his health lost: a quarter of the bar, times its weight",
-		"%.1f" % after_hit)
+	ok(is_equal_approx(after_hit, 48.0), "one hit wears 12 off the Hound tether", "%.1f" % after_hit)
+	combat.round_number += 1
 	combat._tether_turn(prometheus)
-	ok(absf(prometheus.tether.bar - (after_hit - hound_spell.tether_per_turn)) < 0.01, "a turn of his: Tether Per Turn more",
+	ok(is_equal_approx(prometheus.tether.bar, 42.0), "six more points at the next counted turn",
 		"%.1f" % prometheus.tether.bar)
 	log_line("")
 

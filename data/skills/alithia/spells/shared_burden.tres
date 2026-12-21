@@ -13,8 +13,8 @@ held_by_tether = true
 
 [resource]
 script = ExtResource("3_skill")
-name = "Shared Burden"
-description = "She takes 50% of what would hurt an ally, for as long as she holds the tether. That frays neither her tether nor theirs."
+name = "Damage Transfer"
+description = "The caster shares the burden of a chosen ally, transferring half of any damage to their HP and tether they take onto her. This damage does not fray the caster's tether."
 icon = ExtResource("2_icon")
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_0")])
 min_range = 1
@@ -25,4 +25,5 @@ deals_damage = false
 impact_look = 20
 spell_slot_level = 2
 tethered = true
-tether_strength = 200
+tether_strength = 60
+tether_seconds = 36.0

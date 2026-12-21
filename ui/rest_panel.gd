@@ -79,7 +79,8 @@ func _ready():
 	rested.tooltip_text = FieldGuide.rest_report
 	rested.mouse_filter = Control.MOUSE_FILTER_STOP
 	if FieldGuide.rest_report != "":
-		title.text += "   ·   F2 / LB + Y for recovery"
+		FieldGuide.inspection_prompt(title, "Rest   ·   {inspect} for recovery")
+		title.focus_mode = Control.FOCUS_ALL
 		title.tooltip_text = FieldGuide.rest_report
 		title.mouse_filter = Control.MOUSE_FILTER_STOP
 	column.add_child(rested)
@@ -103,6 +104,10 @@ func _ready():
 	_gate_box.add_theme_constant_override("separation", 8)
 	column.add_child(_gate_box)
 	# The bags, to repack before the next fight.
+	if on_a_map and not Campaign.enfina_trial.is_empty():
+		var techniques = load("res://ui/technique_picker.gd")
+		if techniques.at_rest():
+			techniques.rest_button(column)
 	var bags := Button.new()
 	bags.name = "Inventory"
 	bags.text = "Inventory"
@@ -169,6 +174,8 @@ func _heard_out():
 
 ## What the rest gave: a full one's, or a short one's.
 func _rested_text() -> String:
+	if FieldGuide.rest_report != "":
+		return FieldGuide.rest_report
 	if on_a_map or (Campaign.dungeon != null and Campaign.dungeon.short_rests):
 		return "A short rest: everybody standing gets back %d%% of what they lost. Nobody fallen gets up by themselves, and no gates come back. Whatever was not used, they still carry." % roundi(Campaign.SHORT_REST_MENDS * 100.0)
 	return "Everyone is back to full health. Whatever was not used, they still carry."

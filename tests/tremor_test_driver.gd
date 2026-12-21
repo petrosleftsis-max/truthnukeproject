@@ -249,6 +249,7 @@ func dazed():
 		"%s" % [dazed_entries(foe).map(func(entry): return entry.duration)])
 	combat.end_of_turn_effects(foe)
 	ok(dazed_entries(foe).size() == 1, "  on through their next turn")
+	combat.round_number += 1
 	combat.end_of_turn_effects(foe)
 	ok(dazed_entries(foe).is_empty(), "  and gone as it ends")
 	foe.status_effects.clear()

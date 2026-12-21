@@ -54,9 +54,9 @@ func whose_they_are():
 		ok(book != null and book.teaches == key and book.price == prices[wanted[key]], "from a book at the usual price", "%d" % (book.price if book != null else -1))
 		# The merchant sells no spellbooks (the designer, 2026-11-19).
 		ok(not stock.has(key + "_spellbook"), "which the merchant does not sell")
-	ok(SkillDatabase.skills.shrink.tether_strength == 100 and SkillDatabase.skills.shrink.outside_gate == 1, "Shrink: a tether of 100, and the Gates of Iris on a map")
-	ok(SkillDatabase.skills.blight.tether_strength == 200, "Blight: a tether of 200")
-	ok(SkillDatabase.skills.wall_of_stone.tether_strength == 200, "Wall of Stone: a tether of 200")
+	ok(SkillDatabase.skills.shrink.tether_strength == 60 and SkillDatabase.skills.shrink.tether_until_rest and SkillDatabase.skills.shrink.outside_gate == 1, "Shrink: a tether of 60, and the Gates of Iris on a map")
+	ok(SkillDatabase.skills.blight.tether_strength == 72, "Blight: a tether of 72")
+	ok(SkillDatabase.skills.wall_of_stone.tether_strength == 60, "Wall of Stone: a tether of 60")
 	ok(not SkillDatabase.skills.transposition.tethered and not SkillDatabase.skills.grease.tethered and not SkillDatabase.skills.false_life.tethered and not SkillDatabase.skills.withering_touch.tethered, "and the rest with none")
 	log_line("")
 
@@ -143,7 +143,7 @@ func shrink():
 	await combat.use_skill("shrink", caster, foe.position, false)
 	await settle(3)
 	ok(foe.size == size_was - 1, "a size smaller", "%d to %d" % [size_was, foe.size])
-	ok(Combat.holds_tether(caster) and caster.tether.max == 100, "on a tether of 100")
+	ok(Combat.holds_tether(caster) and caster.tether.max == 60, "Shrink on a tether of 60")
 	combat.snap_tether(caster, "test")
 	await settle(2)
 	ok(foe.size == size_was, "and back when it goes", "%d" % foe.size)
@@ -257,7 +257,7 @@ func wall_of_stone():
 	var pieces: Array = combat.combatants.filter(func(comb): return comb.get("alive", false) and comb.has("object") and comb.object.resource_path.ends_with("wall_of_stone.tres"))
 	ok(pieces.size() == 5, "five tiles of it, as chosen", "%d" % pieces.size())
 	ok(not pieces.is_empty() and combat.is_wall(pieces[0]) and not pieces[0].get("illusion", false), "really there")
-	ok(Combat.holds_tether(caster) and caster.tether.max == 200, "on a tether of 200")
+	ok(Combat.holds_tether(caster) and caster.tether.max == 60 and is_equal_approx(caster.tether.per_turn, 0.6), "Wall of Stone has a 600 second maximum")
 	ok(combat.what_a_tether_holds(caster) == [Vector2(there)], "one thread, to the middle of the wall", "%s" % [combat.what_a_tether_holds(caster)])
 	ok(not combat.has_line_of_sight(there + Vector2i(-1, 0), there + Vector2i(1, 0), 0), "nobody sees past it")
 	ok(not combat.can_land_on(foe, there), "nor stands on it")
@@ -283,6 +283,32 @@ func false_life():
 	var hp: int = caster.hp
 	combat.lose_hp(caster, 5, Damage.Type.PHYSICAL)
 	ok(caster.temp_hp == shield - 5 and caster.hp == hp, "taken first")
+	# A blow the overheal soaks fells nobody, and the aim prompt and the AI's reckoning say so (found 2026-12-18: they counted
+	# health alone).
+	var foe: Dictionary = foes()[0]
+	var blow: SkillDefinition = null
+	for key in foe.skill_list:
+		var skill: SkillDefinition = SkillDatabase.skills.get(key)
+		if skill != null and skill.deals_damage and not skill.targets_ally and combat.predict_hit(foe, caster, skill).damage > 0:
+			blow = skill
+			break
+	if blow == null:
+		ok(false, "a blow of theirs to weigh", str(foe.skill_list))
+	else:
+		var coming: int = combat.predict_hit(foe, caster, blow).damage
+		var kept_hp: int = caster.hp
+		var kept_shield: int = caster.temp_hp
+		caster.hp = coming
+		caster.temp_hp = 5
+		ok(not combat.predict_hit(foe, caster, blow).lethal, "  a blow as big as his health, with overheal on top, is not called lethal",
+			"%d coming, %d health and 5 on top" % [coming, caster.hp])
+		combat.lose_hp(caster, coming, Damage.Type.PHYSICAL)
+		ok(caster.hp == mini(5, coming) and caster.hp > 0, "  and leaves him standing", "%d" % caster.hp)
+		caster.hp = coming
+		caster.temp_hp = 0
+		ok(combat.predict_hit(foe, caster, blow).lethal, "  without it, it is")
+		caster.hp = kept_hp
+		caster.temp_hp = kept_shield
 	log_line("")
 
 
@@ -304,6 +330,7 @@ func withering_touch():
 	foe.hp = 100
 	var alithia := who("alithia")
 	var heal: SkillDefinition = SkillDatabase.skills.heal
+	ok(combat.predict_hit(alithia, foe, heal).heal == 0, "and the aim prompt says a heal mends nothing", "%d" % combat.predict_hit(alithia, foe, heal).heal)
 	combat.do_heal(alithia, foe, heal.effects[0], heal)
 	ok(foe.hp == 100, "not even a heal", "%d" % foe.hp)
 	log_line("")
@@ -325,7 +352,17 @@ func blight():
 	ok(combat.conditions_of(foe).has(blighted), "everything standing there rots")
 	ok(combat.conditions_of(cyrus).has(blighted), "whoever's side they are on")
 	ok(is_equal_approx(combat.healing_taken_share(foe), 0.5), "and is mended only half", "%.2f" % combat.healing_taken_share(foe))
-	ok(Combat.holds_tether(caster) and caster.tether.max == 200, "on a tether of 200")
+	# The aim prompt promises what the heal then mends (found 2026-12-18: it promised the whole of it).
+	var alithia := who("alithia")
+	var heal: SkillDefinition = SkillDatabase.skills.heal
+	var cyrus_was: int = cyrus.hp
+	cyrus.hp = 1
+	var promised: int = combat.predict_hit(alithia, cyrus, heal).heal
+	combat.do_heal(alithia, cyrus, heal.effects[0], heal)
+	ok(promised > 0 and cyrus.hp - 1 == promised and promised < combat.heal_amount(alithia, heal), "  and a heal's prompt says the half it mends",
+		"said %d, mended %d, of %d" % [promised, cyrus.hp - 1, combat.heal_amount(alithia, heal)])
+	cyrus.hp = cyrus_was
+	ok(Combat.holds_tether(caster) and caster.tether.max == 72, "Blight on a tether of 72")
 	combat.snap_tether(caster, "test")
 	await settle(2)
 	ok(not combat.conditions_of(foe).has(blighted), "and it goes with it")
@@ -334,12 +371,10 @@ func blight():
 
 func shrink_on_a_map():
 	log_line("======== Shrink on a map ========")
-	Campaign.reset()
-	Campaign.set_party(["prometheus", "cyrus"], 64)
-	Campaign.learned_spells["prometheus"] = ["shrink"]
+	# open_map resets the campaign and supplies its own party and leader.
 	var m := await open_map()
 	var scene: ExplorationScene = m.scene
-	ok(OutsideMoves.use_of(SkillDatabase.skills.shrink) == OutsideMoves.Use.SHRINK, "out of a fight it is Shrink's own")
+	ok(OutsideMoves.use_of(SkillDatabase.skills.shrink) == OutsideMoves.Use.GROVE, "Shrink targets an individual member")
 	ok(Stats.OUTSIDE_GATES.size() > 0 and SkillDatabase.skills.shrink.outside_gate == 1, "through the Gates of Iris")
 	var tile := Vector2i(-1, -1)
 	var region: Rect2i = scene._tile_map.get_used_rect()
@@ -351,14 +386,18 @@ func shrink_on_a_map():
 	scene.set_small_gap(tile, true)
 	var was: bool = scene.is_walkable(scene._tile_map.map_to_local(tile))
 	ok(not was, "a small gap stops them")
-	scene.shrink_party(5.0)
+	var grove = load("res://exploration/GroveMap.gd")
+	Combat.Grove.map_bar("shrink","prometheus",m.leader)
+	grove.refresh(scene)
+	ok(scene.grove_small == [m.leader], "only the selected leader fits through the gap")
 	ok(scene.shrunk(), "shrunk")
 	ok(scene.is_walkable(scene._tile_map.map_to_local(tile)), "and through it they go")
-	var figure = scene.party.sprite_for("prometheus")
-	ok(figure == null or figure.has_meta("scale_when_full"), "drawn smaller")
-	scene.shrink_party(0.0)
+	var figure = scene.party.sprite_for(m.leader)
+	ok(figure != null and figure.has_meta("scale_when_full"), "drawn smaller")
+	Combat.Grove.release("prometheus")
+	grove.refresh(scene)
 	ok(not scene.shrunk() and not scene.is_walkable(scene._tile_map.map_to_local(tile)), "and back")
-	ok(figure == null or not figure.has_meta("scale_when_full"), "and back to their size")
+	ok(figure != null and not figure.has_meta("scale_when_full"), "and back to their size")
 	close_map(m)
 	await settle()
 	Campaign.reset()

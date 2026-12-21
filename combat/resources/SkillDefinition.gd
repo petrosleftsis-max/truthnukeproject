@@ -519,22 +519,25 @@ enum Loudness { UNMARKED, SILENT, QUIET, LOUD }
 @export_enum("Automatic", "None", "Mend", "Revive", "Speed", "Blind", "Scare", "Confuse", "Read", "Switch Off Magic", "Blink", "Fly", "Lure", "Hiding Spot", "Trap", "Counter Trap", "The Company Unseen", "Seeming", "Mislead", "Suggestion", "Detect Magic", "Arcane Eye", "Flare", "Shrink", "Beckon", "Stop Time", "Look Back", "Find the Way", "Strew")
 var outside_use: int = 0
 
+## Breaks Reinforced Objects. Spells and consumables qualify if damaging.
+@export var breaks_reinforced_objects := false
+
 @export_group("Tether")
-## Held on a tether to its caster (Combat "Tethers"). Cast, it gives them a
-## tether bar under their health, Tether Strength big, which frays - Tether Per
-## Turn at the start of each of their turns, and Tether Per Damage for every
-## hundredth of their health they lose - and when it snaps, everything it did
-## ends: what it put on anybody comes off, and what it summoned goes. One at a
-## time: tethering another such spell lets go of the first.
+## Zero selects the ordinary hit or the split for a multi-hit skill.
+@export_range(0.0, 1000.0, 0.1) var tether_damage := 0.0
+## Zero selects the default for a damaging tick.
+@export_range(0.0, 1000.0, 0.1) var tether_tick_damage := 0.0
+## Optional maximum unharmed duration in seconds. Zero keeps legacy timing.
+@export_range(0.0, 3600.0, 0.1) var tether_seconds := 0.0
+@export var tether_until_rest := false
+## A caster can hold one tether at a time. Both damage and elapsed time
+## spend the same strength. When it runs out, the spell ends.
 @export var tethered: bool = false
 ## How strong the tether is: the bar's size.
 @export_range(1, 1000, 1) var tether_strength: int = 100
-## Worn off at the start of each of the caster's turns: Tether Strength / Tether
-## Per Turn of their turns is how long it lasts if nothing hits them. 0: only
-## damage snaps it.
+## Natural wear per turn for a spell with no explicit seconds or rest ending.
 @export_range(0, 1000, 1) var tether_per_turn: int = 25
-## Worn off for every hundredth of their health they lose: 1 is a quarter of the
-## bar for a blow that takes a quarter of their health.
+## Stored for compatibility with earlier resources. Use Tether Damage on the incoming move.
 @export_range(0.0, 10.0, 0.05) var tether_per_damage: float = 1.0
 
 @export_group("Area of Effect")
@@ -579,6 +582,8 @@ func _set_uses_stat_contest(value: bool):
 func _validate_property(property: Dictionary) -> void:
 	var shown := true
 	match property.name:
+		"tether_per_damage":
+			shown = false
 		"aoe_shape":
 			# Meaningless until the skill covers more than one tile.
 			shown = aoe_radius > 0

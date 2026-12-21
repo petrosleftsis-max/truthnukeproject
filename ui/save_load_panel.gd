@@ -24,6 +24,7 @@ var _note: Label = null
 var _confirm_row: HBoxContainer = null
 var _confirm_text: Label = null
 var _yes: Button = null
+var _no: Button = null
 var _back: Button = null
 var _focus: FocusOnDemand = null
 
@@ -54,17 +55,19 @@ func open_as(save: bool, ask_before_loading: bool = true):
 	_confirm_row.visible = false
 	add_child(_confirm_row)
 	_confirm_text = Label.new()
+	_confirm_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_confirm_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm_row.add_child(_confirm_text)
 	_yes = Button.new()
 	_yes.name = "Yes"
 	_yes.text = "Yes"
 	_yes.pressed.connect(_on_yes)
 	_confirm_row.add_child(_yes)
-	var no := Button.new()
-	no.name = "No"
-	no.text = "No"
-	no.pressed.connect(_on_no)
-	_confirm_row.add_child(no)
+	_no = Button.new()
+	_no.name = "No"
+	_no.text = "No"
+	_no.pressed.connect(_on_no)
+	_confirm_row.add_child(_no)
 	_back = Button.new()
 	_back.name = "Back"
 	_back.text = "Back"
@@ -106,6 +109,8 @@ func redraw():
 
 
 func _on_slot(slot: String):
+	if pending != "":
+		return
 	_note.text = ""
 	if saving and SaveGame.exists(slot):
 		var old := SaveGame.summary(slot)
@@ -124,13 +129,34 @@ func _ask(slot: String, question: String):
 	pending = slot
 	_confirm_text.text = question
 	_confirm_row.visible = true
-	_yes.grab_focus.call_deferred()
+	# PROPOSAL. Prevent a second press from committing a destructive action.
+	_list.hide()
+	_back.hide()
+	_confirm_row.custom_minimum_size.x = _list.get_combined_minimum_size().x
+	_focus.remember(_no)
+	_no.grab_focus()
+
+
+func _finish_question():
+	pending = ""
+	_confirm_row.hide()
+	_list.show()
+	_back.show()
+
+
+func _return_to(slot: String):
+	var button := _list.get_node_or_null("Slot_" + slot) as Button
+	if button != null and not button.disabled:
+		_focus.remember(button)
+		button.grab_focus()
 
 
 func _on_yes():
 	var slot := pending
-	pending = ""
-	_confirm_row.visible = false
+	if slot == "":
+		return
+	_finish_question()
+	_return_to(slot)
 	if saving:
 		_save(slot)
 	else:
@@ -138,8 +164,9 @@ func _on_yes():
 
 
 func _on_no():
-	pending = ""
-	_confirm_row.visible = false
+	var slot := pending
+	_finish_question()
+	_return_to(slot)
 
 
 func _save(slot: String):
@@ -149,3 +176,4 @@ func _save(slot: String):
 		return
 	_note.text = "Saved." if SaveGame.save(slot, get_tree()) else "It could not be saved."
 	redraw()
+	_return_to(slot)

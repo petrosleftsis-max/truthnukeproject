@@ -31,6 +31,8 @@ class_name BattleObjectDefinition
 ## spell, an item, or a move of somebody who Breaks Walls (Enfina) hurts it
 ## (Combat.breaks_wall). Broken in a fight on a map, it stays down there.
 @export var wall: bool = false
+## Independent of sight and collision. Existing walls retain their restriction.
+@export var reinforced := false
 ## Using it turns it into this instead of setting it off - a carcass that a
 ## Use taints. Empty: Using it sets it off, as above.
 @export var used_becomes: BattleObjectDefinition

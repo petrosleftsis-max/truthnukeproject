@@ -453,6 +453,12 @@ func _refresh_ready():
 	var can_show: bool = combat != null and controller != null and not exploration_mode and not _deployment_mode \
 		and not is_viewing_other() and not comb.is_empty() and combat.plays_for_party(comb) and controller.player_turn \
 		and not comb.get("skill_used_this_turn", false) and not comb.has("readied")
+	if combat != null and combat.wind_trial():
+		var held := combat.prepared(comb)
+		can_show = (can_show and "wind_shot" in comb.get("skill_list",[]) and not comb.get("reaction_used",false)) or (held and controller.player_turn and not is_viewing_other())
+		_ready_button.text = "Cancel preparation" if held else "Prepare Wind Shot"
+	else:
+		_ready_button.text = "Ready"
 	_ready_button.visible = can_show
 	_ready_button.disabled = not can_show or (controller.has_method("is_idle") and not controller.is_idle())
 
@@ -460,6 +466,23 @@ func _refresh_ready():
 ## The choice of what to ready, for whoever's turn it is.
 func open_ready_picker():
 	if combat == null or is_instance_valid(ready_picker):
+		return
+	if combat.wind_trial():
+		var owner: Dictionary = combat.get_current_combatant()
+		if combat.prepared(owner):
+			if combat.cancel_wind(owner):
+				Net.fight_move(combat,"unready",[owner.id])
+				refresh_action_buttons()
+			return
+		var why: String = combat.ready_refusal(owner,"wind_shot",SkillDefinition.Trigger.TARGETED)
+		if why != "":
+			set_interaction_prompt(why)
+			return
+		# PROPOSAL flow. Choose radius independently of the fixed blast.
+		var size: int = await load("res://ui/technique_picker.gd").open(self,"Wind Shot").choose(["Trigger on one tile","Trigger on five tiles"])
+		if size >= 0 and is_same(owner,combat.get_current_combatant()):
+			_ready_marking = {"comb":owner,"radius":size}
+			set_interaction_prompt("Wind Shot · Choose the impact tile")
 		return
 	ready_picker = ReadyPicker.new()
 	ready_picker.combat = combat
@@ -469,6 +492,17 @@ func open_ready_picker():
 
 
 ## The next click on the board marks where `hold`'s area goes.
+func _confirm_wind(hold: Dictionary, point: Vector2i):
+	if combat.wind_witness(hold.comb,combat.wind_area(point,hold.radius)):
+		var answer: int = await load("res://ui/technique_picker.gd").open(self,"Wind Shot").choose(["Fire immediately","Cancel"])
+		if answer != 0:
+			return
+	if not is_same(combat.get_current_combatant(),hold.comb):
+		return
+	Net.fight_move(combat,"prepare_wind",[hold.aim,point,hold.radius])
+	await combat.prepare_wind(hold.comb,hold.aim,point,hold.radius)
+	refresh_action_buttons()
+
 func mark_ready_area(hold: Dictionary):
 	_ready_marking = hold
 	set_interaction_prompt("Click which way the cone points - %s to stop" % Pad.key(&"ui_cancel"))
@@ -484,6 +518,24 @@ func _take_ready_click(event: InputEvent) -> bool:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return false
 	var hold := _ready_marking
+	if hold.has("radius"):
+		var point: Vector2i = controller.tile_map.local_to_map(controller._pointed_at())
+		if not controller.is_on_map(point) or not is_same(hold.comb,combat.get_current_combatant()):
+			return true
+		if not hold.has("aim"):
+			if combat.wind_legal(hold.comb,point):
+				hold.aim = point
+				set_interaction_prompt("Wind Shot · Choose the trigger area")
+			else:
+				set_interaction_prompt("Wind Shot · Choose a legal impact tile")
+			return true
+		if not combat.sees_tile(hold.comb,point):
+			set_interaction_prompt("Wind Shot · Choose a visible trigger area")
+			return true
+		_ready_marking = {}
+		set_interaction_prompt("")
+		_confirm_wind(hold,point)
+		return true
 	_ready_marking = {}
 	set_interaction_prompt("")
 	var tile: Vector2i = controller.tile_map.local_to_map(controller._pointed_at())
@@ -551,6 +603,8 @@ func placing_hint() -> String:
 ## Keyboard to pad or back: everything on the HUD that names a key says the
 ## other one now.
 func _on_device_changed():
+	if combat != null and combat.trial != null and combat.trial.aiming != "":
+		technique_hint()
 	$Actions/EndTurnButton.tooltip_text = keys_hint()
 	if _deployment_mode:
 		$Actions/SelectTargetMessage/MarginContainer/Label.text = placing_hint()
@@ -746,7 +800,7 @@ func _standing_note(comb: Dictionary) -> String:
 	var readied: Dictionary = comb.get("readied", {})
 	if not readied.is_empty() and SkillDatabase.skills.has(readied.skill):
 		notes += "\nReady: %s - when %s" % [SkillDatabase.skills[readied.skill].name,
-			SkillDefinition.trigger_name(readied.trigger, readied.get("by", 0))]
+			("enemy in the trigger area" if readied.trigger == Combat.PREPARED_AREA else SkillDefinition.trigger_name(readied.trigger, readied.get("by", 0)))]
 	return notes
 
 
@@ -954,6 +1008,10 @@ func _aim_through_face(event: InputEvent, comb: Dictionary) -> bool:
 ## it would do. Its own tooltip the rest of the time.
 func _face_tip(face: Control, comb: Dictionary) -> String:
 	if not _aiming_now():
+		if combat != null and combat.trial != null:
+			var protection: String = combat.trial.protection_text(comb)
+			if protection != "":
+				return face.tooltip_text + "\n" + protection
 		return face.tooltip_text
 	var refusal: String = controller.aim_refusal(comb)
 	if refusal == "":
@@ -996,6 +1054,8 @@ var _look_wired := {}
 ## Takes a look at `skill_key` in the hands of whoever's HUD is on show. False,
 ## and nothing done, when no aiming could start right now either.
 func _look_at(skill_key: String) -> bool:
+	if skill_key.begins_with("trial_"):
+		return false
 	if skill_key == "" or combat == null or controller == null or exploration_mode or _deployment_mode:
 		return false
 	if not controller.has_method("begin_look") or not controller.player_turn:
@@ -1407,6 +1467,13 @@ func _show_skills_for(comb: Dictionary):
 	# Spells go on shelves, one per gate; skills and items stay on the grid -
 	# unless there are more than it has buttons, when they go on one shelf of
 	# their own, which scrolls, rather than the last few going missing.
+	_point_preview = ""
+	if combat.trial != null and comb.get("combatant_key") == "enfina" and not showing_spells and showing_panel in [SkillPanel.MAIN, SkillPanel.SECONDARY]:
+		var action := "Main" if showing_panel == SkillPanel.MAIN else "Secondary"
+		list = list.duplicate()
+		for key in combat.trial.run.equipped:
+			if combat.trial.ROSTER[key][1] == action:
+				list.append("trial_" + key)
 	var shelved = showing_spells and showing_panel != SkillPanel.ITEMS
 	var overflowing = not shelved and list.size() > $Actions/ActionsPanel/ActionsGrid.get_child_count()
 	if (shelved or overflowing) and _shelves == null:
@@ -1514,7 +1581,7 @@ func show_outside_tethers(held: Dictionary):
 		var icon = $Status.get_node_or_null(String(member.name).validate_node_name())
 		if icon != null and icon.has_method("set_tether"):
 			var tether: Dictionary = held.get(member.key, {})
-			icon.set_tether(tether.get("bar", 0.0), tether.get("max", 0.0))
+			icon.set_tether(tether.get("bar", 0.0), tether.get("max", 0.0), tether, false)
 
 
 ## Shows what the party can interact with right now, reusing the same banner
@@ -1994,8 +2061,223 @@ func _near_death_beats(delta: float):
 			return
 
 
+# PROPOSAL trial HUD and copy. Trial actions never enter the permanent skill database.
+const TECH_GOLD := Color("f4c57c")
+var _pool: Label
+var _point_preview := ""
+var _last_points := -1
+var _reaction_shield: Control
+var _queue_projection := -1
+
+
+func _draw_reaction_shield():
+	var shape := PackedVector2Array([Vector2(1, 1), Vector2(17, 1), Vector2(17, 11), Vector2(9, 18), Vector2(1, 11)])
+	_reaction_shield.draw_colored_polygon(shape, Color("172a3d"))
+	shape.append(shape[0])
+	_reaction_shield.draw_polyline(shape, TECH_GOLD, 2.0, true)
+	_reaction_shield.draw_string(ThemeDB.fallback_font, Vector2(5, 12), "R", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+
+
+func _project_slot(id: int):
+	if _queue_projection == id:
+		return
+	_queue_projection = id
+	for face in $TurnQueue/Queue.get_children():
+		var marker := face.get_node_or_null("ProjectedSlot")
+		if id >= 0 and face.get_meta("combatant_id", -1) == id:
+			FieldGuide.badge(face, "ProjectedSlot", "Skip", true, TECH_GOLD)
+		elif marker:
+			marker.hide()
+
+
+# Use the ordinary skill preview for both steps. A free-standing, wrapped label
+# under the HUD could shrink to one character while the board was still active.
+func technique_hint():
+	var t = combat.trial
+	var key: String = t.aiming
+	var spec: Array = t.ROSTER[key]
+	_project_slot(t.hover.target.id if key == "initiative" and not t.hover.is_empty() else -1)
+	if _hit_preview == null:
+		_build_hit_preview()
+	for row in _hit_rows.get_children():
+		_hit_rows.remove_child(row)
+		row.queue_free()
+	_clear_ghosts()
+	_ground_said_at = NOT_SAID
+	_hit_rows.add_child(_hit_label(spec[0], 13, TAB_OFF))
+	var before: int = t.run.points
+	var after: int = before - t.cost(key)
+	var points := "%s %d/%d → %s %d/%d" % [FieldGuide.marks(before, t.POINTS), before, t.POINTS,
+		FieldGuide.marks(after, t.POINTS), after, t.POINTS]
+	_hit_rows.add_child(_hit_label("%s  ·  %s" % [spec[1], points], 13, FieldGuide.IVORY))
+	var instruction := "Choose a target"
+	if key in ["rally", "stand", "endure"]:
+		instruction = "Select Enfina to confirm"
+		var covered: String = t.cells.values()[0].get("covered", "")
+		if covered != "":
+			_technique_line(covered, HIT_PREVIEW_ALLY)
+	elif key == "initiative":
+		instruction = "Choose an ally on the field or in the turn order"
+		if not t.hover.is_empty():
+			_technique_line(t.initiative_forecast(t.hover.target), HIT_PREVIEW_ALLY)
+	elif key == "count":
+		if not t.hover.is_empty():
+			_technique_line(t.hover.target.name, HIT_PREVIEW_ENEMY)
+	else:
+		var strike: Dictionary = t.first if not t.first.is_empty() else t.hover
+		if not strike.is_empty():
+			_technique_strike(t, key, strike)
+		if not t.first.is_empty():
+			instruction = "Choose an ally"
+			if not t.hover.is_empty():
+				_technique_line(t.hover.ally.name, HIT_PREVIEW_ALLY)
+	_technique_line(instruction + "   ·   " + Pad.key(&"ui_cancel") + " Back", HIT_PREVIEW_WINS)
+	_show_preview_rows()
+	_hit_preview.visible = not ui_hidden
+	_hit_preview.reset_size()
+	_place_hit_preview()
+
+
+func _technique_line(words: String, colour: Color):
+	var line := _hit_label(words, 13, colour)
+	_hit_rows.add_child(line)
+	# Give wrapped text the same measure as the other detailed forecasts.
+	if line.get_combined_minimum_size().x > GROUND_PREVIEW_WIDTH:
+		line.custom_minimum_size.x = GROUND_PREVIEW_WIDTH
+		line.size.x = GROUND_PREVIEW_WIDTH
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _technique_strike(t, key: String, row: Dictionary):
+	var caster: Dictionary = t.hero()
+	var target: Dictionary = row.target
+	var skill: SkillDefinition = t.skills[key]
+	var hit: Dictionary = combat.predict_hit(caster, target, skill)
+	_hit_rows.add_child(_hit_row(caster, target, skill, hit))
+	if key != "relentless":
+		_show_ghost(target, -int(hit.damage))
+	if row.part >= 0:
+		_technique_line(target.parts[row.part].name, HIT_PREVIEW_THING)
+	if key == "destroy":
+		_technique_line(t.destruction_forecast(row, hit), HIT_PREVIEW_WINS)
+	elif key == "relentless":
+		_technique_line("× 3 · %d%% per strike · Stops on loss of target or part" % hit.hit_chance, HIT_PREVIEW_WINS)
+	for counter in combat.melee_counters_for(caster, skill, "trial_" + key, [target]):
+		_technique_line("Melee reaction possible: %s" % counter, HIT_PREVIEW_LOSES)
+
+
+func _trial_controls():
+	if combat == null or combat.trial == null or combat.combatants.is_empty() or _turn_block == null:
+		return
+	var t = combat.trial
+	if not _pool:
+		_pool = Label.new()
+		_pool.name = "TechniquePoints"
+		_pool.add_theme_color_override("font_color", TECH_GOLD)
+		_pool.add_theme_constant_override("outline_size", 5)
+		_pool.add_theme_color_override("font_outline_color", Color("07111b"))
+		_pool.mouse_filter = Control.MOUSE_FILTER_STOP
+		$Actions.add_child(_pool)
+		_reaction_shield = Control.new()
+		_reaction_shield.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_reaction_shield.draw.connect(_draw_reaction_shield)
+		_reaction_shield.size = Vector2(18, 19)
+		_pool.add_child(_reaction_shield)
+	if _last_points != t.run.points:
+		var actor: Dictionary = t.hero()
+		if not actor.is_empty():
+			var face = _icon_for($Status, actor)
+			if face:
+				FieldGuide.portrait(face, "enfina", actor)
+			if is_same(shown_combatant(), actor):
+				FieldGuide.portrait($Actions/StatusIcon, "enfina", actor, true)
+	_pool.visible = not ui_hidden and not _deployment_mode and _turn_block.visible and t.aiming == "" and combat.get_current_combatant().get("combatant_key") == "enfina"
+	if not _pool.visible:
+		# The pointer can move within a tile without changing the forecast.
+		if t.aiming != "" and _hit_preview and _hit_preview.visible:
+			_place_hit_preview()
+		_last_points = t.run.points
+		return
+	var n: int = t.run.points
+	var m: int = t.POINTS
+	var key := _point_preview
+	var words := "Techniques   %s  %d/%d" % [FieldGuide.marks(n, m), n, m]
+	if key != "" and n >= t.cost(key):
+		var left: int = n - t.cost(key)
+		words += " → %s  %d/%d" % [FieldGuide.marks(left, m), left, m]
+	_pool.tooltip_text = "Technique Points return on a short or long rest."
+	_reaction_shield.visible = "keep" in t.run.equipped
+	if _reaction_shield.visible:
+		_reaction_shield.modulate = Color.WHITE if n >= t.cost("keep") and combat._can_react(t.hero()) else Color("878787")
+		words += "\n      Keep Fighting   " + "◆".repeat(t.cost("keep"))
+		_pool.tooltip_text += "\n" + t.ROSTER.keep[3]
+	if words != _pool.text:
+		_pool.text = words
+		_pool.reset_size()
+		_reaction_shield.position = Vector2(0, _pool.size.y - 20)
+		_pool.position = _turn_block.position + Vector2(_turn_block.size.x - _pool.size.x, -_pool.size.y - 4)
+		if UiFeel.shown() and (key != "" or n < _last_points):
+			_pool.modulate = Color(1.3, 1.3, 1.3)
+			_pool.create_tween().tween_property(_pool, "modulate", Color.WHITE, 0.32)
+	_last_points = n
+
+
+func _preview_points(b: Button, entering: bool):
+	var id: String = b.get_meta(SKILL_META, "")
+	if not id.begins_with("trial_"):
+		return
+	if entering:
+		_point_preview = id.trim_prefix("trial_")
+	elif _point_preview == id.trim_prefix("trial_"):
+		_point_preview = ""
+	_trial_controls()
+
+
+func _fill_technique(action: Button, id: String):
+	var t = combat.trial
+	var key := id.trim_prefix("trial_")
+	var spec: Array = t.ROSTER[key]
+	var why: String = t.reason(key)
+	if why == "" and t.options(key).is_empty():
+		why = "No legal target in reach"
+	action.disabled = action.disabled or t.busy or why != ""
+	action.icon = SkillDatabase.skills.greatsword_attack.icon
+	SkillLook.decorate(action, null)
+	var mark := action.get_node_or_null(SkillLook.BADGE) as Label
+	if not mark:
+		mark = SkillLook.letter_badge(action, "")
+	mark.text = SkillLook.initials(spec[0])
+	mark.show()
+	var ring := TECH_GOLD if not action.disabled else TECH_GOLD.darkened(0.55)
+	if action.theme_type_variation == SkyLook.SLOT_BUTTON:
+		SkyLook.ring_slot(action, ring)
+	else:
+		SkyLook.ring_plain_slot(action, ring)
+	var number := action.get_node_or_null(HOTKEY_MARK)
+	if number:
+		number.visible = not Pad.using_pad
+	FieldGuide.badge(action, "CostMark", "◆".repeat(spec[2]), false, ring)
+	mark.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	mark.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mark.add_theme_font_size_override("font_size", 17)
+	_gate_up(action, {}, null)
+	_mark_devoured(action, false)
+	action.tooltip_text = TooltipText.wrap((why + "\n" if why != "" else "") + t.label(key) + "\n" + spec[3])
+	clear_action_button_connections(action)
+	action.set_meta(SKILL_META, id)
+	if not action.has_meta("trial_preview"):
+		action.set_meta("trial_preview", true)
+		action.mouse_entered.connect(_preview_points.bind(action, true))
+		action.mouse_exited.connect(_preview_points.bind(action, false))
+		action.focus_entered.connect(_preview_points.bind(action, true))
+		action.focus_exited.connect(_preview_points.bind(action, false))
+	if not action.disabled:
+		action.pressed.connect(t.begin.bind(key))
+
+
 func _process(delta):
 	_tuck_moves_panel(delta)
+	_trial_controls()
 	if _turn_block != null:
 		# With the buttons it is behind, so not while a move is aimed: an empty dark box stood over the board meanwhile.
 		_turn_block.visible = not exploration_mode and not _deployment_mode and not ui_hidden and $Actions/EndTurnButton.visible
@@ -2335,7 +2617,7 @@ func _consumable_spends_secondary(comb: Dictionary, item: SkillDefinition) -> bo
 
 func set_skill_list(skill_list: Array, skill_used: bool = false, as_secondary: bool = false):
 	var actions_grid_children = $Actions/ActionsPanel/ActionsGrid.get_children()
-	var skills := skill_list.map(func(key): return SkillDatabase.skills[key])
+	var skills := skill_list.map(func(key): return SkillDatabase.skills.get(key))
 	var tags := SkillLook.tags_for(skills)
 	for i in range(actions_grid_children.size()):
 		var action = actions_grid_children[i] as Button
@@ -2351,6 +2633,7 @@ func set_skill_list(skill_list: Array, skill_used: bool = false, as_secondary: b
 ## The grid and the spell shelves both fill their buttons through this, so the
 ## two can never disagree about when a skill is available.
 func _fill_action(action: Button, skill_key: String, skill_used: bool, as_secondary: bool, tag: String = ""):
+	_clear_technique_mark(action)
 	action.visible = true
 	# There is no CController while exploring - no turn is in progress and
 	# nothing could resolve a skill - so every action button stays disabled.
@@ -2364,6 +2647,9 @@ func _fill_action(action: Button, skill_key: String, skill_used: bool, as_second
 	# and none of it wired to anything, so no route can pick one of it.
 	var looking = is_viewing_other()
 	action.disabled = player_turn == false or skill_used or busy or looking
+	if skill_key.begins_with("trial_") and combat.trial != null:
+		_fill_technique(action, skill_key)
+		return
 	var skill = SkillDatabase.skills[skill_key]
 	# On the Spells panel each entry decides its own slot, since a
 	# spell marked secondary is cast from the secondary action while
@@ -2446,7 +2732,16 @@ func _fill_action(action: Button, skill_key: String, skill_used: bool, as_second
 			)
 
 
+func _clear_technique_mark(action: Button):
+	if str(action.get_meta(SKILL_META, "")).begins_with("trial_"):
+		var mark := action.get_node_or_null(SkillLook.BADGE) as Label
+		if mark:
+			action.remove_child(mark)
+			mark.queue_free()
+
+
 func _empty_action(action: Button, skill_used: bool = true):
+	_clear_technique_mark(action)
 	if action.has_node("CostMark"):
 		action.get_node("CostMark").hide()
 	# Pressable-looking or not by the same rule as a filled one, so an empty
@@ -2602,7 +2897,7 @@ func _fill_shelves(comb: Dictionary, spells: Array, used: bool, as_secondary: bo
 	_shelves.build(spells, comb, _slot_template, "%s/%s/%s" % [comb.get("id", -1), as_secondary, flat], flat)
 	var shown := _shelves.buttons()
 	var keys := _shelves.keys()
-	var tags := SkillLook.tags_for(keys.map(func(key): return SkillDatabase.skills[key]))
+	var tags := SkillLook.tags_for(keys.map(func(key): return SkillDatabase.skills.get(key)))
 	for i in shown.size():
 		if i < 9:
 			_hotkey_mark(shown[i], i + 1)
@@ -2760,8 +3055,15 @@ func _build_skill_tooltip(skill: SkillDefinition) -> String:
 	if skill.up_to_a_total > 0.0:
 		lines.append("Those with the least %s first, until theirs adds up to %s times its user's" % [Stats.stat_name(skill.contest_stat), String.num(skill.up_to_a_total, 2)])
 	# Held on a tether (Combat "Tethers"): how big, and how fast it goes.
+	var tactical: bool = _tooltip_subject.get("in_battle",combat != null and not exploration_mode)
+	var detail := Combat.Grove.detail(skill,tactical)
+	if detail != "":
+		lines.append(detail)
 	if skill.tethered:
-		lines.append(_tether_line(skill))
+		lines.append("How long a skill persists if its tether remains unharmed. 1 round = 6 seconds")
+	var current: Dictionary = _tooltip_subject.get("tether",{}) if tactical else Combat.Grove.find(Combat.skill_key_of(skill),_tooltip_subject.get("key",""))
+	if current.has("clock") and current.skill == Combat.skill_key_of(skill):
+		lines.append(Combat.Grove.live_detail(current,tactical))
 	lines.append("Range: %d-%d, %s" % [skill.min_range, skill.max_range, "melee" if skill.melee else "ranged"])
 	if skill.uses_stat_contest:
 		# A graze keeps the damage at half strength and drops everything else,
@@ -2830,18 +3132,6 @@ func _build_skill_tooltip(skill: SkillDefinition) -> String:
 				line += " (on yourself)"
 			lines.append(line)
 	return "\n".join(lines)
-
-
-## "Tether: 200 (frays 25 a turn, 8 turns if nothing hits the caster...)" - what the
-## tooltip says of a tethered spell.
-func _tether_line(skill: SkillDefinition) -> String:
-	var wear := "Tether: %d" % skill.tether_strength
-	if skill.tether_per_turn > 0:
-		var turns: int = ceili(float(skill.tether_strength) / float(skill.tether_per_turn))
-		wear += " - frays %d a turn, %d turn%s if nothing hits the caster" % [skill.tether_per_turn, turns, "" if turns == 1 else "s"]
-	if skill.tether_per_damage > 0.0:
-		wear += ", and %s for every 1%% of their health they lose" % String.num(skill.tether_per_damage, 2)
-	return wear + ". Only one at a time. Right click what it holds to end it"
 
 
 ## Whether all `skill` does is leave something on the ground, a zone or a trap: aimed at nobody, with nothing to miss. Whom it then
@@ -3203,7 +3493,7 @@ func update_combatants(combatants: Array):
 				_set_crack(status, not comb.get("alive", true) and not comb.has("taken"))
 				# A spell held on a tether (Combat "Tethers").
 				var held: Dictionary = comb.get("tether", {})
-				status.set_tether(held.get("bar", 0.0), held.get("max", 0.0))
+				status.set_tether(held.get("bar", 0.0), held.get("max", 0.0), held)
 				_refresh_conditions(status, comb)
 		if not exploration_mode and shown_combatant() == comb and _has_the_big_portrait(comb):
 			# The big portrait beside the skill panel belongs to whoever is
@@ -3213,7 +3503,7 @@ func update_combatants(combatants: Array):
 			$Actions/StatusIcon.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
 			FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 			var held_now: Dictionary = comb.get("tether", {})
-			$Actions/StatusIcon.set_tether(held_now.get("bar", 0.0), held_now.get("max", 0.0))
+			$Actions/StatusIcon.set_tether(held_now.get("bar", 0.0), held_now.get("max", 0.0), held_now)
 		var faces := _queue_faces_for(comb)
 		for turn_queue_icon in faces:
 			turn_queue_icon.tooltip_text = _queue_tip(comb)
@@ -3328,6 +3618,8 @@ func set_movement(movement):
 ## then a highlighted tile to move them there" - advice for a step that ended
 ## before the battle started.
 func _set_aiming(aiming: bool):
+	_point_preview = ""
+	_project_slot(-1)
 	$Actions.visible = true
 	for child in $Actions.get_children():
 		child.visible = not aiming
@@ -3612,6 +3904,7 @@ var _hit_rows: VBoxContainer = null
 func _build_hit_preview():
 	_hit_preview = PanelContainer.new()
 	_hit_preview.name = "HitPreview"
+	_hit_preview.scale = Vector2.ONE * _ui_scale
 	# Dressed as a tooltip, since it is one - it just cannot wait for a hover.
 	_hit_preview.theme_type_variation = &"TooltipPanel"
 	_hit_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3697,15 +3990,25 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		var driven_aside: bool = not charge.is_empty() and charge.aside.any(func(one): return is_same(one, target))
 		if driven_aside:
 			hit.damage = roundi(float(hit.damage) * skill.charge_aside_share)
-			hit.lethal = hit.deals_damage and hit.damage >= int(target.get("hp", 0))
+			hit.lethal = hit.deals_damage and Combat.fells(target, hit.damage)
 		# Somebody bigger holds whatever the contest would come to: half the blow.
 		elif not charge.is_empty() and is_same(charge.held, target) and hit.wins:
 			hit.damage = maxi(roundi(float(hit.damage) * 0.5), 1) if hit.damage > 0 else 0
-			hit.lethal = hit.deals_damage and hit.damage >= int(target.get("hp", 0))
+			hit.lethal = hit.deals_damage and Combat.fells(target, hit.damage)
 			hit.contested = false
 		var shove := _shove_of(shoves, target)
 		var row := _hit_row(caster, target, skill, hit, not shove.is_empty())
 		_hit_rows.add_child(row)
+		if hit.has("tether_loss"):
+			# PROPOSAL wording. Only this hit, never promises future ticks.
+			var message := "Tether −%s · %s left" % [String.num(hit.tether_loss, 2), String.num(hit.tether_left, 2)]
+			if hit.tether_loss == 0:
+				message = "Tether protected" if hit.damage > 0 else "No tether damage"
+			elif hit.tether_left <= 0:
+				message += " · breaks"
+			if hit.has("tether_note"):
+				message += " · " + hit.tether_note
+			_hit_rows.add_child(_hit_label(message, 13, TAB_OFF))
 		if not charge.is_empty():
 			row.add_child(_charge_line(charge, target, caster, driven_aside))
 		var collided: int = shove.get("damage", 0) + slammed.get(target.get("id", -1), 0)
@@ -3828,8 +4131,7 @@ func pick_target(caster: Dictionary, skill_key: String, choices: Array, first: i
 	# Heard before it is built, which lights the first.
 	if controller != null and controller.has_method("light_choice"):
 		_target_picker.lit.connect(controller.light_choice)
-	_target_picker.build("%s - which one?" % skill.name, rows, first, Pad.screen_point(), get_viewport_rect())
-	_target_picker.get_node("Panel").scale = Vector2(_ui_scale, _ui_scale)
+	_target_picker.build("%s - which one?" % skill.name, rows, first, Pad.screen_point(), get_viewport_rect(), "Escape: back to aiming", _ui_scale)
 	var chosen: int = await _target_picker.run()
 	if is_instance_valid(_target_picker):
 		_target_picker.queue_free()
@@ -3854,8 +4156,7 @@ func pick_from_ground(caster: Dictionary, thing: Dictionary, secondary: bool) ->
 	_target_picker = TargetPicker.new()
 	add_child(_target_picker)
 	_target_picker.build("%s, with the %s action" % [thing.name, "secondary" if secondary else "main"], rows, Combat.USE_IT_NOW, Pad.screen_point(),
-		get_viewport_rect(), "Escape: leave it there")
-	_target_picker.get_node("Panel").scale = Vector2(_ui_scale, _ui_scale)
+		get_viewport_rect(), "Escape: leave it there", _ui_scale)
 	var chosen: int = await _target_picker.run()
 	if is_instance_valid(_target_picker):
 		_target_picker.queue_free()
@@ -4245,18 +4546,7 @@ func _base_damage(skill: SkillDefinition) -> int:
 ## What `skill` swings for in `entry`'s hands with no fight on (a sheet's entry on a map, the spells being prepared): the
 ## sheet's own arithmetic (CharacterSheet.expected_damage), power behind it times its multiplier.
 static func _base_damage_with_no_fight(entry: Dictionary, skill: SkillDefinition) -> int:
-	if not skill.deals_damage:
-		return -1
-	if skill is ItemDefinition:
-		return roundi(skill.item_power * Combat.modifier_of({"level": entry.get("level", 1)}, skill))
-	var stat := skill.scaling_stat as int
-	if Combat.is_spell(skill) and entry.get("spellcasting_stat", -1) >= 0:
-		stat = entry.spellcasting_stat
-	for passive in entry.get("passives", []):
-		if passive != null and passive.scales_every_skill_with >= 0 and passive.required_level <= entry.get("level", 1):
-			stat = passive.scales_every_skill_with
-	var value: int = entry.get("stats", {}).get(Stats.KEYS[stat], Stats.BASE_STAT)
-	return roundi(Stats.base_damage(value, entry.get("weapon_base", Stats.WEAPON_BASE)) * Combat.modifier_of({"level": entry.get("level", 1)}, skill))
+	return CharacterSheet.damage_on_the_map(entry, skill)
 
 
 ## What one tick of a lingering effect is worth, as a number. -1 when there is

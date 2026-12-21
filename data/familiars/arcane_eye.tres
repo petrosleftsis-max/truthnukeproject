@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_form")
 name = "Arcane Eye"
-description = "An eye of nothing but will, that flies where she sends it. Nothing can see, smell or sense it, and it touches nothing."
+description = "An immaterial and invisible sensor appears, which can be moved and perceived through. No physical detection works on it, but it's still magical."
 size = 0
 movement_class = 1
 speed = 1.3

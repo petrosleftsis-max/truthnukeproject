@@ -59,7 +59,20 @@ var _all_pause_buttons: Array = []
 ## Restart Stage shown only while there is a stealth map to start over, and
 ## the keyboard's loop round whatever is shown. Level Select not in a dungeon,
 ## whose run a fight picked from the list would step outside of.
+var _techniques: Button
+
+
+func _edit_techniques():
+	var run := Campaign.enfina_trial
+	var chosen = await load("res://ui/technique_picker.gd").open(self, "").edit(run.get("equipped", []), false, not run.get("editing", true))
+	if chosen is Array and chosen.is_empty():
+		Campaign.stop_techniques()
+	elif chosen != null:
+		Campaign.choose_techniques(chosen)
+
+
 func _offer_restart():
+	_techniques.visible = load("res://combat/EnfinaTrial.gd").in_grove() and get_tree().current_scene is ExplorationScene and not Net.follows()
 	_restart.visible = Campaign.can_restart_stealth()
 	_players.visible = get_tree().current_scene is ExplorationScene or get_tree().current_scene is GameScene
 	_save_button.visible = SaveGame.why_not(get_tree()) == ""
@@ -140,6 +153,11 @@ func _ready():
 	_all_pause_buttons.insert(_all_pause_buttons.find(_restart) + 1, _save_button)
 	_all_pause_buttons.insert(_all_pause_buttons.find(_save_button) + 1, _load_button)
 	_all_pause_buttons.insert(_all_pause_buttons.find(_load_button) + 1, _players)
+	_techniques = Button.new()
+	_techniques.text = "Enfina trial · Techniques"
+	_techniques.pressed.connect(_edit_techniques)
+	$PausePanel/VBox.add_child(_techniques)
+	_all_pause_buttons.append(_techniques)
 	_offer_restart()
 	$OptionsPanel/VBox/Res1280Button.pressed.connect(func(): set_resolution(1280, 720))
 	$OptionsPanel/VBox/Res1920Button.pressed.connect(func(): set_resolution(1920, 1080))
@@ -269,7 +287,11 @@ func _unhandled_input(event):
 		# targeting instead - that takes priority over opening this.
 		return
 	if saves_panel != null:
-		# The same as Options: back to Pause.
+		var list := saves_panel.get_child(0) as SaveLoadPanel
+		if list and list.pending != "":
+			list._on_no()
+			get_viewport().set_input_as_handled()
+			return
 		_close_saves()
 		_show_panel($PausePanel, _pause_buttons)
 	elif _comfort_panel != null and _comfort_panel.visible:

@@ -53,7 +53,7 @@ func build(spells: Array, comb: Dictionary, template: Button, showing: String, f
 	_keys.clear()
 	var by_gate := {}
 	for key in spells:
-		var skill: SkillDefinition = SkillDatabase.skills[key]
+		var skill: SkillDefinition = null if flat else SkillDatabase.skills[key]
 		var gate := 0 if flat else maxi(skill.spell_slot_level, 1)
 		if not by_gate.has(gate):
 			by_gate[gate] = []

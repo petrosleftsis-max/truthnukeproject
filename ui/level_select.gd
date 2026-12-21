@@ -62,6 +62,13 @@ func _rebuild():
 		var card = _build_encounter_card(encounter)
 		_list.add_child(card)
 		buttons.append(card)
+		if encounter.resource_path == load("res://combat/EnfinaTrial.gd").STAGE and not Release.on() and not Net.follows():
+			var trial := Button.new()
+			trial.name = "EnfinaTrial"
+			trial.text = "Erysichthon · Enfina trial · Level 18"
+			trial.pressed.connect(_trial.bind(encounter))
+			_list.add_child(trial)
+			buttons.append(trial)
 
 	# The way out too, or the D-pad goes round the cards and never
 	# reaches it - the mouse was the only way back to the menu.
@@ -223,6 +230,17 @@ func _icon(texture: Texture2D) -> Control:
 
 ## Arena Mode is a fight picked off a list rather than one walked into, so the
 ## encounter decides who is in it, and they come to it whole.
+func _trial(encounter: EncounterDefinition):
+	var picker = load("res://ui/technique_picker.gd").open(self, "")
+	var chosen = await picker.edit(Campaign.last_trial_loadout, true)
+	if chosen == null or Net.follows():
+		return
+	Campaign.begin_arena_stage(encounter)
+	Campaign.set_wind_trial(picker.wind_enabled)
+	if Campaign.choose_techniques(chosen, true):
+		SceneTransition.change_scene(battle_scene)
+
+
 func _on_encounter_pressed(encounter: EncounterDefinition):
 	Campaign.begin_arena_stage(encounter)
 	SceneTransition.change_scene(battle_scene)

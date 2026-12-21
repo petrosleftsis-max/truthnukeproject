@@ -152,6 +152,7 @@ func run_test():
 				break
 			active_turns += 1
 			combat.end_of_turn_effects(victim)
+			combat.round_number += 1
 		ok(active_turns == wanted, "duration %d lasts %d turn(s)" % [wanted, wanted], "measured %d" % active_turns)
 	# Set to go as a turn starts: the same turns, and then on through everybody
 	# else's after the last, until the bearer's next one opens.
@@ -167,6 +168,7 @@ func run_test():
 				break
 			active_turns += 1
 			combat.end_of_turn_effects(victim)
+			combat.round_number += 1
 			if victim.status_effects.is_empty():
 				held_between = false
 		ok(active_turns == wanted and held_between,

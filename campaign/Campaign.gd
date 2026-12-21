@@ -380,9 +380,14 @@ func date_text() -> String:
 
 
 ## The clock to `minutes`: never backwards.
-func clock_to(minutes: int):
+func clock_to(minutes: int, walking := false):
 	if minutes == calendar_minutes:
 		return
+	if not walking and minutes > calendar_minutes:
+		load("res://campaign/Evergrove.gd").advance((minutes - calendar_minutes) * 60.0)
+		var scene = get_tree().current_scene
+		if scene is ExplorationScene:
+			scene.elapse_effects((minutes - calendar_minutes) * 60.0)
 	calendar_minutes = maxi(minutes, calendar_minutes)
 	clock_moved.emit()
 	var hour: int = Light.hour_at(minute_of_day(), season_shift())
@@ -397,7 +402,7 @@ func tick_clock(minutes: float):
 	var whole := floori(_clock_part)
 	if whole > 0:
 		_clock_part -= float(whole)
-		clock_to(calendar_minutes + whole)
+		clock_to(calendar_minutes + whole, true)
 
 
 ## So many hours and days on, in a cut.
@@ -1049,6 +1054,8 @@ func battle_party() -> Array:
 	# The marching order as it stands, not with whoever pressed last first: over
 	# a network both machines' fights have to begin the same (Net).
 	for key in Array(party_order).filter(is_alive):
+		if key == "kindled_hound" and evergrove.get("walking_hound",false):
+			continue
 		var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
 		if definition != null and definition.can_fight:
 			fighters.append(key)
@@ -1297,10 +1304,13 @@ func settle_alert(levels: int = 1) -> bool:
 ## the map or from the middle of the fight a catch started.
 
 var stealth_checkpoint := {}
+# One arrival only. A save holds positions, never the transient route of a call.
+var separated_on_arrival := {}
 
 
 func save_stealth_checkpoint(map_path: String, arrived_at: Vector2):
 	stealth_checkpoint = {
+		"evergrove": evergrove.duplicate(true),
 		"map": map_path,
 		"at": arrived_at,
 		"party_order": party_order.duplicate(),
@@ -1330,6 +1340,7 @@ func restart_stealth():
 	if not can_restart_stealth():
 		return
 	var back: Dictionary = stealth_checkpoint
+	evergrove = back.get("evergrove", {}).duplicate(true)
 	party_order.assign(back.party_order)
 	party_level = back.party_level
 	party_state = back.party_state.duplicate(true)
@@ -1360,7 +1371,11 @@ func restart_stealth():
 ## the moment belongs in here - the `saves` suite fails on one that does not.
 
 ## The keys of everything the run is made of, copied as they are.
-const SAVED := ["party_level", "party_state", "subclasses", "path_change_open", "inventories", "gear", "equipped",
+var evergrove := {}:
+	set(value):
+		evergrove = load("res://campaign/Evergrove.gd").state(value)
+
+const SAVED := ["evergrove", "party_level", "party_state", "subclasses", "path_change_open", "inventories", "gear", "equipped",
 	"gold", "flags", "cleared_triggers", "stealth_state", "dungeon_stage", "gate_recoveries_left", "gates_spent_outside", "outside_spent",
 	"meditated", "free_familiar_used", "parley", "chapter", "levels_unveiled", "sheets_revealed", "learned_spells", "containers", "stacks",
 	"controllers", "prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due",
@@ -1375,17 +1390,24 @@ const SAVED := ["party_level", "party_state", "subclasses", "path_change_open", 
 func snapshot(map: String, at: Vector2) -> Dictionary:
 	var state := {"map": map, "at": at, "party_order": party_order.duplicate(),
 		"dungeon": dungeon.resource_path if dungeon != null else ""}
+	if not enfina_trial.is_empty():
+		state["enfina_trial"] = enfina_trial.duplicate(true)
 	for key in SAVED:
 		var value = get(key)
 		state[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	if not stealth_checkpoint.is_empty() and stealth_checkpoint.map == map:
 		var back: Dictionary = stealth_checkpoint
+		state.evergrove = back.get("evergrove", {}).duplicate(true)
 		state.at = back.at
 		state.party_order = back.party_order.duplicate()
 		for key in ["party_level", "party_state", "inventories", "flags", "cleared_triggers"]:
 			state[key] = back[key].duplicate(true) if back[key] is Dictionary else back[key]
 		state.stealth_state.erase(map)
 		state.strewn = {}
+	else:
+		var scene := get_tree().current_scene
+		if scene is ExplorationScene and scene.map_path() == map and (not scene.staying.is_empty() or scene.groups.size() > 1):
+			state["separated"] = scene.separated_positions()
 	return state
 
 
@@ -1394,6 +1416,7 @@ func restore(state: Dictionary):
 	reset()
 	clear_story()
 	party_order.assign(state.get("party_order", []))
+	enfina_trial = load("res://combat/EnfinaTrial.gd").validated(state.get("enfina_trial", {}))
 	for key in SAVED:
 		if state.has(key):
 			var value = state[key]
@@ -1416,6 +1439,8 @@ func restore(state: Dictionary):
 			to_main_menu()
 		return
 	current_map = state.map
+	if state.get("separated") is Dictionary:
+		separated_on_arrival = state.separated.duplicate(true)
 	return_position = state.get("at", Vector2.ZERO)
 	return_to_position = true
 	SceneTransition.change_scene(EXPLORATION_SCENE)
@@ -1437,6 +1462,10 @@ func net_state() -> Dictionary:
 		# So that one who joins in the middle of a fight has its fires, ice and levers too.
 		"map_ground": map_ground, "map_levers": map_levers.duplicate(true),
 		"encounter": Net.resource_to_data(current_encounter)}
+	if not separated_on_arrival.is_empty():
+		state["separated"] = separated_on_arrival.duplicate(true)
+	if not enfina_trial.is_empty():
+		state["enfina_trial"] = enfina_trial.duplicate(true)
 	for key in SAVED:
 		var value = get(key)
 		state[key] = value.duplicate(true) if value is Dictionary or value is Array else value
@@ -1445,6 +1474,13 @@ func net_state() -> Dictionary:
 
 ## `keeping`: SAVED keys left as they are here (Net: what an open menu changes).
 func apply(state: Dictionary, keeping: Array = []):
+	if state.get("separated") is Dictionary:
+		separated_on_arrival = state.separated.duplicate(true)
+	if not keeping.has("enfina_trial"):
+		# A live fight and the run share the same pool, including after a host update.
+		var received: Dictionary = load("res://combat/EnfinaTrial.gd").validated(state.get("enfina_trial", {}))
+		enfina_trial.clear()
+		enfina_trial.merge(received)
 	var light_before := [time_of_day, map_ambient, map_no_moon, moon_fixed]
 	var clock_before := calendar_minutes
 	var sky_before := [map_sky_tint, weather_fixed, moon_fixed]
@@ -1833,6 +1869,9 @@ func take_encounter_answer() -> EncounterAnswer:
 
 
 func reset():
+	evergrove = {}
+	separated_on_arrival = {}
+	enfina_trial = {}
 	FieldGuide.rest_report = ""
 	knows_every_spell_here = false
 	calendar_minutes = calendar().first_hour * 60
@@ -2099,6 +2138,7 @@ var quests := QuestLog.new()
 
 
 func _ready():
+	evergrove = {}
 	CombatantDefinition.look_worn = look_of
 	quests.name = "Quests"
 	add_child(quests)
@@ -2311,6 +2351,41 @@ func clear_story():
 ##
 ## Empty when the arena was opened from the title screen, where going back to
 ## the title screen is the right thing and there is nothing else to go back to.
+# Opt-in only. Arena suspends an exploration trial along with the bags and party.
+var enfina_trial := {}
+var last_trial_loadout: Array = []
+
+
+func set_wind_trial(enabled: bool):
+	if not Net.follows() and not Release.on():
+		evergrove.ready = enabled
+
+func choose_techniques(keys: Array, arena := false) -> bool:
+	if Net.follows() or not load("res://combat/EnfinaTrial.gd").valid_loadout(keys):
+		return false
+	if not arena and not load("res://combat/EnfinaTrial.gd").in_grove():
+		return false
+	if not enfina_trial.is_empty() and not enfina_trial.get("editing", false):
+		return false
+	if enfina_trial.is_empty():
+		enfina_trial = {"points": load("res://combat/EnfinaTrial.gd").POINTS, "arena": arena, "editing": true}
+	enfina_trial.equipped = keys.duplicate()
+	if arena:
+		last_trial_loadout = keys.duplicate()
+	return true
+
+
+func stop_techniques():
+	if not Net.follows() and load("res://combat/EnfinaTrial.gd").in_grove() and enfina_trial.get("editing", false):
+		enfina_trial = {}
+		set_wind_trial(false)
+
+func _rest_techniques():
+	if not enfina_trial.is_empty():
+		enfina_trial.points = load("res://combat/EnfinaTrial.gd").POINTS
+		enfina_trial.editing = true
+
+
 var _arena_return := {}
 
 
@@ -2331,7 +2406,7 @@ func enter_arena_from(scene_path: String, standing_at = null):
 
 
 ## What an arena stage would write over, put back as a run left it (leave_arena): what state its party is in, and its bags.
-const ARENA_LEAVES_ALONE := ["party_state", "gates_spent_outside", "outside_spent", "inventories", "containers", "stacks"]
+const ARENA_LEAVES_ALONE := ["evergrove", "party_state", "gates_spent_outside", "outside_spent", "inventories", "containers", "stacks", "enfina_trial"]
 
 
 ## An arena stage picked: its own party, whole. Nothing of the stage before is carried into it - no wounds, nobody fallen, no
@@ -2339,6 +2414,8 @@ const ARENA_LEAVES_ALONE := ["party_state", "gates_spent_outside", "outside_spen
 ## mode") - and the roster is the stage's own spawns', which Combat seeds when there is none: without that, trying the lab fight
 ## after walking the crossroads as Cyrus fielded Cyrus alone.
 func begin_arena_stage(encounter: EncounterDefinition):
+	evergrove = {}
+	enfina_trial = {}
 	party_order.clear()
 	party_state.clear()
 	gates_spent_outside.clear()
@@ -2553,10 +2630,12 @@ func rest_party():
 const SHORT_REST_MENDS := 0.5
 
 
-func short_rest():
+func short_rest(advance := true):
 	if FieldGuide.before_rest.is_empty():
 		FieldGuide.begin_rest()
-	advance_clock(SHORT_REST_HOURS)
+	if advance:
+		advance_clock(SHORT_REST_HOURS)
+	load("res://campaign/Evergrove.gd").at_rest(false)
 	for key in party_state:
 		var state: Dictionary = party_state[key]
 		var spare: int = state.get("spent_until_rest", {}).get("spare_spent", 0)
@@ -2566,6 +2645,7 @@ func short_rest():
 			state["spent_until_rest"] = {"spare_spent": spare}
 		if state.get("alive", false):
 			_mend_for_short_rest(state)
+	_rest_techniques()
 	FieldGuide.end_rest(false)
 
 
@@ -2586,8 +2666,18 @@ func spares_back_at_short_rest(key: String) -> int:
 	return back
 
 
-func long_rest():
+# Narrative callers await this. Automatic dungeon breaks still cut directly
+# to the existing results and optional recovery panel.
+func watch_rest(long_one: bool):
+	await watch_time_pass(8.0 if long_one else SHORT_REST_HOURS, 0, 10.0 if long_one else 5.0)
+	if long_one:
+		long_rest(false)
+	else:
+		short_rest(false)
+
+func long_rest(advance := true):
 	FieldGuide.begin_rest()
+	load("res://campaign/Evergrove.gd").at_rest(true)
 	for key in party_state:
 		var state: Dictionary = party_state[key]
 		state.erase("spent_until_rest")
@@ -2602,11 +2692,11 @@ func long_rest():
 	gates_spent_outside.clear()
 	meditated.clear()
 	free_familiar_used = false
-	# Waking to a new day: the next dawn, even from this one.
-	var to_dawn: int = posmod(Light.HOUR_STARTS[Light.Hour.DAWN] - minute_of_day(), Light.MINUTES_A_DAY)
-	clock_to(calendar_minutes + (to_dawn if to_dawn > 0 else Light.MINUTES_A_DAY))
+	if advance:
+		advance_clock(8.0)
 	# And the spells to prepare again ("Preparing spells").
 	_rest_prepared()
+	_rest_techniques()
 	FieldGuide.end_rest(true)
 	# And the paths open to change until the next fight (path_change_open).
 	path_change_open = true
@@ -3518,6 +3608,10 @@ func equipped_in(character: String, slot: String) -> String:
 func can_use(character: String, piece: EquipmentDefinition) -> bool:
 	if piece == null or not piece.fits(character):
 		return false
+	return wears_kind(character, piece)
+
+
+func wears_kind(character: String, piece: EquipmentDefinition) -> bool:
 	var who: CombatantDefinition = CombatantDatabase.combatants.get(character)
 	return who == null or who.wears(piece)
 

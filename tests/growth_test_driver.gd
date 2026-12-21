@@ -129,6 +129,7 @@ func run_test():
 	var turns := 0
 	while enfina.size != Sizes.Size.HUMAN and turns < 10:
 		combat.end_of_turn_effects(enfina)
+		combat.round_number += 1
 		combat.start_of_turn_effects(enfina)
 		turns += 1
 	ok(enfina.size == Sizes.Size.HUMAN and enfina.span == 1 and enfina.position == corner,
@@ -151,6 +152,7 @@ func run_test():
 	turns = 0
 	while enfina.size != Sizes.Size.HUMAN and turns < 10:
 		combat.end_of_turn_effects(enfina)
+		combat.round_number += 1
 		combat.start_of_turn_effects(enfina)
 		turns += 1
 	ok(enfina.size == Sizes.Size.HUMAN and drawn_in_square(enfina), "back to her size, drawn on her tile",

@@ -126,7 +126,8 @@ func run_test():
 		if property.name == "belly_torn":
 			continue
 		# And 2026-12-17's: the story changing a place (MapChange "Seen happening"), a stand-in until there is a sound for it.
-		if property.name == "map_change":
+		# Either rest result may use MapFeel's existing rest fallback until authored.
+		if property.name in ["map_change","short_rest_result","long_rest_result"]:
 			continue
 		if property.usage & PROPERTY_USAGE_STORAGE and property.type == TYPE_OBJECT and bank.get(property.name) == null:
 			empty.append(property.name)

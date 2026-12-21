@@ -6,6 +6,10 @@ class_name SoundBank
 ## stand-in where the game has always had one. A move's own sounds are on the move, and a
 ## picture's in pictures/feedback.tres.
 
+@export_group("Rest results")
+@export var short_rest_result: AudioStream
+@export var long_rest_result: AudioStream
+
 @export_group("Fights opening and closing")
 ## "Conflict Endless", unless the encounter's Card Sound says otherwise.
 @export var card_opening: AudioStream

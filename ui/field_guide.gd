@@ -106,8 +106,30 @@ static func transcript(host: Control):
 	host.add_child(button)
 
 
+static func inspect_key() -> String:
+	if not Pad.using_pad:
+		return "F2"
+	var names: Dictionary = Pad.NAMES[Pad.layout]
+	return "%s + %s" % [names[JOY_BUTTON_LEFT_SHOULDER], names[JOY_BUTTON_Y]]
+
+
+# PROPOSAL. Refresh temporary prompts only while their original message remains.
+static func inspection_prompt(control: Control, template: String, property := "text"):
+	if not control.is_in_group(&"inspection_prompts"):
+		control.add_to_group(&"inspection_prompts")
+	var rendered := template.replace("{inspect}", inspect_key())
+	control.set_meta("inspection_prompt", [template, property, rendered])
+	control.set(property, rendered)
+
+
 func _device():
-	_hint.text = "◆   " + _heading + "     ·     " + ("LB + Y" if Pad.using_pad else "F2") + "  Inspect     ·     " + Pad.key(&"ui_cancel", "Esc") + "  Back"
+	for control in get_tree().get_nodes_in_group(&"inspection_prompts"):
+		var prompt: Array = control.get_meta("inspection_prompt")
+		if control.get(prompt[1]) == prompt[2]:
+			inspection_prompt(control, prompt[0], prompt[1])
+		else:
+			control.remove_from_group(&"inspection_prompts")
+	_hint.text = "◆   " + _heading + "     ·     " + inspect_key() + "  Inspect     ·     " + Pad.key(&"ui_cancel", "Esc") + "  Back"
 
 
 static func note(parent: Control, words: String, height := 15) -> Label:
@@ -156,10 +178,14 @@ static func draw_button(button: BaseButton):
 			button.draw_polyline(PackedVector2Array([corner + Vector2(0, 9 * signum), corner, corner + Vector2(9 * signum, 0)]), Color.WHITE, 3)
 
 
+static func is_inspect_press(event: InputEvent) -> bool:
+	return (event is InputEventKey and event.keycode == KEY_F2) or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_Y and Input.is_joy_button_pressed(event.device, JOY_BUTTON_LEFT_SHOULDER))
+
+
 func _input(event):
 	if event.is_echo() or not event.is_pressed():
 		return
-	var pin: bool = (event is InputEventKey and event.keycode == KEY_F2) or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_Y and Input.is_joy_button_pressed(event.device, JOY_BUTTON_LEFT_SHOULDER))
+	var pin := is_inspect_press(event)
 	if _panel.visible:
 		if event.is_action_pressed("ui_cancel") or pin:
 			back()
@@ -177,9 +203,9 @@ func _input(event):
 			show_page(preview, "Aim", "\n".join(details))
 			view.set_input_as_handled()
 			return
-	var control := view.gui_get_focus_owner() if Pad.using_pad else view.gui_get_hovered_control()
-	if control == null:
-		control = view.gui_get_focus_owner()
+	var control := view.gui_get_focus_owner()
+	if control == null or (not Pad.using_pad and control.get_focus_mode() == Control.FOCUS_NONE):
+		control = view.gui_get_hovered_control()
 	while control != null:
 		if control.has_meta("history"):
 			show_page(control, "Combat log", "\n".join(control.get_meta("history")), true)
@@ -275,6 +301,11 @@ static func marks(left: int, most: int) -> String:
 
 
 static func reserve(key: String, spent: Dictionary) -> String:
+	# PROPOSAL same portrait language as Devotion, only inside the opt-in trial.
+	if key == "enfina" and not Campaign.enfina_trial.is_empty():
+		var trial = load("res://combat/EnfinaTrial.gd")
+		if Campaign.enfina_trial.get("arena", false) or trial.in_grove():
+			return "Techniques " + marks(Campaign.enfina_trial.points, trial.POINTS)
 	var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
 	if definition != null:
 		for passive in spent.get("passives", definition.passives):
@@ -416,6 +447,7 @@ static func begin_rest():
 
 static func end_rest(long_rest: bool):
 	var rows := ["Long rest   ·   Prepare spells and review Paths" if long_rest else "Short rest   ·   Prepared spells and Paths stay"]
+	rows.append("The party makes it to yet another day" if long_rest else "The party manages to spend some time together and rest.")
 	for key in Campaign.party_order:
 		var old: Dictionary = before_rest.get(key, {})
 		var now: Dictionary = Campaign.party_state.get(key, {})
@@ -438,3 +470,5 @@ static func end_rest(long_rest: bool):
 		rows.append(text)
 	rest_report = "\n".join(rows)
 	before_rest.clear()
+	var slot := &"long_rest_result" if long_rest else &"short_rest_result"
+	MapFeel.sound(slot if GameSounds.stream(slot) != null else &"rest", -2.0)

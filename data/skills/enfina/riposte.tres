@@ -17,3 +17,4 @@ can_be_copied = false
 is_reactive = true
 reacts_when = 8
 reaction_only = true
+breaks_reinforced_objects = true

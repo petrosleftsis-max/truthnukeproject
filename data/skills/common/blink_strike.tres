@@ -17,3 +17,4 @@ ability_modifier = 0.8
 sound_volume_db = -6.0
 aoe_radius = 1
 melee = true
+breaks_reinforced_objects = true

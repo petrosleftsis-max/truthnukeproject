@@ -244,9 +244,17 @@ func the_cauldron():
 	place(enfina, run[0])
 	await their_turn(enfina)
 	controller.set_movement(10)
-	await controller.ai_move(run[0] + run[1] * 2)
+	await controller.ai_move(near)
 	await settle()
-	ok(controller.movement == 10 - 2 - 2, "walked: two tiles of it, at twice each", "%d" % controller.movement)
+	ok(enfina.position == near and controller.movement == 10 - 1 - 2, "the cheaper diagonal skirts the first costly tile", "%s, %d" % [enfina.position, controller.movement])
+	# Also walk the direct route to hold the original two costly steps to account.
+	place(enfina, run[0])
+	await their_turn(enfina)
+	controller.set_movement(10)
+	controller.walk_along([run[0], run[0] + run[1], near])
+	while not controller._arrived:
+		await settle(1)
+	ok(enfina.position == near and controller.movement == 10 - 2 - 2, "walked: two tiles of it, at twice each", "%d" % controller.movement)
 	# Broken, the ground is as it was.
 	combat.lose_hp(cauldron, 999)
 	combat.combatant_die(cauldron)

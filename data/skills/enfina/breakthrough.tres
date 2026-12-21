@@ -24,3 +24,4 @@ charges_through = true
 charge_aside_share = 1.0
 animation = "attack"
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_blow")])
+breaks_reinforced_objects = true

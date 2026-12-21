@@ -167,10 +167,10 @@ func her_kit():
 	var skills: Dictionary = SkillDatabase.skills
 	ok(skills.compel.spell_slot_level == 1 and skills.compel.uses_stat_contest and skills.compel.contest_stat == Stats.Type.MINDFULNESS, "Compel: World, a contest of Mindfulness")
 	ok(skills.steady_heart.spell_slot_level == 1 and skills.steady_heart.targets_ally and skills.steady_heart.effects[0].condition_duration == 4, "Steady Heart: World, on an ally, 4 turns")
-	ok(skills.ecstasy.spell_slot_level == 1 and skills.ecstasy.tether_strength == 200 and skills.ecstasy.tethered, "Ecstasy: World, tether 200")
-	ok(skills.silence.spell_slot_level == 2 and skills.silence.tether_strength == 400 and skills.silence.tethered, "Silence: Hermes, tether 400")
-	ok(skills.mesmerise.spell_slot_level == 3 and skills.mesmerise.tether_strength == 200 and skills.mesmerise.tethered and skills.mesmerise.contest_stat == Stats.Type.INTELLECT and skills.mesmerise.aoe_radius > 0,
-		"Mesmerise: Pandora, an area contesting Intellect, tether 200")
+	ok(skills.ecstasy.spell_slot_level == 1 and skills.ecstasy.tether_strength == 36 and skills.ecstasy.tethered, "Ecstasy: World, tether 36")
+	ok(skills.silence.spell_slot_level == 2 and skills.silence.tether_strength == 72 and skills.silence.tethered, "Silence: Hermes, tether 72")
+	ok(skills.mesmerise.spell_slot_level == 3 and skills.mesmerise.tether_strength == 60 and skills.mesmerise.tethered and skills.mesmerise.contest_stat == Stats.Type.INTELLECT and skills.mesmerise.aoe_radius > 0,
+		"Mesmerise: Pandora, an area contesting Intellect, tether 60")
 	log_line("")
 
 
@@ -315,8 +315,10 @@ func steady_heart():
 	ok(combat.immune_to_condition(enfina, FEAR), "and she is immune to it")
 	ok(not combat.put_condition(enfina, FEAR, 2, "test", true) and not combat.has_restriction(enfina, "prevents_approach"), "so a new one does not take")
 	for i in 3:
+		combat.round_number += 1
 		combat.end_of_turn_effects(enfina)
 	ok(combat.immune_to_condition(enfina, FEAR), "still immune after three of her turns")
+	combat.round_number += 1
 	combat.end_of_turn_effects(enfina)
 	ok(not combat.immune_to_condition(enfina, FEAR), "and not after the fourth")
 	log_line("")
@@ -342,7 +344,7 @@ func mesmerise():
 	await settle()
 	ok(combat.has_restriction(weak, "skips_turn"), "who loses to the caster's Intellect is stunned")
 	ok(not combat.has_restriction(strong, "skips_turn"), "who beats it is not")
-	ok(Combat.holds_tether(alithia) and alithia.tether.max == 200.0, "held on a tether of 200", "%s" % [alithia.get("tether")])
+	ok(Combat.holds_tether(alithia) and alithia.tether.max == 60.0, "held on a tether of 60", "%s" % [alithia.get("tether")])
 	# It lasts as long as the tether does, not a count of turns.
 	for i in 10:
 		combat.end_of_turn_effects(weak)
@@ -364,16 +366,15 @@ func ecstasy():
 	await settle()
 	ok(combat.is_prone(foe), "down")
 	ok(combat.has_restriction(foe, "skips_turn"), "and stunned")
-	ok(alithia.tether.max == 200.0, "on a tether of 200")
+	ok(alithia.tether.max == 36.0, "on a tether of 36")
 	var from: Vector2i = foe.position
 	await real_turn(alithia, foe)
 	ok(foe.position == from and combat.is_prone(foe) and combat.has_restriction(foe, "skips_turn"), "its turn comes and goes, and it lies there")
-	# Two hundred, at 25 a turn of hers: gone as her eighth turn begins. That turn of its
-	# was followed by her first.
-	ok(Combat.holds_tether(alithia) and alithia.tether.bar == 175.0, "one of her turns: it holds, with 175 left", "%s" % [alithia.get("tether")])
-	for turn in 7:
+	ok(Combat.holds_tether(alithia) and is_equal_approx(alithia.tether.bar,28.8), "one turn spends 7.2 of 36", "%s" % [alithia.get("tether")])
+	for turn in 4:
+		combat.round_number += 1
 		combat._tether_turn(alithia)
-	ok(not Combat.holds_tether(alithia), "eight: worn through")
+	ok(not Combat.holds_tether(alithia), "five counts exhaust Ecstasy")
 	ok(not combat.has_restriction(foe, "skips_turn"), "the stun goes with it")
 	ok(combat.is_prone(foe), "and it is still down: getting up is its own to do")
 	# Somebody immune to Prone is only stunned (Erysichthon).
@@ -410,7 +411,7 @@ func silence():
 	await settle()
 	ok(alithia.spell_slots[2] == gates - 1, "a Hermes casting spent", "%s" % [alithia.spell_slots])
 	ok(combat.zones.size() == 1 and combat.zones[0]["for"] == 2, "ground that holds anybody")
-	ok(Combat.holds_tether(alithia) and alithia.tether.max == 400.0, "on a tether of 400, though it landed on nobody", "%s" % [alithia.get("tether")])
+	ok(Combat.holds_tether(alithia) and alithia.tether.max == 72.0, "on a tether of 72, though it landed on nobody", "%s" % [alithia.get("tether")])
 	# Somebody standing in it.
 	combat.teleport_to(foe, there)
 	combat.sync_zones()
@@ -462,15 +463,15 @@ func the_preview():
 	await their_turn(alithia)
 	var skills: Dictionary = SkillDatabase.skills
 	var said: String = ui.build_skill_tooltip(skills.ecstasy, alithia)
-	ok(said.contains("Tether: 200"), "Ecstasy's tooltip says 200", said)
+	ok(said.contains("Tether 36"), "Ecstasy's tooltip says 36", said)
 	ok(said.contains("for as long as the tether holds"), "and how long what it does lasts")
 	ok(said.contains("until they get up"), "and that the Prone lasts till they get up")
-	ok(ui.build_skill_tooltip(skills.silence, alithia).contains("Tether: 400"), "Silence's says 400")
-	ok(ui.build_skill_tooltip(skills.mesmerise, alithia).contains("Tether: 200"), "Mesmerise's says 200")
-	ok(ui.build_skill_tooltip(skills.bewilder, alithia).contains("Tether: 200"), "Bewilder's, a spell of the designer's, says 200")
-	ok(ui.build_skill_tooltip(skills.illusory_dragon, who("cyrus")).contains("Tether: %d" % skills.illusory_dragon.tether_strength), "and Illusory Dragon's its own")
+	ok(ui.build_skill_tooltip(skills.silence, alithia).contains("Tether 72"), "Silence's says 72")
+	ok(ui.build_skill_tooltip(skills.mesmerise, alithia).contains("Tether 60"), "Mesmerise's says 60")
+	ok(ui.build_skill_tooltip(skills.bewilder, alithia).contains("Tether 48"), "Bewilder's, a spell of the designer's, says 48")
+	ok(ui.build_skill_tooltip(skills.illusory_dragon, who("cyrus")).contains("Tether %d" % skills.illusory_dragon.tether_strength), "and Illusory Dragon's its own")
 	ok(not ui.build_skill_tooltip(skills.heal, alithia).contains("Tether"), "one with none says nothing of it")
-	ok(CharacterSheet.facts_of(skills.silence, alithia).has("Tether 400"), "the sheet's Moves page says it too", "%s" % [CharacterSheet.facts_of(skills.silence, alithia)])
+	ok(CharacterSheet.facts_of(skills.silence, alithia).any(func(line): return line.contains("Tether 72")), "the sheet's Moves page says it too", "%s" % [CharacterSheet.facts_of(skills.silence, alithia)])
 	# And the prompt while aiming it.
 	var foe: Dictionary = foes()[0]
 	combat.teleport_to(foe, tile_away(alithia.position, 3, foe))
@@ -480,7 +481,7 @@ func the_preview():
 	var found := []
 	for label in ui._hit_preview.find_children("*", "Label", true, false):
 		found.append(label.text)
-	ok(" / ".join(found).contains("Tether 200"), "and so does the prompt while aiming", " / ".join(found))
+	ok(" / ".join(found).contains("Tether 36"), "and so does the prompt while aiming", " / ".join(found))
 	ui.hide_hit_preview()
 	controller._selected_skill = ""
 	log_line("")

@@ -13,7 +13,7 @@ const AMBUSH := "res://data/encounters/encounter_01_ambush.tres"
 ## conversation's answer, a menu's note, the stealth map being watched.
 const NOT_SAVED := ["current_encounter", "return_position", "return_to_position", "target_entry",
 	"_pending_trigger", "stealth_watch", "stealth_checkpoint", "_encounter_answer", "asks_for_paths", "asks_to_prepare",
-	"story_dialogue", "story_title", "story_next_scene", "_arena_return", "menu_opens_at", "menu_note",
+	"story_dialogue", "story_title", "story_next_scene", "_arena_return", "last_trial_loadout", "separated_on_arrival", "menu_opens_at", "menu_note",
 	# A list read from the enemies folder, not anything the run did.
 	"_codex_enemies",
 	# How the fight just over went, for the conversation straight after it.
@@ -27,7 +27,7 @@ const NOT_SAVED := ["current_encounter", "return_position", "return_to_position"
 	# Where the party stood as a fight on the map's ground ended: taken by the map as it opens, before anything can be saved.
 	"after_fight"]
 ## Saved, but not as they are kept (Campaign.snapshot names them itself).
-const SAVED_ITS_OWN_WAY := ["party_order", "dungeon", "current_map"]
+const SAVED_ITS_OWN_WAY := ["party_order", "dungeon", "current_map", "enfina_trial"]
 
 var _log: FileAccess = null
 var _fail = 0
@@ -58,6 +58,7 @@ func _ready():
 	wipe()
 	await everything_is_saved()
 	await save_and_load()
+	await saving_a_call()
 	await where_it_can_be_saved()
 	await automatic_saves()
 	await the_buttons()
@@ -196,6 +197,61 @@ func save_and_load():
 	log_line("")
 
 
+func saving_a_call():
+	Campaign.reset()
+	var scene := await walk_onto(CROSSROADS)
+	Campaign.set_party(["cyrus", "alithia"], 1)
+	await settle(4)
+	var leader := scene._tile_of(scene.party_position())
+	var from := leader
+	for tile in scene._tile_map.get_used_cells(0):
+		if tile.distance_to(leader) >= 5 and tile.distance_to(leader) <= 8 and scene.is_walkable(scene._tile_map.map_to_local(tile)) and not scene.walking_route(tile, leader).is_empty():
+			from = tile
+			break
+	ok(from != leader, "a reachable spot apart")
+	if from == leader:
+		return
+	var key := "alithia"
+	var sprite = scene.party.own_sprite_for(key)
+	scene.staying[key] = scene.party.to_local(scene._middle_of(from))
+	if sprite == null:
+		ok(false, "second party member on arrival")
+		return
+	scene.party.stay(sprite, scene.staying[key])
+	ok(scene.call_party(), "called across the crossroads")
+	scene._bring_the_called(0.1)
+	scene._bring_the_called(0.1)
+	var at: Vector2 = sprite.global_position
+	ok(scene.coming.has(key) and scene.separated_positions(true).calling.has(key), "live join includes the call")
+	ok(SaveGame.save("slot_1", get_tree()) and SaveGame.load_slot("slot_1"), "save while walking back")
+	scene = await arrived()
+	sprite = scene.party.own_sprite_for(key)
+	if sprite == null:
+		ok(false, "second party member on load")
+		return
+	ok(scene.staying.has(key) and sprite.global_position.is_equal_approx(at) and scene.coming.is_empty(), "load restores the actual position and waits for another call")
+	ok(Campaign.separated_on_arrival.is_empty() and scene.call_party(), "can be called again")
+	if not scene.coming.has(key):
+		return
+	var walk: Dictionary = scene.coming[key]
+	var here := scene._tile_of(at)
+	var step: int = 1 if walk.route[0] == here else 0
+	var shut: Vector2i = walk.route[step]
+	walk.next = step
+	scene.set_tile_shut(shut, true)
+	scene._bring_the_called(1.0)
+	ok(scene._tile_of(sprite.global_position) != shut and (not scene.coming.has(key) or not scene.coming[key].route.has(shut)), "a door closing on the route forces a detour or a stop")
+	scene.set_tile_shut(shut, false)
+	if not scene.coming.has(key):
+		ok(scene.call_party(), "can call again after the route reopens")
+	for i in 50:
+		scene._bring_the_called(1.0)
+		if not scene.staying.has(key):
+			break
+	ok(not scene.staying.has(key), "walks back and rejoins", str(scene.coming))
+	wipe()
+
+
 func where_it_can_be_saved():
 	log_line("======== where it can be saved ========")
 	Campaign.reset()
@@ -292,6 +348,18 @@ func the_buttons():
 		list.find_child("Slot_slot_3", true, false).pressed.emit()
 		await settle(1)
 		ok(list.pending == "slot_3", "pressing a full one asks before writing over it")
+		ok(get_viewport().gui_get_focus_owner() == list._no and not list._list.visible, "confirmation focuses the safe choice and isolates slots")
+		list._on_slot("slot_1")
+		ok(list.pending == "slot_3" and not SaveGame.exists("slot_1"), "another slot cannot take over a pending save")
+		var cancel := InputEventJoypadButton.new()
+		cancel.button_index = JOY_BUTTON_B
+		cancel.pressed = true
+		get_viewport().push_input(cancel, true)
+		await settle(2)
+		ok(pause.saves_panel != null and list.pending == "" and get_viewport().gui_get_focus_owner() == list.find_child("Slot_slot_3", true, false), "pad cancel returns to the same slot")
+		cancel.pressed = false
+		get_viewport().push_input(cancel, true)
+		list.find_child("Slot_slot_3", true, false).pressed.emit()
 		list.find_child("No", true, false).pressed.emit()
 		list.find_child("Back", true, false).pressed.emit()
 		await settle(2)

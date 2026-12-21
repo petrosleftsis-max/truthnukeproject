@@ -151,6 +151,7 @@ func run_test():
 			break
 		active += 1
 		combat.end_of_turn_effects(victim)
+		combat.round_number += 1
 	ok(active == 2, "and lasts exactly 2 of their turns", "measured %d" % active)
 	log_line("")
 

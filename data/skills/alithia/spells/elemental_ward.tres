@@ -24,4 +24,5 @@ deals_damage = false
 impact_look = 20
 spell_slot_level = 3
 tethered = true
-tether_strength = 200
+tether_strength = 60
+tether_seconds = 60.0

@@ -147,10 +147,10 @@ func changed_town():
 	town.free()
 
 
-func open_map(path: String, flags: Array) -> ExplorationScene:
+func open_map(path: String, flags) -> ExplorationScene:
 	Campaign.reset()
 	for flag in flags:
-		Campaign.set_flag(flag)
+		Campaign.set_flag(flag, flags[flag] if flags is Dictionary else true)
 	Campaign.current_map = path
 	Campaign.target_entry = ""
 	var scene: ExplorationScene = load("res://scenes/exploration.tscn").instantiate()
@@ -259,6 +259,19 @@ func seen_happening():
 	await wait(2.6)
 	ok(not change._playing and painted(scene, arrive_tile, wall_cell) and walkable(scene, opened_tile), "  then every tile has changed")
 	ok(not scene.shots.showing() and not scene.is_holding(), "  and the view goes back, nobody held")
+	scene.queue_free()
+	await settle()
+	scene = await open_map(CHANGED_TOWN, [])
+	change = scene.find_children("RootsSpread", "MapChange", true, false)[0]
+	change.seconds = 2.0
+	Campaign.set_flag("roots_spread")
+	await wait(0.3)
+	ok(change._playing, "leave halfway through a change")
+	var flags := Campaign.flags.duplicate(true)
+	scene.queue_free()
+	await settle()
+	scene = await open_map(CHANGED_TOWN, flags)
+	ok(painted(scene, arrive_tile, wall_cell) and walkable(scene, opened_tile) and not scene.is_holding() and not scene.shots.showing(), "flag on arrival finishes the change without replaying the camera")
 	MapChange.plays_headless = false
 	CameraController.moves_headless = false
 	scene.queue_free()

@@ -237,7 +237,7 @@ func tether_rules():
 	await their_turn(alithia)
 	await combat.use_skill("dread_visage", alithia, one.position, false)
 	await settle()
-	ok(Combat.holds_tether(alithia) and alithia.tether.max == 200.0, "Dread Visage on a tether")
+	ok(Combat.holds_tether(alithia) and alithia.tether.max == 72.0, "Dread Visage on a tether")
 	for each in the_foes:
 		each.status_effects = each.status_effects.filter(func(entry): return not entry.has("tether_of"))
 	combat._release_idle_tethers()
@@ -485,7 +485,7 @@ func light_void():
 	await their_turn(prometheus)
 	await combat.use_skill("light_void", prometheus, foe.position, false)
 	await settle()
-	ok(prometheus.tether.max == 200.0, "on a tether of 200")
+	ok(prometheus.tether.max == 60.0, "Light Void on a tether of 60")
 	ok(combat.in_darkness(foe), "whoever is there is in the dark")
 	ok(combat.is_invisible(foe), "and invisible")
 	ok(combat.hidden_from(enfina, foe), "Enfina cannot see them")
@@ -605,6 +605,7 @@ func cling():
 	await settle()
 	ok(combat.climbs_anywhere(enfina), "with Cling, she does")
 	for i in 5:
+		combat.round_number += 1
 		combat.end_of_turn_effects(enfina)
 	ok(not combat.climbs_anywhere(enfina), "for five of her turns")
 	log_line("")
@@ -643,7 +644,7 @@ func restorative_aura():
 	alithia.spell_slots[3] = 3
 	await combat.use_skill("restorative_aura", alithia, alithia.position, false)
 	await settle()
-	ok(alithia.tether.max == 200.0, "on a tether of 200")
+	ok(alithia.tether.max == 60.0, "on a tether of 60")
 	var aura: Dictionary = combat.zones[0]
 	enfina.hp = 10
 	await real_turn(alithia, enfina)
@@ -713,6 +714,7 @@ func composure_and_sight():
 	ok(alithia.tether.bar == bar, "and what gets through frays no tether of hers", "%s" % alithia.tether.bar)
 	# Cast in her own turn: the rest of this one, and four more.
 	for i in 5:
+		combat.round_number += 1
 		combat.end_of_turn_effects(alithia)
 	combat.lose_hp(alithia, 90)
 	ok(not Combat.holds_tether(alithia) or alithia.tether.bar < bar, "after four turns, it does", "%s" % [alithia.get("tether", {}).get("bar", "gone")])
@@ -730,6 +732,7 @@ func composure_and_sight():
 	ok(not combat.unseen_by_party(foe), "and so can the player")
 	ok(combat.sees_in_darkness(alithia), "and she sees in the dark")
 	for i in 11:
+		combat.round_number += 1
 		combat.end_of_turn_effects(alithia)
 	ok(combat.hidden_from(alithia, foe), "for ten of her turns, and the rest of this one")
 	log_line("")
@@ -740,7 +743,7 @@ func terror():
 	var alithia := who("alithia")
 	var foe: Dictionary = foes()[0]
 	var spell: SkillDefinition = SkillDatabase.skills.terror
-	ok(spell.spell_slot_level == 3 and spell.aoe_shape == SkillDefinition.AoEShape.CONE and spell.aoe_radius == 6 and spell.tether_strength == 200, "Pandora, a 6 tile cone, tether 200")
+	ok(spell.spell_slot_level == 3 and spell.aoe_shape == SkillDefinition.AoEShape.CONE and spell.aoe_radius == 6 and spell.tether_strength == 60, "Pandora, a 6 tile cone, tether 60")
 	combat.teleport_to(foe, tile_away(alithia.position, 3, foe))
 	await their_turn(alithia)
 	alithia.spell_slots[3] = 3
@@ -754,6 +757,7 @@ func terror():
 	ok(combat.get_position_distance(foe.position, alithia.position) > gap, "at the start of their turn they run", "%d -> %d" % [gap, combat.get_position_distance(foe.position, alithia.position)])
 	ok(foe.get("turn_taken", false), "and carry on with the turn: it ran its course")
 	for i in 10:
+		combat.round_number += 1
 		combat.end_of_turn_effects(foe)
 	ok(combat.has_restriction(foe, "prevents_approach"), "as long as the tether holds, not a count of turns")
 	# Steady Heart wards an ally against it: it is Fear.
@@ -776,8 +780,9 @@ func elemental_ward():
 	await settle()
 	ok(combat.resistance_of(enfina, Damage.Type.WATER) == before + 50, "the element she chose, half", "%d" % combat.resistance_of(enfina, Damage.Type.WATER))
 	ok(combat.resistance_of(enfina, Damage.Type.FIRE) != before + 50 or before == 0 and combat.resistance_of(enfina, Damage.Type.FIRE) == 0, "not the others")
-	ok(alithia.tether.max == 200.0, "on a tether of 200")
+	ok(alithia.tether.max == 60.0, "on a tether of 60")
 	for i in 10:
+		combat.round_number += 1
 		combat.end_of_turn_effects(enfina)
 	ok(combat.resistance_of(enfina, Damage.Type.WATER) == before + 50, "as long as it holds")
 	combat.snap_tether(alithia, "test")
@@ -973,7 +978,7 @@ func shared_burden():
 	alithia.spell_slots[2] = 3
 	await combat.use_skill("shared_burden", alithia, enfina.position, false)
 	await settle()
-	ok(alithia.tether.max == 200.0, "on a tether of 200")
+	ok(alithia.tether.max == 60.0, "on a tether of 60")
 	var bar: float = alithia.tether.bar
 	# Enfina holding a tether of her own, say.
 	enfina["tether"] = {"skill": "test", "name": "Test", "bar": 100.0, "max": 100.0, "per_turn": 25.0, "per_damage": 1.0, "id": 99991}
@@ -987,7 +992,7 @@ func shared_burden():
 	var theirs: int = ally_hp - enfina.hp
 	ok(hers > 0 and hers + theirs == whole and absi(hers - theirs) <= 1, "half to each", "%d and %d of %d" % [hers, theirs, whole])
 	ok(alithia.tether.bar == bar, "it frays no tether of hers", "%s" % alithia.tether.bar)
-	ok(enfina.tether.bar == 100.0, "nor the ally's", "%s" % enfina.tether.bar)
+	ok(enfina.tether.bar == 94.0, "the ally takes half the normal tether damage", "%s" % enfina.tether.bar)
 	# Whatever hurts them, not only a blow: the arena, say.
 	her_hp = alithia.hp
 	ally_hp = enfina.hp

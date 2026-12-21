@@ -1,9 +1,9 @@
 extends CanvasLayer
 class_name ReactionPrompt
-## Asks the player whether to spend a combatant's one reaction when it
+## Asks the player whether to spend a combatant’s reaction when it
 ## triggers, instead of it firing automatically.
 ##
-## A reaction is a scarce resource - one per combatant between their own turns -
+## A reaction is a scarce resource, usually one between turns,
 ## so spending it on the first enemy to walk past is rarely the right call.
 ## This hands that judgement to the player.
 ##
@@ -40,35 +40,101 @@ func _ready():
 ##
 ## Passing is only "not this time": the reaction stays unspent, so the next
 ## enemy to break away this round asks again.
-func ask(reactor: Dictionary, target: Dictionary, skill: SkillDefinition, happening: String = "", label: String = "") -> bool:
+var battle: Combat
+
+
+# PROPOSAL wording. Ready already paid for its spell and always uses a reaction.
+static func cost_line(fight: Combat, actor: Dictionary, target: Dictionary, ready := false) -> String:
+	if not is_instance_valid(fight):
+		return "Reaction"
+	var left := maxi(0, int(actor.get("reactions_per_round", 1)) - int(actor.get("reactions_spent", 0)))
+	if actor.get("reaction_used", false):
+		left = 0
+	if not ready and fight.reaction_is_free(actor, target):
+		return "Reads the Form · Free reaction · %d left" % left
+	return "Reactions %d → %d · Return next turn" % [left, maxi(0, left - 1)]
+
+
+static func health(who: Dictionary) -> String:
+	var name_text: String = who.get("name", "")
+	if who.has("hp"):
+		name_text += " · %d HP" % who.hp
+		if who.get("temp_hp", 0) > 0:
+			name_text += " + %d temporary" % who.temp_hp
+	return name_text
+
+
+static func forecast(fight: Combat, actor: Dictionary, target: Dictionary, skill: SkillDefinition) -> String:
+	if not is_instance_valid(fight) or not actor.has("position") or not target.has("position"):
+		return ""
+	var hit := fight.predict_hit(actor, target, skill)
+	if hit.heal > 0:
+		return "+%d HP" % hit.heal
+	if hit.deals_damage:
+		if hit.contested:
+			return "%d damage · Contest %d vs %d" % [hit.damage, hit.our_stat, hit.their_stat]
+		return "%d damage · %d%%" % [hit.damage, hit.hit_chance]
+	return skill.description
+
+
+func detail_for(reactor: Dictionary, target: Dictionary, skill: SkillDefinition, happening: String, label: String, option: Dictionary = {}) -> String:
+	var ready: bool = option.get("readied", false)
+	var why: String = option.get("why", happening)
+	why = "%s is leaving range" % target.name if why == "" else why[0].to_upper() + why.substr(1)
+	var lines := [why]
+	var incoming: SkillDefinition = option.get("incoming")
+	var victim: Dictionary = option.get("protected", {})
+	if is_instance_valid(battle) and incoming != null and incoming.deals_damage and not victim.is_empty() and option.has("source"):
+		var estimate := battle.predict_hit(option.source, victim, incoming)
+		if estimate.deals_damage:
+			lines.append("%s · About %d incoming on hit" % [health(victim), roundi(estimate.damage * option.get("power", 1.0))])
+	var using := label if label != "" else skill.name
+	lines.append("%s · %s → %s" % [health(reactor), using, health(target) if not is_same(target, reactor) else "Self"])
+	var charge := cost_line(battle, reactor, target, ready)
+	var blocked := ready and skill.spell_slot_level > 0 and is_instance_valid(battle) and battle.cannot_cast_here(reactor)
+	var preview := "Casting blocked" if blocked else forecast(battle, reactor, target, skill)
+	if preview != "":
+		lines.append(preview)
+	# Reactive attacks use spend_slot_for directly. Only normal casts check spare castings first.
+	if not ready and not skill.steps_in and skill.spell_slot_level > 0 and is_instance_valid(battle):
+		if not battle.casts_without_gates(reactor):
+			var gate := battle.slot_available_for(reactor, skill.spell_slot_level)
+			if gate > 0:
+				charge += " · " + Stats.gate_name(gate)
+	if skill.tethered and Combat.holds_tether(reactor):
+		charge += "\nIt lets go of %s." % reactor.tether.name
+	lines.append(charge)
+	return "\n".join(lines)
+
+
+func ask(reactor: Dictionary, target: Dictionary, skill: SkillDefinition, happening: String = "", label: String = "", option: Dictionary = {}) -> bool:
 	_decider = Coop.controller_of(reactor.get("combatant_key", ""))
-	if happening == "":
-		return await ask_about("%s can react" % reactor.name,
-			"%s is leaving range. Use %s on them?\nThis spends %s's one reaction until their next turn." % [
-				target.name, skill.name, reactor.name])
-	var aimed := "" if is_same(target, reactor) else " on %s" % target.name
-	# A tethered one takes the place of whatever their tether holds now.
-	var lets_go := "\nIt lets go of %s." % reactor.tether.name if skill.tethered and Combat.holds_tether(reactor) else ""
-	return await ask_about("%s can react" % reactor.name,
-		"%s. Use %s%s?\nThis spends %s's one reaction until their next turn.%s" % [
-			happening[0].to_upper() + happening.substr(1),
-			label if label != "" else skill.name, aimed, reactor.name, lets_go])
+	return await ask_about("%s can react" % reactor.name, detail_for(reactor, target, skill, happening, label, option))
+
+
+func _show_detail(words: String):
+	$Panel/VBox/Detail.text = words
 
 
 ## Which of `skills` to use on `target` as they leave `reactor`'s reach - a
 ## swing or a grab (Combat "Holding on") - one button each, then Skip. The
 ## index of the one chosen, or -1 to let them go.
-func choose(reactor: Dictionary, target: Dictionary, skills: Array, happening: String = "", labels: Array = []) -> int:
+func choose(reactor: Dictionary, target: Dictionary, skills: Array, happening: String = "", labels: Array = [], options: Array = []) -> int:
 	var row := $Panel/VBox/Buttons
 	var use_button: Button = $Panel/VBox/Buttons/UseButton
 	var skip_button: Button = $Panel/VBox/Buttons/SkipButton
 	use_button.visible = false
 	var made: Array = []
+	var details := []
 	for i in skills.size():
 		var button := Button.new()
 		button.custom_minimum_size = use_button.custom_minimum_size
 		button.text = labels[i] if i < labels.size() else skills[i].name
-		button.tooltip_text = "%s → %s\nReaction · back next turn\n%s" % [reactor.name, target.name, skills[i].description]
+		var option: Dictionary = options[i] if i < options.size() else {}
+		var words := detail_for(reactor, option.get("target", target), skills[i], happening, button.text, option)
+		details.append(words)
+		button.focus_entered.connect(_show_detail.bind(words))
+		button.mouse_entered.connect(_show_detail.bind(words))
 		button.pressed.connect(func(): _choose(i))
 		row.add_child(button)
 		row.move_child(button, skip_button.get_index())
@@ -76,10 +142,8 @@ func choose(reactor: Dictionary, target: Dictionary, skills: Array, happening: S
 	FocusLoop.link(made + [skip_button])
 	_choice = -1
 	_decider = Coop.controller_of(reactor.get("combatant_key", ""))
-	var what := "%s is leaving range" % target.name if happening == "" else happening[0].to_upper() + happening.substr(1)
-	var used := await _put_up("%s can react" % reactor.name,
-		"%s. What does %s do?\nWhichever, it spends %s's one reaction until their next turn." % [
-			what, reactor.name, reactor.name], made[0] if not made.is_empty() else skip_button)
+	var detail: String = details[0] if not details.is_empty() else happening
+	var used := await _put_up("%s can react" % reactor.name, detail, made[0] if not made.is_empty() else skip_button)
 	for button in made:
 		button.queue_free()
 	use_button.visible = true

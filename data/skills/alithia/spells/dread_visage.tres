@@ -11,11 +11,12 @@ script = ExtResource("1_effect")
 type = 8
 condition = ExtResource("4_cond")
 condition_duration = 2
+held_by_tether = true
 
 [resource]
 script = ExtResource("3_skill")
 name = "Dread Visage"
-description = "A face only the target sees, and cannot stop seeing."
+description = "Frighten enemies in a cone while the tether holds."
 min_range = 1
 max_range = 6
 icon = ExtResource("2_icon")
@@ -28,6 +29,7 @@ impact_look = 13
 spell_slot_level = 3
 outside_use = 6
 tethered = true
-tether_strength = 200
+tether_strength = 72
+tether_seconds = 36.0
 aoe_radius = 4
 aoe_shape = 2

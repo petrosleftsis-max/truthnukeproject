@@ -821,6 +821,8 @@ func _walk(delta: float, pace: float = 1.0) -> bool:
 	var budget = Grid.tiles(walk_speed_tiles * pace * (1.0 + alert_pace)) * delta
 	while budget > 0.0 and not _leg.is_empty():
 		var target: Vector2 = _leg[0]
+		if not Engine.is_editor_hint() and load("res://exploration/GroveMap.gd").blocks_guard(self,target,budget,delta):
+			return false
 		var offset = target - global_position
 		var distance = offset.length()
 		if distance > 0.01:

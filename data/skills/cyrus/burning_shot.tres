@@ -40,3 +40,5 @@ is_ammo = true
 effects = Array[ExtResource("1_pf4ur")]([SubResource("Resource_ng6aw")])
 scaling_stat = 3
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"
+tether_damage = 6.0
+tether_tick_damage = 6.0

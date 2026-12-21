@@ -28,7 +28,7 @@ func whose_they_are():
 	ok(SkillDatabase.skills.sleep.spell_slot_level == 3 and SkillDatabase.skills.calm.spell_slot_level == 2, "Sleep through Pandora (the designer's, 2026-11-12), Calm through Hermes")
 	ok(SkillDatabase.skills.suggestion.outside_only() and OutsideMoves.iris_gate_for(SkillDatabase.skills.suggestion) == 1, "Suggestion through Iris, with nothing in a fight")
 	ok(SkillDatabase.skills.detect_magic.spell_slot_level == 1 and OutsideMoves.iris_gate_for(SkillDatabase.skills.detect_magic) == 0, "Detect Magic through the Gates of the World")
-	ok(SkillDatabase.skills.detect_magic.outside_seconds == 300, "for five minutes")
+	ok(SkillDatabase.skills.detect_magic.outside_seconds == 1800, "for thirty minutes")
 	ok(SkillDatabase.skills.suggestion.outside_seconds == 300, "and Suggestion for five minutes")
 	ok(SkillDatabase.skills.arcane_eye.outside_only() and OutsideMoves.iris_gate_for(SkillDatabase.skills.arcane_eye) == 2, "Arcane Eye through Mnemosyne")
 	ok(Combat.fighting_skills(["suggestion", "arcane_eye", "calm", "sleep", "detect_magic"]) == ["calm", "sleep", "detect_magic"], "and only those three are for a fight")
@@ -153,11 +153,15 @@ func sleep_and_calm():
 	await settle()
 	ok(not combat.has_restriction(enfina, "prevents_approach") and not combat.has_restriction(enfina, "confuses"), "fear and confusion come off her side")
 	ok(combat.immune_to_condition(enfina, fear) and combat.immune_to_condition(enfina, confused), "and cannot come back while it holds")
-	ok(not foe.status_effects.any(func(entry): return entry.get("source_name", "") == "Rage"), "the other side's boosts come off")
+	ok(foe.status_effects.any(func(entry): return entry.get("source_name", "") == "Rage"), "Calm leaves enemy boosts intact")
 	ok(not combat.immune_to_condition(foe, fear), "and they are not calmed")
 	combat.snap_tether(alithia, "test")
 	await settle()
-	ok(not combat.immune_to_condition(enfina, fear), "the tether gone, nor is she")
+	ok(combat.immune_to_condition(enfina, fear) and not Combat.holds_tether(alithia), "Calm needs no tether")
+	for turn in 3:
+		combat.round_number += 1
+		combat.end_of_turn_effects(enfina)
+		ok(combat.immune_to_condition(enfina, fear) == (turn < 2), "Calm counted turn %d" % (turn+1))
 	# Detect Magic in a fight.
 	combat.zones.append({"id": 77, "name": "hidden", "side": 1, "unseen": true, "tiles": [at], "centre": at, "radius": 0, "colour": Color.WHITE, "turns": 3, "owner_id": -1, "caught": []})
 	combat.traps.append({"tile": at + Vector2i.RIGHT, "owner_id": -1, "side": 1, "holds": null, "burst": 0.0, "burst_radius": 0, "skill": null})
@@ -207,7 +211,7 @@ func detect_magic_on_a_map():
 	sensor.global_position = at(m, m.post + Vector2i.RIGHT * 40)
 	ok(not watch.guard_shown(sensor), "a sensor out of sight is not on show")
 	ok(OutsideMoves.use(scene, "alithia", "detect_magic"), "she casts it", OutsideMoves.refusal(scene, "alithia", "detect_magic"))
-	ok(is_equal_approx(watch.detect_magic_left, 300.0), "for five minutes", "%.0f" % watch.detect_magic_left)
+	ok(is_equal_approx(watch.detect_magic_left, 1800.0), "for thirty minutes", "%.0f" % watch.detect_magic_left)
 	ok(watch.guard_shown(sensor), "now it is")
 	var state: Dictionary = watch.net_state()
 	ok(state.has("detect"), "and the other machine is told")
@@ -240,8 +244,8 @@ func arcane_eye_on_a_map():
 	keeper.familiar.global_position = dog.global_position
 	await settle(6)
 	await wait(1.0)
-	ok(keeper.familiar != null, "right under a nose, and beside a sensor, it is still there")
-	ok(watch.familiar_doubt.is_empty(), "and nothing notices it", "%s" % [watch.familiar_doubt.size()])
+	ok(keeper.familiar == null and Combat.Grove.find("arcane_eye").is_empty(), "the magical sensor ends the Eye")
+	ok(watch.familiar_doubt.is_empty(), "the dismissed familiar leaves no lingering suspicion", "%s" % [watch.familiar_doubt.size()])
 	# The spell that calls a familiar is not this one, whoever casts it.
 	ok(FamiliarKeeper.spell_among(["alithia"]).get("skill", "") == "find_familiar", "Find Familiar is still what calls a familiar")
 	scene.dismiss_familiar()

@@ -80,12 +80,12 @@ func the_uses():
 		"resuscitate": OutsideMoves.Use.REVIVE, "run": OutsideMoves.Use.NONE, "quicken": OutsideMoves.Use.SPEED,
 		"find_familiar": OutsideMoves.Use.FAMILIAR, "invisibility": OutsideMoves.Use.INVISIBILITY,
 		"votive_flame": OutsideMoves.Use.AMBUSH, "light_swing": OutsideMoves.Use.AMBUSH, "guard": OutsideMoves.Use.NONE,
-		"growth": OutsideMoves.Use.NONE, "flash": OutsideMoves.Use.BLIND, "dread_visage": OutsideMoves.Use.SCARE,
-		"intimidate": OutsideMoves.Use.SCARE, "bewilder": OutsideMoves.Use.CONFUSE, "study": OutsideMoves.Use.READ,
+		"growth": OutsideMoves.Use.NONE, "flash": OutsideMoves.Use.AMBUSH, "dread_visage": OutsideMoves.Use.AMBUSH,
+		"intimidate": OutsideMoves.Use.AMBUSH, "bewilder": OutsideMoves.Use.AMBUSH, "study": OutsideMoves.Use.READ,
 		"intuition": OutsideMoves.Use.READ, "dispel_magic": OutsideMoves.Use.SWITCH_OFF_MAGIC, "instahack": OutsideMoves.Use.COUNTER_TRAP,
 		"hermes_step": OutsideMoves.Use.BLINK, "mist_step": OutsideMoves.Use.BLINK,
 		"hover": OutsideMoves.Use.FLY, "climb": OutsideMoves.Use.FLY, "phantom_body": OutsideMoves.Use.LURE,
-		"kindled_hound": OutsideMoves.Use.LURE, "illusory_cover": OutsideMoves.Use.HIDING_SPOT, "stealth": OutsideMoves.Use.HIDING_SPOT,
+		"kindled_hound": OutsideMoves.Use.GROVE, "illusory_cover": OutsideMoves.Use.HIDING_SPOT, "stealth": OutsideMoves.Use.HIDING_SPOT,
 		"snare": OutsideMoves.Use.TRAP, "tripwire": OutsideMoves.Use.TRAP, "purification": OutsideMoves.Use.MEND,
 	}
 	for key in wanted:
@@ -456,29 +456,18 @@ func on_guards():
 	var guard: Guard = m.guard
 	ok(watch.spotted_by == null and OutsideMoves.refusal(scene, "alithia", "flash") == "", "Flash: a watchman in reach",
 		OutsideMoves.refusal(scene, "alithia", "flash"))
-	ok(OutsideMoves.use(scene, "alithia", "flash") and guard.mood == Guard.Mood.BLINDED and guard.sees_nothing(), "  struck blind: he sees nothing")
-	watch._refresh_seen(guard)
-	ok(watch._seen.get(guard, {}).is_empty(), "  nothing at all")
-	ok(OutsideMoves.refusal(scene, "alithia", "flash") == "Nobody in reach it could take hold of", "  and not twice at once")
-	guard.end_errand()
-	ok(not guard.sees_nothing(), "  the spell over, he sees again")
-	var from: Vector2 = m.party.position_of_leader()
-	ok(OutsideMoves.use(scene, "alithia", "dread_visage") and guard.mood == Guard.Mood.FRIGHTENED, "Dread Visage: he runs")
-	ok(guard.errand_at().distance_to(from) >= guard.global_position.distance_to(from), "  away from her",
-		"%.0f vs %.0f" % [guard.errand_at().distance_to(from), guard.global_position.distance_to(from)])
-	guard.end_errand()
-	ok(OutsideMoves.use(scene, "alithia", "bewilder") and guard.mood == Guard.Mood.BEWILDERED and guard.sees_nothing(), "Bewilder: he wanders, seeing nothing")
-	guard.end_errand()
+	for move in ["flash","dread_visage","bewilder"]:
+		var left := castings_left("alithia")
+		ok(OutsideMoves.use(scene,"alithia",move) and scene.map_aim != null,move + " takes aim")
+		scene.put_aim_away()
+		ok(castings_left("alithia") == left and watch.spotted_by == null and not guard.sees_nothing(),move + " cancelled before combat")
 	ok(OutsideMoves.refusal(scene, "alithia", "intuition") == "Nobody in reach with a round still to learn", "Intuition: a man at his post has no round to learn")
 	watch.learn_route(guard)
 	ok(watch.route_known(guard), "  one read is known")
 	ok(OutsideMoves.use(scene, "prometheus", "dispel_magic") and m.sensor.switched_off() and m.sensor.sees_nothing(),
 		"Dispel Magic: the magic sensor stilled", OutsideMoves.refusal(scene, "prometheus", "dispel_magic"))
-	ok(OutsideMoves.use(scene, "enfina", "intimidate") and guard.mood == Guard.Mood.FRIGHTENED, "Intimidate, with no gate to pay: he runs",
-		OutsideMoves.refusal(scene, "enfina", "intimidate"))
-	guard.end_errand()
-	ok(OutsideMoves.use(scene, "enfina", "intimidate"), "  and again at once: no waiting", OutsideMoves.refusal(scene, "enfina", "intimidate"))
-	guard.end_errand()
+	ok(OutsideMoves.use(scene, "enfina", "intimidate") and scene.map_aim != null, "Intimidate aims an opening move")
+	scene.put_aim_away()
 	await settle()
 	ok(OutsideMoves.refusal(scene, "alithia", "votive_flame") == "", "Votive Flame at an unaware watchman", OutsideMoves.refusal(scene, "alithia", "votive_flame"))
 	ok(OutsideMoves.use(scene, "alithia", "votive_flame") and scene.map_aim != null and watch.spotted_by == null, "  picked, it only takes aim")
@@ -489,6 +478,16 @@ func on_guards():
 	var marked := fight.spawns.filter(func(spawn): return spawn.has_meta("opened_on")) if fight != null else []
 	ok(marked.size() == 1 and marked[0].surprised, "  on him, caught off guard")
 	await close_map(m)
+	# Each hostile cast opens a fresh encounter. The spell and the target
+	# must transfer together, before its single payment in combat.
+	for move in ["flash","dread_visage","bewilder"]:
+		var other := await watched_with_guard(3)
+		var aim: Vector2i = other.watch.tile_of(other.guard.global_position)
+		var left := castings_left("alithia")
+		ok(OutsideMoves.fire_at(other.scene,"alithia",move,aim) and other.watch.spotted_by == other.guard, move + " opens a fight", OutsideMoves.aim_refusal(other.scene,"alithia",skill(move),aim))
+		var encounter: EncounterDefinition = Campaign.current_encounter
+		ok(encounter != null and encounter.has_meta("opener") and encounter.get_meta("opener").move == move and castings_left("alithia") == left, move + " queued once without an early payment")
+		await close_map(other)
 
 
 func the_opening_blow():
@@ -690,10 +689,22 @@ func lures_cover_traps():
 	var m := await watched_with_guard(3, _add_walker)
 	var scene: ExplorationScene = m.scene
 	var watch: StealthWatch = m.watch
-	ok(OutsideMoves.use(scene, "prometheus", "kindled_hound"), "Kindled Hound, as a lure", OutsideMoves.refusal(scene, "prometheus", "kindled_hound"))
-	var lures := scene.get_children().filter(func(node): return node is OutsideMoves.Decoy)
-	ok(lures.size() == 1, "  something stirs ahead")
-	ok(not watch._ripples.is_empty() and is_equal_approx(watch._ripples.back()[2], OutsideMoves.LURE_TILES), "  heard %d tiles about" % OutsideMoves.LURE_TILES)
+	# Placement checks the actual spellbook again when the target is confirmed.
+	Campaign.learn("prometheus", "kindled_hound")
+	Campaign.prepared_spells["prometheus"] = ["kindled_hound"]
+	ok("kindled_hound" in OutsideMoves.moves_of("prometheus"), "the caster knows and has prepared the Hound")
+	ok(OutsideMoves.use(scene, "prometheus", "kindled_hound") and scene.map_aim != null, "aim the Kindled Hound lure")
+	scene.put_aim_away()
+	var summoned_at := NOWHERE
+	var reachable := OutsideMoves.reach_tiles(scene, "prometheus", skill("kindled_hound"))
+	for target in reachable:
+		if OutsideMoves.fire_at(scene, "prometheus", "kindled_hound", target):
+			summoned_at = target
+			break
+	var parts: Array = Combat.Grove.find("kindled_hound").get("parts", [])
+	ok(summoned_at != NOWHERE and parts.size() == 1 and parts[0].tile == summoned_at, "one Hound at the selected tile", str(parts))
+	ok(not watch._ripples.is_empty() and is_equal_approx(watch._ripples.back()[2], OutsideMoves.LURE_TILES), "summoning noise reaches the same distance")
+	Combat.Grove.release("prometheus")
 	ok(not watch.leader_hiding() and OutsideMoves.use(scene, "cyrus", "stealth") and watch.leader_hiding(), "Stealth: cover where she stands, and she is hidden in it",
 		OutsideMoves.refusal(scene, "cyrus", "stealth"))
 	ok(OutsideMoves.use(scene, "cyrus", "snare") and scene.map_aim != null, "Snare: taken up to aim", OutsideMoves.refusal(scene, "cyrus", "snare"))
@@ -884,16 +895,25 @@ func staying_behind():
 	ok(Campaign.leader() == second, "  and back", Campaign.leader())
 	ok(scene.stay_here(), "the second stays too")
 	var last := Campaign.leader()
-	ok(not scene.stay_here() and Campaign.leader() == last, "  the last keeps the lead: nobody else to lead", Campaign.leader())
 	scene.swap_leader()
-	ok(Campaign.leader() == last, "  and Tab has nobody to pass it to", Campaign.leader())
+	ok(Campaign.leader() == last and scene.leads_alone(), "  the last leads alone, and Tab has nobody to pass it to", Campaign.leader())
+	# Alone, Stay Here calls over whoever waits and can come (a pad's only way to call; the designer, 2026-11-19), as things stand: the
+	# second stays right beside them. Until 2026-12-18 it answered from a list made before the second stayed, and kept the lead or
+	# called them by how long ago the moves panel had last asked: this check passed two runs in three.
+	var called := scene.stay_here()
+	ok(called and scene.coming.has(second) and Campaign.leader() == last, "  so Stay Here calls those waiting over instead: the second comes",
+		"%s %s" % [called, scene.coming.keys()])
+	ok(not scene.stay_here() and Campaign.leader() == last, "  and again, with nobody else who can come, the last keeps the lead",
+		Campaign.leader())
+	await settle(2)
+	ok(not scene.staying.has(second) and party.followers.has(party.sprite_for(second)), "  the second falls in behind",
+		"%s" % [scene.staying.keys()])
 	# Gone off from her by now, as walking would say.
 	party.moved.emit(party.position_of_leader())
 	party.teleport(from)
 	party.moved.emit(party.position_of_leader())
 	await settle(2)
 	ok(not scene.staying.has("alithia") and party.followers.has(party.sprite_for("alithia")), "walked back up to her: she falls in behind")
-	ok(scene.staying.has(second), "  the other still where they stay")
 	await close_map(m)
 
 
@@ -1029,7 +1049,7 @@ func readied_outside():
 	ok(watch.ready_outside("cyrus", "rapier", hit, StealthWatch.NO_TILE, guard), "Cyrus readies his rapier for when the watchman is hit",
 		watch.ready_refusal("cyrus", "rapier", hit, StealthWatch.NO_TILE, guard))
 	ok(watch.ready_refusal("cyrus", "rapier", hit, StealthWatch.NO_TILE, guard).begins_with("Cyrus has"), "  one at a time")
-	ok(OutsideMoves.use(scene, "alithia", "flash") and guard.mood == Guard.Mood.BLINDED, "Alithia's Flash strikes him blind")
+	watch.guard_hit(guard, "alithia")
 	ok(not watch.readied_outside.has("cyrus") and watch.spotted_by == guard, "  and Cyrus's rapier goes off: an ambush")
 	var fight: EncounterDefinition = Campaign.current_encounter
 	ok(fight != null and fight.has_meta("opener") and fight.get_meta("opener").key == "cyrus", "  his the opening blow")
@@ -1058,13 +1078,11 @@ func readied_outside():
 	var before := castings_left("alithia")
 	ok(watch.ready_outside("alithia", "dread_visage", area, centre), "Dread Visage readied for an area she marks",
 		watch.ready_refusal("alithia", "dread_visage", area, centre))
-	ok(castings_left("alithia") == before - 1, "  its casting spent now", "%d -> %d" % [before, castings_left("alithia")])
+	ok(castings_left("alithia") == before, "  the opener is paid in combat", "%d -> %d" % [before, castings_left("alithia")])
 	await settle(2)
 	ok(watch.readied_outside.has("alithia"), "  waiting: nobody in it yet")
-	guard.global_position = at(m, centre)
-	await settle(3)
-	ok(guard.mood == Guard.Mood.FRIGHTENED and not watch.readied_outside.has("alithia"), "the watchman steps in: it goes off, and he runs")
-	guard.end_errand()
+	watch.drop_ready("alithia","test")
+	ok(not watch.readied_outside.has("alithia") and castings_left("alithia") == before, "a cancelled map opener costs nothing")
 	guard.global_position = at(m, post)
 	await settle(2)
 	ok(watch.ready_outside("alithia", "bewilder", area, centre), "Bewilder readied for the same spot", watch.ready_refusal("alithia", "bewilder", area, centre))
@@ -1086,7 +1104,7 @@ func readied_outside():
 	ok(spawns.size() == 1 and manhattan(spawns[0].position, from) <= 1, "  and a fight would start with her there")
 	guard.global_position = at(m, centre)
 	await settle(3)
-	ok(guard.mood == Guard.Mood.BLINDED and not watch.readied_outside.has("alithia"), "the watchman steps in: struck blind")
+	ok(watch.spotted_by == guard and not watch.readied_outside.has("alithia") and Campaign.current_encounter != null and Campaign.current_encounter.get_meta("opener", {}).get("move") == "flash", "the watchman steps in and Flash opens combat")
 	await close_map(m)
 
 

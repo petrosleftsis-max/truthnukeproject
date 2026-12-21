@@ -81,10 +81,10 @@ func the_clock():
 	ok(Campaign.day_number() == 6 and Campaign.clock_text() == "05:00", "dawn, the day after", Campaign.clock_text())
 	var day := Campaign.day_number()
 	Campaign.long_rest()
-	ok(Campaign.time_of_day == Light.Hour.DAWN and Campaign.day_number() == day + 1, "a long rest at dawn ends at the next one")
+	ok(Campaign.clock_text() == "13:00" and Campaign.day_number() == day, "eight hours from dawn on the same day")
 	Campaign.advance_clock(3.0)
 	Campaign.long_rest()
-	ok(Campaign.day_number() == day + 2 and Campaign.time_of_day == Light.Hour.DAWN, "a long rest ends at the next dawn", "day %d" % Campaign.day_number())
+	ok(Campaign.day_number() == day + 1 and Campaign.clock_text() == "00:00", "eight hours from 16:00 ends at midnight", "day %d" % Campaign.day_number())
 	var before := Campaign.calendar_minutes
 	Campaign.short_rest()
 	ok(Campaign.calendar_minutes == before + roundi(Campaign.SHORT_REST_HOURS * 60.0), "a short rest takes an hour")

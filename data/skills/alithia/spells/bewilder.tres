@@ -11,11 +11,12 @@ script = ExtResource("1_effect")
 type = 8
 condition = ExtResource("4_cond")
 condition_duration = 1
+held_by_tether = true
 
 [resource]
 script = ExtResource("3_skill")
 name = "Bewilder"
-description = "Twists what the target sees until friend and foe are one. Confused, they go for whoever is nearest."
+description = "Confuse one enemy while the tether holds."
 min_range = 1
 max_range = 6
 icon = ExtResource("2_icon")
@@ -28,4 +29,5 @@ impact_look = 13
 spell_slot_level = 2
 outside_use = 7
 tethered = true
-tether_strength = 200
+tether_strength = 48
+tether_seconds = 30.0

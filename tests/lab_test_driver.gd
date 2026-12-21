@@ -180,7 +180,7 @@ func the_run():
 	combat.combat_finish()
 	await settle(4)
 	var result = game.get_node("ResultUI")
-	ok(result.rest != null and result.rest.find_child("Rested", true, false).text.contains("short rest"), "won: a short rest",
+	ok(result.rest != null and result.rest.find_child("Rested", true, false).text.begins_with("Short rest"), "won: a short rest",
 		result.rest.find_child("Rested", true, false).text if result.rest != null else "no rest")
 	var most: int = Campaign.party_state.cyrus.max_hp
 	ok(Campaign.party_state.cyrus.hp == 20 + roundi((most - 20) * Campaign.SHORT_REST_MENDS), "Cyrus gets back half of what he lost",

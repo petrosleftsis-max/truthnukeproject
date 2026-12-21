@@ -340,6 +340,17 @@ func walking_together():
 	ok(Campaign.leader() == main_leader, "  Player 1's lead untouched", Campaign.leader())
 	theirs = scene.groups.get(1)
 	ok(theirs != null and theirs.stayers.has(theirs.own_sprite_for(staying)), "  standing apart in their group")
+	var apart := scene.separated_positions(true)
+	var waiting = theirs.own_sprite_for(staying)
+	var waiting_at: Vector2 = waiting.global_position
+	var leading_at: Vector2 = theirs.leader.global_position
+	var host_at: Vector2 = main.leader.global_position
+	scene.staying.clear()
+	theirs.rejoin(waiting)
+	theirs.teleport(main.position_of_leader())
+	scene.restore_separated(apart)
+	ok(theirs.stayers.has(waiting) and waiting.global_position.is_equal_approx(waiting_at), "the second group keeps the person left behind")
+	ok(theirs.leader.global_position.is_equal_approx(leading_at) and main.leader.global_position.is_equal_approx(host_at), "both leaders still where they stood")
 	await close_map(m)
 	Coop.reset()
 

@@ -13,7 +13,7 @@ condition = ExtResource("4_cond")
 [resource]
 script = ExtResource("3_skill")
 name = "Detect Magic"
-description = "On a map: for five minutes every ward, magic sensor and magical trap shows, wherever it is. In a fight: the other side's unseen ground and unseen traps show, for ten of her turns."
+description = "Reveal wards, sensors, magical traps and hidden magical ground for 30 minutes."
 icon = ExtResource("2_icon")
 targets_ally = true
 can_be_copied = false
@@ -23,4 +23,4 @@ impact_look = 19
 spell_slot_level = 1
 noise = 1
 outside_use = 20
-outside_seconds = 300
+outside_seconds = 1800

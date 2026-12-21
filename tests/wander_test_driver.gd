@@ -362,12 +362,17 @@ func resting(scene: ExplorationScene):
 	ok(rest_button != null and rest_button.disabled, "its menu says it has been rested at today", "%s" % [labels])
 	ok(not labels.has("Prepare spells"), "and offers no preparing of spells", "%s" % [labels])
 	fire._close_menu()
-	# The next day it rests again; with nothing to choose, resting from the menu shuts it.
+	# A short rest shows its report even if nobody needs further attention.
 	Campaign.advance_clock(0.0, 1)
 	ok(not fire.rested_today(), "the next day it can be rested at again")
 	fire._open_menu()
-	fire._rest_from_menu()
-	ok(fire.rested == 2 and not fire.is_menu_open(), "rested from its menu with nothing to choose, the menu shuts")
+	await fire._rest_from_menu()
+	var reports := fire._menu.get_children().filter(func(child): return child is RestPanel)
+	ok(fire.rested == 2 and reports.size() == 1, "the menu shows one short rest report")
+	if not reports.is_empty():
+		reports[0].continued.emit()
+		await settle(1)
+	ok(not fire.is_menu_open(), "continuing from the report closes the menu")
 	# With somebody fallen, the rest's own panel (Resuscitate, Meditate) takes the menu's place, a short rest's on a map: no
 	# way to the title screen, and Done shuts it all. The bench, the same day as the fire: each spot gives its own rest.
 	var down: String = Campaign.party_order.back()
@@ -376,7 +381,7 @@ func resting(scene: ExplorationScene):
 	Campaign.party_state[down] = {"hp": 0, "max_hp": Campaign._full_health(down), "alive": false}
 	bench._scene_used = scene
 	bench._open_menu()
-	bench._rest_from_menu()
+	await bench._rest_from_menu()
 	ok(bench.rested == 1, "another spot still gives its rest the same day")
 	var panel: RestPanel = null
 	for child in bench._menu.get_children() if bench._menu != null else []:
@@ -386,7 +391,7 @@ func resting(scene: ExplorationScene):
 	if panel != null:
 		ok(panel.find_child("MainMenu", true, false) == null and panel.find_child("FallenHeading", true, false) != null,
 			"with the fallen on it and no way to the title screen")
-		ok((panel.find_child("Rested", true, false) as Label).text.begins_with("A short rest"), "in a short rest's words")
+		ok((panel.find_child("Rested", true, false) as Label).text.begins_with("Short rest"), "in a short rest's words")
 		var party_line: String = (panel.find_child("Party", true, false) as Label).text
 		ok(Campaign.party_order.all(func(key): return party_line.contains(Campaign.display_name_of(key))),
 			"naming the whole party, fielded or not", party_line)
@@ -552,7 +557,11 @@ func guard_shifts():
 	ok(day != null and night != null and watch.guards.has(day) and not watch.guards.has(night) and watch.off_shift.has(night)
 		and not night.visible, "by day the day watch keeps the post, and the night watch is not on the map")
 	Campaign.set_time_of_day(Light.Hour.DUSK)
-	await wait(StealthWatch.SHIFT_CHECK_SECONDS + 0.5)
+	# Observe the arrival before the incoming guard can walk away from the door.
+	var until_arrival := StealthWatch.SHIFT_CHECK_SECONDS + 0.5
+	while not watch.guards.has(night) and until_arrival > 0.0:
+		await get_tree().process_frame
+		until_arrival -= get_process_delta_time()
 	ok(watch.guards.has(night) and night.global_position.distance_to(watch._changeover_of(night)) < Grid.tiles(1.5),
 		"at dusk the night watch comes up from the cellar door")
 	ok(day.mood == Guard.Mood.LEAVING_SHIFT and watch.guards.has(day), "and the day watch sets off for it", Guard.Mood.keys()[day.mood])

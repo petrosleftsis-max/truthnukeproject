@@ -15,11 +15,22 @@ var chosen := NONE
 var _waiting := false
 var _buttons: Array[Button] = []
 var _ids: Array = []
+var _at: Vector2
+var _room: Rect2
+var _zoom := 1.0
+var _hint: Label
+var _cancel_hint: String
+var _column: VBoxContainer
+var _scroll: ScrollContainer
 
 
 ## Builds it: `title` over a button for each of `rows` ({id, text, colour}, and "off" for one that cannot be chosen), `first` lit,
 ## the panel near `at` on the screen and kept inside `room`; `put_away_says` under them.
-func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2, put_away_says: String = "Escape: back to aiming"):
+func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2, put_away_says: String = "Escape: back to aiming", zoom := 1.0):
+	_at = at
+	_room = room
+	_zoom = zoom
+	_cancel_hint = put_away_says
 	name = "TargetPicker"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -29,7 +40,11 @@ func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2, put
 	add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
-	panel.add_child(column)
+	_column = column
+	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = true
+	panel.add_child(_scroll)
+	_scroll.add_child(column)
 	var heading := Label.new()
 	heading.text = title
 	heading.add_theme_font_size_override("font_size", 13)
@@ -45,6 +60,8 @@ func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2, put
 		button.add_theme_color_override("font_hover_color", row.colour.lightened(0.25))
 		button.add_theme_color_override("font_focus_color", row.colour.lightened(0.25))
 		button.disabled = row.get("off", false)
+		button.tooltip_text = row.text
+		button.set_meta("inspection", row.text)
 		var id: int = row.id
 		button.pressed.connect(func(): _choose(id))
 		button.mouse_entered.connect(func(): lit.emit(id))
@@ -53,21 +70,46 @@ func build(title: String, rows: Array, first: int, at: Vector2, room: Rect2, put
 		_buttons.append(button)
 		_ids.append(id)
 	var hint := Label.new()
-	hint.text = put_away_says
+	_hint = hint
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color("97abbf"))
 	column.add_child(hint)
 	FocusLoop.link(_buttons.filter(func(button): return not button.disabled))
-	panel.reset_size()
-	var size_now := panel.get_combined_minimum_size()
-	var place := at + Vector2(24, 24)
-	place.x = clampf(place.x, room.position.x, maxf(room.end.x - size_now.x, room.position.x))
-	place.y = clampf(place.y, room.position.y, maxf(room.end.y - size_now.y, room.position.y))
-	panel.position = place
+	Pad.changed.connect(_device)
+	get_viewport().size_changed.connect(_resize)
+	_device()
 	var lit_first := _ids.find(first)
 	if lit_first < 0 or _buttons[lit_first].disabled:
 		lit_first = maxi(_buttons.find_custom(func(button): return not button.disabled), 0)
 	_lit_button(lit_first)
+
+
+func _device():
+	_hint.text = _cancel_hint.replace("Escape", Pad.key(&"ui_cancel", "Esc"))
+	_fit()
+
+
+func _resize():
+	_room = get_viewport_rect()
+	_fit()
+
+
+# Keep the selected text scale. Long lists can scroll without pushing an
+# action beyond the bottom or right edge of the usable viewport.
+func _fit():
+	var panel := get_node("Panel") as PanelContainer
+	var padding := panel.get_theme_stylebox("panel").get_minimum_size()
+	var bounds := (_room.size / _zoom - padding).floor().max(Vector2.ONE)
+	var wanted := _column.get_combined_minimum_size()
+	if wanted.y > bounds.y:
+		wanted.x += _scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	if wanted.x > bounds.x:
+		wanted.y += _scroll.get_h_scroll_bar().get_combined_minimum_size().y
+	_scroll.custom_minimum_size = wanted.min(bounds)
+	panel.scale = Vector2.ONE * _zoom
+	panel.size = _scroll.custom_minimum_size + padding
+	var far := (_room.end - panel.size * _zoom).floor().max(_room.position)
+	panel.position = (_at + Vector2(24, 24)).clamp(_room.position, far)
 
 
 ## Waits for the choice: an id of `rows`, or NONE if it was put away.
@@ -103,7 +145,7 @@ func _choose(id: int):
 
 
 func _input(event: InputEvent):
-	if not _waiting:
+	if not _waiting or FieldGuide.up():
 		return
 	# A right click puts it away as it is let go of: let go of later, the board would hear it and put the aim away too.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:

@@ -549,8 +549,9 @@ func the_hour():
 	ok(state.has("time_of_day") and state.time_of_day == Light.Hour.DAWN, "it is kept in a save")
 	Campaign.set_time_of_day(Light.Hour.NIGHT)
 	Campaign.set_party(PARTY, 8)
+	var before_rest := Campaign.calendar_minutes
 	Campaign.long_rest()
-	ok(Campaign.time_of_day == Light.Hour.DAWN, "a long rest ends at dawn")
+	ok(Campaign.calendar_minutes == before_rest + 8 * 60 and Campaign.time_of_day == Light.hour_at(Campaign.minute_of_day()), "a long rest advances by eight hours")
 	state = Campaign.snapshot("", Vector2.ZERO)
 	state.time_of_day = Light.Hour.DUSK
 	var before: int = heard[0]

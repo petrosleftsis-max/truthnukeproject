@@ -317,6 +317,15 @@ func several_on_one_tile(combat: Combat, ui, controller, shooter: Dictionary):
 	if picker == null:
 		controller.cancel_skill_selection()
 		return
+	var room := Rect2(0,0,640,360)
+	picker._at = room.end - Vector2.ONE
+	picker._room = room
+	picker._zoom = 1.5
+	picker._fit()
+	await get_tree().process_frame
+	var panel: Control = picker.get_node("Panel")
+	var end := panel.position + panel.size * panel.scale
+	ok(panel.position.x >= 0 and panel.position.y >= 0 and end.x <= room.end.x and end.y <= room.end.y, "scaled target choices stay inside the lower right edge", str(end))
 	var texts := []
 	for button in picker.find_children("Choice*", "Button", true, false):
 		texts.append(button.text)
@@ -365,6 +374,10 @@ func several_on_one_tile(combat: Combat, ui, controller, shooter: Dictionary):
 		"%d -> %d" % [hp_one, first.hp])
 
 	# Somebody flying over a barrel of the map: the barrel or them.
+	# The fallback shot needs a living creature above the barrel after the aimed shot.
+	second.max_hp = maxi(second.max_hp, 3 * promised + 1)
+	second.hp = second.max_hp - 1 # Keep its wounded health bar visible.
+	hp_two = second.hp
 	var barrel := open_tile_near(combat, shooter, second, 2)
 	ok(barrel.x > -99999, "an open tile for a barrel in reach", "%s" % barrel)
 	if barrel.x == -99999:
@@ -424,7 +437,7 @@ func several_on_one_tile(combat: Combat, ui, controller, shooter: Dictionary):
 	hp_two = second.hp
 	shooter.skill_used_this_turn = false
 	await combat.use_skill("gun", shooter, barrel, false)
-	ok(combat.tile_health_of(barrel) == wood, "chosen by nobody: the barrel is still left be", "%d" % combat.tile_health_of(barrel))
+	ok(second.alive and combat.tile_health_of(barrel) == wood and (second.hp < hp_two or combat.hit_chance(shooter, gun, second) < 100), "chosen by nobody: the creature is targeted and the barrel left be", "%d" % combat.tile_health_of(barrel))
 	controller.cancel_skill_selection()
 	await get_tree().process_frame
 

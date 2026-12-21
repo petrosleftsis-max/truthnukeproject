@@ -26,6 +26,7 @@ var _tile_map: TileMap = null
 var _from := OutsideMoves.NOWHERE
 var _reach: Array = []
 var _aim := OutsideMoves.NOWHERE
+var _wall_start := OutsideMoves.NOWHERE
 var _in_reach := false
 var _struck := {}
 ## What its element would do to the map there, in words (MapElements): "freezes the water to walk on".
@@ -65,6 +66,9 @@ func _process(_delta):
 	_aim = aim
 	_in_reach = OutsideMoves.in_reach(scene, key, skill, aim)
 	_struck = OutsideMoves.struck_at(scene, key, skill, aim)
+	if _wall_start != OutsideMoves.NOWHERE:
+		_struck.tiles = Combat.wall_line(skill.effects[0],_wall_start,aim)
+		_in_reach = true
 	# Whoever it catches starts a fight, and then it does nothing else out here.
 	_would = OutsideMoves.element_said(scene, skill, _struck.tiles, aim) if _in_reach and _struck.guards.is_empty() and _struck.placed == null else ""
 	queue_redraw()
@@ -126,10 +130,21 @@ func _world_at(screen_position: Vector2) -> Vector2:
 
 func _let_go_of_it(pointed: Vector2i):
 	var aim: Vector2i = OutsideMoves.aim_from(skill, OutsideMoves.member_tile(scene, key), pointed)
+	if _wall_start != OutsideMoves.NOWHERE:
+		var end := Combat.wall_end_for(skill.effects[0],_wall_start,aim)
+		if Net.follows():
+			Net.do_on_host("grove",[key,move,_wall_start,end])
+		else:
+			load("res://exploration/GroveMap.gd").place(scene,key,move,_wall_start,end)
+		queue_free()
+		return
 	var refused: String = OutsideMoves.aim_refusal(scene, key, skill, aim)
 	if refused != "":
 		if scene.has_method("log_message"):
 			scene.log_message(refused + ".\n")
+		return
+	if move == "wall_of_stone":
+		_wall_start = aim
 		return
 	queue_free()
 	if Net.follows():

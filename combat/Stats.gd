@@ -27,8 +27,13 @@ const KEYS := ["physical", "mindfulness", "intellect", "self_stat", "defense"]
 ## exists this is what it will replace.
 const WEAPON_BASE := 6
 
-## How much of the scaling stat carries into the hit.
+## Spells, healing and enemy attacks retain their original coefficient.
 const STAT_SCALING := 0.7
+## The four heroes use their full attribute on weapon attacks.
+const HERO_WEAPON_SCALING := 1.0
+
+static func hero_weapon_damage(stat_value: int, weapon_base: int = WEAPON_BASE) -> float:
+	return weapon_base + HERO_WEAPON_SCALING * stat_value
 
 ## The defense value at which damage is halved. Damage is multiplied by
 ## DEFENSE_PIVOT / (DEFENSE_PIVOT + defense), so defense gives diminishing

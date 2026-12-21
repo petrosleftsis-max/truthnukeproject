@@ -241,7 +241,11 @@ func run_test():
 	get_tree().root.add_child(menu)
 	await get_tree().process_frame
 	var list = menu.get_node("Center/VBox/EncounterScroll/EncounterList")
-	ok(list.get_child_count() == menu.encounters.size(), "one button per encounter", "%d of %d" % [list.get_child_count(), menu.encounters.size()])
+	var cards: Array = list.get_children().filter(func(node): return node.name != "EnfinaTrial")
+	ok(cards.map(func(card): return card.text) == menu.encounters.map(func(encounter): return encounter.display_name), "one ordinary card per encounter in order")
+	var trial = list.get_node_or_null("EnfinaTrial")
+	ok(trial != null and trial.get_index() > 0 and list.get_child(trial.get_index() - 1).text == load("res://data/encounters/boss_erysichthon.tres").display_name,
+		"the opt-in level 18 trial follows Erysichthon")
 	var first_encounter: EncounterDefinition = menu.encounters[0]
 	ok(list.get_child(0).text == first_encounter.display_name,
 		"first button carries the encounter's own name",

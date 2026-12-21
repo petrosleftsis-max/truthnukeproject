@@ -199,6 +199,8 @@ Cyrus: Seen enough.
 	if [ "$d" = "aicompare" ]; then budget=3000; fi
 	# A probe playing Erysichthon's two stages out eight times each: about five minutes, each fight stopped at 300 seconds.
 	if [ "$d" = "erysplay" ]; then budget=5400; fi
+	# A probe playing thirteen fights out with the AI on both sides, each stopped at 90 seconds, holding the danger view to them.
+	if [ "$d" = "dangerplay" ]; then budget=1800; fi
 	if [ "$d" = "sweep" ]; then budget=1560; fi
 	# Every skill and item used once - more of them with every one added.
 	if [ "$d" = "everycast" ]; then budget=600; fi
@@ -206,8 +208,25 @@ Cyrus: Seen enough.
 	if [ "$d" = "castcost" ]; then budget=600; fi
 	# Two Godots, playing a map, a stealth stage and a whole fight between them.
 	if [ "$d" = "net" ]; then budget=1140; fi
+	# Project Manager can run with the script list from before the trial. The scan
+	# above would hide broken name lookups. Omit just these two records in this
+	# disposable copy for the real Arena launch, then restore it for later suites.
+	if [ "$d" = "enfinatrial" ]; then
+		cache="$DST/.godot/global_script_class_cache.cfg"
+		cp "$cache" "$WORK/_classes_before_trial.cfg" || exit 1
+		awk 'BEGIN { RS="}, [{]"; ORS="" }
+			/"class": &"(EnfinaTrial|TechniquePicker)"/ { removed++; next }
+			{ if (NR > 1) printf "}, {"; print }
+			END { if (removed != 2) exit 1 }' "$WORK/_classes_before_trial.cfg" > "$cache" || {
+			echo "Could not prepare the Arena script list for enfinatrial." >&2
+			exit 1
+		}
+	fi
 	timeout $budget "$GODOT" --headless --path "$DST" >/dev/null 2>"$LOGS/_err.txt"
 	code=$?
+	if [ "$d" = "enfinatrial" ]; then
+		cp "$WORK/_classes_before_trial.cfg" "$cache" || exit 1
+	fi
 	# Godot's own errors went to _err.txt and were never looked at, so a script
 	# error during a suite was invisible as long as the assertions passed. A
 	# coroutine resuming onto a freed scene is exactly that shape.

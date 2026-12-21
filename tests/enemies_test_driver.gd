@@ -893,7 +893,7 @@ func ignoring_defense():
 	spike.ignores_defense = 100
 	var all: int = combat.skill_damage(alithia, foe, spike)
 	ok(none < half and half < all, "and lands harder the more it ignores", "%d, %d, %d" % [none, half, all])
-	var bare := Stats.final_damage(combat.power_behind(alithia, spike),
+	var bare := Stats.final_damage(combat.attack_power(alithia, spike),
 		spike.ability_modifier * combat.damage_dealt_multiplier(alithia, foe, spike), 0)
 	ok(all == bare, "ignoring all of it is a hit on no Defense at all", "%d vs %d" % [all, bare])
 	set_stat(foe, Stats.Type.DEFENSE, kept)

@@ -30,3 +30,5 @@ is_ammo = true
 effects = Array[ExtResource("1_mcofx")]([SubResource("Effect_poison_dot")])
 ability_modifier = 0.9
 scaling_stat = 3
+tether_damage = 6.0
+tether_tick_damage = 6.0

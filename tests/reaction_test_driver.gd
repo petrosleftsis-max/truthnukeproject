@@ -97,6 +97,28 @@ func run_test():
 
 	log_line("======== the player is asked, and can use it ========")
 	hero.reaction_used = false
+	var original_state = combat.rng.state
+	var preview = prompt.detail_for(hero, foe, melee, "", "")
+	ok(preview.contains(hero.name) and preview.contains(foe.name) and preview.contains("leaving range") and preview.contains("damage") and preview.contains("HP"), "Reaction names the trigger, actors and forecast")
+	hero["reactions_per_round"] = 2
+	var incoming = {"source": foe, "protected": hero, "incoming": melee, "readied": true}
+	preview = prompt.detail_for(hero, foe, melee, "a strike", "Ready", incoming)
+	ok(preview.contains("incoming") and preview.contains("2 → 1") and preview.contains("Ready"), "Incoming estimate and correct reaction reserve")
+	hero["reactions_per_round"] = 1
+	ok(combat.rng.state == original_state and not hero.reaction_used, "Reading reactions spends nothing and rolls nothing")
+	var inspect_second := func():
+		while not prompt._waiting:
+			await get_tree().process_frame
+		var second = prompt.get_node("Panel/VBox/Buttons").get_child(2)
+		second.grab_focus()
+		var words: String = prompt.get_node("Panel/VBox/Detail").text
+		ok("Second trigger" in words and "Self" in words, "Focus previews each option’s actual trigger and target", words)
+		prompt._answer_with(false)
+	inspect_second.call()
+	var answer = await prompt.choose(hero, foe, [melee, melee], "", ["First", "Second"], [
+		{"target": foe, "why": "first trigger"}, {"target": hero, "why": "second trigger"}])
+	ok(answer == -1 and not hero.reaction_used, "Decline the multi-reaction prompt")
+	await get_tree().process_frame
 	answerer(prompt, true).call()
 	var answered_use = await combat.confirm_reaction(hero, foe, melee)
 	ok(answered_use == true, "answering Use returns true")

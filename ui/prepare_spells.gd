@@ -120,7 +120,7 @@ var _review_scroll: ScrollContainer
 var _review_text: Label
 
 
-func _style(fill: Color, edge: Color) -> StyleBoxFlat:
+static func _style(fill: Color, edge: Color) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = edge
@@ -142,7 +142,7 @@ func _label(parent: Control, words: String, colour := INK, height := 15) -> Labe
 	return label
 
 
-func _button(called: String, words: String, pressed: Callable) -> Button:
+static func _button(called: String, words: String, pressed: Callable) -> Button:
 	var button := Button.new()
 	button.name = called
 	button.text = words
@@ -215,6 +215,12 @@ func _build():
 	_title.mouse_filter = Control.MOUSE_FILTER_STOP
 	_title.theme_type_variation = GameFonts.HEADER
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if FieldGuide.rest_report.begins_with("Long rest"):
+		var results := _label(column, FieldGuide.rest_report.replace("\n","   ·   "), WARM, 17)
+		results.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		results.max_lines_visible = 3
+		results.tooltip_text = FieldGuide.rest_report
+		results.mouse_filter = Control.MOUSE_FILTER_STOP
 	_party = _bar(column)
 	_review = _bar(column)
 	_review_list = _options(_review, [])
@@ -312,6 +318,11 @@ func _build():
 	_continue = _button("Continue", "Continue", _commit)
 	_confirm.add_child(_continue)
 	_confirm.hide()
+	# The picker also uses this spellbook’s styles. Resolve it only when needed.
+	if not Campaign.enfina_trial.is_empty():
+		var techniques = load("res://ui/technique_picker.gd")
+		if techniques.at_rest():
+			techniques.rest_button(_bar(column))
 	var buttons := _bar(column)
 	_sheets = _button("Sheets", "Character sheets", _open_sheets)
 	_glossary = _button("Glossary", "Glossary", _open_glossary)
@@ -729,6 +740,8 @@ func _cancel():
 	_swap = ""
 	_swap_lock = false
 	_confirm.hide()
+	_note.focus_mode = Control.FOCUS_NONE
+	_note.tooltip_text = ""
 	_note.text = "%d locked for the next long rest   ·   ★ Newly available" % _locks.size()
 	_continue.show()
 	_done.disabled = false
@@ -855,7 +868,8 @@ func _apply(spells: Array):
 		var skill: SkillDefinition = SkillDatabase.skills.get(key)
 		skipped.append("%s · %s" % [skill.name if skill != null else key, "full" if _entries.has(key) else "unavailable"])
 	if not skipped.is_empty():
-		_note.text = "Skipped   " + ", ".join(skipped.slice(0, 3)) + ("   ·   F2 for all" if skipped.size() > 3 else "")
+		FieldGuide.inspection_prompt(_note, "Skipped   " + ", ".join(skipped.slice(0, 3)) + ("   ·   {inspect} for all" if skipped.size() > 3 else ""))
+		_note.focus_mode = Control.FOCUS_ALL
 		_note.tooltip_text = "\n".join(skipped)
 		_note.mouse_filter = Control.MOUSE_FILTER_STOP
 

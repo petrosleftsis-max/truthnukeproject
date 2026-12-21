@@ -84,12 +84,12 @@ func rested_today() -> bool:
 
 
 ## A short rest: an hour passes, and what a short rest brings back comes back. False, and nothing done, once rested here today.
-func rest_here() -> bool:
+func rest_here(advance := true) -> bool:
 	if rested_today():
 		return false
 	# The day it began, should the hour run past midnight.
 	Campaign.set_flag(rested_flag(), Campaign.day_number())
-	Campaign.short_rest()
+	Campaign.short_rest(advance)
 	rested += 1
 	MapFeel.sound(&"rest", -2.0, 1.0, global_position)
 	if _scene_used != null and _scene_used.has_method("log_message"):
@@ -253,7 +253,12 @@ func _heard_out():
 ## Rests an hour from the menu. Then, if anybody can Meditate or somebody fallen could be brought back, the rest's own panel
 ## (RestPanel, as between a dungeon's fights) takes the menu's place to choose it on; otherwise, or once it is Done, the menu shuts.
 func _rest_from_menu():
-	if not rest_here() or _menu == null or not _rest_has_choices():
+	if rested_today() or Campaign.time_passing:
+		return
+	Campaign.set_flag(rested_flag(), Campaign.day_number())
+	await Campaign.watch_rest(false)
+	rested += 1
+	if _menu == null:
 		_close_menu()
 		return
 	for child in _menu.get_children():
@@ -267,6 +272,8 @@ func _rest_from_menu():
 ## Whether a rest's panel would have anything to ask: somebody who can Meditate (Prometheus, with something spent it could bring
 ## back), or somebody fallen (Resuscitate, if anybody standing can cast it).
 func _rest_has_choices() -> bool:
+	if not Campaign.enfina_trial.is_empty() and load("res://ui/technique_picker.gd").at_rest():
+		return true
 	for key in Campaign.party_order:
 		if Campaign.can_meditate(key):
 			return true

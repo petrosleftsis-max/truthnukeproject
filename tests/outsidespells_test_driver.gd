@@ -1,6 +1,6 @@
 extends "res://StealthHarness.gd"
-## New spells out of a fight (the designer, 2026-11-05): a tether frays by 5 a second on a
-## map and one is held at a time; The Great Snare starts a fight with everybody round it in it; The Company
+## Hostile spells open combat. Shared effects replace each other on a map.
+## The Great Snare starts a fight with everybody round it in it; The Company
 ## Unseen hides everybody but Cyrus behind him, shortens the guards' eyes and hands the
 ## familiar to whoever does not play him.
 
@@ -30,20 +30,21 @@ func tether_out_here():
 	var watch = await watch_it(m, m.post)
 	var scene = m.scene
 	var dread: SkillDefinition = SkillDatabase.skills.dread_visage
-	ok(OutsideMoves.seconds_of(dread, OutsideMoves.Use.SCARE) == dread.tether_strength / 5, "lasts its tether over 5 a second", "%d" % OutsideMoves.seconds_of(dread, OutsideMoves.Use.SCARE))
-	ok(OutsideMoves.use(scene, "alithia", "dread_visage") and guard.mood == Guard.Mood.FRIGHTENED or other.mood == Guard.Mood.FRIGHTENED, "cast on a guard")
-	ok(watch.outside_tethers.has("alithia") and watch.outside_tethers.alithia.max == float(dread.tether_strength), "she holds the tether", "%s" % [watch.outside_tethers])
-	var bar: float = watch.outside_tethers.alithia.bar
-	watch._fray_outside(2.0)
-	ok(is_equal_approx(watch.outside_tethers.alithia.bar, bar - 10.0), "two seconds take 10 off", "%s" % watch.outside_tethers.alithia.bar)
-	# One at a time: another lets go of the first.
-	var first: Guard = guard if guard.mood == Guard.Mood.FRIGHTENED else other
-	ok(OutsideMoves.use(scene, "alithia", "bewilder"), "she casts another that is tethered")
-	ok(watch.outside_tethers.alithia.name == "Bewilder", "and holds that instead", watch.outside_tethers.alithia.name)
-	ok(first.mood != Guard.Mood.FRIGHTENED or first.mood == Guard.Mood.BEWILDERED, "and what the first did ends", "%s" % Guard.Mood.keys()[first.mood])
-	# Worn through.
-	watch._fray_outside(watch.outside_tethers.alithia.bar / 5.0 + 0.1)
-	ok(not watch.outside_tethers.has("alithia"), "worn through, she holds nothing")
+	ok(OutsideMoves.seconds_of(dread, OutsideMoves.Use.SCARE) == 36, "Dread Visage has six undamaged rounds")
+	ok(OutsideMoves.use_of(dread) == OutsideMoves.Use.AMBUSH and OutsideMoves.use_of(SkillDatabase.skills.bewilder) == OutsideMoves.Use.AMBUSH, "hostile spells are opening moves")
+	ok(OutsideMoves.use(scene,"alithia","dread_visage") and scene.map_aim != null, "the player chooses a guard to attack")
+	ok(not watch.outside_tethers.has("alithia") and guard.mood != Guard.Mood.FRIGHTENED and other.mood != Guard.Mood.FRIGHTENED, "aiming alone does not cast")
+	scene.put_aim_away()
+	var first := Combat.Grove.map_bar("elemental_ward","alithia","alithia")
+	Combat.Grove.advance(2.0)
+	Combat.Grove.sync_map(scene)
+	ok(first.bar == 58.0 and watch.outside_tethers.get("alithia",{}).get("uid") == first.uid, "map and active tether show the same loss")
+	var next := Combat.Grove.map_bar("restorative_aura","alithia","alithia")
+	Combat.Grove.sync_map(scene)
+	ok(Combat.Grove.find("elemental_ward").is_empty() and watch.outside_tethers.get("alithia",{}).get("uid") == next.uid, "a second cast releases the first")
+	Combat.Grove.advance(30.0)
+	Combat.Grove.sync_map(scene)
+	ok(not watch.outside_tethers.has("alithia") and Combat.Grove.find("restorative_aura").is_empty(), "worn through on the map")
 	await close_map(m)
 
 

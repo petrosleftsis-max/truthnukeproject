@@ -27,3 +27,4 @@ melee = true
 icon = ExtResource("2_icon")
 sound = ExtResource("90_sfx")
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_1")])
+breaks_reinforced_objects = true

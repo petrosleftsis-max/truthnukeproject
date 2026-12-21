@@ -16,7 +16,17 @@ var movement = 3:
 	set = set_movement,
 	get = get_movement
 
-var _astargrid = AStarGrid2D.new()
+# A diagonal costs one step. The small tie break favours a straight path if both cost the same.
+class WalkingGrid extends AStarGrid2D:
+	var board: CController
+	var ground := 0
+
+	func _compute_cost(from: Vector2i, to: Vector2i) -> float:
+		var cost := board.get_tile_cost_for_class(to, ground)
+		return cost + (0.0001 if from.x != to.x and from.y != to.y else 0.0)
+
+
+var _astargrid = WalkingGrid.new()
 
 var player_turn = true
 ## True while a skill's animation (this combatant's own, or a reactive one
@@ -47,6 +57,31 @@ var _watched_tiles: Array = []
 var _previewing_hide := false
 
 var _skill_selected = false
+var _technique = null
+
+
+func begin_technique(trial):
+	_technique = trial
+	_selected_skill = ""
+	_selected_skill_is_secondary = false
+	_skill_selected = true
+	_look_only = false
+	_early_click = {}
+	_card_for(null)
+	_clear_aim_marks()
+	target_selection_started.emit()
+	technique_step()
+
+
+func technique_step():
+	_range_preview_positions = _technique.cells.keys()
+	_pad_set_key = ""
+	_technique.preview(_hover_tile)
+	if Pad.using_pad:
+		pad_tiles()
+		_technique.preview(_pad_cursor)
+	queue_redraw()
+
 
 ## Whether `skill` would take whoever casts it out of sight.
 func hides_its_caster(skill: SkillDefinition) -> bool:
@@ -213,6 +248,8 @@ func pad_tiles() -> Array:
 
 
 func _work_out_pad_tiles() -> Array:
+	if _technique != null:
+		return _range_preview_positions.duplicate()
 	if _stepping:
 		# Where a step could go, and staying put.
 		return _step_tiles + [_step_choice]
@@ -568,6 +605,8 @@ func _unhandled_input(event):
 			var mouse_position = _pointed_at()
 			var mouse_position_i = tile_map.local_to_map(mouse_position)
 			_note_hover(mouse_position_i)
+			if _technique != null:
+				return
 			find_path(mouse_position_i)
 			var comb = get_combatant_at_position(mouse_position_i)
 			if _skill_selected:
@@ -724,6 +763,9 @@ func _preview_shoves(caster: Dictionary, skill: SkillDefinition, tile: Vector2i)
 ## 2026-11-05: "not that they can be hit as is. but what damage would they take if
 ## the player character could have reached them").
 func _preview_hits(tile: Vector2i, subject: int = -1):
+	if _technique != null:
+		_technique.preview(tile)
+		return
 	_last_cue_aim = tile
 	_cue_subject = subject
 	queue_redraw()
@@ -987,7 +1029,7 @@ func get_tile_cost_for_class(tile: Vector2i, movement_class: int) -> int:
 	var tile_data = tile_map.get_cell_tile_data(0, tile)
 	if tile_data == null:
 		return 1
-	return int(tile_data.get_custom_data("Cost"))
+	return maxi(1, int(tile_data.get_custom_data("Cost")))
 
 
 ## Every tile actually reachable from `start` within `movement_budget`
@@ -1002,11 +1044,12 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 	# same as half the movement, rounded down, since costs are whole.
 	if not mover.is_empty() and combat != null:
 		movement_budget /= combat.drag_cost(mover)
+		movement_class = Combat.walking_class(mover)
 	# High ground and floors, and squeezing: up only from a climb tile, down from
 	# anywhere, wherever they fit - squeezed, if they can.
 	if _height_pathing(movement_class, mover):
 		var found: Dictionary = _height_search(start, movement_class, movement_budget, {}, Vector2i(-99999, -99999), mover)
-		var through: Dictionary = combat.tiles_to_pass(mover) if combat != null else {}
+		var through: Dictionary = _passing_tiles(mover) if combat != null else {}
 		for anchor in found.keys():
 			if anchor != start and _in_an_illusion(mover, anchor, through):
 				found.erase(anchor)
@@ -1023,9 +1066,10 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 	var hemmed: Dictionary = combat.twice_as_dear(mover) if combat != null else {}
 	var refused: Dictionary = combat.false_ground_for(mover) if combat != null else {}
 	# Walked through, not stopped on (Combat "Seen through, one by one", "Over the small ones").
-	var passing: Dictionary = combat.tiles_to_pass(mover) if combat != null else {}
+	var passing: Dictionary = _passing_tiles(mover) if combat != null else {}
 	# Walked straight through, broken or shoved as they come (Combat "Things that break").
 	var bursts: Dictionary = combat.bursts_for(mover) if combat != null else {}
+	var afraid := combat != null and not mover.is_empty() and combat.has_restriction(mover, "prevents_approach")
 	var costs = {start: 0}
 	var frontier = [start]
 	while frontier.size() > 0:
@@ -1049,11 +1093,7 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 				continue
 			if refused.has(neighbor):
 				continue
-			if neighbor != start and _astargrid.is_point_solid(neighbor) and not passing.has(neighbor) and not bursts.has(neighbor):
-				# Whatever the pathfinder currently refuses to route through -
-				# which includes tiles Fear has closed off - isn't somewhere the
-				# AI should be offered either, or it picks a destination its own
-				# move would then be refused for.
+			if afraid and not combat.fear_allows(mover, neighbor):
 				continue
 			var new_cost = current_cost + get_tile_cost_for_class(neighbor, movement_class) * (2 if hemmed.has(neighbor) else 1)
 			if new_cost > movement_budget:
@@ -1068,6 +1108,16 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 
 
 ## Whether `mover` anchored at `anchor` would be standing on any of `passing` (Combat.tiles_to_pass).
+# A flier crosses a body but needs a free landing. Never pass through a standing wall or door.
+func _passing_tiles(mover: Dictionary) -> Dictionary:
+	var passable := combat.tiles_to_pass(mover)
+	if mover.get("movement_class", 0) == 1 and Combat.footprint(mover) == Vector2i.ONE:
+		for tile in _occupied_spaces:
+			if tile != mover.position and not combat.combatants_at(tile).any(func(c): return Combat.is_wall(c) or c.get("combatant_key") == "door"):
+				passable[tile] = true
+	return passable
+
+
 func _in_an_illusion(mover: Dictionary, anchor: Vector2i, passing: Dictionary) -> bool:
 	if passing.is_empty():
 		return false
@@ -1082,7 +1132,7 @@ func _stop_short_of_illusions():
 	if _path.size() < 2 or combat == null:
 		return
 	var walker: Dictionary = combat.get_current_combatant()
-	var passing: Dictionary = combat.tiles_to_pass(walker)
+	var passing: Dictionary = _passing_tiles(walker)
 	if passing.is_empty():
 		return
 	var left: int = movement
@@ -1108,8 +1158,8 @@ func _stop_short_of_illusions():
 ## two endpoints look perfectly safe.
 func get_grid_path(from: Vector2i, to: Vector2i) -> Array:
 	var walker = combat.get_current_combatant() if combat != null else {}
-	if _height_pathing(walker.get("movement_class", 0), walker):
-		return _height_path(from, to, walker.get("movement_class", 0), walker)
+	if _height_pathing(Combat.walking_class(walker), walker):
+		return _height_path(from, to, Combat.walking_class(walker), walker)
 	var world_path = _astargrid.get_point_path(from, to)
 	var grid_path = []
 	for point in world_path:
@@ -1352,7 +1402,7 @@ func _fits_as(mover: Dictionary, anchor: Vector2i, size: int, shape: Vector2i, s
 				return false
 	if anchor == start:
 		return true
-	if _fear_blocked.has(anchor):
+	if not mover.is_empty() and not combat.fear_allows(mover, anchor):
 		return false
 	if mover.is_empty() or not Sizes.shares(size):
 		for dy in shape.y:
@@ -1486,7 +1536,7 @@ func _height_search(start: Vector2i, movement_class: int, budget: int, parents: 
 	# Twice as dear near anybody hemming them in - read by _add_step.
 	_hemmed = combat.twice_as_dear(mover) if combat != null else {}
 	_refused = combat.false_ground_for(mover) if combat != null else {}
-	_passing = combat.tiles_to_pass(mover) if combat != null else {}
+	_passing = _passing_tiles(mover) if combat != null else {}
 	_hurting = combat.tiles_that_hurt(mover) if combat != null else {}
 	_underfoot = combat.tiles_underfoot(mover) if combat != null else {}
 	# What she walks straight through, burning (Combat "Things that break").
@@ -1564,7 +1614,7 @@ func _looks_longer(from: Vector2i, to: Vector2i, high: Dictionary) -> float:
 func _height_path(from: Vector2i, to: Vector2i, movement_class: int, mover: Dictionary = {}) -> Array:
 	var parents := {}
 	# Nobody stops on an illusion they can walk through: as for a tile with somebody on it.
-	var through: Dictionary = combat.tiles_to_pass(mover) if combat != null else {}
+	var through: Dictionary = _passing_tiles(mover) if combat != null else {}
 	var stops_there: bool = not _in_an_illusion(mover, to, through)
 	var costs := _height_search(from, movement_class, 999, parents, to if stops_there else Vector2i(-99999, -99999), mover)
 	var end := to
@@ -1586,9 +1636,9 @@ func _height_path(from: Vector2i, to: Vector2i, movement_class: int, mover: Dict
 ## over for somebody who has to squeeze in there.
 func _step_cost(tile: Vector2i) -> int:
 	var walker = _walking_combatant if not _walking_combatant.is_empty() else combat.get_current_combatant()
-	var cost: int = get_tile_cost(tile)
+	var cost: int = get_tile_cost_for_class(tile, Combat.walking_class(walker))
 	if combat.can_squeeze(walker):
-		var shape := _stance(walker, tile, walker.position, walker.get("movement_class", 0))
+		var shape := _stance(walker, tile, walker.position, Combat.walking_class(walker))
 		if shape != Vector2i.ZERO and shape != _square_of(walker, _full_size(walker)):
 			cost *= 2
 	# And twice over again, dragging somebody along (Combat "Dragging").
@@ -1615,7 +1665,8 @@ func _ready():
 		_astargrid.region = tile_map.get_used_rect()
 	_astargrid.cell_size = Grid.TILE_VECTOR
 	_astargrid.offset = Grid.HALF_TILE
-	_astargrid.default_compute_heuristic = AStarGrid2D.HEURISTIC_MANHATTAN
+	_astargrid.board = self
+	_astargrid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_CHEBYSHEV
 	_astargrid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ALWAYS
 	_astargrid.update()
 	
@@ -1756,7 +1807,7 @@ func nearest_free_tile(from: Vector2i, movement_class: int) -> Vector2i:
 ## for a skill that is aimed at the fallen, or else whoever is standing there.
 ## {} for nobody.
 func aim_subject_at(tile: Vector2i) -> Dictionary:
-	if _skill_selected and SkillDatabase.skills[_selected_skill].targets_fallen:
+	if _skill_selected and _technique == null and SkillDatabase.skills[_selected_skill].targets_fallen:
 		return combat.fallen_at(tile, aiming_caster().side)
 	# Several small ones sharing the tile: whichever the pointer is nearest.
 	if combat.combatants_at(tile).size() > 1:
@@ -1791,6 +1842,10 @@ func set_controlled_combatant(combatant: Dictionary):
 		# Crystallised - rooted for the turn, whatever their movement stat says.
 		# Lying down, nobody walks, whatever else lets them (Combat "Prone").
 		movement = 0
+	if _technique != null:
+		_technique.clear_aim()
+		_technique = null
+		combat.game_ui.hide_hit_preview()
 	_skill_selected = false
 	_off_the_ground_at = NO_TILE
 	_attack_target_position = null
@@ -1845,6 +1900,10 @@ var _stance_changed := false
 ## a bonus for standing still) goes by the walk that is left, not one taken back.
 var _turn_start_walked := 0
 var _turn_start_moved := false
+var _prepared_undo := {}
+
+func clear_prepared_undo():
+	_prepared_undo = {}
 
 
 func _remember_turn_start(combatant: Dictionary):
@@ -1856,6 +1915,7 @@ func _remember_turn_start(combatant: Dictionary):
 
 
 func _remember_lying(combatant: Dictionary):
+	_prepared_undo = combatant.readied.duplicate(true) if combat != null and combat.prepared(combatant) else {}
 	_turn_start_prone = combat != null and combat.is_prone(combatant)
 	_turn_start_kept = combatant.get("movement_left_when_down", -1)
 	_stance_changed = false
@@ -1878,7 +1938,7 @@ func settle_undo_point():
 	if board == _turn_start_board:
 		return
 	# Partway through an illusion is no place to walk back to: the next step will do.
-	if combat.tiles_to_pass(comb).has(comb.position):
+	if _passing_tiles(comb).has(comb.position):
 		return
 	_turn_start_position = comb.position
 	_turn_start_movement = movement
@@ -1912,6 +1972,9 @@ func undo_move() -> bool:
 		return false
 	var comb = combat.get_current_combatant()
 	var from: Vector2i = comb.position
+	if not _prepared_undo.is_empty():
+		comb.readied = _prepared_undo.duplicate(true)
+		combat.update_combatants.emit(combat.combatants)
 	comb.position = _turn_start_position
 	comb.sprite.position = tile_map.map_to_local(_turn_start_position)
 	reposition_combatant(from, _turn_start_position)
@@ -2048,6 +2111,7 @@ var _big_fitted := false
 
 func update_points_weight():
 	var current_comb = combat.get_current_combatant()
+	_astargrid.ground = Combat.walking_class(current_comb)
 	# Release last turn's fear tiles before anything else re-decides the grid.
 	for tile in _fear_blocked:
 		_astargrid.set_point_weight_scale(tile, 1)
@@ -2066,7 +2130,7 @@ func update_points_weight():
 				_astargrid.set_point_weight_scale(Vector2i(x, y), 1)
 		_big_fitted = false
 	# What is nothing to them they walk through (Combat "Seen through, one by one").
-	var passing: Dictionary = combat.tiles_to_pass(current_comb)
+	var passing: Dictionary = _passing_tiles(current_comb)
 	#Update occupied spaces for flying units
 	for point in _occupied_spaces:
 		if point == current_comb.position:
@@ -2075,7 +2139,7 @@ func update_points_weight():
 			# path can ever be found at all.
 			_astargrid.set_point_weight_scale(point, 1)
 			_astargrid.set_point_solid(point, false)
-		elif current_comb.movement_class == 1 or passing.has(point):
+		elif passing.has(point):
 			_astargrid.set_point_weight_scale(point, 1)
 			_astargrid.set_point_solid(point, false)
 		else:
@@ -2091,7 +2155,7 @@ func update_points_weight():
 	# swing, take neither, and swing at nothing from where they stood.
 	var standing_on: Array = Combat.tiles_of(current_comb)
 	for space in _all_blocking_spaces:
-		if is_tile_blocking(space, current_comb.movement_class) and not space in standing_on:
+		if is_tile_blocking(space, Combat.walking_class(current_comb)) and not space in standing_on:
 			_astargrid.set_point_weight_scale(space, INF)
 			_astargrid.set_point_solid(space, true)
 		else:
@@ -2393,6 +2457,8 @@ func _handle_step_arrival():
 	var dragging: int = combat.drag_cost(mover)
 	# Twice as dear near anybody hemming them in (Combat "Hemmed In and Exposed").
 	var hemmed: int = combat.hem_cost(mover, new_position)
+	if combat.prepared(mover) and old_position != new_position:
+		combat.drop_readied(mover, "walked")
 	mover.position = new_position
 	# Burning through what stood there - broken, gone off, or shouldered aside (Combat "Things that break").
 	combat.burst_through(mover, new_position, new_position - Vector2i(old_position))
@@ -2423,8 +2489,21 @@ func _handle_step_arrival():
 	combat.zones_under_step(mover, new_position, Vector2i(old_position))
 	# Somebody who looks dead, walking (Combat "Unnoticed until they act").
 	combat.step_gives_away(mover)
-	# Onto a trap of the other side's (Combat "Traps"): held fast, and the walk is over.
-	if mover.alive and combat.spring_trap(mover, new_position):
+	# Onto a trap of the other side's (Combat "Traps"): held fast, and the walk is over - or the end of them, if it bursts.
+	var sprung: bool = mover.alive and combat.spring_trap(mover, new_position)
+	if combat.wind_trial():
+		await combat.check_prepared()
+	if not mover.alive:
+		# Felled mid-walk: by what the step set off, the ground or a trap. Stop here rather than animating somebody down further
+		# along their path. Whoever is waiting on the walk sees to their turn (ai_move; Combat "Felled on their own turn"); walked
+		# by the player's own hand, here or on the other machine, nobody is, and it is handed on here. Deferred - see the note below.
+		_path = []
+		finished_move.emit()
+		_arrived = true
+		if not _walk_is_awaited:
+			combat.hand_on_if_felled.call_deferred(mover)
+		return
+	if sprung:
 		movement = 0
 		refresh_occupancy()
 		update_points_weight()
@@ -2439,7 +2518,7 @@ func _handle_step_arrival():
 	if combat.is_held(mover):
 		# Grabbed on the way out (Grab): dragged back, and the walk is over.
 		# What was left of it comes back if they break free this turn.
-		mover["movement_left_when_grabbed"] = maxi(movement - get_tile_cost(new_position) * dragging * hemmed, 0)
+		mover["movement_left_when_grabbed"] = maxi(movement - get_tile_cost(new_position) * (2 if squeezing else 1) * dragging * hemmed, 0)
 		movement = 0
 		refresh_occupancy()
 		update_points_weight()
@@ -2450,17 +2529,6 @@ func _handle_step_arrival():
 		controlled_node.position = combat.sprite_point(mover)
 		controlled_node.play_idle()
 		check_turn_completion.call_deferred()
-		return
-	if not mover.alive:
-		# A reactive skill killed them mid-move - something that couldn't
-		# happen before reactive skills existed, since nothing else could
-		# interrupt a combatant's own turn while they're actively moving.
-		# Stop here and hand off the turn, rather than animating a dead
-		# unit further along its path. Deferred - see the note below.
-		_path = []
-		finished_move.emit()
-		_arrived = true
-		combat.advance_turn.call_deferred()
 		return
 	# Somebody may have just walked into view, or walked into somebody's view.
 	# Stopping here is the point of it: the reveal is worth seeing rather than
@@ -2508,6 +2576,8 @@ func _handle_step_arrival():
 
 
 func set_movement(value):
+	if value > 0 and combat != null and combat.trial != null and combat.current_combatant >= 0 and combat.current_combatant < combat.combatants.size() and combat.get_current_combatant().has("trial_endure"):
+		value = 0
 	movement = value
 	movement_changed.emit(value)
 
@@ -2570,9 +2640,18 @@ func ai_process(target_position: Vector2i):
 ## any signal-connection-timing subtlety - only the actual state matters.
 const AI_MOVE_TIMEOUT = 10.0
 
+## Whether whoever is playing the turn waits on the walk under way (ai_move), and so hands the turn on should it be the end of the
+## walker; a walk by the player's own hand, here or on the other machine, nobody waits on (Combat "Felled on their own turn").
+var _walk_is_awaited := false
+
+
 func ai_move(target_position: Vector2i):
+	# Nobody who is down walks on, whatever whoever plays them still had in mind for them.
+	if not combat.get_current_combatant().get("alive", false):
+		return
 	var current_position = tile_map.local_to_map(controlled_node.position)
 	find_path(target_position)
+	_walk_is_awaited = true
 	move_on_path(current_position)
 	var elapsed = 0.0
 	while not _arrived and elapsed < AI_MOVE_TIMEOUT:
@@ -2603,12 +2682,12 @@ func find_path(tile_position: Vector2i):
 	# High ground and floors walk by their own rules ("Heights"), which also
 	# find the nearest tile they can stand on when the one asked for is not.
 	var walker = combat.get_current_combatant() if combat != null else {}
-	if _height_pathing(walker.get("movement_class", 0), walker):
-		_path = PackedVector2Array(_height_path(current_position, tile_position, walker.get("movement_class", 0), walker).map(
+	if _height_pathing(Combat.walking_class(walker), walker):
+		_path = PackedVector2Array(_height_path(current_position, tile_position, Combat.walking_class(walker), walker).map(
 			func(tile): return tile_map.map_to_local(tile)))
 		queue_redraw()
 		return
-	if _astargrid.get_point_weight_scale(tile_position) > 999999 or (combat != null and combat.tiles_to_pass(walker).has(tile_position)):
+	if _astargrid.get_point_weight_scale(tile_position) > 999999 or (combat != null and _passing_tiles(walker).has(tile_position)):
 		# The destination is occupied or blocked (e.g. clicking directly on
 		# a combatant to move adjacent to them instead) - step back one tile
 		# from it, along the actual direction from current_position, rather
@@ -2639,6 +2718,7 @@ func move_player():
 	if _path_size > 1 and movement > 0:
 		# Over a network the other machine walks the same way (Net).
 		Net.fight_move(combat, "walk", [Array(_path).map(func(point): return tile_map.local_to_map(point))])
+		_walk_is_awaited = false
 		move_on_path(current_position)
 
 
@@ -2646,6 +2726,7 @@ func move_player():
 ## played here (Net).
 func walk_along(tiles: Array):
 	_path = PackedVector2Array(tiles.filter(func(tile): return tile is Vector2i).map(func(tile): return tile_map.map_to_local(tile)))
+	_walk_is_awaited = false
 	move_on_path(tile_map.local_to_map(controlled_node.position))
 
 
@@ -2657,10 +2738,12 @@ func walk_along(tiles: Array):
 ## that's a deliberate simplification rather than an oversight.
 func can_move_to(tile: Vector2i) -> bool:
 	var mover = combat.get_current_combatant()
+	if mover.movement_class == 1 and tile != mover.position and not combat.room_for(mover, tile):
+		return false
 	# Walking by the rules of heights, or squeezing: wherever they could stand -
 	# squeezed, or up on high ground - as the walk found it.
-	if _height_pathing(mover.get("movement_class", 0), mover):
-		if tile != mover.position and _stance(mover, tile, mover.position, mover.get("movement_class", 0)) == Vector2i.ZERO:
+	if _height_pathing(Combat.walking_class(mover), mover):
+		if tile != mover.position and _stance(mover, tile, mover.position, Combat.walking_class(mover)) == Vector2i.ZERO:
 			return false
 		return combat.fear_allows(mover, tile)
 	# Somebody bigger or smaller than a tile ends a move only where they fit -
@@ -2785,8 +2868,7 @@ func move_on_path(current_position):
 		finished_move.emit()
 		_arrived = true
 		return
-	var first_walker = combat.get_current_combatant()
-	if movement <= 0 or get_tile_cost_at_point(_path[1]) * combat.drag_cost(first_walker) * combat.hem_cost(first_walker, tile_map.local_to_map(_path[1])) > movement:
+	if movement <= 0 or _step_cost(tile_map.local_to_map(_path[1])) > movement:
 		# There is no free first step. move_player() already refuses a click
 		# with nothing left to spend, but the AI walks by calling here directly
 		# and so skipped that check: a combatant held in place by Crystallised
@@ -3243,6 +3325,8 @@ const NO_CLEAR_LINE := "No clear line to "
 
 
 func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
+	if _technique != null:
+		return "" if _technique.cells.has(tile) else "No legal target in reach"
 	if not _skill_selected:
 		return "Nothing is being aimed"
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
@@ -3364,6 +3448,8 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 ## somebody right for it for the rest. Anywhere else, aiming goes on. True when
 ## it went.
 func aim_click(tile: Vector2i) -> bool:
+	if _technique != null:
+		return _technique.select(tile)
 	if aiming_a_walls_end():
 		tile = wall_end_at(tile)
 	var comb = aim_subject_at(tile)
@@ -3376,6 +3462,8 @@ func aim_click(tile: Vector2i) -> bool:
 ## Why the aimed skill could not be used on `comb` from their face, or "" when
 ## it could. Said on the face's tooltip.
 func aim_refusal(comb: Dictionary) -> String:
+	if _technique != null:
+		return refusal_at(_technique.face_tile(comb), comb)
 	if not _skill_selected or comb.is_empty():
 		return "Nothing is being aimed"
 	if not comb.get("alive", false):
@@ -3390,6 +3478,8 @@ func aim_refusal(comb: Dictionary) -> String:
 ## and still aiming, when it could not be used on them - or when it is only
 ## being looked at.
 func aim_at_combatant(comb: Dictionary) -> bool:
+	if _technique != null:
+		return aim_click(_technique.face_tile(comb))
 	if not player_turn or action_locked or a_menu_is_over_the_map():
 		return false
 	if _look_only or aim_refusal(comb) != "":
@@ -3401,6 +3491,9 @@ func aim_at_combatant(comb: Dictionary) -> bool:
 ## Marks on the map what aiming at `comb` would do, and says what it would do to
 ## whoever it caught - what hovering over them on the map shows.
 func preview_aim_at_combatant(comb: Dictionary):
+	if _technique != null:
+		_technique.preview(_technique.face_tile(comb))
+		return
 	if not _skill_selected:
 		return
 	_clear_aim_marks()
@@ -3433,6 +3526,10 @@ func preview_aim_at_combatant(comb: Dictionary):
 ## Takes the marks away again, once the cursor has left the face.
 func clear_aim_preview():
 	_clear_aim_marks()
+	if _technique != null:
+		_hover_tile = NO_HOVER
+		_technique.preview(NO_HOVER)
+		return
 	var hud = combat.game_ui if combat != null else null
 	if hud != null and hud.has_method("hide_hit_preview"):
 		hud.hide_hit_preview()
@@ -3455,8 +3552,13 @@ func _clear_aim_marks():
 var aim_was_called_off := false
 
 
-func cancel_skill_selection():
-	aim_was_called_off = true
+func cancel_skill_selection(force := false, confirmed := false):
+	if _technique != null:
+		if not force and _technique.back_step():
+			return
+		_technique.clear_aim()
+		_technique = null
+	aim_was_called_off = not confirmed
 	_skill_selected = false
 	_off_the_ground_at = NO_TILE
 	_look_only = false
@@ -3481,6 +3583,8 @@ func cancel_skill_selection():
 ## any of theirs, past the rest of them (their own body is no cover to them).
 ## Left out, the nearest of their tiles.
 func is_valid_skill_target(target: Dictionary, tile = null) -> bool:
+	if _technique != null:
+		return aim_refusal(target) == "" if tile == null else _technique.cells.has(tile)
 	var skill = SkillDatabase.skills[_selected_skill]
 	var caster = aiming_caster()
 	if not skill.affects_both_sides and not (target.has("object") and Combat.studies_with(skill)):
@@ -3527,12 +3631,7 @@ func face_aim_tile(comb: Dictionary) -> Vector2i:
 ## preview is free to ask about any tile the cursor crosses, and a null
 ## TileData here used to be a hard crash.
 func get_tile_cost(tile):
-	if combat.get_current_combatant().movement_class != 0:
-		return 1
-	var tile_data = tile_map.get_cell_tile_data(0, tile)
-	if tile_data == null:
-		return 1
-	return int(tile_data.get_custom_data("Cost"))
+	return get_tile_cost_for_class(tile, Combat.walking_class(combat.get_current_combatant()))
 
 ## As get_tile_cost, but taking a local/world position rather than a grid tile.
 func get_tile_cost_at_point(point):
@@ -3787,6 +3886,8 @@ var _hover_tile := Vector2i(-99999, -99999)
 ## The pointer has come onto `tile`: the board is drawn again if a part could
 ## light up or go dark for it.
 func _note_hover(tile: Vector2i):
+	if _technique != null and tile != _hover_tile:
+		_technique.preview(tile)
 	if tile == _hover_tile:
 		return
 	var was_on_somebody: bool = _hover_tile != NO_HOVER and combat != null and _soft_fills != null \
@@ -4100,7 +4201,9 @@ func _draw_parts():
 	# Aiming, only the part the move would strike is lit (Combat.part_struck_by): none for an area, a charge, a throw or a move
 	# that does no damage, and from inside him the belly, whatever is pointed at. They are all shown.
 	var struck := -1
-	if _skill_selected and pointed != null:
+	if _technique != null:
+		struck = _technique.hover.get("part", -1) if _technique.first.is_empty() else -1
+	elif _skill_selected and pointed != null:
 		struck = combat.part_struck_by(aiming_caster(), pointed, SkillDatabase.skills.get(_selected_skill), _hover_tile)
 	for mark in combat.part_marks():
 		if not _skill_selected and (pointed == null or pointed.get("id", -1) != mark.id):
@@ -4368,7 +4471,7 @@ func _draw_walk_path():
 	for i in range(_path.size()):
 		var point: Vector2 = _path[i]
 		if i > 0:
-			left -= get_tile_cost_at_point(point) * combat.drag_cost(walker) * combat.hem_cost(walker, tile_map.local_to_map(point))
+			left -= _step_cost(tile_map.local_to_map(point))
 		var can: bool = left >= 0
 		if i > 0 and can and not warned:
 			var before := tile_map.local_to_map(_path[i - 1])
@@ -4434,6 +4537,8 @@ func _draw():
 	if _soft_fills != null and combat != null:
 		_refresh_target_cues()
 	_draw_board()
+	if combat is Combat and combat.trial != null:
+		combat.trial.draw_cover(self)
 	if _soft_fills != null:
 		_soft_fills.show_list(_soft_list)
 		_soft_edges.show_list(_soft_list)
@@ -4481,7 +4586,9 @@ func _creatures_caught(caster: Dictionary, skill: SkillDefinition, tile: Vector2
 
 func _refresh_target_cues():
 	var marks := {}
-	if _skill_selected:
+	if _technique != null:
+		marks = _technique.marks()
+	elif _skill_selected:
 		var skill: SkillDefinition = SkillDatabase.skills.get(_selected_skill)
 		var caster := aiming_caster()
 		if skill != null and skill.deals_damage and not caster.is_empty() and (not aimed_twice(skill) or skill.throws):
@@ -4704,7 +4811,12 @@ func _draw_board():
 		# The cone being pointed, while a readied area is marked (the HUD's).
 		var marking = combat.game_ui.get("_ready_marking") if combat.game_ui != null else null
 		if marking is Dictionary and not marking.is_empty() and _hover_tile != Vector2i(-99999, -99999):
-			_draw_area(combat.ready_area(marking.comb, _hover_tile), READIED_AREA_FILL, READIED_AREA_EDGE, INTENT_WIDTH)
+			if marking.has("radius"):
+				if marking.has("aim"):
+					_draw_area(combat.wind_area(marking.aim,1),READIED_AREA_FILL,Color.GOLD,INTENT_WIDTH)
+				_draw_area(combat.wind_area(_hover_tile,marking.radius if marking.has("aim") else 1),READIED_AREA_FILL,READIED_AREA_EDGE,INTENT_WIDTH)
+			else:
+				_draw_area(combat.ready_area(marking.comb, _hover_tile), READIED_AREA_FILL, READIED_AREA_EDGE, INTENT_WIDTH)
 		# What Intuition read: the blow's tiles filled, the tile they will stand
 		# on outlined, and a line from where they are to it.
 		for mark in combat.intent_marks():
@@ -4786,7 +4898,7 @@ func _draw_board():
 				for i in range(_path.size()):
 					var point = _path[i]
 					if i > 0:
-						path_length -= get_tile_cost_at_point(point) * combat.drag_cost(walker) * combat.hem_cost(walker, tile_map.local_to_map(point))
+						path_length -= _step_cost(tile_map.local_to_map(point))
 					var draw_color = Color.WHITE
 					if path_length >= 0:
 						draw_color = Color.ROYAL_BLUE
@@ -4987,8 +5099,8 @@ func _fit_points_to_big(comb: Dictionary):
 	var height := region.size.y
 	# A flier passes over others; something only too big for the walls does not.
 	var flier: bool = comb.movement_class == 1
-	var ground: int = Combat.terrain_class(comb)
-	var passing: Dictionary = combat.tiles_to_pass(comb)
+	var ground: int = Combat.walking_class(comb)
+	var passing: Dictionary = _passing_tiles(comb)
 	passing.merge(combat.tiles_underfoot(comb))
 	# blocked[y][x] in a flat array, then summed so any square's count is four
 	# reads.
@@ -5024,7 +5136,7 @@ func _fit_points_to_big(comb: Dictionary):
 func _fit_points_to_small(comb: Dictionary):
 	if comb.movement_class == 1:
 		return
-	var passing: Dictionary = combat.tiles_to_pass(comb)
+	var passing: Dictionary = _passing_tiles(comb)
 	for tile in _occupied_spaces:
 		if tile == comb.position or is_tile_blocking(tile, comb.movement_class):
 			continue
@@ -5043,7 +5155,7 @@ func _reachable_by_size(mover: Dictionary, start: Vector2i, budget: int) -> Dict
 	]
 	var hemmed: Dictionary = combat.twice_as_dear(mover)
 	var refused: Dictionary = combat.false_ground_for(mover)
-	var passing: Dictionary = combat.tiles_to_pass(mover)
+	var passing: Dictionary = _passing_tiles(mover)
 	var costs := {start: 0}
 	var frontier := [start]
 	while not frontier.is_empty():
@@ -5055,11 +5167,11 @@ func _reachable_by_size(mover: Dictionary, start: Vector2i, budget: int) -> Dict
 		frontier.remove_at(best)
 		for offset in NEIGHBOR_OFFSETS:
 			var neighbor: Vector2i = current + offset
-			if not combat.room_for(mover, neighbor, true, passing):
+			if not combat.fear_allows(mover, neighbor) or not combat.room_for(mover, neighbor, true, passing):
 				continue
 			if not refused.is_empty() and Combat.tiles_of(mover, neighbor).any(func(tile): return refused.has(tile)):
 				continue
-			var cost: int = costs[current] + get_tile_cost_for_class(neighbor, Combat.terrain_class(mover)) * (2 if hemmed.has(neighbor) else 1)
+			var cost: int = costs[current] + get_tile_cost_for_class(neighbor, Combat.walking_class(mover)) * (2 if hemmed.has(neighbor) else 1)
 			if cost > budget:
 				continue
 			if not costs.has(neighbor) or cost < costs[neighbor]:

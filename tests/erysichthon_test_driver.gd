@@ -128,8 +128,44 @@ func run_test():
 	await last_lunge()
 	await torn_as_he_falls()
 	await danger_of_his_second_set()
+	await heal_said()
 	await his_looks()
 	await his_picture_slots()
+
+
+## A heal says what it mends, not the whole heal as worked out (2026-12-18: the log once said "healed Cyrus for 1099" as his health,
+## drained down by Erysichthon, rose from 7 to 14). A fight of its own, so nothing the heal does besides reaches the other checks.
+func heal_said():
+	log_line("======== a heal says what it mends ========")
+	var game = await open_fresh()
+	var cyrus := who("cyrus")
+	var alithia := who("alithia")
+	if cyrus.is_empty() or alithia.is_empty():
+		ok(false, "Cyrus and Alithia in the fight")
+		game.queue_free()
+		await settle()
+		return
+	var skill: SkillDefinition = SkillDatabase.skills["heal"]
+	var effect: EffectDefinition = null
+	for one in skill.all_effects():
+		if one != null and one.type == EffectDefinition.EffectType.HEAL:
+			effect = one
+	var most: int = combat.get_effective_stat(cyrus, "max_hp")
+	cyrus.hp = most - 3
+	var would: int = combat.heal_amount(alithia, skill, effect)
+	ok(would > 3, "Alithia's Heal would mend more than the 3 Cyrus is short of", "%d" % would)
+	said.clear()
+	combat.do_heal(alithia, cyrus, effect, skill)
+	await settle()
+	ok(cyrus.hp == most, "  it fills him up", "%d / %d" % [cyrus.hp, most])
+	ok(heard("healed [color=lightgreen]%s[/color] for [color=lightgreen]3[/color]." % cyrus.name),
+		"  and the log says the 3 it mended, not the %d it would have" % would, "%s" % [said])
+	said.clear()
+	combat.do_heal(alithia, cyrus, effect, skill, true)
+	await settle()
+	ok(cyrus.hp == most and heard("healing [color=lightgreen]0[/color]."), "  at his most already, it mends nothing and says so", "%s" % [said])
+	game.queue_free()
+	await settle()
 
 
 ## His picture slots (MoveFeel "His pictures, when they come"; the designer, 2026-12-06: "yes make the picture slots"): a picture
@@ -2300,12 +2336,22 @@ func danger_of_his_second_set():
 	var further: Array = with_it.keys().filter(func(tile): return not without.has(tile))
 	ok(not further.is_empty() and without.keys().all(func(tile): return with_it.has(tile)),
 		"the danger view reaches further for it", "%d tiles more than %d" % [further.size(), without.size()])
-	# Every tile of it within the set's reach of somewhere he could stand as it begins, as his turn would find it.
+	# Every tile of it within the set's reach of somewhere he could stand as it begins, as his turn would find it, in the shape he would
+	# take there (Combat.shape_at): folded where only a fold fits (Hollow Frame), as his own planning has it.
 	var standing: Array = combat.controller.get_reachable_tiles(boss.position, boss.movement_class, combat.movement_budget_of(boss), boss).keys()
 	if not standing.has(boss.position):
 		standing.append(boss.position)
-	var past := further.filter(func(tile): return not standing.any(func(at): return Combat.rect_gap(Combat.rect_of(boss, at), Rect2i(tile, Vector2i.ONE)) <= 6))
-	ok(not further.is_empty() and past.is_empty(), "  and no further than six tiles from where he could stand", "%s" % [past.slice(0, 4)])
+	var shapes := {}
+	for at in standing:
+		shapes[at] = combat.shape_at(boss, at)
+	var past := further.filter(func(tile): return not standing.any(func(at): return Combat.rect_gap(Rect2i(at, shapes[at]), Rect2i(tile, Vector2i.ONE)) <= 6))
+	ok(not further.is_empty() and past.is_empty(), "  and no further than six tiles from where he could stand, as he would stand there",
+		"%s" % [past.slice(0, 4)])
+	# Found 2026-12-18: spread from his whole square where he would stand only folded, thirteen striped tiles lay past the board's east
+	# edge.
+	var off_board: Array = with_it.keys().filter(func(tile): return not combat.controller.is_in_bounds(tile))
+	ok(off_board.is_empty() and standing.any(func(at): return shapes[at] != Combat.footprint(boss)),
+		"  nothing of it past the board's edge, where he could stand only folded", "%d off the board: %s" % [off_board.size(), off_board.slice(0, 4)])
 	ok(not boss.has("set_reach"), "  his turn's own reach left as it was")
 	# Feast reaches everybody wherever they stand, so it has no ground of its own: while he can Feast the view washes the whole
 	# field red, under the stripes, and the legend says why (the designer, 2026-12-18: "Feast availability receives the
@@ -2319,8 +2365,7 @@ func danger_of_his_second_set():
 	controller.set_danger_view(true)
 	var wash: Array = controller.danger_wash()
 	var walls: Array = wash.filter(func(tile): return controller._blocking_lookup[0].has(tile))
-	# Every striped tile of open ground on the board is washed too. His reach can spill past the board's edge (spread from his
-	# whole square where he would stand only folded, Hollow Frame), with no ground there to wash: counted, not asked of the wash.
+	# Every striped tile of open ground is washed too (none of them past the board's edge, above).
 	var off_the_board: Array = seen.threat.keys().filter(func(tile): return not controller.is_in_bounds(tile))
 	var left: Array = seen.threat.keys().filter(func(tile): return controller.is_in_bounds(tile) and not controller._blocking_lookup[0].has(tile) \
 		and not wash.has(tile))

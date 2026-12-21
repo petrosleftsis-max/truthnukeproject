@@ -403,7 +403,7 @@ func _freshen(button: Button, key: String):
 		var watch = scene.get("stealth")
 		why = "Only where guards watch" if watch == null else watch.ready_refusal(key, move, SkillDefinition.Trigger.ENTERS_REACH)
 	button.disabled = why != ""
-	var lines := [skill.name, OutsideMoves.USE_NAMES[OutsideMoves.use_of(skill)], "Noise: " + OutsideMoves.noise_fact(skill)]
+	var lines := [skill.name, OutsideMoves.use_label(OutsideMoves.use_of(skill)), "Noise: " + OutsideMoves.noise_fact(skill)]
 	if OutsideMoves.use_of(skill) == OutsideMoves.Use.INVISIBILITY:
 		# Invisibility: through Iris alone, a casting for each it hides.
 		lines.append("Paid through the %s, a casting for each it hides" % Stats.outside_gate_name(skill.outside_gate))
@@ -440,6 +440,12 @@ func _freshen(button: Button, key: String):
 		if payment != "":
 			lines.insert(1, payment)
 		FieldGuide.badge(button, "MapGate", Stats.short_gate_name(gate) if gate > 0 else (Stats.short_outside_gate_name(iris) if iris else ""), false, Stats.gate_colour(gate) if gate > 0 else (Stats.outside_gate_colour(iris) if iris else FieldGuide.IVORY))
+	var detail := Combat.Grove.detail(skill,false)
+	if detail != "":
+		lines.append(detail)
+	var active := Combat.Grove.find(move,key)
+	if not active.is_empty():
+		lines.append(Combat.Grove.live_detail(active,false))
 	if skill.description != "":
 		lines.append("")
 		lines.append(skill.description)

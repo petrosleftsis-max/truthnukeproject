@@ -799,6 +799,8 @@ func go_invisible(keys: Array = []) -> bool:
 		return false
 	for key in who:
 		_unseen[key] = float(skill.outside_seconds)
+		var veil := Combat.Grove.begin("invisibility",key,skill.outside_seconds)
+		veil["source"] = spell.caster
 	if scene.has_method("log_message"):
 		scene.log_message("[color=yellow]%s[/color] casts %s through the %s, and %s fade%s from sight.\n" % [
 			_display_name(spell.caster), skill.name, Stats.outside_gate_name(skill.outside_gate),
@@ -825,6 +827,8 @@ func anyone_unseen() -> bool:
 ## The clock ticking down, a second at a time.
 func _wear_off_invisibility(delta: float):
 	for key in _unseen.keys():
+		if not Combat.Grove.find("invisibility",key).is_empty():
+			continue
 		_unseen[key] -= delta
 		if _unseen[key] <= 0.0:
 			_unseen.erase(key)
@@ -850,7 +854,9 @@ var outside_tethers := {}
 func tie_outside(key: String, skill: SkillDefinition, ends: Callable, where: Node2D = null):
 	var held: Dictionary = outside_tethers.get(key, {})
 	if not held.is_empty():
-		if held.ends.is_valid():
+		if held.has("uid"):
+			Combat.Grove.release(key)
+		if held.get("ends",Callable()).is_valid():
 			held.ends.call()
 		if scene.has_method("log_message"):
 			scene.log_message("[color=yellow]%s[/color] lets go of %s for %s.\n" % [_display_name(key), held.name, skill.name])
@@ -894,7 +900,10 @@ func offer_letting_go(tile: Vector2i, player: int, at: Vector2) -> bool:
 	for key in keys:
 		var asks: bool = Coop.on() and player >= 0 and Coop.controller_of(key) != player
 		choice.entries.append(("Ask %s to end %s" % [Coop.name_of(Coop.controller_of(key)), outside_tethers[key].name]) if asks else "End %s" % outside_tethers[key].name)
-		var left := float(outside_tethers[key].bar) / OutsideMoves.TETHER_PER_SECOND
+		if outside_tethers[key].get("rest",false):
+			choice.entries[-1] += "   ·   " + _display_name(key)
+			continue
+		var left := Combat.Grove.remaining(outside_tethers[key]) if outside_tethers[key].has("uid") else float(outside_tethers[key].bar) / OutsideMoves.TETHER_PER_SECOND
 		choice.entries[-1] += "   ·   %s   ·   %s left" % [_display_name(key), StealthBar.clock(left)]
 	choice.chosen.connect(func(index: int): ask_to_let_go_outside(keys[index], player))
 	add_child(choice)
@@ -935,6 +944,8 @@ func let_go_outside(key: String):
 	if held.is_empty():
 		return
 	outside_tethers.erase(key)
+	if held.has("uid"):
+		Combat.Grove.release(key)
 	if held.get("ends", Callable()).is_valid():
 		held.ends.call()
 	if scene.has_method("log_message"):
@@ -948,6 +959,8 @@ func _fray_outside(delta: float):
 		return
 	for key in outside_tethers.keys():
 		var held: Dictionary = outside_tethers[key]
+		if held.has("uid"):
+			continue
 		held.bar -= OutsideMoves.TETHER_PER_SECOND * delta
 		if held.bar <= 0.0:
 			outside_tethers.erase(key)
@@ -1048,6 +1061,7 @@ func _seen_again(key: String = ""):
 	if not unseen(key):
 		return
 	_unseen.erase(key)
+	Combat.Grove.records().erase(Combat.Grove.find("invisibility",key))
 	if scene != null and scene.has_method("log_message"):
 		scene.log_message("[color=yellow]%s[/color] flickers back into sight.\n" % _display_name(key))
 
@@ -1252,8 +1266,6 @@ class _MagicSeen extends Node2D:
 		if watch == null or not is_instance_valid(watch) or watch.detect_magic_left <= 0.0:
 			queue_free()
 			return
-		if not watch.puppet:
-			watch.detect_magic_left -= delta
 		queue_redraw()
 
 	func _draw():
@@ -1342,7 +1354,10 @@ func add_hiding_spot(spot: HidingSpot, at: Vector2, seconds: float):
 	_map.add_child(spot)
 	spot.global_position = at
 	_hiding_spots.append(spot)
-	get_tree().create_timer(seconds, false).timeout.connect(_spot_fades.bind(spot))
+	if scene is ExplorationScene:
+		scene.effect_deadlines.append({"left":seconds,"end":_spot_fades.bind(spot)})
+	else:
+		get_tree().create_timer(seconds, false).timeout.connect(_spot_fades.bind(spot))
 
 
 func _spot_fades(spot: HidingSpot):
@@ -1839,7 +1854,7 @@ func controlling_familiar() -> bool:
 func feels_familiar(guard: Guard, tile: Vector2i, near: float) -> bool:
 	if familiar == null or guard.knocked_out or guard.sees_nothing():
 		return false
-	if familiar.form.nothing_notices:
+	if familiar.form.nothing_notices and not (guard.kind == Guard.Kind.SENSOR and familiar.form.resource_path == OutsideMoves.ARCANE_EYE_FORM):
 		return false
 	match guard.kind:
 		Guard.Kind.CIVILIAN:
@@ -3467,6 +3482,8 @@ func _listen_to_feet(delta: float):
 		var ground = noisy_floor_at(someone.tile)
 		var group = _group_of(someone.key)
 		var quiet: bool = creeping_in(group) and not (group != null and group.dashing)
+		if Campaign.evergrove.get("walking_hound",false) and someone.key == "kindled_hound":
+			quiet = false
 		if ground == null or not moved or quiet:
 			_step_in[someone.key] = 0.0
 			continue
@@ -4965,7 +4982,7 @@ func gaze_of(guard: Guard, leader_in: String = "") -> int:
 	# A magic sensor: danger only to a working spell - the familiar, anybody
 	# invisible. To everybody else it is nothing.
 	if guard.kind == Guard.Kind.SENSOR:
-		return Gaze.SEES if (familiar != null and not familiar.form.nothing_notices) or standing.any(func(someone): return unseen(someone.key)) else Gaze.FOOLED
+		return Gaze.SEES if (familiar != null and (not familiar.form.nothing_notices or (familiar.form.resource_path == OutsideMoves.ARCANE_EYE_FORM))) or standing.any(func(someone): return unseen(someone.key)) else Gaze.FOOLED
 	var asks := false
 	for someone in standing:
 		# Somebody invisible is nothing to his eyes - though not to a nose.

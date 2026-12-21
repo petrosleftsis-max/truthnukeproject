@@ -12,7 +12,7 @@ shrinks = true
 [resource]
 script = ExtResource("2_skill")
 name = "Shrink"
-description = "A size smaller, for as long as he holds the tether: a foe loses reach and grip, and an ally is less to hit. On a map, whoever leads fits through grates and small gaps."
+description = "Shrink a chosen character until the next rest or until the tether breaks."
 max_range = 8
 icon = ExtResource("4_icon")
 affects_both_sides = true
@@ -23,5 +23,6 @@ spell_slot_level = 2
 outside_gate = 1
 outside_use = 23
 tethered = true
-tether_strength = 100
+tether_strength = 60
+tether_until_rest = true
 effects = Array[ExtResource("1_effect")]([SubResource("Effect_shrink")])

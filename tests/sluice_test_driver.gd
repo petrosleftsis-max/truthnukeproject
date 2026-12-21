@@ -20,6 +20,7 @@ func run_sections():
 	await on_a_map()
 	await the_view_goes()
 	await to_look_at()
+	await leave_while_draining()
 	await the_lever_in_a_fight()
 
 
@@ -168,6 +169,28 @@ func to_look_at():
 		bed._process(0.1)
 	ok(not early and box.visible, "what was under it seen only once the water has left it")
 	ok(is_equal_approx(cistern.line_shown, 1.0) and bed._gurgled, "all of it at the end, the last going down the grate")
+	await close_stage()
+
+
+func leave_while_draining():
+	LightView.plays_headless = true
+	CameraController.moves_headless = true
+	await open_stage()
+	var cistern := sluice_called("Sluice")
+	Campaign.set_flag(DRAINED)
+	scene.turn_sluice(cistern)
+	for i in 20:
+		scene.sluices.waters[cistern]._process(0.1)
+	ok(cistern.line_shown > 0.1 and cistern.line_shown < 0.95, "leave while the water falls")
+	var sent := Campaign.net_state()
+	await close_stage()
+	Campaign.reset()
+	Campaign.apply(sent)
+	scene = load("res://scenes/exploration.tscn").instantiate()
+	get_tree().root.add_child(scene)
+	await settle(6)
+	tiles = scene._tile_map
+	ok(thing("SunkenBox").visible and not scene.watching_water() and not scene.is_holding(), "joining from the host state shows the drained bed and releases the view")
 	await close_stage()
 
 

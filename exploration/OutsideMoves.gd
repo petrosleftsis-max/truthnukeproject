@@ -33,10 +33,11 @@ class_name OutsideMoves
 
 enum Use { NONE, MEND, REVIVE, SPEED, INVISIBILITY, FAMILIAR, BLIND, SCARE, CONFUSE, READ, SWITCH_OFF_MAGIC,
 	AMBUSH, BLINK, FLY, LURE, HIDING_SPOT, TRAP, COUNTER_TRAP, COMPANY, SEEMING, MISLEAD, SUGGEST, DETECT_MAGIC, ARCANE_EYE, FLARE, SHRINK,
-	BECKON, STOP_TIME, LOOK_BACK, FIND_THE_WAY, STREW }
+	BECKON, STOP_TIME, LOOK_BACK, FIND_THE_WAY, STREW, GROVE }
 
 const USE_NAMES := {
 	Use.NONE: "Only in a fight",
+	Use.GROVE: "Choose a target", # PROPOSAL
 	Use.MEND: "Mends a wound",
 	Use.REVIVE: "Brings somebody back",
 	Use.SPEED: "Quickens the party's pace",
@@ -155,21 +156,21 @@ static func items_of(key: String) -> Array:
 ## Whether `key` using `skill` knocks down a breakable wall: a spell, an item,
 ## or anything damaging of somebody who Breaks Walls.
 static func breaks_walls(key: String, skill: SkillDefinition) -> bool:
-	if skill == null or not skill.deals_damage:
-		return false
-	if skill is ItemDefinition or Combat.is_spell(skill):
-		return true
-	var definition: CombatantDefinition = CombatantDatabase.combatants.get(key)
-	return definition != null and definition.breaks_walls
+	return Combat.qualifies_for_reinforced({"level":Campaign.party_level,"combatant_key":key},skill)
 
 
 ## What `skill` does outside a fight.
 static func use_of(skill: SkillDefinition) -> int:
 	if skill == null:
 		return Use.NONE
+	if (Combat.skill_key_of(skill) in Combat.Grove.AIM or Combat.skill_key_of(skill) in Combat.Grove.ALLY):
+		return Use.GROVE
 	# What it says first: a gate of its own is no reason to take it for Invisibility (Seeming).
 	if skill.outside_use > 0 and skill.outside_use < FROM_FIELD.size():
-		return FROM_FIELD[skill.outside_use]
+		var kind: int = FROM_FIELD[skill.outside_use]
+		if kind in [Use.BLIND,Use.CONFUSE,Use.SCARE]:
+			return Use.AMBUSH # opening action, including its contest and single payment
+		return kind
 	if _has(skill, EffectDefinition.EffectType.FAMILIAR):
 		return Use.FAMILIAR
 	if skill.outside_gate > 0 and _has(skill, EffectDefinition.EffectType.INVISIBLE):
@@ -344,7 +345,14 @@ static func mend_targets(skill: SkillDefinition) -> Array:
 
 
 ## How long what `skill` does out here lasts, as `kind`.
+static func use_label(kind: int) -> String:
+	if kind == Use.ARCANE_EYE:
+		return SkillDatabase.skills.arcane_eye.name
+	return USE_NAMES.get(kind,"-")
+
 static func seconds_of(skill: SkillDefinition, kind: int) -> int:
+	if skill.tethered and Combat.Grove.CARRIED.has(Combat.skill_key_of(skill)):
+		return ceili(skill.tether_seconds)
 	if skill.tethered:
 		return ceili(float(skill.tether_strength) / TETHER_PER_SECOND)
 	return skill.outside_seconds if skill.outside_seconds > 0 else SECONDS.get(kind, HURRY_SECONDS)
@@ -480,7 +488,10 @@ static func use(scene: Node, key: String, move: String) -> bool:
 	if watch != null and not is_instance_valid(watch):
 		watch = null
 	# Aimed first, on this machine's own screen, whichever machine this is.
-	if kind == Use.AMBUSH or kind == Use.TRAP or kind == Use.STREW:
+	if kind == Use.GROVE and move in Combat.Grove.ALLY:
+		load("res://exploration/GroveMap.gd").on_party(scene,key,move)
+		return true
+	if kind == Use.GROVE or kind == Use.AMBUSH or kind == Use.TRAP or kind == Use.STREW:
 		return scene.take_aim(key, move)
 	# On a joiner the host's map is where it is used, as this player's - but for
 	# whom it hides, chosen here (Net; the picker's choice goes there too).
@@ -553,7 +564,8 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			var paid := pay(key, skill)
 			if paid.is_empty():
 				return false
-			var seconds := seconds_of(skill, kind)
+			var seconds := skill.outside_seconds
+			Combat.Grove.begin("detect_magic", key, seconds)
 			watch.begin_detecting(seconds)
 			said = "[color=yellow]%s[/color] casts %s%s: for %d seconds every ward, sensor and magical trap here shows.\n" % [who, skill.name, paid_through(paid), seconds]
 		Use.ARCANE_EYE:
@@ -561,7 +573,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			if paid.is_empty():
 				return false
 			scene.familiar_keeper.summon(key, load(ARCANE_EYE_FORM))
-			said = "[color=yellow]%s[/color] casts %s%s: she sees through it, and nothing sees it.\n" % [who, skill.name, paid_through(paid)]
+			said = "%s · %s%s · %d s\n" % [who, skill.name, paid_through(paid), skill.outside_seconds]
 		Use.BLINK:
 			var reach := mini(skill.max_range if skill.max_range > 0 else BLINK_TILES, BLINK_MOST)
 			if not scene.blink(reach):
@@ -612,6 +624,8 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			var lure := Decoy.new()
 			lure.left = seconds_of(skill, kind)
 			scene.add_child(lure)
+			if scene is ExplorationScene:
+				scene.effect_deadlines.append({"left":lure.left,"end":lure.queue_free})
 			lure.global_position = there
 			watch.make_noise(there, skill.lure_tiles if skill.lure_tiles > 0.0 else LURE_TILES, true)
 			if skill.tethered:
@@ -636,6 +650,8 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			var double := Decoy.new()
 			double.left = seconds
 			scene.add_child(double)
+			if scene is ExplorationScene:
+				scene.effect_deadlines.append({"left":double.left,"end":double.queue_free})
 			double.global_position = there
 			watch.make_noise(there, LURE_TILES, true)
 			watch.slip_unseen(key, seconds)
@@ -681,6 +697,8 @@ const NOWHERE := Vector2i(-99999, -99999)
 
 ## Whether anything on `scene`'s map could ever be struck.
 static func _something_to_strike(scene: Node) -> bool:
+	if scene is ExplorationScene and not scene.grove_walls.is_empty():
+		return true
 	if scene == null:
 		return false
 	var watch = scene.get("stealth")
@@ -779,7 +797,11 @@ static func _strike_shape(from: Vector2i, skill: SkillDefinition, aim: Vector2i)
 ## What `skill` used by `key` and aimed at `aim` catches: {"tiles", "guards", "placed", "walls"}.
 static func struck_at(scene: Node, key: String, skill: SkillDefinition, aim: Vector2i) -> Dictionary:
 	var tiles := strike_tiles(scene, key, skill, aim)
-	var found := {"tiles": tiles, "guards": [], "placed": null, "walls": [], "things": []}
+	var found := {"tiles": tiles, "guards": [], "placed": null, "walls": [], "things": [], "sections":[]}
+	if scene is ExplorationScene and not scene.grove_walls.is_empty():
+		for tile in _strike_shape(member_tile(scene,key),skill,aim):
+			if scene.grove_walls.has(tile):
+				found.sections.append(tile)
 	var watch = scene.get("stealth")
 	if watch != null and is_instance_valid(watch):
 		for guard in watch.guards:
@@ -806,6 +828,8 @@ static func smashes_things(key: String) -> bool:
 static func aim_refusal(scene: Node, key: String, skill: SkillDefinition, aim: Vector2i) -> String:
 	if not in_reach(scene, key, skill, aim):
 		return "Out of reach"
+	if use_of(skill) == Use.GROVE:
+		return ""
 	if use_of(skill) == Use.TRAP:
 		return "" if not scene.map_sight().stops_sight(aim) else "Not there"
 	if use_of(skill) == Use.STREW:
@@ -817,8 +841,8 @@ static func aim_refusal(scene: Node, key: String, skill: SkillDefinition, aim: V
 		return ""
 	if elements_on(scene) != null and not elements_on(scene).does(skill, struck.tiles, aim).is_empty():
 		return ""
-	if not struck.walls.is_empty():
-		return "" if breaks_walls(key, skill) else Combat.WALL_HOLDS
+	if not struck.walls.is_empty() or not struck.sections.is_empty():
+		return "" if breaks_walls(key,skill) and (skill.damage_type != Damage.Type.PSYCHIC) else Combat.WALL_HOLDS
 	if not struck.things.is_empty():
 		return "" if smashes_things(key) else Combat.WALL_HOLDS
 	return "" if skill.aoe_radius > 0 else "Nobody there to hit"
@@ -877,6 +901,8 @@ static func fire_at(scene: Node, key: String, move: String, aim: Vector2i) -> bo
 	var watch = scene.get("stealth")
 	if watch != null and not is_instance_valid(watch):
 		watch = null
+	if kind == Use.GROVE:
+		return load("res://exploration/GroveMap.gd").place(scene,key,move,aim,aim)
 	if kind == Use.TRAP:
 		return _lay_trap(scene, watch, key, move, skill, aim)
 	if kind == Use.STREW:
@@ -926,7 +952,10 @@ static func fire_at(scene: Node, key: String, move: String, aim: Vector2i) -> bo
 			scene.log_message("[color=yellow]%s[/color] shoots out the light.\n" % who)
 		return true
 	var broke := 0
-	if breaks_walls(key, skill):
+	var stone_damage := 0
+	if not struck.sections.is_empty():
+		stone_damage = load("res://exploration/GroveMap.gd").hit_stone(scene,key,skill,struck.sections)
+	if breaks_walls(key, skill) and (skill.damage_type != Damage.Type.PSYCHIC):
 		for wall in struck.walls:
 			scene.break_wall(wall)
 			broke += 1
@@ -944,6 +973,9 @@ static func fire_at(scene: Node, key: String, move: String, aim: Vector2i) -> bo
 			landed = "[color=yellow]%s[/color] uses %s%s: the wall comes down.\n" if not struck.walls.is_empty() else "[color=yellow]%s[/color] uses %s%s, and smashes it to pieces.\n"
 		if broke == 0 and not did.is_empty():
 			landed = "[color=yellow]%s[/color] uses %s%s.\n"
+		if stone_damage > 0:
+			# PROPOSAL wall damage log.
+			landed = "%s · %s%s · Wall of Stone −" + str(stone_damage) + "\n"
 		scene.log_message(landed % [who, skill.name, paid_through(paid)])
 		for line in did:
 			scene.log_message(line)
@@ -1157,6 +1189,8 @@ class Decoy extends Node2D:
 		z_index = ExplorationParty.PARTY_Z_TOP
 
 	func _process(delta):
+		if get_parent() is ExplorationScene:
+			return
 		left -= delta
 		queue_redraw()
 		if left <= 0.0:

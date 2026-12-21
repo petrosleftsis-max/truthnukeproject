@@ -85,6 +85,38 @@ func run_test():
 				if sight.clear(foe.position, tile, foe.movement_class) != combat.has_line_of_sight(foe.position, tile, foe.movement_class):
 					disagree.append([foe.position, tile])
 	ok(disagree.is_empty(), "every line from every enemy to every tile judged the same", "%d asked, %s" % [asked, disagree.slice(0, 3)])
+	# And to ground past the board's edge, where a caster once weighed a blast: judged as the real walk judges it, and nothing read
+	# past the grid's end (found 2026-12-18 by the dangerplay probe).
+	var past := []
+	for x in range(region.position.x - 3, region.end.x + 3):
+		past.append(Vector2i(x, region.position.y - 2))
+		past.append(Vector2i(x, region.end.y + 1))
+	for y in range(region.position.y - 3, region.end.y + 3):
+		past.append(Vector2i(region.position.x - 2, y))
+		past.append(Vector2i(region.end.x + 1, y))
+	var off := []
+	for foe in foes:
+		for tile in past:
+			if sight.clear(foe.position, tile, foe.movement_class) != combat.has_line_of_sight(foe.position, tile, foe.movement_class):
+				off.append([foe.position, tile])
+	ok(off.is_empty(), "  and to ground past the board's edge", "%d asked, %s" % [foes.size() * past.size(), off.slice(0, 3)])
+	# A caster weighs a blast at the tiles round whoever is worth hitting: only those on the board, where the player can aim too.
+	var wildfire: SkillDefinition = SkillDatabase.skills.get("wildfire")
+	var mark: Dictionary = {}
+	for comb in combat.combatants:
+		if comb.get("alive", false) and comb.get("side", 1) == Combat.Group.PLAYERS and not comb.has("object"):
+			mark = comb
+			break
+	if wildfire != null and not mark.is_empty() and not foes.is_empty():
+		var was: Vector2i = mark.position
+		mark.position = region.position
+		var aims: Dictionary = combat._ai_aim_scores(foes[0], wildfire, {mark.id: 1.0})
+		mark.position = was
+		var outside: Array = aims.keys().filter(func(tile): return not controller.is_in_bounds(tile))
+		ok(not aims.is_empty() and outside.is_empty(), "a blast round somebody in the board's corner is weighed only on the board",
+			"%d aims, %d past the edge %s" % [aims.size(), outside.size(), outside.slice(0, 3)])
+	else:
+		ok(false, "a blast round somebody in the board's corner is weighed only on the board", "no Wildfire, nobody of the party or no enemy")
 	log_line("")
 
 	log_line("======== where they could strike ========")
@@ -389,6 +421,27 @@ func run_test():
 		"and the danger view leaves it out: consumables are not counted", "%d tiles, %d before" % [after.size(), before.size()])
 	ok(not combat.threat_skills(thrower).any(func(skill): return skill is ItemDefinition), "  nor anything else they carry")
 	thrower["pocket"] = pocket_was
+	# Nor a move spent until a short rest, which refusal_for turns away and so the AI never plans: Enfina's Stunning Blow, one use a
+	# short rest, handed to an enemy (2026-12-18: spent, it was still painted where it would reach).
+	var kit_was: Array = thrower.skill_list.duplicate()
+	var levels_was = thrower.get("skill_levels", null)
+	var uses_was = thrower.get("uses", null)
+	var stunning: SkillDefinition = SkillDatabase.skills["stunning_blow"]
+	thrower.skill_list = kit_was + ["stunning_blow"]
+	thrower["skill_levels"] = {"stunning_blow": 1}
+	ok(combat.threat_skills(thrower).has(stunning), "a move of one use a short rest, not yet used, is in the danger view")
+	thrower["uses"] = {"stunning_blow": Combat.uses_a_rest(thrower, stunning)}
+	ok(combat.uses_left(thrower, stunning) == 0 and not combat.threat_skills(thrower).has(stunning),
+		"  used up, it is not, as the AI would not plan it")
+	thrower.skill_list = kit_was
+	if levels_was == null:
+		thrower.erase("skill_levels")
+	else:
+		thrower["skill_levels"] = levels_was
+	if uses_was == null:
+		thrower.erase("uses")
+	else:
+		thrower["uses"] = uses_was
 	log_line("")
 
 	log_line("======== holding the key ========")

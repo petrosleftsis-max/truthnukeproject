@@ -491,6 +491,11 @@ func triage():
 	ok(combat._ai_patient(priest) == hurt, "the untaught heal whoever is missing most")
 	priest.ai_knows = K.TRIAGE
 	ok(combat._ai_patient(priest) == fragile, "triage: whoever would otherwise fall next round", "%.0f coming" % coming)
+	# Withered, no heal mends them, so none would save them (found 2026-12-18: the reckoning left it out).
+	var withered: ConditionDefinition = load("res://data/conditions/withered.tres")
+	fragile.status_effects.append({"stat": "condition", "condition": withered, "dot_base": 0.0, "duration": 2})
+	ok(combat._ai_patient(priest) == hurt, "  but not when withered: no heal would mend them")
+	fragile.status_effects.pop_back()
 	# Past mending: even whole, they would fall.
 	fragile.max_hp = int(coming) - 1
 	fragile.hp = int(coming) - 2
