@@ -475,7 +475,6 @@ func prometheus_paths():
 		"four Edges, through gates 3 and 4")
 	var foe: Dictionary = enemies()[0]
 	put(foe, free_beside(prometheus.position))
-	prometheus["spells_cast"] = 0
 	var edge := bonus(prometheus, foe, "flame_edge")
 	var blast := bonus(prometheus, foe, "fire_blast")
 	ok(is_equal_approx(edge - blast, 0.5), "his Edges half as hard again (Avatar)", "%.2f" % (edge - blast))

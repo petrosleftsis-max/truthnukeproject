@@ -13,9 +13,6 @@
 [ext_resource type="Resource" path="res://data/passives/elemental_affinity.tres" id="p_elemental_affinity"]
 [ext_resource type="Resource" path="res://data/passives/elemental_affinity_ii.tres" id="p_elemental_affinity_ii"]
 [ext_resource type="Resource" path="res://data/passives/elemental_mastery.tres" id="p_elemental_mastery"]
-[ext_resource type="Resource" path="res://data/passives/kindling.tres" id="p_kindling"]
-[ext_resource type="Resource" path="res://data/passives/kindling_ii.tres" id="p_kindling_ii"]
-[ext_resource type="Resource" path="res://data/passives/kindling_iii.tres" id="p_kindling_iii"]
 [ext_resource type="Resource" path="res://data/passives/meditate.tres" id="p_meditate"]
 
 [ext_resource type="Resource" path="res://data/lines/prometheus.tres" id="lines_prometheus"]
@@ -48,7 +45,7 @@ icon = ExtResource("1_miqts")
 map_sprite = ExtResource("1_miqts")
 sprite_frames = ExtResource("4_emjge")
 skills = Array[String](["fire_burst", "zephyr_dart", "caucasus_shard", "study", "hack", "instahack", "dispel_magic", "fire_blast", "wind_shot", "rock_throw", "quicken", "burner", "wildfire", "wind_vacuum", "gust_blast", "crystalise", "wind_swoon", "hermes_step", "hover", "cling", "slip_past", "invisibility", "growth", "mist_step", "kindled_hound", "illusory_dragon", "run", "tartarus_flame", "ire_of_sophia", "gnostic_tempest", "stolen_sun", "minor_forcefield", "light_void", "ravenous_dark", "flare", "dancing_lights", "great_snare", "company_unseen", "mesmerise", "shrink", "transposition", "grease", "wall_of_stone", "false_life", "withering_touch", "blight", "element_up"])
-passives = Array[ExtResource("2_7nvba")]([ExtResource("9_prying"), ExtResource("p_elemental_affinity"), ExtResource("p_contest_insight"), ExtResource("p_elemental_affinity_ii"), ExtResource("p_contest_insight_ii"), ExtResource("p_elemental_mastery"), ExtResource("p_kindling"), ExtResource("p_kindling_ii"), ExtResource("p_kindling_iii"), ExtResource("p_meditate")])
+passives = Array[ExtResource("2_7nvba")]([ExtResource("9_prying"), ExtResource("p_elemental_affinity"), ExtResource("p_contest_insight"), ExtResource("p_elemental_affinity_ii"), ExtResource("p_contest_insight_ii"), ExtResource("p_elemental_mastery"), ExtResource("p_meditate")])
 subclasses = Array[String](["elemental_vanguard", "elemental_tactician", "elemental_conductor"])
 learns_spells = true
 starting_spells = Array[String](["fire_blast", "wind_shot", "rock_throw", "quicken", "invisibility"])

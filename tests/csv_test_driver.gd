@@ -10,8 +10,7 @@ var _fail = 0
 var combat = null
 
 ## CSV feature -> [character, skill or passive key, rank level (0 for the skill
-## itself), "skill" or "passive"]. Glass Cannon is Kindling (no passive with a
-## downside), Taunting Shout is Battle Cry (no taunts), Double
+## itself), "skill" or "passive"]. Taunting Shout is Battle Cry (no taunts), Double
 ## Strike is Follow Up Attack, and a "stronger version" is a rank.
 const MAP := {
 	"Enfina|Basic Strike": ["greatsword_attack", 0, "skill"],
@@ -55,9 +54,6 @@ const MAP := {
 	"Prometheus|Level-9 Spell": ["gnostic_tempest", 0, "skill"],
 	"Prometheus|Level-10 Spell": ["stolen_sun", 0, "skill"],
 	"Prometheus|Elemental Mastery": ["elemental_mastery", 0, "passive"],
-	"Prometheus|Glass Cannon I": ["kindling", 0, "passive"],
-	"Prometheus|Glass Cannon II": ["kindling_ii", 0, "passive"],
-	"Prometheus|Glass Cannon III": ["kindling_iii", 0, "passive"],
 	"Alithia|Cantrip": ["votive_flame", 0, "skill"],
 	"Alithia|Small Heal": ["heal", 0, "skill"],
 	"Alithia|Mercy I": ["mercy", 0, "passive"],
@@ -81,7 +77,8 @@ const MAP := {
 	"Alithia|Radiant Guardian": ["radiant_guardian", 0, "passive"],
 }
 ## Rows left out by the user's decision.
-const LEFT_OUT := []
+# The designer retired the three passives that replaced these historical CSV rows.
+const LEFT_OUT := ["Prometheus|Glass Cannon I", "Prometheus|Glass Cannon II", "Prometheus|Glass Cannon III"]
 ## Numbers the user changed from the CSV's: Titanfall (Ultimate Smash) is Greatsword
 ## Attack's rank at 64, x3.0 with a x1.5 splash (2026-10-23); and Cyrus's direct
 ## hits, by docs/cyrus_damage_adjustments.csv (2026-10-23, confirmed by
@@ -281,7 +278,7 @@ func the_rows():
 			var percent := int(pen.trim_prefix("Pen ").trim_suffix("%"))
 			if skill.ignores_defense != percent:
 				wrong.append("%s: ignores %d%% of defence, the CSV's %d%%" % [id, skill.ignores_defense, percent])
-	ok(unmapped.is_empty(), "every Base row has its place in the game", "%s" % [unmapped])
+	ok(unmapped.is_empty(), "every active Base row has its place in the game", "%s" % [unmapped])
 	ok(wrong.is_empty(), "%d rows match their level, multiplier, lingering damage and length" % checked, "%s" % [wrong])
 
 
@@ -401,9 +398,10 @@ func the_switches():
 	var iron: Array = [load("res://data/passives/iron_hide.tres"), load("res://data/passives/iron_hide_ii.tres")]
 	ok(is_equal_approx(iron[0].damage_reduction + iron[1].damage_reduction, 0.1) and iron[1].description.contains("10% Damage Mitigation"),
 		"Iron Hide II: nothing more on I's tenth, said as 10% Damage Mitigation (the old Iron Hide I is in her heavy armour, 2026-11-19)")
-	var kindling: Array = [load("res://data/passives/kindling.tres"), load("res://data/passives/kindling_ii.tres"), load("res://data/passives/kindling_iii.tres")]
-	ok(is_equal_approx(kindling.reduce(func(total, rank): return total + rank.kindling_most, 0.0), 0.45) and kindling[2].description.contains("45%"),
-		"Kindling III: up to 45% in all, and says so")
+	var kit: CombatantDefinition = CombatantDatabase.combatants["prometheus"]
+	ok(not kit.passives.any(func(p): return p != null and p.name.begins_with("Kindling")), "Prometheus has no Kindling rank at any level")
+	for key in ["kindling", "kindling_ii", "kindling_iii"]:
+		ok(not ResourceLoader.exists("res://data/passives/%s.tres" % key), "%s retired from the passive library" % key)
 
 	# Lingering, Synergy.
 	var burning: SkillDefinition = SkillDatabase.skills["burning_shot"]
@@ -416,21 +414,14 @@ func the_switches():
 	ok(is_equal_approx(combat.progression_damage_bonus(alithia, foe, SkillDatabase.skills["water_spike"]), 1.2),
 		"the party hits it a fifth harder: afflicted, and by him (Synergy I and II)", "%.2f" % combat.progression_damage_bonus(alithia, foe, SkillDatabase.skills["water_spike"]))
 
-	# Kindling, in place of Glass Cannon.
-	var blast: SkillDefinition = SkillDatabase.skills["fire_blast"]
-	prometheus["spells_cast"] = 0
-	var cold: float = combat.progression_damage_bonus(prometheus, foe, blast)
-	prometheus["spells_cast"] = 3
-	var warm: float = combat.progression_damage_bonus(prometheus, foe, blast)
-	prometheus["spells_cast"] = 20
-	var hot: float = combat.progression_damage_bonus(prometheus, foe, blast)
-	ok(is_equal_approx(warm - cold, 0.15) and is_equal_approx(hot - cold, 0.45),
-		"three spells in, his next is 15% hotter; it tops out at 45% (Kindling I, II and III)", "%.2f, %.2f" % [warm - cold, hot - cold])
-	var cantrip: SkillDefinition = SkillDatabase.skills["fire_burst"]
-	var stoked: float = combat.progression_damage_bonus(prometheus, foe, cantrip)
-	prometheus["spells_cast"] = 0
-	ok(is_equal_approx(stoked, combat.progression_damage_bonus(prometheus, foe, cantrip)),
-		"a cantrip takes no gate, and is not stoked")
+	# A counter left in an older battle snapshot must not affect later casts.
+	for key in ["fire_blast", "fire_burst"]:
+		var attack: SkillDefinition = SkillDatabase.skills[key]
+		var initial: int = combat.skill_damage(prometheus, foe, attack)
+		for count in [3, 20]:
+			prometheus["spells_cast"] = count
+			ok(combat.skill_damage(prometheus, foe, attack) == initial, "%s has no extra damage after %d casts" % [key, count])
+		prometheus.erase("spells_cast")
 
 	# Contests.
 	ok(combat.contest_bonus_of(prometheus, foe) == 20, "Prometheus +10 in a contest, +10 more on the afflicted (Contest Insight I and II)")

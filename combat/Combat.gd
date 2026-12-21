@@ -2735,9 +2735,6 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		# A wind over burning ground carries it ("Fire on the ground").
 		_fan_the_fire(attacker, skill, tiles)
 		SpeechBubbles.on_event(self, attacker, &"using", skill_key)
-		# Counted for Kindling: the next ones burn hotter.
-		if is_spell(skill):
-			attacker["spells_cast"] = attacker.get("spells_cast", 0) + 1
 		# The element they last used (Elemental Armour), and cast (Resonance).
 		if skill.deals_damage:
 			attacker["last_element"] = effective_damage_type(attacker, skill.damage_type)
@@ -18810,13 +18807,9 @@ func damage_reduction_of(target: Dictionary, element: int = -1) -> float:
 ## anybody of their side with Synergy, on anybody afflicted.
 func progression_damage_bonus(attacker: Dictionary, target: Dictionary, skill: SkillDefinition) -> float:
 	var bonus := 0.0
-	var kindling := 0.0
-	var kindling_most := 0.0
 	for passive in active_passives(attacker):
 		if passive.reactions_harder > 0.0 and attacker.has("reacting"):
 			bonus += passive.reactions_harder
-		kindling += passive.kindling_step
-		kindling_most += passive.kindling_most
 		if passive.still_damage_bonus > 0.0 and not attacker.get("moved_this_turn", false):
 			bonus += passive.still_damage_bonus
 		if passive.bonus_vs_weak > 0.0 and skill != null \
@@ -18824,9 +18817,6 @@ func progression_damage_bonus(attacker: Dictionary, target: Dictionary, skill: S
 			bonus += passive.bonus_vs_weak
 		if passive.bonus_vs_lingering > 0.0 and has_lingering(target):
 			bonus += passive.bonus_vs_lingering
-	# Every spell cast this fight so far makes this one hotter, up to the most.
-	if kindling > 0.0 and is_spell(skill):
-		bonus += minf(kindling * attacker.get("spells_cast", 0), kindling_most)
 	# Exposed to them, and to nobody else.
 	for entry in target.get("status_effects", []):
 		var condition = entry.get("condition") if entry.get("stat", "") == "condition" else null

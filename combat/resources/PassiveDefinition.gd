@@ -186,11 +186,6 @@ var scales_every_skill_with: int = -1
 @export_range(0.0, 2.0, 0.05) var party_bonus_vs_afflicted: float = 0.0
 ## And this much more on anybody carrying one they put there. Synergy II.
 @export_range(0.0, 2.0, 0.05) var party_bonus_vs_own: float = 0.0
-## Each spell they cast in a fight makes the ones after it this much harder,
-## up to Kindling Most. Kindling.
-@export_range(0.0, 1.0, 0.05) var kindling_step: float = 0.0
-## The most Kindling adds; every tier's adds up.
-@export_range(0.0, 2.0, 0.05) var kindling_most: float = 0.0
 
 @export_subgroup("Lingering")
 ## The damage their conditions do over time is this much harder. DoT Master.
@@ -564,10 +559,6 @@ func describe_effects() -> Array:
 		lines.append("Their side has +%d%% Output Efficiency against anybody carrying a harmful condition." % roundi(party_bonus_vs_afflicted * 100))
 	if party_bonus_vs_own > 0.0:
 		lines.append("And +%d%% more against anybody carrying one of theirs." % roundi(party_bonus_vs_own * 100))
-	if kindling_step > 0.0:
-		lines.append("Each spell they cast in a fight gives the ones after it +%d%% Output Efficiency, up to +%d%%." % [roundi(kindling_step * 100), roundi(kindling_most * 100)])
-	elif kindling_most > 0.0:
-		lines.append("Kindling builds up to +%d%% Output Efficiency further." % roundi(kindling_most * 100))
 	if dot_bonus > 0.0:
 		lines.append("Their lingering damage has +%d%% Output Efficiency." % roundi(dot_bonus * 100))
 	if dot_extra_turns > 0:
