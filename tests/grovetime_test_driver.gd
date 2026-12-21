@@ -93,6 +93,19 @@ func bars(battle: Combat, caster: Dictionary):
 		body.hp = 3000
 		body.status_effects.clear()
 		body.temp_hp = 0
+	var fire: SkillDefinition = book.wildfire
+	var nade := ItemDatabase.item("wildfire_gate_nade")
+	ok(is_equal_approx(fire.ability_modifier, 2.6) and fire.effects.is_empty() and fire.damage_type == Damage.Type.FIRE and fire.spell_slot_level == 3, "Wildfire is a single direct Fire hit through Pandora")
+	ok(fire.min_range == 1 and fire.max_range == 15 and fire.aoe_radius == 3 and fire.respects_blocking, "Wildfire retains reach, area and cover")
+	for move: SkillDefinition in [fire, nade]:
+		battle.tie_tether(hero, "restorative_aura", book.restorative_aura)
+		var prediction := battle.predict_hit(caster, hero, move)
+		ok(prediction.contested and prediction.their_stat_name == "Physical" and prediction.also.is_empty(), "%s previews the Physical contest without Burn" % move.name)
+		ok(prediction.get("tether_loss", 0) == 18 and prediction.get("tether_left", 0) == 42, "%s previews 18 tether damage" % move.name)
+		battle.do_damage(caster, hero, move.damage_effect(), move)
+		ok(hero.tether.bar == 42, "%s removes the predicted 18 points" % move.name)
+		battle.snap_tether(hero, "test")
+		hero.hp = hero.max_hp
 	for key in REVIEWED:
 		var t := Grove.bar(key, book[key], 1)
 		ok(t.max == REVIEWED[key][0] and (is_equal_approx(Grove.remaining(t), float(REVIEWED[key][1])) if not t.rest else t.per_turn == 0), key)

@@ -495,7 +495,7 @@ func run_test():
 		if comb.get("combatant_key", "") == "prometheus":
 			caster = comb
 	var wildfire: SkillDefinition = SkillDatabase.skills["wildfire"]
-	ok(wildfire.uses_stat_contest, "Wildfire is decided by a contest")
+	ok(wildfire.uses_stat_contest and wildfire.contest_stat == Stats.Type.PHYSICAL and wildfire.scaling_stat == Stats.Type.INTELLECT, "Wildfire contests Physical with Intellect")
 	caster.spell_slots = [0, 9, 9, 9]
 	# Far enough along to have learned it, whatever level the fight is at.
 	caster.level = maxi(caster.level, wildfire.required_level)
@@ -516,8 +516,11 @@ func run_test():
 	said = combat.predict_hit(caster, mark, wildfire)
 	ok(said.contested and said.wins, "with their %s at 1, it lands in full" % Stats.stat_name(wildfire.contest_stat),
 		"theirs %d vs %d" % [said.their_stat, said.our_stat])
+	ok(said.also.is_empty() and said.their_stat_name == "Physical", "the preview promises a Physical contest without a direct condition", str(said.also))
+	var before_status: int = mark.status_effects.size()
 	before = mark.hp
 	await combat.use_skill("wildfire", caster, mark.position, false)
+	ok(mark.status_effects.size() == before_status, "a full Wildfire hit adds no Burn")
 	ok(before - mark.hp == said.damage, "for exactly the damage it promised",
 		"promised %d, dealt %d" % [said.damage, before - mark.hp])
 	var full = said.damage

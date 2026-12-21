@@ -140,9 +140,10 @@ func the_nade_is_its_spell():
 		and wildfire_nade.damage_type == wildfire.damage_type,
 		"it takes the spell's whole shape: reach, area, effects, how hard and of what")
 	ok(wildfire_nade.spell_slot_level == 0 and wildfire.spell_slot_level > 0, "but opens no gate")
+	ok(wildfire_nade.uses_stat_contest and wildfire_nade.contest_stat == Stats.Type.PHYSICAL and wildfire_nade.tether_damage == 18.0 and wildfire_nade.effects.is_empty(), "the nade uses the same Physical contest, tether hit and no direct Burn")
 	ok(wildfire_nade.required_level == 1, "and needs no level")
 	ok(wildfire_nade.icon != null and wildfire_nade.sound == wildfire.sound, "with the consumables' picture and the spell's sound")
-	ok(wildfire_nade.item_power == 50 and wildfire_nade.price > 0, "its power and price its own", "%d, %d gold" % [wildfire_nade.item_power, wildfire_nade.price])
+	ok(wildfire_nade.item_power == 40 and wildfire_nade.price == 150, "its power and price its own", "%d, %d gold" % [wildfire_nade.item_power, wildfire_nade.price])
 	ok(nade("communion_gate_nade").targets_ally, "a Communion nade is thrown at friends")
 	var merchant: StoreDefinition = load("res://data/stores/travelling_merchant.tres")
 	ok(merchant.stock.has("wildfire_gate_nade") and merchant.stock.has("communion_gate_nade"), "the travelling merchant sells them")

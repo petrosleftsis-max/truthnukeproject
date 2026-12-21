@@ -226,8 +226,14 @@ func run_test():
 		ok(Stats.gate_name(wildfire.spell_slot_level) in text,
 			"a spell says which gate it costs", Stats.gate_name(wildfire.spell_slot_level))
 		ok("Reaches" in text, "and how far it goes")
-		ok("[url=condition:" in text, "and what it leaves is a link to its page", text.substr(0, 400))
+		ok(wildfire.description == "Cast a large infernal explosion, capable of taking many enemies out at an instant.", "Wildfire uses the designer’s corrected description")
+		ok(not "[url=condition:" in text and wildfire.description in text, "Wildfire has its current description and no direct Burn", text.substr(0, 400))
 		ok("Who has it" in text and CombatantDatabase.combatants["prometheus"].name in text, "and says who has it")
+		panel._go_back()
+		await get_tree().process_frame
+		ok(press(panel, SkillDatabase.skills.burner.name), "open Burner for a condition link")
+		await get_tree().process_frame
+		ok("[url=condition:" in panel._body.text, "Burner links to the condition it leaves")
 		panel._go_back()
 		await get_tree().process_frame
 	ok(not "Mimicry" in skills, "a passive is not filed among the skills", "%s" % [skills])

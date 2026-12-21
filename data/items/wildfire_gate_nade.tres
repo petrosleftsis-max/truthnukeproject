@@ -6,6 +6,6 @@
 [resource]
 script = ExtResource("1_nade")
 spell = "wildfire"
-item_power = 50
+item_power = 40
 price = 150
 icon = ExtResource("2_icon")

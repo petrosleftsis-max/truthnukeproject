@@ -84,7 +84,8 @@ const LEFT_OUT := ["Prometheus|Glass Cannon I", "Prometheus|Glass Cannon II", "P
 ## hits, by docs/cyrus_damage_adjustments.csv (2026-10-23, confirmed by
 ## docs/handoff_0.1/finisher_removal_momentum_synergy.md) - his ammunition trades
 ## burst for what it leaves behind.
-const CHANGED := {"Enfina|Ultimate Smash": 3.0, "Cyrus|Poison Strike": 0.9, "Cyrus|Burn Bomb": 0.8,
+# Wildfire replaces the historical Strong Burn damage and no longer inflicts a condition.
+const CHANGED := {"Prometheus|Strong Burn": 2.6, "Enfina|Ultimate Smash": 3.0, "Cyrus|Poison Strike": 0.9, "Cyrus|Burn Bomb": 0.8,
 	"Cyrus|Wide Poison": 0.7, "Cyrus|Strong Burn": 0.95}
 
 
@@ -238,6 +239,11 @@ func the_rows():
 		hit = CHANGED.get(id, hit)
 		var dot := float(row[col["SkillMod_Dot"]]) if row[col["SkillMod_Dot"]] != "" else -1.0
 		var turns := int(row[col["Duration"]]) if row[col["Duration"]] != "" else -1
+		if id == "Prometheus|Strong Burn":
+			dot = -1.0
+			turns = -1
+			if skill.all_effects().any(func(effect): return effect != null and effect.type == EffectDefinition.EffectType.CONDITION):
+				wrong.append("Wildfire must not inflict a direct condition")
 		var at: int = skill.required_level
 		var modifier: float = skill.ability_modifier
 		var strength := -1.0

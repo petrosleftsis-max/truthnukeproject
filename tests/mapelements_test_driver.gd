@@ -105,7 +105,8 @@ func fire():
 	await open_ground()
 	ok(elements != null and fires().is_empty(), "a map has its elements, and nothing burning")
 	ok(MapElements.SPREAD_SECONDS == 10.0, "a beat is the designer's ten seconds")
-	var blaze := move_of(Damage.Type.FIRE)
+	var blaze: SkillDefinition = SkillDatabase.skills.wildfire
+	ok(MapElements.elements_of(blaze) == [Damage.Type.FIRE] and MapElements.elements_of(ItemDatabase.item("wildfire_gate_nade")) == [Damage.Type.FIRE], "Wildfire and its Gate Nade both interact with the ground as Fire")
 	ok(elements.does(blaze, [spot(2, 1)], spot(2, 1)).is_empty(), "fire on plain floor lights nothing")
 	lay(tiles_in(2, 6, 1), DRY)
 	ok(elements.could_do_something(blaze), "with dry ground about, a fire move has a use")
@@ -218,7 +219,7 @@ func ice():
 		elements.beat()
 	ok(not standable(m, spot(5, 2)) and Campaign.fallen_members().is_empty(), "it thaws in a minute, with nobody on it")
 	elements.lands("prometheus", frost, [spot(4, 2)], spot(4, 2))
-	elements.lands("prometheus", move_of(Damage.Type.FIRE), [spot(5, 2)], spot(5, 2))
+	elements.lands("prometheus", SkillDatabase.skills.wildfire, [spot(5, 2)], spot(5, 2))
 	ok(not standable(m, spot(5, 2)) and standable(m, spot(4, 2)), "fire melts it where it lands")
 	# A pond placed on the map.
 	var patch := WaterPatch.new()

@@ -249,8 +249,8 @@ func thrown_there_and_then():
 	ok(nade.alive and not cyrus.secondary_used_this_turn and not cyrus.skill_used_this_turn, "  nothing spent yet, and it still lies there")
 	var item: ItemDefinition = ItemDatabase.item(NADE)
 	var wildfire: SkillDefinition = SkillDatabase.skills["wildfire"]
-	ok(item.max_range == wildfire.max_range and item.aoe_radius == wildfire.aoe_radius and item.ability_modifier == wildfire.ability_modifier and item.item_power == 50,
-		"  Wildfire's own reach, area and damage, at the Gate Nade's power of 50", "%d, %d, %s" % [item.max_range, item.aoe_radius, item.ability_modifier])
+	ok(item.max_range == wildfire.max_range and item.aoe_radius == wildfire.aoe_radius and item.ability_modifier == wildfire.ability_modifier and item.item_power == 40,
+		"  Wildfire's own reach, area and damage, at the Gate Nade's power of 40", "%d, %d, %s, power %d" % [item.max_range, item.aoe_radius, item.ability_modifier, item.item_power])
 	var north := all_of("sacred_tree").filter(func(tree): return tree.position.y < -22)
 	ok(north.size() == 3 and north.all(func(tree): return combat.predict_hit(cyrus, tree, item).lethal), "  enough to destroy a tree", "%s" % [north.map(func(tree): return combat.predict_hit(cyrus, tree, item).damage)])
 	var aim: Vector2i = north.filter(func(tree): return tree.position == Vector2i(47, -23))[0].position

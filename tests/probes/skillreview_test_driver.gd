@@ -108,6 +108,10 @@ func _heading():
 	out.append("")
 	out.append("A timed tether spends its starting strength evenly over its unharmed lifetime. An eligible ordinary hit costs 12 independently of HP damage. Temporary HP at impact protects the whole hit. Composure prevents hit loss. Damage Transfer halves loss for the ally, with no transfer of wear to the caster. Poison Dart and Burning Shot cost 6 on impact and 6 per damaging tick. Catalyst counts the remaining ticks once per condition.")
 	out.append("")
+	var fire: SkillDefinition = SkillDatabase.skills.wildfire
+	var nade := ItemDatabase.item("wildfire_gate_nade")
+	out.append("**Wildfire** uses ×%s damage and contests the target’s %s with the caster’s %s. Each damaging hit costs %s tether points. The Gate Nade has Item Power %d and opens no gate. Neither directly applies Burn. Fire still ignites flammable ground and melts ice." % [CharacterSheet._figure(fire.ability_modifier), Stats.stat_name(fire.contest_stat), Stats.stat_name(fire.scaling_stat), CharacterSheet._figure(Combat.Grove.impact(fire)), nade.item_power])
+	out.append("")
 	out.append("Weapon attacks by the four heroes use the full relevant attribute. Spells, healing and enemy attacks retain their own calculations.")
 	out.append("")
 
