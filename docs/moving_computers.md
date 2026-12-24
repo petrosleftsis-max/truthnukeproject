@@ -7,15 +7,14 @@ move them. Keep the old computer's copy until the new one runs the game and the 
 ## 1. Before you leave this computer
 
 On 2026-12-24 everything in the working copy went onto GitHub's `main`, at the designer's word: Codex's unfinished interface and
-Truth Studio work, the Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs. The branch
-`hiding-places` matches GitHub too. Three things stay off GitHub:
+Truth Studio work, the Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs. Later that
+day the artist's two terrain pictures went too, `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`: assistants
+may commit art now, marked as the artist's or a placeholder (`docs/artist_safety.md`). The branch `hiding-places` matches GitHub.
+**Pull before opening the Evergrove map or its Auvren tileset.** Without `auvren.png` the tileset does not load. Saving the map then
+drops its link to the tileset, and saving the tileset drops its link to the picture. `git restore` brings back either file.
 
-- **The designer's two new terrain pictures**, `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`, with
-  their `.import` files. No assistant commits or copies anything under `art/`. The designer commits them, or copies them across.
-  Run `Save Artist Work.cmd` first: the newest art backup is from 14 December, older than both pictures.
-  **Don't open the Evergrove map or its Auvren tileset in the editor until `auvren.png` is in place.** Without it the tileset
-  does not load. Saving the map then drops its link to the tileset, and saving the tileset drops its link to the picture (tried on
-  a throwaway copy, 24 December). The painted tiles survive, and `git restore` brings back either file.
+Two things stay off GitHub:
+
 - **`project.godot`'s change**: the editor turning Truth Studio on, and listing the quests stage's dialogue. Leave it out of
   commits, and turn the plugin on again on the new computer (Project Settings, Plugins).
 - **`.codex-attachments/`**: the prompt the designer gave Codex for Evergrove. Git ignores it, since the repository is public.
@@ -58,8 +57,7 @@ computer, it runs here, not on the other one.
 ## 4. On the new computer, in order
 
 1. On a computer that has the project already, look at `git status` there first: commit or set aside anything left from
-   before, then `git pull`. Anywhere else, clone it. Check `git log` against GitHub. Then put the two terrain pictures in place,
-   unless they were committed, before the editor is opened (section 1).
+   before, then `git pull`. Anywhere else, clone it. Check `git log` against GitHub.
 2. Put the audio back (the copied folders, or `tools/place_sfx.ps1` from the sources).
 3. Import once with the editor closed: `godot --headless --path . --import`. Then open the editor and let it finish.
 4. Turn Truth Studio on again (Project Settings, Plugins), and keep `project.godot`'s change out of commits.
