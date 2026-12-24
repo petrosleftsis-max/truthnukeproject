@@ -1,5 +1,9 @@
 # Your to-do list
 
+## 24 December · The dungeon demo
+
+- [x] Evergrove replaces the planned dungeon demo, so its questions and its maps are off this list. The Dungeon Demo already on the title screen is left as it is.
+
 ## 24 December · Moving to your good PC
 
 - [x] Everything else is on GitHub's main, as you asked: Codex's unfinished work, your Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs.
@@ -239,8 +243,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
       songs with credit, not commercially (2026-12-07). The Credits page says so now.
 - [ ] Find a sound for the quick time's lead-in (the slot `quick_time_comes`), and any others you have to hand
       (`docs/sound_slots.md` lists every slot).
-- [ ] Answer the dungeon demo's questions (`docs/dungeon_demo_beat_chart.md`, "Questions for the designer"): the hook, the boss, the
-      party, which of the six things stay, map 5, the card-game hack. The maps hang on these.
+- [x] The dungeon demo's questions (`docs/dungeon_demo_beat_chart.md`, "Questions for the designer") need no answer: Evergrove replaces it
+      (2026-12-24).
 - [ ] Set your name and email for git on this machine, so commits are yours without me passing them each time (see the end).
 
 ## Quick answers (a word from you is enough)
@@ -305,7 +309,8 @@ this is the short one. Nothing here is urgent: the game builds and every suite p
 ## From the artwork audit (2026-12-11; `docs/art_audit_2026-12-11/`, the ZIP beside the project folder, `../artwork_audit_2026-12-11.zip`)
 
 - [ ] Hand the ZIP on (to ChatGPT for the artist's guide, or to the artist).
-- [ ] Phantom Soldier: only Alithia's image (as the data has it), or also an enemy in the lower chapel (as the dungeon's draft says)?
+- [x] Phantom Soldier stays Alithia's image, as the data has it. The question came from the dungeon's draft, which had it as an enemy
+      in its lower chapel, and Evergrove replaces that (2026-12-24).
 - [ ] The original tileset and the first icons are marked REVIEW: keep them, or have them redone?
 - [ ] The party's other animations are 192 x 192 beside Cyrus's 384 x 384 idle: redrawn, or re-exported bigger from the artist's
       sources if she has them?
@@ -357,7 +362,7 @@ not exist yet, so there is nothing to find until you save one there.)
 - [ ] The bubble lines (placeholders, only Enfina's), the notes, the oddities' lines, the ten gate lines and the echoes on maps.
 
 **Maps**
-- [ ] The dungeon demo's: the town and the six below it (`docs/dungeon_demo_beat_chart.md`, `docs/dungeon_maps_brief.md`).
+- [x] The dungeon demo's (the town and the six below it) are not to be made: Evergrove replaces it (2026-12-24).
 - [ ] Water to paint where you want it in a fight's ground: shallow is waded and soaks, deep stops walkers, and both carry
       lightning and freeze under ice (CLAUDE.md "Water").
 

@@ -1,5 +1,8 @@
 # Messengers of Truth: a brief for designing the dungeon's maps
 
+> **Replaced by Evergrove** (the designer, 2026-12-24: "yes the dungeon demo will be replaced by the evergrove"). No maps are
+> to be made from this brief; it is kept as history. See `docs/dungeon_demo_beat_chart.md`.
+
 I'm making a turn-based tactical RPG in Godot, and I want ideas for the maps of a short dungeon. This brief covers what the
 game is, how it looks, what a map can hold, and my plan for the dungeon so far. I draw the maps myself; I'm after layouts,
 ideas and things I haven't thought of.

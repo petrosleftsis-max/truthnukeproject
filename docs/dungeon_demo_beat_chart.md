@@ -1,5 +1,10 @@
 # A dungeon of hand-made maps - beat chart, draft of 2026-12-04
 
+> **Replaced by Evergrove** (the designer, 2026-12-24: "yes the dungeon demo will be replaced by the evergrove"). Nothing more of
+> it is to be built, and its questions no longer wait for an answer. What was built on the way stays: the Town Demo, the threads, the
+> doors between maps, water's rules. This is taken to mean the demo planned in this document: the Dungeon Demo already on the title
+> screen is left as it is.
+
 A first draft for the designer to tear up: the new dungeon demo, starting from the Town Demo. **Everything here is a
 PROPOSAL** - the maps, their order, the fights, the times. The story is left as slots (marked *story slot*): the hook, who is
 met, what is found and the factions are the designer's.

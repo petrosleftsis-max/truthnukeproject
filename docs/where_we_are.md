@@ -1,5 +1,7 @@
 # Where we are
 
+**24 December 2026 · Evergrove replaces the planned dungeon demo.** The designer's answer: "yes the dungeon demo will be replaced by the evergrove". [The draft of 4 December](dungeon_demo_beat_chart.md) and [its map brief](dungeon_maps_brief.md) are history now, and none of their questions waits. The Dungeon Demo already on the title screen is left as it is.
+
 **24 December 2026 · The public build's check passes again.** The three "... Release" presets leave the Truth Studio editor plugin out (`tools/release_presets.cfg`, at the designer's word). It named two test files that a release leaves out, so the check failed. `tests/run.sh release` is clean now, and a test export for Windows holds nothing of the plugin and starts without an error. Each computer's own `export_presets.cfg` needs the same addition before a public build is made there. All 196 suites passed on this computer the same day, just before the change. Nothing is published.
 
 **24 December 2026 · Back to the designer's other computer.** Everything that was only in this working copy is on `main`, at the designer's word: Codex's unfinished Inventory Back, menu prompts and Truth Studio work, the Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs. The artist's two new terrain pictures are there too: assistants may commit art now, marked as the artist's or a placeholder in [the art record](art_record.csv). The older pictures it had as unknown are the artist's too, but for the editor's own icons, which are AI-made (the designer, the same day). Still to do by hand: the sounds and music, and the editor's Truth Studio switch in `project.godot`. [Moving computers](moving_computers.md) has the rest; Truth Studio's completion is still to do.
@@ -1391,7 +1393,8 @@ holds the game for both).
 - **The glossary's words and key, 2026-12-06**: the 20 Terms are my wording (data/glossary/glossary_book.tres, Terms, editable in
   the inspector), and the lookup key is F1 and a pad's Share in a fight with one player - both PROPOSAL. Erysichthon at 18: his
   numbers measured there (docs/erysichthon.md), for the designer to tune from if they want; Claw and Chomp together down Prometheus.
-0. **A dungeon of hand-made maps, 2026-12-04** (`docs/dungeon_demo_beat_chart.md`, a first draft). The designer means the Town
+0. **A dungeon of hand-made maps, 2026-12-04** (`docs/dungeon_demo_beat_chart.md`, a first draft; replaced by Evergrove, the designer,
+   2026-12-24, so nothing here waits). The designer means the Town
    Demo to be the first of the hand-made maps of a new dungeon demo, to show a lot in a short time (for a portfolio as much as
    for players). The draft: the town and six maps below it, 35-45 minutes, six things shown well, three ways into the town, five
    threads carried to the boss, and what is still to build (water's own rules; the doors and the threads were built 2026-12-04, or
