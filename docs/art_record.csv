@@ -215,6 +215,8 @@ art/objects/tainted_carrion_sheet.png,placeholder,Claude,Called placeholders in 
 art/placeholders/,placeholder,Claude,The plain grey stand-in (docs/itch_release_proposals.md)
 art/portraits/,artist,the artist,"The designer, 2026-12-24"
 art/terrain/,unknown,,Anything here without a line of its own: the designer to say
+art/terrain/auvren.png,artist,the artist,"The designer, 2026-12-24"
 art/terrain/depth/,placeholder,the designer,"The designer, 2026-12-11: ""these are placeholders still, since they are my drawing"""
 art/terrain/first_area_tiles.png,artist,the artist,"The designer, 2026-12-24"
+art/terrain/tile map overlay evergrove.png,artist,the artist,"The designer, 2026-12-24"
 art/ui/,unknown,,"In the project's first commit (2026-10-08), which does not say who drew it. The designer to say"
