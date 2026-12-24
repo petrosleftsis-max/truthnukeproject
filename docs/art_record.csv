@@ -1,11 +1,11 @@
 path,kind,made_by,how_known
-art/app_icon/,unknown,,"In the project's first commit (2026-10-08), which does not say who drew it. The designer to say"
+art/app_icon/,artist,the artist,"The designer, 2026-12-24"
 art/characters/,unknown,,Anything here without a line of its own: the designer to say
 art/characters/alithia/,artist,the artist,"The designer, 2026-12-24"
 art/characters/cyrus/,artist,the artist,"The designer, 2026-12-24"
 art/characters/enfina/,artist,the artist,"The designer, 2026-12-24"
 art/characters/prometheus/,artist,the artist,"The designer, 2026-12-24"
-art/editor_icons/,unknown,,"Marks for the editor, which no player sees. The first 46 are in the project's first commit (2026-10-08); the rest came with later work"
+art/editor_icons/,placeholder,AI,"The designer, 2026-12-24: made by AI. Marks for the editor, which no player sees"
 art/enemies/,unknown,,Anything here without a line of its own: the designer to say
 art/enemies/barbarian/,artist,the artist,"The designer, 2026-12-24"
 art/enemies/bomber/,artist,the artist,"The designer, 2026-12-24"
@@ -71,6 +71,7 @@ art/icons/exposing_shot_skill.png,placeholder,Claude,"The designer, 2026-12-24. 
 art/icons/fallen_friend_skill.png,placeholder,Claude,"One of the round icons of 2026-11-06 and 07, called Claude's placeholders in docs/handoff_2026-12-12.md"
 art/icons/false_ground_skill.png,placeholder,Claude,"One of the round icons of 2026-11-06 and 07, called Claude's placeholders in docs/handoff_2026-12-12.md"
 art/icons/false_life_skill.png,placeholder,Claude,"One of the round icons of 2026-11-06 and 07, called Claude's placeholders in docs/handoff_2026-12-12.md"
+art/icons/find_familiar_skill.png,artist,the artist,"The designer, 2026-12-24"
 art/icons/finisher_skill.png,placeholder,Claude,"The designer, 2026-12-24. One of the artist's first icons recoloured, by the artwork inventory of 2026-12-11"
 art/icons/fire_icon.png,artist,the artist,"The designer, 2026-12-24"
 art/icons/fireblast_icon.png,artist,the artist,"The designer, 2026-12-24"
@@ -195,7 +196,8 @@ art/icons/windswept_skill.png,artist,the artist,"The designer, 2026-12-24"
 art/icons/windvacuum_skill.png,artist,the artist,"The designer, 2026-12-24"
 art/icons/withering_touch_skill.png,placeholder,Claude,"One of the round icons of 2026-11-06 and 07, called Claude's placeholders in docs/handoff_2026-12-12.md"
 art/icons/zephyr_dart_skill.png,placeholder,Claude,"The designer, 2026-12-24. One of the artist's first icons recoloured, by the artwork inventory of 2026-12-11"
-art/interactables/,unknown,,"In the project's first commit (2026-10-08), which does not say who drew it. The designer to say"
+art/interactables/,unknown,,Anything here without a line of its own: the designer to say
+art/interactables/sparkle/,artist,the artist,"The designer, 2026-12-24"
 art/objects/bait_keg_icon.png,placeholder,Claude,Called placeholders in docs/art_slots.md and README.md
 art/objects/bait_keg_sheet.png,placeholder,Claude,Called placeholders in docs/art_slots.md and README.md
 art/objects/bell_icon.png,placeholder,Claude,docs/art_audit_2026-12-11; used by a test only
@@ -219,4 +221,5 @@ art/terrain/auvren.png,artist,the artist,"The designer, 2026-12-24"
 art/terrain/depth/,placeholder,the designer,"The designer, 2026-12-11: ""these are placeholders still, since they are my drawing"""
 art/terrain/first_area_tiles.png,artist,the artist,"The designer, 2026-12-24"
 art/terrain/tile map overlay evergrove.png,artist,the artist,"The designer, 2026-12-24"
-art/ui/,unknown,,"In the project's first commit (2026-10-08), which does not say who drew it. The designer to say"
+art/ui/,unknown,,Anything here without a line of its own: the designer to say
+art/ui/main_menu_background.png,artist,the artist,"The designer, 2026-12-24"

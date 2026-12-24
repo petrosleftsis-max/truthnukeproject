@@ -5,7 +5,7 @@
 - [x] Everything else is on GitHub's main, as you asked: Codex's unfinished work, your Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs.
 - [x] Your artist's two new terrain pictures are on GitHub too. Assistants may commit art now, marked as the artist's or a placeholder ([how](artist_safety.md#put-art-on-github)).
 - [ ] On the good PC, follow [moving computers](moving_computers.md), section 4: pull, put the audio in place, import once, turn Truth Studio on again. Pull before you open the Evergrove map.
-- [ ] Say who made the pictures still marked unknown in [the art record](art_record.csv): the title screen's background, the app icon, the sparkle on a map, Find Familiar's icon and the editor's own icons.
+- [x] Say who made the pictures still marked unknown in [the art record](art_record.csv). The title screen's background, the app icon, the sparkle on a map and Find Familiar's icon are the artist's. The editor's own icons are AI-made.
 
 ## 21 December · Adopted rules and remaining playtest work
 
@@ -378,6 +378,11 @@ not exist yet, so there is nothing to find until you save one there.)
 - [ ] Before a public release: what to say about AI-made content on itch (graphics, sound, text, code) and, later, Steam. My answer of
       2026-12-11 is in `docs/handoff_2026-12-12.md` "Context that is written down nowhere else"; nothing is decided. It counts about 59
       icons of Claude's. With the 79 you confirmed on 24 December it is 138 of the game's 179 ([the art record](art_record.csv)).
+      The stores' own pages, read on 24 December: [Steam's survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) has
+      to be filled in. It asks about what ships with the game and players meet (pictures, sound, story, translation), not about tools
+      that save work. [itch's form](https://itch.io/t/4309690/generative-ai-disclosure-tagging) is required for asset packs and optional
+      for games. It asks about graphics, sound, text and code, and its staff count code an AI wrote. The editor's own icons are not for
+      players, but their 79 files ride in the public download: leave them out of it before saying anywhere that it has no AI art.
 - [ ] Before the game is ever sold (a price, maybe even pay-what-you-want): Lappy's three tracks are free only when it isn't
       commercial, so ask Lappy then, or replace them. A free download, as now, fits their terms.
 - [ ] Whether to ship the music as Ogg Vorbis (smaller), and whether to notarize the Mac build (needs an Apple developer account).
