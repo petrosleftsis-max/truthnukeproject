@@ -1,9 +1,15 @@
-[gd_resource type="Resource" script_class="BattleObjectDefinition" format=3]
+[gd_resource type="Resource" script_class="BattleObjectDefinition" format=3 uid="uid://cnomdrw47nn62"]
 
-[ext_resource type="Texture2D" path="res://art/objects/rotten_fruit_icon.png" id="1_icon"]
-[ext_resource type="Texture2D" path="res://art/objects/rotten_fruit_sheet.png" id="2_sheet"]
-[ext_resource type="Script" path="res://combat/resources/BattleObjectDefinition.gd" id="3_object"]
-[ext_resource type="Script" path="res://combat/resources/SkillDefinition.gd" id="4_skill"]
+[ext_resource type="Texture2D" uid="uid://cgqeu8ohy2era" path="res://art/objects/rotten_fruit_icon.png" id="1_icon"]
+[ext_resource type="Script" uid="uid://bdbdeb4xla32t" path="res://combat/resources/AttackSet.gd" id="1_o1evr"]
+[ext_resource type="Script" uid="uid://dehsr7dduivu1" path="res://combat/resources/EffectDefinition.gd" id="2_n0uqf"]
+[ext_resource type="Texture2D" uid="uid://clmqhpmq68g2c" path="res://art/objects/rotten_fruit_sheet.png" id="2_sheet"]
+[ext_resource type="Script" uid="uid://uuir1227wuma" path="res://combat/resources/BattleObjectDefinition.gd" id="3_object"]
+[ext_resource type="Script" uid="uid://d4nqbxk7tswep" path="res://combat/resources/SkillDefinition.gd" id="4_skill"]
+[ext_resource type="Script" uid="uid://chikxpj0tcyq6" path="res://combat/resources/ConditionDefinition.gd" id="4_we7yt"]
+[ext_resource type="Script" uid="uid://bjgk7xwb778vc" path="res://combat/resources/BodyPartDefinition.gd" id="6_0pmvh"]
+[ext_resource type="Script" uid="uid://drmt8gnps0f2o" path="res://combat/resources/PassiveDefinition.gd" id="7_ararb"]
+[ext_resource type="Script" uid="uid://b888fqvud4xu1" path="res://combat/resources/SkillRank.gd" id="9_2ujg0"]
 
 [sub_resource type="Resource" id="Throw"]
 script = ExtResource("4_skill")
@@ -26,8 +32,8 @@ swallowed_belly_damage = 50
 swallowed_stagger = 50.0
 name = "Rotten Fruit"
 glossary_text = "What is left of one of Demeter's trees once it is brought down. Use it from beside it and it is thrown, for the one action, at Erysichthon, who swallows whatever is thrown to him before he knows what it is: it poisons him, eats at his belly from the inside if he is holding anything in it, and staggers him whether he is or not. It lies where it fell until somebody throws it, or the fight is over."
-max_hp = 1
 size = 0
 movement = 1
 icon = ExtResource("1_icon")
 map_sprite = ExtResource("2_sheet")
+glowing_eyes = PackedVector2Array()
