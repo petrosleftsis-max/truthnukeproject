@@ -1,5 +1,11 @@
 # Your to-do list
 
+## 24 December · Moving to your good PC
+
+- [x] Everything else is on GitHub's main, as you asked: Codex's unfinished work, your Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs.
+- [ ] Commit your two new terrain pictures yourself, or copy them across: `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`, with their `.import` files. The Auvren tileset needs `auvren.png`. Run `Save Artist Work.cmd` first: the newest art backup is from 14 December.
+- [ ] On the good PC, follow [moving computers](moving_computers.md), section 4: pull, put the audio and the pictures in place, import once, turn Truth Studio on again.
+
 ## 21 December · Adopted rules and remaining playtest work
 
 - [x] Check the release candidate with all 196 registered suites. See the [complete run and reruns](evergrove_checkpoint.md).
@@ -32,7 +38,7 @@
 - [ ] Compare the three trial loadouts with the ordinary fight. Record what you gave up to spend each point. Check the actual map, controller comfort and a live network trial.
 - [ ] Review the trial’s provisional values and wording sections 26 and 27. Empty-ground darts and AI valuation of damage sharing still need design decisions.
 - [x] Before the technique UI pass, combined results cover 195 of 195 suites. The reliability pass lists the failed checks and their reruns.
-- [ ] Keep the mixed changes uncommitted for review. Batch 7 is separate. Truth Studio completion and the cleanup warning investigation are scheduled for 26 December at 09:00 Athens time.
+- [x] Keep the mixed changes uncommitted for review (until 24 December, when they went onto main for the move). Batch 7 is separate. Truth Studio completion and the cleanup warning investigation are scheduled for 26 December at 09:00 Athens time.
 
 ## Who wrote the game's words (2026-12-18)
 

@@ -1,28 +1,26 @@
 # Moving to another computer
 
-What GitHub keeps is everything committed and pushed. This list covers everything else the project needs, as it stood on
-2026-12-18. Copy things across; don't move them. Keep the old computer's copy until the new one runs the game and the tests.
+What GitHub keeps is everything committed and pushed. This list covers everything else the project needs. It was written on
+2026-12-18 and brought up to date on 2026-12-24, for the move back to the designer's other computer. Copy things across; don't
+move them. Keep the old computer's copy until the new one runs the game and the tests.
 
 ## 1. Before you leave this computer
 
-- **Pushed commits.** Batch 5 (`fc38f0f`) and Caught Off Guard (`8b83682`) go to GitHub once verified. The drain floors, the
-  Feast wash and the wording record came after them, and stay on this computer until you say to push them. Anything not pushed
-  shows in `git status` as "ahead of origin/main". The branch `hiding-places` matches GitHub already.
-- **Work nobody has committed.** Other sessions and Codex left changes that exist only in this folder. Commit them where they
-  are wanted, or carry the folder (below):
-  - Codex's interface work: `ui/combat_ui.gd` (the target picker's scaling), `ui/comfort_dials.gd`, `ui/field_guide.gd`,
-    `ui/inventory_ui.gd`, `ui/pause_ui.gd`, `ui/prepare_spells.gd`, `ui/rest_panel.gd`, `ui/save_load_panel.gd`,
-    `ui/store_screen.gd`, `ui/subclass_picker.gd`, `ui/target_picker.gd`, and `tests/hitpreview_test_driver.gd`,
-    `tests/pad_test_driver.gd`, `tests/saves_test_driver.gd`.
-  - Truth Studio: `addons/truth_studio/lab.gd`, `map_desk.gd`, `plugin.gd`.
-  - `data/objects/rotten_fruit.tres` and `docs/designer_protected.json`.
-  - New files Git has never seen: **`maps/evergrove.tscn`** (the Evergrove map), `maps/tilesets/temp_dungeon_tileset.tres`,
-    `temp_farm_tileset.tres`, `temp_village_tileset.tres`, `art/temp terrain/`, and `exploration/TeachingPoint.gd` with its
-    `.uid`.
-  - `project.godot`'s change is the editor turning Truth Studio on. Leave it out of commits, and turn the plugin on again on the
-    new computer.
-- **The surest way:** copy the whole project folder, `.git` included, as well as cloning. A clone has only what is pushed.
-  The folder has everything above.
+On 2026-12-24 everything in the working copy went onto GitHub's `main`, at the designer's word: Codex's unfinished interface and
+Truth Studio work, the Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs. The branch
+`hiding-places` matches GitHub too. Three things stay off GitHub:
+
+- **The designer's two new terrain pictures**, `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`, with
+  their `.import` files. No assistant commits or copies anything under `art/`. The designer commits them, or copies them across.
+  The Auvren tileset on `main` needs `auvren.png`: without it the Evergrove map shows none of its tiles. Run
+  `Save Artist Work.cmd` first: the newest art backup is from 14 December, older than both pictures.
+- **`project.godot`'s change**: the editor turning Truth Studio on, and listing the quests stage's dialogue. Leave it out of
+  commits, and turn the plugin on again on the new computer (Project Settings, Plugins).
+- **`.codex-attachments/`**: the prompt the designer gave Codex for Evergrove. Git ignores it, since the repository is public.
+  Copy it across if it is wanted there.
+
+Codex planned to finish Truth Studio and look into Godot's cleanup warnings on 26 December. If that is set up in Codex on this
+computer, it runs here, not on the other one.
 
 ## 2. What to copy that GitHub does not hold
 
@@ -30,7 +28,7 @@ What GitHub keeps is everything committed and pushed. This list covers everythin
 |---|---|---|---|
 | The designer's sounds and the ambience | `audio/sfx/New folder/`, `audio/ambience/` | 245 MB, 3.0 GB | The sources. `tools/place_sfx.ps1` puts the sounds where the game uses them, and imports them. |
 | The placed sound effects | `audio/sfx/moves`, `fights`, `world`, `menus` (`*.wav`) | 208 MB | Without them the game plays silent. Rerunning `place_sfx.ps1` from the sources does the same. |
-| The music | `audio/music/*.wav` and their `.wav.import` | 177 MB | Three tracks. Without them fights are quiet, and the `gear` and `editor` suites fail. |
+| The music | `audio/music/*.wav` and their `.wav.import` | 120 MB | Three tracks. Without them fights are quiet, and the `gear` and `editor` suites fail. |
 | The artist's backups | `Messengers of Truth - Art Backups` beside the project folder | 17 MB | Verified, dated copies of `art/`, made by `Save Artist Work.cmd`. Keep the second copy on a separate drive too (`docs/artist_safety.md`). |
 | The artwork audit | `artwork_audit_2026-12-11.zip` beside the project folder | - | `docs/to_do.md` refers to it. |
 | Export settings | `export_presets.cfg` in the project folder | small | Ignored by Git. Copy it, or set the presets up again (README, "Exporting"). The release presets are kept in `tools/release_presets.cfg`. |
@@ -57,7 +55,9 @@ What GitHub keeps is everything committed and pushed. This list covers everythin
 
 ## 4. On the new computer, in order
 
-1. Clone the project, or copy the folder. Check `git status` and `git log` against GitHub.
+1. On a computer that has the project already, look at `git status` there first: commit or set aside anything left from
+   before, then `git pull`. Anywhere else, clone it. Check `git log` against GitHub. Then put the two terrain pictures in place,
+   unless they were committed.
 2. Put the audio back (the copied folders, or `tools/place_sfx.ps1` from the sources).
 3. Import once with the editor closed: `godot --headless --path . --import`. Then open the editor and let it finish.
 4. Turn Truth Studio on again (Project Settings, Plugins), and keep `project.godot`'s change out of commits.
