@@ -11,8 +11,9 @@ Read `docs/designer_protected.json` before editing. The designer is working on t
 moving, deleting or staging them. This applies to tools and indirect changes too. Unlisted scenes can also be in active use.
 
 This project's working rules are in `CLAUDE.md`. It was written for Claude Code, but it holds the project's rules for anybody who
-works on it: read it as if it were addressed to you. Start with `docs/handoff_2026-12-12.md`, which says where things stand and in
-what order to read the rest (`CLAUDE.md`, `docs/where_we_are.md`, `docs/to_do.md`, `tests/README.md`).
+works on it: read it as if it were addressed to you. Start with `docs/handoff_2026-12-19.md`, which says what is under way right now
+(and whose unfinished work is in this folder), then `docs/handoff_2026-12-12.md`, which says how the project works and in what order
+to read the rest (`CLAUDE.md`, `docs/where_we_are.md`, `docs/to_do.md`, `tests/README.md`).
 
 The rules that cost the most when missed (each is explained in `CLAUDE.md`):
 
@@ -24,5 +25,6 @@ The rules that cost the most when missed (each is explained in `CLAUDE.md`):
 - No byte-order mark in any file, LF line endings. Import after adding a script or a picture and commit the `.uid` / `.import` files.
 - Fight code takes every roll from `Combat.rng`; read stats through `Combat.stat_of`; never call anything "Strength" (it is Physical).
 - The designer's own wording files are never rewritten; new wording goes into `docs/wording_2026-12-10.md`, each line ending "Yours:".
-- Leave `project.godot` uncommitted while it carries the editor's own change; commit and push everything else when a piece is done.
+- Leave `project.godot` uncommitted while it carries the editor's own change. Two assistants share this folder: stage your own files
+  by name, never `git add -A`, and ask the designer before pushing.
 - Keep `docs/where_we_are.md` and `docs/to_do.md` current at the end of a session.

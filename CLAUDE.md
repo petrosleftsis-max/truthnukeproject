@@ -191,7 +191,8 @@ Restoration and Mend the Bound use it; the healing stat is `scaling_stat_of`, so
 Self for the Mimic. Items (Gate Nades copying Heal) keep their flat item power.
 `heal_amount` works out both; the heal bonus (Mercy I, from 16) multiplies the whole
 amount and never the share of health (`heal_share_on`). `docs/healing_revision.md`
-has the numbers.
+has the numbers. What a heal floats and logs is what it mended, the health gained (`do_heal`'s `mended`), as on a map
+(`Campaign.mend`), never the heal as worked out: it said "for 1099" as health rose 7 (2026-12-18).
 
 `ItemDefinition extends SkillDefinition`, so items walk the same path; they
 just answer `power_behind` with their own number. A contested item weighs the
@@ -229,7 +230,10 @@ ignoring walls painted it all red. That is tens of thousands of sight lines, so
 they are read off `_SightGrid`, a flat copy of the blocking; `danger` checks
 it agrees with `has_line_of_sight` line for line. Change the sight rule in one
 and the other has to follow. Consumables are never in it (`threat_skills`: an enemy's own moves, never its pocket; the
-designer, 2026-12-18), and its legend opens with the designer's own words, `combat_ui.DANGER_SAID`, kept exactly as they
+designer, 2026-12-18), nor a move spent until a short rest (`uses_left`, as `refusal_for` and so the AI have it). Each enemy's
+reach spreads from the ground it would cover anywhere it could stand (`_tiles_standing`): a big one's whole square, lines and
+cones too, and a squeezer the shape it would take there (`shape_at`, as its own planning has it), only over the board. The
+probe `dangerplay` plays fights out and holds the view to every blow the other side lands. Its legend opens with the designer's own words, `combat_ui.DANGER_SAID`, kept exactly as they
 wrote them: `danger` checks both. A move over the whole field (Feast, `whole_field`) has no ground of its own: while the AI would
 take it as its turn begins (`_whole_field_move`, the test `_ai_whole_turn_move` makes, uses left included), `threat_map`'s
 `everywhere` names who, the controller washes all the open ground red as the first fill of the board (`_danger_wash`,
@@ -1289,6 +1293,8 @@ alone (`_climbs_alone`: the rest of the line into `staying`); a `Ledge` only dra
 action, C; Stay Here when `leads_alone`, a pad's way; the moves panel's `CallParty`) walks those staying to the leader by
 `walking_route` (A* over tiles the party has seen, by `steps_between`; `_known_dangers` and `_danger_at`: a trap
 `MagicTrap.known_to_party` never, dearer within `GAZE_TILES` of a guard or roamer it sees), in `coming`, by `_bring_the_called`;
+who can be called (`callable_keys`, which the moves panel asks every frame) is worked out again at once whenever what it was worked
+out for changes (`_call_state`), and Stay Here asks it afresh;
 `_pick_up_stayers` takes only one who `steps_between` to the leader, then `keep_places({})`. Back from a fight won on the map's own
 ground (`Campaign.map_ground`, set from `own_ground()` as a map opens, equal to the encounter's terrain): result_ui passes
 `Combat.party_places()` (tiles) to `finish_battle_from_exploration`, which keeps `Campaign.after_fight` and moves `return_position`

@@ -46,3 +46,7 @@ audio/ambience/
 # A local backup of the audio, kept beside the project. 177 MB, and the whole
 # point of ignoring the music is not to carry it around.
 audio.zip
+
+# Codex's copies of what was attached to its conversations: the designer's prompts. They stay on the computer they were
+# made on, out of a public repository.
+.codex-attachments/
