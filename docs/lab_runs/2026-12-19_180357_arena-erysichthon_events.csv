@@ -1,0 +1,303 @@
+stage,seconds,round,event,who,side,target,amount,detail
+0,144.3,1,damage,Cyrus,party,Erysichthon,20,
+0,144.3,1,condition,Cyrus,party,Erysichthon,3,Poisoned
+0,144.3,1,action,Cyrus,party,,,Poison Dart - main
+0,148.4,1,action,Cyrus,party,,,Run - secondary
+0,152.9,1,turn,Alithia,party,,,taken
+0,158.9,1,damage,Alithia,party,Erysichthon,17,
+0,158.9,1,condition,Alithia,party,Erysichthon,8,Marked by Flame
+0,158.9,1,action,Alithia,party,,,Votive Flame - main
+0,160.8,1,damage,Cyrus,party,Erysichthon,8,lingering: Poisoned
+0,161.3,1,turn,Erysichthon,enemies,,,taken
+0,163.7,1,damage,Erysichthon,enemies,Enfina,13,
+0,163.7,1,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,163.7,1,action,Erysichthon,enemies,,,Claw - main
+0,164.1,1,damage,Erysichthon,enemies,Enfina,19,
+0,164.1,1,devoured,Erysichthon,enemies,Enfina,2.5,stat physical
+0,164.1,1,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,164.1,1,action,Erysichthon,enemies,,,Chomp - main
+0,165.0,1,turn,Prometheus,party,,,taken
+0,176.2,1,gate,Prometheus,party,,,Gates of World
+0,176.7,1,action,Prometheus,party,,,Fire Blast - main
+0,182.1,1,turn,Enfina,party,,,taken
+0,189.1,1,damage,Enfina,party,Erysichthon,30,
+0,189.1,1,belly torn open,Enfina,party,Erysichthon,16.9,"Round 1, by Enfina: the belly had 22.5 most health (23 left before that blow); 16.9 stagger gained; phase its first, boss at 695 / 750; no Feast before it"
+0,189.1,1,item fell,Erysichthon,,Wildfire Gate Nade,,"(49, -13)"
+0,189.2,1,cue,,,,,broke:Belly
+0,189.2,1,stagger,Erysichthon,enemies,,16.9,its belly torn open
+0,189.2,1,action,Enfina,party,,,Greatsword Attack - main
+0,204.9,2,round,,,,2,
+0,204.9,2,turn,Cyrus,party,,,taken
+0,239.9,2,action,Cyrus,party,,,Run - secondary
+0,249.4,2,action,Cyrus,party,,,Rapier - main
+0,250.3,2,turn,Alithia,party,,,taken
+0,256.6,2,action,Alithia,party,,,Intuition - secondary
+0,269.0,2,damage,Alithia,party,Erysichthon,17,
+0,269.0,2,condition,Alithia,party,Erysichthon,8,Marked by Flame
+0,269.0,2,action,Alithia,party,,,Votive Flame - main
+0,270.7,2,damage,Cyrus,party,Erysichthon,8,lingering: Poisoned
+0,271.2,2,turn,Erysichthon,enemies,,,taken
+0,272.1,2,damage,Erysichthon,enemies,Enfina,13,
+0,272.1,2,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,280.3,2,action,Enfina,party,,,Riposte - reaction
+0,281.0,2,damage,Enfina,party,Erysichthon,18,
+0,281.0,2,action,Erysichthon,enemies,,,Claw - main
+0,281.3,2,damage,Erysichthon,enemies,Enfina,19,
+0,281.3,2,devoured,Erysichthon,enemies,Enfina,2.5,stat physical
+0,281.3,2,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,281.3,2,action,Erysichthon,enemies,,,Chomp - main
+0,282.2,2,turn,Prometheus,party,,,taken
+0,300.2,2,damage,Prometheus,party,Erysichthon,15,
+0,300.2,2,action,Prometheus,party,,,Zephyr Dart - main
+0,301.4,2,turn,Enfina,party,,,taken
+0,305.1,2,condition,Enfina,party,Enfina,6,Burn
+0,305.1,2,action,Enfina,party,,,Trailblaze - secondary
+0,314.1,2,damage,Enfina,party,Erysichthon,30,
+0,314.1,2,belly torn open,Enfina,party,Erysichthon,16.9,"Round 2, by Enfina: the belly had 22.5 most health (8 left before that blow); 16.9 stagger gained; phase its first, boss at 627 / 750; no Feast before it"
+0,314.2,2,cue,,,,,broke:Belly
+0,314.2,2,stagger,Erysichthon,enemies,,16.9,its belly torn open
+0,314.2,2,action,Enfina,party,,,Greatsword Attack - main
+0,317.2,3,round,,,,3,
+0,317.2,3,turn,Cyrus,party,,,taken
+0,320.6,3,cue,,,,,used:Sacred Tree 1
+0,320.6,3,tree destroyed,Cyrus,party,Sacred Tree 1,,"Sacred Tree 1 destroyed, by Cyrus; before any Feast, 1 rounds, 6 s after its belly was last torn open"
+0,320.6,3,thing destroyed,Cyrus,party,Sacred Tree 1,,
+0,320.6,3,thing dropped,Sacred Tree 1,,Rotten Fruit,,"(56, -20)"
+0,320.6,3,action,Cyrus,party,,,Rapier - main
+0,328.0,3,damage,Cyrus,party,Erysichthon,38,
+0,328.0,3,stagger,Erysichthon,enemies,,50.0,Rotten Fruit
+0,328.0,3,thrown and eaten,Cyrus,party,Erysichthon,38,"Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 0 to its belly (0 before, 0 after); 50 stagger"
+0,328.0,3,action,Cyrus,party,,,Rotten Fruit - secondary
+0,332.2,3,turn,Alithia,party,,,taken
+0,337.2,3,action,Alithia,party,,,Intuition - secondary
+0,346.2,3,gate,Alithia,party,,,Devotion
+0,346.6,3,heal,Alithia,party,Enfina,28,Heal
+0,346.6,3,action,Alithia,party,,,Heal - main
+0,353.4,3,damage,Cyrus,party,Erysichthon,8,lingering: Poisoned
+0,353.9,3,turn,Erysichthon,enemies,,,taken
+0,354.7,3,damage,Erysichthon,enemies,Enfina,13,
+0,354.7,3,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,357.3,3,action,Enfina,party,,,Riposte - reaction
+0,358.0,3,damage,Enfina,party,Erysichthon,18,
+0,358.0,3,action,Erysichthon,enemies,,,Claw - main
+0,358.3,3,damage,Erysichthon,enemies,Enfina,19,
+0,358.3,3,devoured,Erysichthon,enemies,Enfina,2.5,stat physical
+0,358.3,3,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,358.3,3,action,Erysichthon,enemies,,,Chomp - main
+0,359.2,3,turn,Prometheus,party,,,taken
+0,372.4,3,cue,,,,,used:Sacred Tree 2
+0,372.4,3,tree destroyed,Prometheus,party,Sacred Tree 2,,"Sacred Tree 2 destroyed, by Prometheus; before any Feast, 1 rounds, 58 s after its belly was last torn open"
+0,372.4,3,thing destroyed,Prometheus,party,Sacred Tree 2,,
+0,372.4,3,thing dropped,Sacred Tree 2,,Rotten Fruit 2,,"(49, -15)"
+0,372.4,3,action,Prometheus,party,,,Fire Burst - main
+0,375.7,3,turn,Enfina,party,,,taken
+0,381.8,3,damage,Enfina,party,Erysichthon,30,
+0,381.8,3,belly torn open,Enfina,party,Erysichthon,16.9,"Round 3, by Enfina: the belly had 22.5 most health (23 left before that blow); 16.9 stagger gained; phase its first, boss at 553 / 750; no Feast before it"
+0,381.8,3,cue,,,,,broke:Belly
+0,381.8,3,stagger,Erysichthon,enemies,,16.9,its belly torn open
+0,381.8,3,action,Enfina,party,,,Greatsword Attack - main
+0,389.2,4,round,,,,4,
+0,389.2,4,turn,Cyrus,party,,,taken
+0,401.8,4,action,Cyrus,party,,,Run - secondary
+0,409.8,4,damage,Cyrus,party,Erysichthon,22,
+0,409.8,4,action,Cyrus,party,,,Gun - main
+0,416.8,4,turn,Alithia,party,,,taken
+0,421.5,4,action,Alithia,party,,,Intuition - secondary
+0,430.2,4,gate,Alithia,party,,,Devotion
+0,430.6,4,heal,Alithia,party,Enfina,28,Heal
+0,430.6,4,action,Alithia,party,,,Heal - main
+0,432.9,4,turn,Erysichthon,enemies,,,taken
+0,433.7,4,damage,Erysichthon,enemies,Enfina,13,
+0,433.7,4,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,435.1,4,action,Enfina,party,,,Riposte - reaction
+0,435.8,4,damage,Enfina,party,Erysichthon,18,
+0,435.8,4,action,Erysichthon,enemies,,,Claw - main
+0,436.1,4,damage,Erysichthon,enemies,Enfina,19,
+0,436.1,4,devoured,Erysichthon,enemies,Enfina,2.5,stat physical
+0,436.1,4,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,436.1,4,action,Erysichthon,enemies,,,Chomp - main
+0,437.0,4,turn,Prometheus,party,,,taken
+0,449.9,4,damage,Prometheus,party,Erysichthon,15,
+0,450.0,4,action,Prometheus,party,,,Zephyr Dart - main
+0,456.8,4,turn,Enfina,party,,,taken
+0,461.0,4,damage,Enfina,party,Erysichthon,30,
+0,461.0,4,belly torn open,Enfina,party,Erysichthon,16.9,"Round 4, by Enfina: the belly had 22.5 most health (8 left before that blow); 16.9 stagger gained; phase its first, boss at 488 / 750; no Feast before it"
+0,461.0,4,cue,,,,,broke:Belly
+0,461.0,4,stagger,Erysichthon,enemies,,16.9,its belly torn open
+0,461.0,4,action,Enfina,party,,,Greatsword Attack - main
+0,463.2,5,round,,,,5,
+0,463.2,5,condition,Alithia,party,Cyrus,1,Blessed
+0,463.3,5,turn,Cyrus,party,,,taken
+0,471.3,5,damage,Cyrus,party,Erysichthon,20,
+0,471.3,5,condition,Cyrus,party,Erysichthon,3,Poisoned
+0,471.3,5,action,Cyrus,party,,,Poison Dart - main
+0,488.3,5,damage,Cyrus,party,Erysichthon,38,
+0,488.3,5,stagger,Erysichthon,enemies,,50.0,Rotten Fruit
+0,488.3,5,staggered,Erysichthon,enemies,,0,"its turns kept; round 5, its first phase, 430 / 750 health, its belly empty or just torn open"
+0,488.3,5,thrown and eaten,Cyrus,party,Erysichthon,38,"Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 0 to its belly (0 before, 0 after); 50 stagger, staggering it"
+0,488.4,5,action,Cyrus,party,,,Rotten Fruit - secondary
+0,489.3,5,turn,Alithia,party,,,taken
+0,494.1,5,damage,Alithia,party,Erysichthon,25,
+0,494.1,5,condition,Alithia,party,Erysichthon,8,Marked by Flame
+0,494.1,5,action,Alithia,party,,,Votive Flame - main
+0,495.9,5,damage,Cyrus,party,Erysichthon,8,lingering: Poisoned
+0,496.4,5,turn,Erysichthon,enemies,,,taken
+0,497.2,5,damage,Erysichthon,enemies,Enfina,13,
+0,497.2,5,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,498.3,5,action,Enfina,party,,,Riposte - reaction
+0,499.0,5,damage,Enfina,party,Erysichthon,26,
+0,499.0,5,action,Erysichthon,enemies,,,Claw - main
+0,499.3,5,damage,Erysichthon,enemies,Enfina,19,
+0,499.3,5,devoured,Erysichthon,enemies,Enfina,2.5,stat physical
+0,499.3,5,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,499.3,5,action,Erysichthon,enemies,,,Chomp - main
+0,500.2,5,turn,Prometheus,party,,,taken
+0,510.8,5,gate,Prometheus,party,,,Gates of World
+0,511.3,5,damage,Prometheus,party,Erysichthon,42,
+0,511.3,5,cue,,,,,phase:Famished
+0,511.3,5,thing came,Sacred Tree 3,,,,"(48, -4)"
+0,511.3,5,thing came,Sacred Tree 4,,,,"(50, -4)"
+0,511.3,5,thing came,Sacred Tree 5,,,,"(49, -6)"
+0,511.4,5,thing came,Sacred Tree 6,,,,"(46, -25)"
+0,511.4,5,thing came,Sacred Tree 7,,,,"(48, -25)"
+0,511.4,5,thing came,Sacred Tree 8,,,,"(47, -23)"
+0,511.4,5,action,Prometheus,party,,,Wind Shot - main
+0,534.6,5,turn,Enfina,party,,,taken
+0,583.3,5,damage,Enfina,party,Erysichthon,30,
+0,583.3,5,belly torn open,Enfina,party,Erysichthon,0.0,"Round 5, by Enfina: the belly had 22.5 most health (23 left before that blow); 0 stagger gained; phase Famished, boss at 319 / 750; no Feast before it"
+0,583.3,5,cue,,,,,broke:Belly
+0,583.3,5,action,Enfina,party,,,Destructive Strike - main
+0,595.4,5,action,Enfina,party,,,Take the Initiative - secondary
+0,604.0,5,turn,Prometheus,party,,,taken
+0,626.6,5,gate,Prometheus,party,,,Gates of Pandora
+0,626.9,5,cue,,,,,used:Sacred Tree 3
+0,626.9,5,tree destroyed,Prometheus,party,Sacred Tree 3,,"Sacred Tree 3 (came up during the fight) destroyed, by Prometheus; before any Feast, 0 rounds, 44 s after its belly was last torn open"
+0,626.9,5,thing destroyed,Prometheus,party,Sacred Tree 3,,
+0,626.9,5,thing dropped,Sacred Tree 3,,Rotten Fruit 3,,"(48, -4)"
+0,627.0,5,cue,,,,,used:Sacred Tree 4
+0,627.0,5,tree destroyed,Prometheus,party,Sacred Tree 4,,"Sacred Tree 4 (came up during the fight) destroyed, by Prometheus; before any Feast, 0 rounds, 44 s after its belly was last torn open"
+0,627.0,5,thing destroyed,Prometheus,party,Sacred Tree 4,,
+0,627.0,5,thing dropped,Sacred Tree 4,,Rotten Fruit 4,,"(50, -4)"
+0,627.0,5,cue,,,,,used:Sacred Tree 5
+0,627.0,5,tree destroyed,Prometheus,party,Sacred Tree 5,,"Sacred Tree 5 (came up during the fight) destroyed, by Prometheus; before any Feast, 0 rounds, 44 s after its belly was last torn open"
+0,627.0,5,thing destroyed,Prometheus,party,Sacred Tree 5,,
+0,627.0,5,thing dropped,Sacred Tree 5,,Rotten Fruit 5,,"(49, -6)"
+0,627.0,5,action,Prometheus,party,,,Wildfire - main
+0,630.7,6,round,,,,6,
+0,630.7,6,turn,Cyrus,party,,,taken
+0,639.3,6,item,Cyrus,party,,,wildfire_gate_nade
+0,639.3,6,picked up,Cyrus,party,wildfire_gate_nade,,Cyrus uses a Wildfire Gate Nade off the ground (secondary action)
+0,639.3,6,cue,,,,,used:Sacred Tree 6
+0,639.3,6,tree destroyed,Cyrus,party,Sacred Tree 6,,"Sacred Tree 6 (came up during the fight) destroyed, by Cyrus; before any Feast, 1 rounds, 56 s after its belly was last torn open"
+0,639.3,6,thing destroyed,Cyrus,party,Sacred Tree 6,,
+0,639.3,6,thing dropped,Sacred Tree 6,,Rotten Fruit 6,,"(46, -25)"
+0,639.3,6,cue,,,,,used:Sacred Tree 7
+0,639.3,6,tree destroyed,Cyrus,party,Sacred Tree 7,,"Sacred Tree 7 (came up during the fight) destroyed, by Cyrus; before any Feast, 1 rounds, 56 s after its belly was last torn open"
+0,639.3,6,thing destroyed,Cyrus,party,Sacred Tree 7,,
+0,639.3,6,thing dropped,Sacred Tree 7,,Rotten Fruit 7,,"(48, -25)"
+0,639.3,6,cue,,,,,used:Sacred Tree 8
+0,639.3,6,tree destroyed,Cyrus,party,Sacred Tree 8,,"Sacred Tree 8 (came up during the fight) destroyed, by Cyrus; before any Feast, 1 rounds, 56 s after its belly was last torn open"
+0,639.3,6,thing destroyed,Cyrus,party,Sacred Tree 8,,
+0,639.3,6,thing dropped,Sacred Tree 8,,Rotten Fruit 8,,"(47, -23)"
+0,639.3,6,gate nade,Cyrus,party,Wildfire Gate Nade,3,"Cyrus's Wildfire Gate Nade goes off (secondary action, off the ground): 3 trees caught, 3 destroyed; 0 others caught; before any Feast, 1 rounds, 56 s after a belly was last torn open"
+0,639.3,6,action,Cyrus,party,,,Wildfire Gate Nade - secondary
+0,651.6,6,damage,Cyrus,party,Erysichthon,33,
+0,651.6,6,action,Cyrus,party,,,Rapier - main
+0,655.2,6,turn,Alithia,party,,,taken
+0,664.7,6,gate,Alithia,party,,,Gates of World
+0,664.9,6,heal,Alithia,party,Enfina,28,Heal
+0,664.9,6,action,Alithia,party,,,Heal - main
+0,666.2,6,damage,Cyrus,party,Erysichthon,8,lingering: Poisoned
+0,666.7,6,turn,Erysichthon,enemies,,,taken
+0,673.1,6,gate,Prometheus,party,,,Gates of World
+0,673.1,6,action,Prometheus,party,,,Minor Forcefield - reaction
+0,674.8,6,condition,Prometheus,party,Prometheus,1,Braced
+0,676.3,6,damage,Erysichthon,enemies,Enfina,38,
+0,676.3,6,devoured,Erysichthon,enemies,Enfina,30.0,max_hp
+0,676.3,6,devoured,Erysichthon,enemies,Enfina,5.0,stat physical
+0,676.3,6,devoured,Erysichthon,enemies,Enfina,0.0,item cure_potion
+0,676.3,6,damage,Erysichthon,enemies,Alithia,47,
+0,676.4,6,devoured,Erysichthon,enemies,Alithia,30.0,max_hp
+0,676.4,6,devoured,Erysichthon,enemies,Alithia,5.0,stat mindfulness
+0,676.4,6,devoured,Erysichthon,enemies,Alithia,0.0,item cure_potion
+0,676.4,6,damage,Erysichthon,enemies,Cyrus,23,
+0,676.4,6,devoured,Erysichthon,enemies,Cyrus,15.0,max_hp
+0,676.4,6,devoured,Erysichthon,enemies,Cyrus,2.5,stat self_stat
+0,676.4,6,damage,Erysichthon,enemies,Erysichthon,38,
+0,676.4,6,damage,Erysichthon,enemies,Prometheus,25,
+0,676.5,6,devoured,Erysichthon,enemies,Prometheus,28.0,max_hp
+0,676.5,6,devoured,Erysichthon,enemies,Prometheus,5.0,stat intellect
+0,676.5,6,devoured,Erysichthon,enemies,Prometheus,0.0,item cure_potion
+0,677.6,6,action,Enfina,party,,,Riposte - reaction
+0,678.6,6,damage,Enfina,party,Erysichthon,14,
+0,678.6,6,action,Erysichthon,enemies,,,Feast - main
+0,679.3,6,turn,Enfina,party,,,taken
+0,692.2,6,damage,Enfina,party,Erysichthon,26,
+0,692.3,6,action,Enfina,party,,,Greatsword Attack - main
+0,695.6,7,round,,,,7,
+0,695.6,7,turn,Cyrus,party,,,taken
+0,707.2,7,damage,Cyrus,party,Erysichthon,38,
+0,707.2,7,stagger,Erysichthon,enemies,,50.0,Rotten Fruit
+0,707.2,7,thrown and eaten,Cyrus,party,Erysichthon,38,"Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 50 to its belly (95 before, 45 after); 50 stagger"
+0,707.2,7,action,Cyrus,party,,,Rotten Fruit - secondary
+0,721.0,7,damage,Cyrus,party,Erysichthon,38,
+0,721.0,7,belly torn open,Cyrus,party,Erysichthon,90.4,"Round 7, by Cyrus: the belly had 120.5 most health (45 left before that blow); 90.4 stagger gained; phase Famished, boss at 227 / 750; 1 round(s), 2 turn(s), 42 s after its last Feast"
+0,721.0,7,cue,,,,,broke:Belly
+0,721.0,7,stagger,Erysichthon,enemies,,90.4,its belly torn open
+0,721.0,7,stagger,Erysichthon,enemies,,50.0,Rotten Fruit
+0,721.0,7,staggered,Erysichthon,enemies,,0,"its turns kept; round 7, Famished, 227 / 750 health, its belly empty or just torn open"
+0,721.0,7,thrown and eaten,Cyrus,party,Erysichthon,38,"Cyrus throws a Rotten Fruit at Erysichthon (main action): 38 damage; 45 to its belly (45 before, 0 after), tearing it open; 50 stagger, staggering it"
+0,721.0,7,action,Cyrus,party,,,Rotten Fruit - main
+0,725.6,7,turn,Alithia,party,,,taken
+0,741.7,7,gate,Alithia,party,,,Gates of Pandora
+0,741.9,7,heal,Alithia,party,Enfina,18,Communion
+0,741.9,7,heal,Alithia,party,Alithia,18,Communion
+0,741.9,7,heal,Alithia,party,Prometheus,18,Communion
+0,741.9,7,action,Alithia,party,,,Communion - main
+0,749.1,7,action,Alithia,party,,,Intuition - secondary
+0,759.6,7,damage,Cyrus,party,Erysichthon,8,lingering: Poisoned
+0,760.1,7,turn,Erysichthon,enemies,,,taken
+0,760.9,7,damage,Erysichthon,enemies,Enfina,13,
+0,760.9,7,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,762.1,7,action,Enfina,party,,,Riposte - reaction
+0,762.8,7,damage,Enfina,party,Erysichthon,26,
+0,762.8,7,action,Erysichthon,enemies,,,Claw - main
+0,763.1,7,damage,Erysichthon,enemies,Enfina,19,
+0,763.1,7,devoured,Erysichthon,enemies,Enfina,2.5,stat physical
+0,763.1,7,devoured,Erysichthon,enemies,Enfina,10.0,max_hp
+0,763.1,7,action,Erysichthon,enemies,,,Chomp - main
+0,763.7,7,damage,Erysichthon,enemies,Alithia,16,
+0,763.8,7,devoured,Erysichthon,enemies,Alithia,10.0,max_hp
+0,763.8,7,action,Erysichthon,enemies,,,Claw - main
+0,764.2,7,damage,Erysichthon,enemies,Alithia,23,
+0,764.2,7,devoured,Erysichthon,enemies,Alithia,2.5,stat mindfulness
+0,764.2,7,devoured,Erysichthon,enemies,Alithia,10.0,max_hp
+0,764.3,7,action,Erysichthon,enemies,,,Chomp - main
+0,765.2,7,turn,Prometheus,party,,,taken
+0,787.2,7,damage,Prometheus,party,Erysichthon,57,
+0,787.2,7,cue,,,,,phase:Insatiable
+0,787.2,7,belly torn open,Prometheus,party,Erysichthon,0.0,"Round 7, by Prometheus: the belly had 45 most health (45 left before that blow); 0 stagger gained; phase Insatiable, boss at 176 / 750; no Feast before it"
+0,787.2,7,cue,,,,,broke:Belly
+0,787.2,7,thrown and eaten,Prometheus,party,Erysichthon,57,"Prometheus throws a Rotten Fruit at Erysichthon (main action): 57 damage; 45 to its belly (45 before, 0 after), tearing it open; 0 stagger"
+0,787.2,7,action,Prometheus,party,,,Rotten Fruit - main
+0,792.5,7,condition,Alithia,party,Enfina,1,Blessed
+0,792.5,7,turn,Enfina,party,,,taken
+0,799.7,7,damage,Enfina,party,Erysichthon,50,
+0,799.7,7,action,Enfina,party,,,Greatsword Attack - main
+0,802.4,8,round,,,,8,
+0,802.4,8,turn,Cyrus,party,,,taken
+0,809.6,8,damage,Cyrus,party,Erysichthon,38,
+0,809.6,8,stagger,Erysichthon,enemies,,50.0,Rotten Fruit
+0,809.6,8,thrown and eaten,Cyrus,party,Erysichthon,38,"Cyrus throws a Rotten Fruit at Erysichthon (secondary action): 38 damage; 0 to its belly (0 before, 0 after); 50 stagger"
+0,809.6,8,action,Cyrus,party,,,Rotten Fruit - secondary
+0,820.0,8,damage,Cyrus,party,Erysichthon,20,
+0,820.0,8,condition,Cyrus,party,Erysichthon,3,Poisoned
+0,820.0,8,action,Cyrus,party,,,Poison Dart - main
+0,825.4,8,action,Enfina,party,,,Greatsword Attack - reaction
+0,825.4,8,damage,Enfina,party,Erysichthon,33,
+0,827.2,8,action,Enfina,party,,,Greatsword Attack - reaction
+0,827.2,8,damage,Enfina,party,Erysichthon,33,
+0,863.3,8,turn,Alithia,party,,,taken
+0,880.6,8,damage,Alithia,party,Erysichthon,23,
+0,880.6,8,down,Alithia (on Alithia's turn),,Erysichthon,,enemies
+0,880.6,8,action,Alithia,party,,,Sass Club - main
