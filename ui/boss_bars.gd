@@ -4,7 +4,11 @@ class_name BossBars
 ## each one's name and title, its health - no marks where its phases begin
 ## (2026-11-27) - and, for a boss with one, its stagger bar under that, with the
 ## fight's hint for filling it. There from the moment a boss is announced, gone
-## when it falls.
+## when it falls, once the last blow has emptied its bar.
+##
+## Its health changes as a portrait's does (HealthBarMarks): what it lost stays a
+## moment, what comes back fills, the bar shakes and glows, and its number counts
+## (the designer, 2026-12-24, H2, H4 and H6 of docs/handoff_2026-12-12.md).
 
 const WIDTH := 540.0
 const TOP := 10.0
@@ -20,6 +24,8 @@ const STAGGERED_FILL := Color("fff1b8")
 var _rows: VBoxContainer = null
 ## Each boss's row, by combatant id.
 var _by_id := {}
+## The rows of bosses just felled, still emptying (_empties).
+var _emptying: Array[Control] = []
 
 
 func _init():
@@ -46,18 +52,41 @@ func _init():
 ## standing, and none for anybody else.
 func show_for(combatants: Array, combat):
 	var wanted := {}
+	var fallen := {}
 	for comb in combatants:
-		if comb.get("alive", false) and comb.has("boss") and comb.get("announced", false):
-			wanted[comb.get("id", -1)] = comb
+		if comb.has("boss") and comb.get("announced", false):
+			(wanted if comb.get("alive", false) else fallen)[comb.get("id", -1)] = comb
 	for id in _by_id.keys():
 		if not wanted.has(id):
-			_by_id[id].queue_free()
+			var row: Control = _by_id[id]
 			_by_id.erase(id)
+			if fallen.has(id) and fallen[id].hp <= 0 and UiFeel.shown() and is_visible_in_tree():
+				_empties(row, fallen[id], combat)
+			else:
+				row.queue_free()
 	for id in wanted:
 		if not _by_id.has(id):
 			_by_id[id] = _make_row(wanted[id])
 		_fill(_by_id[id], wanted[id], combat)
-	visible = not wanted.is_empty()
+	_lay_out()
+
+
+## `comb` has fallen: its row stays while the last blow empties its bar and its number counts down to nothing, and then goes.
+func _empties(row: Control, comb: Dictionary, combat):
+	_fill(row, comb, combat)
+	_emptying.append(row)
+	var tween := row.create_tween().set_ignore_time_scale(true)
+	tween.tween_interval(HealthBarMarks.DRAIN_HOLD + HealthBarMarks.DRAIN_TIME)
+	tween.tween_callback(func():
+		_emptying.erase(row)
+		_rows.remove_child(row)
+		row.queue_free()
+		_lay_out())
+
+
+## Seen while there is a row to show, as wide as ever and in the middle.
+func _lay_out():
+	visible = not _by_id.is_empty() or not _emptying.is_empty()
 	if visible:
 		custom_minimum_size.x = WIDTH
 		reset_size()
@@ -90,6 +119,7 @@ func flash_health(id: int, colour: Color):
 	var bar = row.get_node_or_null("HealthBar") if row != null else null
 	if bar == null:
 		return
+	# While it is lit so, the bar does not glow as well for the health that came back (HealthBarMarks._Laid).
 	var lit := _Lit.new()
 	lit.name = "Lit"
 	lit.colour = colour
@@ -198,9 +228,14 @@ func _fill(row: VBoxContainer, comb: Dictionary, combat):
 	top.get_node("Title").text = boss.title
 	top.get_node("Phase").text = comb.get("phase_name", "")
 	var most: int = combat.get_effective_stat(comb, "max_hp") if combat != null else comb.get("max_hp", 1)
-	top.get_node("Health").text = "%d / %d" % [maxi(comb.hp, 0), most]
+	var hp: int = maxi(comb.hp, 0)
+	UiFeel.count_to(top.get_node("Health"), hp, func(shown: int) -> String: return "%d / %d" % [shown, most])
 	var health: Gauge = row.get_node("HealthBar")
-	health.value = float(comb.hp) / float(maxi(most, 1))
+	var before: int = row.get_meta(&"hp", hp)
+	HealthBarMarks.drain(health, before, hp, most)
+	HealthBarMarks.fill(health, before, hp, most)
+	row.set_meta(&"hp", hp)
+	health.value = float(hp) / float(maxi(most, 1))
 	# No marks where its phases begin: the bar says neither where nor that there are any (the designer, 2026-11-27, of what
 	# Study does not show: "Yes those should be hidden too").
 	health.marks = []

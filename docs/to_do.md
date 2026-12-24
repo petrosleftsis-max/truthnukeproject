@@ -1,7 +1,11 @@
 # Your to-do list
 
-## 24 December · The dungeon demo
+## 24 December · Health bars, and the dungeon demo
 
+- [x] Your picks H1, H2, H4 and H6 are built. What a hit took stays longer on every health bar, and the board's bars and the boss's show it too. The boss's number counts. A bar shakes as it loses and glows as it gains.
+- [ ] Try them in a fight. Does the gold stretch stay long enough (0.7 seconds, it was 0.25)? Is the shake right for a scratch and for a heavy blow, and on the turn queue's small faces? Is the green glow too strong?
+- [ ] The card game's health bars share the same code, so they changed too. Keep that, or have them as they were?
+- [ ] H3, H5, H7, H8 and H9 are still only ideas ([the list](handoff_2026-12-12.md#unfinished-or-waiting)). Say if you want any of them.
 - [x] Evergrove replaces the planned dungeon demo, so its questions and its maps are off this list. The Dungeon Demo already on the title screen is left as it is.
 
 ## 24 December · Moving to your good PC

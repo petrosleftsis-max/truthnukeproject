@@ -1829,7 +1829,7 @@ func _show_whoever_is_shown():
 		$Actions/StatusIcon.set_icon(comb.icon)
 		FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 		$Actions/StatusIcon.set_name_text(comb.name)
-		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
+		_big_portrait_health(comb)
 	# What they would have to walk with on their turn, or what the one acting
 	# has left of theirs.
 	if is_viewing_other():
@@ -1880,6 +1880,12 @@ func _has_the_big_portrait(comb: Dictionary) -> bool:
 	return comb.side == 0 or combat == null or not combat.unseen_by_party(comb)
 
 
+## `comb`'s health on it. Whose it is goes with it: what the one before them had left is not health `comb` has lost.
+func _big_portrait_health(comb: Dictionary):
+	$Actions/StatusIcon.show_whose(comb.get("id", -1))
+	$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
+
+
 func show_combatant_status_main(comb: Dictionary):
 	# The floor buttons, on a map with more than one floor - put up by the first
 	# turn, once the battle knows its floors (Combat "Heights").
@@ -1901,7 +1907,7 @@ func show_combatant_status_main(comb: Dictionary):
 		$Actions/StatusIcon.set_icon(comb.icon)
 		FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 		$Actions/StatusIcon.set_name_text(comb.name)
-		$Actions/StatusIcon.set_health(comb.hp, combat.get_effective_stat(comb, "max_hp"), comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
+		_big_portrait_health(comb)
 	# A new turn always opens on the main panel, showing skills rather than
 	# whatever the last turn happened to be looking at.
 	showing_spells = false
@@ -3500,7 +3506,7 @@ func update_combatants(combatants: Array):
 			# acting, and used to be written only on a turn change - so healing
 			# or being hurt during your own turn left it showing the health you
 			# started with, while the party portraits beside it told the truth.
-			$Actions/StatusIcon.set_health(comb.hp, effective_max_hp, comb.get("temp_hp", 0), Combat.drained_of(comb, "max_hp"))
+			_big_portrait_health(comb)
 			FieldGuide.portrait($Actions/StatusIcon, comb.get("combatant_key", ""), comb, true)
 			var held_now: Dictionary = comb.get("tether", {})
 			$Actions/StatusIcon.set_tether(held_now.get("bar", 0.0), held_now.get("max", 0.0), held_now)

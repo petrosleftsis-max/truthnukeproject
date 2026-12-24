@@ -254,16 +254,19 @@ func run_test():
 	var portrait = ui._icon_for(column, hero)
 	portrait.set_health(hero.hp, combat.get_effective_stat(hero, "max_hp"))
 	portrait.set_health(maxi(hero.hp - 5, 1), combat.get_effective_stat(hero, "max_hp"))
-	ok(portrait.get_node("Layout/Health").get_node_or_null("Drain") != null, "a portrait's lost health lingers a moment")
+	# What a bar has lost and still shows (HealthBarMarks; the healthbars suite has the rest of it).
+	var lingers := func(bar: Control) -> bool:
+		var change := HealthBarMarks.change_on(bar)
+		return change != null and change.lost_now() != Vector2.ZERO
+	ok(lingers.call(portrait.get_node("Layout/Health")), "a portrait's lost health lingers a moment")
 	face.set_hp(mark.hp - 50)
-	ok(face.get_node("Health").get_node_or_null("Drain") != null, "and a queue face's")
+	ok(lingers.call(face.get_node("Health")), "and a queue face's")
 	await get_tree().create_timer(HealthBarMarks.DRAIN_HOLD + HealthBarMarks.DRAIN_TIME + 0.3).timeout
-	ok(portrait.get_node("Layout/Health").get_node_or_null("Drain") == null
-		and face.get_node("Health").get_node_or_null("Drain") == null, "then drains away")
+	ok(not lingers.call(portrait.get_node("Layout/Health")) and not lingers.call(face.get_node("Health")), "then drains away")
 	portrait.set_health(hero.hp, combat.get_effective_stat(hero, "max_hp"))
 	face.set_hp(mark.hp)
 	await get_tree().process_frame
-	ok(portrait.get_node("Layout/Health").get_node_or_null("Drain") == null, "health coming back does not drain")
+	ok(not lingers.call(portrait.get_node("Layout/Health")), "health coming back does not drain")
 	log_line("")
 
 	log_line("======== the swing itself ========")

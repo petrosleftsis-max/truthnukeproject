@@ -209,19 +209,42 @@ static func step_forward(face: Control, rest: Vector2):
 
 
 ## `label` counts from the number it last showed to `to`, written each step by `write` (a number -> the text). The first time,
-## and headless, it is simply written.
+## and headless, it is simply written. Told a new number before it is there, it goes on to that one from where it is.
 static func count_to(label: Label, to: int, write: Callable):
 	var from = _meta(label, &"_feel_number")
+	var count = _meta(label, &"_feel_count")
+	var counting: bool = count is Tween and count.is_valid() and count.is_running()
 	label.set_meta(&"_feel_number", to)
-	if from == null or int(from) == to or not _moves(label) or not label.is_visible_in_tree():
-		var old = _meta(label, &"_feel_count")
-		if old is Tween and old.is_valid():
-			old.kill()
-		label.text = write.call(to)
-		return
-	_note(&"counted")
-	var tween := _tween_of(label, &"_feel_count")
-	tween.tween_method(func(value: float): label.text = write.call(roundi(value)), float(from), float(to), COUNT_SECONDS).set_ease(Tween.EASE_OUT)
+	label.set_meta(&"_feel_write", write)
+	if from != null and _moves(label) and label.is_visible_in_tree():
+		if int(from) != to:
+			_note(&"counted")
+			var start: float = label.get_meta(&"_feel_shown") if counting else float(from)
+			label.set_meta(&"_feel_shown", start)
+			_tween_of(label, &"_feel_count").tween_method(_write_number.bind(label), start, float(to), COUNT_SECONDS).set_ease(Tween.EASE_OUT)
+			return
+		# The same number again on its way there: it counts on, in the newest words. A blow tells it twice within a moment, and
+		# written at once the second time, as it was until 2026-12-24, its count was over as it began.
+		if counting:
+			return
+	if counting:
+		count.kill()
+	label.text = write.call(to)
+
+
+static func _write_number(value: float, label: Label):
+	label.set_meta(&"_feel_shown", value)
+	label.text = label.get_meta(&"_feel_write").call(roundi(value))
+
+
+## The number on `label` is somebody else's from now on: the next is written at once, not counted to from this one.
+static func forget_number(label: Label):
+	var count = _meta(label, &"_feel_count")
+	if count is Tween and count.is_valid():
+		count.kill()
+	for key in [&"_feel_count", &"_feel_number"]:
+		if label.has_meta(key):
+			label.remove_meta(key)
 
 
 ## A small pop: something on the HUD has just changed (a gate's castings).

@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 188 suites and takes a while. Each one boots the real game
+A full run is 197 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -830,7 +830,21 @@ pointer while moving or aiming, and not at all otherwise, unless `GameSettings.g
 Options; the designer, 2026-12-10). `GridOverlay`'s shader draws the lines, two screen pixels wide at the least: hairlines fell between two
 pixels once the view was on whole ones, and a small window or a zoom out showed none. **Put away for now** (the designer, 2026-12-10): the day
 and time (`ClockFace`) are not made unless `shows_the_clock` is ticked on the UI node of `ui/ui.tscn`. `_draw_health`: a
-bar under anybody hurt or pointed at, or all while the danger key is held. None of the soft board is made headless without `LightView.plays_headless`.
+bar under anybody hurt or pointed at, or all while the danger key is held, with what their health has just done ("Health as it changes",
+below). None of the soft board is made headless without `LightView.plays_headless`.
+
+**Health as it changes, on every bar** (`ui/health_bar_marks.gd`; `healthbars`; the designer, 2026-12-24: "do h1, h2, h4, h6", of the ideas
+in `docs/handoff_2026-12-12.md`; view only, every number PROPOSAL). `HealthBarMarks.Change` is what one bar shows of its last changes: what was
+lost stays `DRAIN_HOLD` and then shrinks, one stretch however many hits, waiting again after each; what comes back fills and fades into the bar;
+`aside` shakes it (Comfort's SHAKE), `glow` lights it (FLASHES), both only where `UiFeel.shown()`. Its moments go by the clock on the wall: a fast
+enemy turn or a slowed blow bends the game's. A Control's bar (the portraits, the queue's faces, `BossBars`, the card game's) keeps its own in a child
+named "Change", which `drain` and `fill` put there and `change_on` gives; it is shaken by `offset_transform_position`, only drawn aside, so no
+container puts it back. The board's are CController's `_bar_changes`, by id or by a barrel's tile, found by looking: `_note_health` holds
+everybody's health to what it was when the board was last drawn, so whatever hurts or mends has nothing to tell it (nobody the party cannot see,
+nothing while catching up); while one plays the board is drawn every frame (`_bars_changing`). Somebody mended to full keeps their bar until it has
+filled, somebody felled until it has emptied, and a boss their row (`BossBars._empties`). A portrait that goes from one to another is told whose it is
+first (`status_icon.show_whose`), or the next one seems to have lost what the last had more of. `UiFeel.count_to` told the same number again
+counts on, told another goes on from where it is, and `forget_number` is for somebody else's.
 
 **The fight's interface, the picks of 2026-11-07** (`ui/combat_ui.gd`, `hudlook`; section 11). `GateTag`: a shape per gate (`shape_of`), `compact`
 past `GATES_NAMED_IN_FULL` gates, the row an `HFlowContainer` whose foot stays over the tabs (`_seat_gate_row`). `ConditionStrip`: turns left on the

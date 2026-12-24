@@ -591,8 +591,8 @@ func fills_and_sounds():
 	add_child(bar)
 	await get_tree().process_frame
 	HealthBarMarks.fill(bar, 20, 60, 100)
-	var strip: Control = bar.get_node_or_null("Fill")
-	ok(strip != null, "health coming back fills the bar visibly, the new part brighter")
+	var back: Vector3 = HealthBarMarks.change_on(bar).back_now()
+	ok(back.z > 0.0 and is_equal_approx(back.x, 0.2), "health coming back fills the bar visibly, the new part brighter")
 	bar.queue_free()
 	var silent := []
 	for called in ["launch_shot", "launch_spell", "launch_throw", "launch_roar", "launch_puff", "travel", "travel_beam",

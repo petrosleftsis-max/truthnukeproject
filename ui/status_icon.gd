@@ -71,11 +71,28 @@ func set_icon(texture: Texture2D):
 
 ## Who this is, under the face. Empty hides the line.
 func set_name_text(text: String):
-	if $Layout/Name.text != text and $Layout/HealthText.has_meta(&"_feel_number"):
-		# Somebody else's portrait now: their health is not counted to from the last one's.
-		$Layout/HealthText.remove_meta(&"_feel_number")
+	if $Layout/Name.text != text:
+		_forget_health()
 	$Layout/Name.text = text
 	$Layout/Name.visible = text != ""
+
+
+## The id of whose portrait this is, for one that goes from hand to hand: the big one beside the moves. By id, since two Gnawers
+## in turn share a name.
+var _whose := -1
+
+
+func show_whose(id: int):
+	if id != _whose:
+		_forget_health()
+	_whose = id
+
+
+## Somebody else's portrait now: their health is not counted to from the last one's, nor shown as lost or come back.
+func _forget_health():
+	_hp = -1
+	UiFeel.forget_number($Layout/HealthText)
+	HealthBarMarks.forget($Layout/Health)
 
 
 ## Their health's numbers while some of their most is devoured: red, as the sheet writes a lowered most.
@@ -97,7 +114,8 @@ func set_health(hp: int, hp_max: int, overheal: int = 0, devoured: int = 0):
 	var whole := maxi(hp_max, 1) + maxi(devoured, 0)
 	if _hp > hp:
 		HealthBarMarks.drain(bar, _hp, hp, whole)
-	elif _hp < hp and _hp > 0:
+	elif _hp < hp and _hp >= 0:
+		# From nothing too: stood back up, it fills from the start.
 		HealthBarMarks.fill(bar, _hp, hp, whole)
 	_hp = hp
 	HealthBarMarks.show_devoured(bar, hp_max, devoured)

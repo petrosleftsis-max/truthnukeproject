@@ -2320,6 +2320,9 @@ func _process(delta):
 	_fade_the_grid(delta)
 	_keep_reach_lines_wide()
 	_play_early_click()
+	# A bar still showing what its health has just done (_note_health).
+	if _bars_changing:
+		queue_redraw()
 	# The floor on the screen changed (the view moved): who is on another one is
 	# drawn afresh.
 	if combat != null and combat._floored and shown_floor() != _drawn_floor:
@@ -3999,9 +4002,11 @@ const HEALTH_BAR_GAP := 6.0
 
 ## Every bar on the board now, placed: [{who, rect, share, fill, devoured, over}] - `who` an id, or the tile of a barrel of the
 ## map; `share` how full, `devoured` and `over` the shares at its end (Combat "Devouring", overhealth). A barrel's while it is
-## hurt, the pointer is on it or the danger key is held; somebody's the same (the designer's pick of 2026-11-07). Small ones
-## sharing a tile each have theirs under their own figure, and no two bars lie on one another: a later one goes up a bar's
-## height until it is clear (the designer, 2026-12-05: several on one tile showed "one over the other").
+## hurt, the pointer is on it or the danger key is held; somebody's the same (the designer's pick of 2026-11-07), and while it
+## still shows what their health has just done (_note_health): mended to full they would otherwise lose it before it had filled.
+## Somebody just felled keeps theirs until the last blow has emptied it. Small ones sharing a tile each have theirs under their
+## own figure, and no two bars lie on one another: a later one goes up a bar's height until it is clear (the designer,
+## 2026-12-05: several on one tile showed "one over the other").
 func health_bars() -> Array:
 	var bars := []
 	for tile in combat.breakable_tiles():
@@ -4016,18 +4021,27 @@ func health_bars() -> Array:
 		if combat.unseen_by_party(comb):
 			continue
 		var hurt: bool = comb.hp < comb.get("max_hp", comb.hp)
-		if not hurt and not _showing_danger and not _target_cues.has(comb.id) \
+		if not hurt and not _showing_danger and not _target_cues.has(comb.id) and not _bar_changes.has(comb.id) \
 				and not (_hover_tile != NO_HOVER and combat.covers(comb, _hover_tile)):
 			continue
-		var most: float = maxf(float(comb.get("max_hp", 1)), 1.0)
-		var share: float = clampf(float(comb.hp) / most, 0.0, 1.0)
-		var fill := HEALTH_BAR_ALLY if comb.get("side", 0) == 0 else HEALTH_BAR_FOE
-		if comb.has("object"):
-			fill = HEALTH_BAR_THING
-		bars.append({"who": comb.get("id", -1), "rect": _bar_rect_of(comb), "share": share, "fill": fill,
-			"devoured": clampf(float(Combat.drained_of(comb, "max_hp")) / most, 0.0, 1.0),
-			"over": clampf(float(comb.get("temp_hp", 0)) / most, 0.0, 1.0 - share)})
+		bars.append(_bar_of(comb))
+	# The felled last, so theirs are the ones to make room.
+	for comb in combat.combatants:
+		if not comb.get("alive", false) and _bar_changes.has(comb.get("id", -1)) and comb.hp <= 0 and not comb.has("riding") \
+				and not comb.has("object") and not comb.get("illusion", false) and not combat.unseen_by_party(comb):
+			bars.append(_bar_of(comb))
 	return _unstacked(bars)
+
+
+func _bar_of(comb: Dictionary) -> Dictionary:
+	var most: float = maxf(float(comb.get("max_hp", 1)), 1.0)
+	var share: float = clampf(float(comb.hp) / most, 0.0, 1.0)
+	var fill := HEALTH_BAR_ALLY if comb.get("side", 0) == 0 else HEALTH_BAR_FOE
+	if comb.has("object"):
+		fill = HEALTH_BAR_THING
+	return {"who": comb.get("id", -1), "rect": _bar_rect_of(comb), "share": share, "fill": fill,
+		"devoured": clampf(float(Combat.drained_of(comb, "max_hp")) / most, 0.0, 1.0),
+		"over": clampf(float(comb.get("temp_hp", 0)) / most, 0.0, 1.0 - share)}
 
 
 ## Where `comb`'s bar goes: along the bottom of the square they cover, up with them on raised ground (Depth); or, one of several
@@ -4068,11 +4082,55 @@ static func _unstacked(bars: Array) -> Array:
 	return bars
 
 
+## What the bars on the board show of health as it changes, as the portraits' do (HealthBarMarks, whose timings and looks these are):
+## what was lost stays a moment and shrinks, what comes back fills, the bar shakes and glows (the designer, 2026-12-24, H1, H2 and
+## H6 of docs/handoff_2026-12-12.md). Found by looking: each time the board is drawn, everybody's health is held to what it was
+## the last time, so whatever hurt or mended them is shown, by whatever way. By id, or by tile for a barrel of the map.
+var _bar_health := {}
+## The changes still to be seen, by the same; while there are any the board is drawn every frame (_process), and once more after.
+var _bar_changes := {}
+var _bars_changing := false
+## What a thing's bar has lost, paler than the gold of the rest, which is nearly a thing's own colour.
+const HEALTH_BAR_THING_LOST := Color(1.0, 0.95, 0.8, 0.9)
+
+
+func _note_health():
+	for who in _bar_changes.keys():
+		if not _bar_changes[who].playing():
+			_bar_changes.erase(who)
+	for comb in combat.combatants:
+		if comb.has("hp") and (not comb.has("object") or Combat.is_structure(comb)):
+			_note_bar(comb.get("id", -1), comb.hp, comb.get("max_hp", 1), comb)
+	for tile in combat.tile_health:
+		# Only a barrel already hurt is in there: until then it had all of it.
+		var most: int = combat.breakable_health(tile)
+		if not _bar_health.has(tile):
+			_bar_health[tile] = most
+		_note_bar(tile, combat.tile_health_of(tile), most)
+	_bars_changing = not _bar_changes.is_empty()
+
+
+func _note_bar(who, hp: int, most: int, comb: Dictionary = {}):
+	hp = maxi(hp, 0)
+	var before: int = _bar_health.get(who, hp)
+	_bar_health[who] = hp
+	# What happens to somebody the player cannot see is not given away, and a fight being caught up with goes by unshown.
+	if before == hp or Net.catching_up() or (not comb.is_empty() and combat.unseen_by_party(comb)):
+		return
+	if not _bar_changes.has(who):
+		_bar_changes[who] = HealthBarMarks.Change.new()
+	_bar_changes[who].goes(before, hp, most)
+
+
 func _draw_health():
 	if _soft_fills == null:
 		return
+	_note_health()
 	for bar in health_bars():
 		var whole: Rect2 = bar.rect
+		var change: HealthBarMarks.Change = _bar_changes.get(bar.who)
+		if change != null:
+			whole.position.x += change.aside(whole.size.y)
 		draw_rect(whole.grow(2.0), HEALTH_BAR_BACK)
 		var cue: int = _target_cues.get(bar.who, 0)
 		var fill: Color = bar.fill
@@ -4080,8 +4138,10 @@ func _draw_health():
 			fill = fill.lerp(HITTING, 0.65 if cue == 2 else 0.35)
 			draw_rect(whole.grow(2.0), HITTING, false, 2.0 if cue == 2 else 1.0)
 		draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)), fill)
-		# Lit green a moment, mended by eating (flash_healed).
+		# Lit green a moment, mended by eating (flash_healed), which is its glow then.
 		var mended := _healed_flash_now(bar.who)
+		if change != null:
+			change.draw_on(self, whole, HEALTH_BAR_THING_LOST if bar.fill == HEALTH_BAR_THING else HealthBarMarks.DRAIN, mended <= 0.0)
 		if mended > 0.0:
 			draw_rect(Rect2(whole.position, Vector2(whole.size.x * bar.share, whole.size.y)).grow(1.5), Color(0.6, 1.0, 0.65, 0.85 * mended))
 		# What has been devoured of their maximum health (Combat "Devouring"), at the bar's end: no heal reaches it. Flashing just

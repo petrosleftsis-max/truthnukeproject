@@ -170,6 +170,7 @@ clock
 lightspells
 figures
 hudlook
+healthbars
 daysky
 atmos
 enfina
