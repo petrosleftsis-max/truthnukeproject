@@ -60,6 +60,8 @@ computer, it runs here, not on the other one.
    before, then `git pull`. Anywhere else, clone it. Check `git log` against GitHub.
 2. Put the audio back (the copied folders, or `tools/place_sfx.ps1` from the sources).
 3. Import once with the editor closed: `godot --headless --path . --import`. Then open the editor and let it finish.
+   On a fresh clone that first import can crash while it does the fonts (one try in three on the laptop, 24 December). Run it
+   again: it went through the second time, and the Evergrove map came up with its tileset and both pictures.
 4. Turn Truth Studio on again (Project Settings, Plugins), and keep `project.godot`'s change out of commits.
 5. Put `export_presets.cfg` in place, or set the presets up again.
 6. Run every suite: `tests/run.sh`. With the music and sounds in place, `gear`, `editor` and Erysichthon's growl check pass
