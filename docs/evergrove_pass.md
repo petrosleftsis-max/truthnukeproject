@@ -285,8 +285,8 @@ Found on the way (2026-12-18, while building the Feast wash), each of this batch
 - **7. Sight and sound, performance, stability, export**: the 19 areas of section 5 for Evergrove, visual noise and the artist's
   control; frame time on Evergrove; the export and the release check. Found on the way (2026-12-17): the release check fails
   because the Truth Studio editor plugin (`addons/truth_studio/plugin.gd`, since its own commit) names two files a release leaves
-  out (`data/quests/try_oil.tres`, `dialogue/quests_stage.dialogue`). Nothing of this pass caused it; the likely fix is leaving the
-  editor plugin out of the release presets, which is Codex's addon and the designer's call.
+  out (`data/quests/try_oil.tres`, `dialogue/quests_stage.dialogue`). Nothing of this pass caused it. Fixed 2026-12-24
+  (the designer: "Yes, fix it"): the three "... Release" presets leave the plugin out too, and the check passes.
 
 ## Test runs
 

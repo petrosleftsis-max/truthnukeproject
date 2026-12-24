@@ -3144,7 +3144,8 @@ through `Release.picture`, the plain stand-in there. No minigame but the stealth
 hacks); `Release.keeps_skill` / `kept_skills` leave a hack (EffectType.HACK, Prometheus's Hack) out of every kit
 (`Combat.fighting_skills`, `OutsideMoves.moves_of`, the character sheet, the glossary - a new place that reads a kit asks it
 too); `Hacking.run` walks away at once, and the card game with it. A hack that opens the way on would need a way round there. `Release.pretend` does the same for a suite. Their Exclude Filter leaves the stages, demos, the lab sequence, every picture
-scene (`pictures/*.tscn`) and their conversations out of the download. The release check
+scene (`pictures/*.tscn`) and their conversations out of the download, and the Truth Studio editor plugin (`addons/truth_studio/`;
+the designer, 2026-12-24: only the editor uses it, and it names two test files left out). The release check
 (`tests/probes/release_test_driver.gd`, `tests/run.sh release`) reads that filter from the preset and fails on anything kept that
 depends on or names a file left out (`NAMES_ALLOWED`: the title screen), and lists what still shows the stand-in picture
 (`art/placeholders/stand_in.png`): since 2026-11-27 that no longer stops a release ("except for the simple placeholder"). Its
