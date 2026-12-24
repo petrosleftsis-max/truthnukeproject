@@ -12,8 +12,10 @@ Truth Studio work, the Evergrove map and its Auvren tileset, the Rotten Fruit's 
 
 - **The designer's two new terrain pictures**, `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`, with
   their `.import` files. No assistant commits or copies anything under `art/`. The designer commits them, or copies them across.
-  The Auvren tileset on `main` needs `auvren.png`: without it the Evergrove map shows none of its tiles. Run
-  `Save Artist Work.cmd` first: the newest art backup is from 14 December, older than both pictures.
+  Run `Save Artist Work.cmd` first: the newest art backup is from 14 December, older than both pictures.
+  **Don't open the Evergrove map or its Auvren tileset in the editor until `auvren.png` is in place.** Without it the tileset
+  does not load. Saving the map then drops its link to the tileset, and saving the tileset drops its link to the picture (tried on
+  a throwaway copy, 24 December). The painted tiles survive, and `git restore` brings back either file.
 - **`project.godot`'s change**: the editor turning Truth Studio on, and listing the quests stage's dialogue. Leave it out of
   commits, and turn the plugin on again on the new computer (Project Settings, Plugins).
 - **`.codex-attachments/`**: the prompt the designer gave Codex for Evergrove. Git ignores it, since the repository is public.
@@ -57,12 +59,13 @@ computer, it runs here, not on the other one.
 
 1. On a computer that has the project already, look at `git status` there first: commit or set aside anything left from
    before, then `git pull`. Anywhere else, clone it. Check `git log` against GitHub. Then put the two terrain pictures in place,
-   unless they were committed.
+   unless they were committed, before the editor is opened (section 1).
 2. Put the audio back (the copied folders, or `tools/place_sfx.ps1` from the sources).
 3. Import once with the editor closed: `godot --headless --path . --import`. Then open the editor and let it finish.
 4. Turn Truth Studio on again (Project Settings, Plugins), and keep `project.godot`'s change out of commits.
 5. Put `export_presets.cfg` in place, or set the presets up again.
 6. Run every suite: `tests/run.sh`. With the music and sounds in place, `gear`, `editor` and Erysichthon's growl check pass
-   too.
+   too. On the laptop `net` often fails at "the joiner is seated": the second game takes about 45 seconds to start there and the
+   suite allows 40. Given longer, all of it passes (24 December).
 7. Copy your saves and settings into the new `%APPDATA%\Godot\app_userdata\Messengers of Truth\` if you want to go on with a
    playthrough.

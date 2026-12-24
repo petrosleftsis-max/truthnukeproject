@@ -3,7 +3,7 @@
 ## 24 December · Moving to your good PC
 
 - [x] Everything else is on GitHub's main, as you asked: Codex's unfinished work, your Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs.
-- [ ] Commit your two new terrain pictures yourself, or copy them across: `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`, with their `.import` files. The Auvren tileset needs `auvren.png`. Run `Save Artist Work.cmd` first: the newest art backup is from 14 December.
+- [ ] Commit your two new terrain pictures yourself, or copy them across: `art/terrain/auvren.png` and `art/terrain/tile map overlay evergrove.png`, with their `.import` files. Run `Save Artist Work.cmd` first: the newest art backup is from 14 December. Don't open the Evergrove map or its tileset on the good PC until `auvren.png` is there: saving either without it drops a link.
 - [ ] On the good PC, follow [moving computers](moving_computers.md), section 4: pull, put the audio and the pictures in place, import once, turn Truth Studio on again.
 
 ## 21 December · Adopted rules and remaining playtest work
