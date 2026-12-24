@@ -1,7 +1,7 @@
 # Art slots: every picture that waits on you, and where it goes
 
 As of 2026-12-11. The other lists of slots (`docs/erysichthon.md`, `docs/depth_on_maps.md`, `docs/feel_built.md`) say how each one is
-used; this one is where to look first.
+used; this one is where to look first. Who made the pictures that are there, the artist's or a placeholder: `docs/art_record.csv`.
 
 **Why you could not find them.** Most of what the docs call a "slot" is not a file yet. The game looks for a picture at a path, and
 while nothing is there it draws something in code. So there is nothing to open and replace: you save a new PNG at that path, under

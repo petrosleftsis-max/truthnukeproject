@@ -11,6 +11,17 @@
 - Each save is a full copy. Earlier versions stay in place. No automatic pruning or overwrite. To recover work, copy the desired version from Files into a fresh folder and inspect it first.
 - This is a local copy on the same drive. For disk failure protection keep a second copy of verified backups on a separate drive you control. Store them outside sync or AI-indexed folders if privacy is important.
 
+## Put art on GitHub
+
+You can ask an assistant to commit pictures and push them, as long as it keeps the artist's art apart from the placeholders (the designer, 24 December 2026). It never opens them. It goes by what you tell it.
+
+- **Say who made each picture.** The artist's, or a placeholder: whatever the artist did not draw, your own drawings and anything an assistant made included. If a placeholder came from somewhere else, say where. The repository is public, and not every licence allows that.
+- **[art_record.csv](art_record.csv) keeps the answer**, a line for each picture or folder: `artist`, `placeholder` or `unknown`, who made it, and how that is known. A path ending in / covers everything under it that has no line of its own. Correct any line, or tell an assistant to.
+- **`unknown` stays uncommitted** until you have said. An assistant does not work it out from a name, a folder or a date. The older pictures marked `unknown` are on GitHub already, so for them it matters only once one changes.
+- **A picture that has changed is asked about again**, whatever its line says. The artist's work is saved over a placeholder under the same name.
+- **Two kinds of commit**, never mixed: `Artist's art: ...` and `Placeholder art: ...`. When the artist's picture replaces a placeholder, the line in the record changes in the same commit.
+- Save a backup first (above). A commit is not a backup of your layered sources.
+
 ## Use many frames in Godot
 
 1. Place exported copies in a new animation folder inside `art/`. Keep a shared canvas and a numbered name such as `walk_1.png`, `walk_2.png`, …, `walk_10.png`. Save a backup when the batch is ready.
@@ -20,6 +31,6 @@
 
 ## What is protected
 
-The entire `art/` tree is automatically protected in Truth Studio. The **Artist protected** label replaces the Unprotect button. Studio also protects common image and drawing extensions and their import settings elsewhere. Adding files requires no checklist. AI instructions in AGENTS.md and CLAUDE.md cover artist work anywhere, including backups. Assistants must never feed originals to models or edit, stage or publish them.
+The entire `art/` tree is automatically protected in Truth Studio. The **Artist protected** label replaces the Unprotect button. Studio also protects common image and drawing extensions and their import settings elsewhere. Adding files requires no checklist. AI instructions in AGENTS.md and CLAUDE.md cover artist work anywhere, including backups. Assistants must never feed originals to models, edit, move, replace or publish them. Since 24 December 2026 they may commit and push them, marked as [above](#put-art-on-github).
 
 These are Studio write checks and repository instructions. Native Godot, Git, other apps and tools with filesystem access still have their ordinary permissions. For strict separation, keep master artwork offline or on an access-controlled drive outside the workspace and supply only exported copies. The backup tool does not change Windows permissions, make a Git commit or transfer files to GitHub.

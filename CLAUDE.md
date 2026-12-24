@@ -2,14 +2,26 @@
 
 **Artist's originals are off limits to AI.** This includes all existing and future files under `art/`, drawings and
 source art anywhere, batches, animation resources, import sidecars and backups. Folder entries ending in / protect
-the entire subtree. Never send these to a model or image tool, generate replacements, edit, convert, move, remove,
-stage, commit or publish them. Do not run imports against the artist's working files. Use disposable copies for
-engine tests. Use paths and metadata for integration. Respect the same boundary in automated tasks and tools.
-Keep the designer's manual backup workflow in `docs/artist_safety.md` available. Never remove this protection.
+the entire subtree. Never send these to a model or image tool, generate replacements, edit, convert, move, remove or
+publish them. Committing and pushing them to this repository is allowed, as the next paragraph says. Do not run
+imports against the artist's working files. Use disposable copies for engine tests. Use paths and metadata for
+integration. Respect the same boundary in automated tasks and tools. Keep the designer's manual backup workflow in
+`docs/artist_safety.md` available. Never remove this protection.
+
+**Committing art** (the designer, 2026-12-24: "I'd like the agents to be able to commit and push art, as long it
+distinguishes between my artist's art and the placeholders. The rest of the rules remain the same"). Every picture is the
+artist's or a placeholder, and `docs/art_record.csv` says which before it is committed. A placeholder is whatever the
+artist did not draw: the designer's own drawings too ("these are placeholders still, since they are my drawing",
+2026-12-11), and anything an assistant made. Never work out who made a picture from its name, its folder or a date: ask
+the designer, and ask again when one has changed, since the artist's go in over placeholders under the same name. Until
+they have said, it is `unknown` and stays uncommitted. The artist's art and placeholders go in separate commits, titled
+`Artist's art: ...` and `Placeholder art: ...`, staged by name, as they are on disk, each picture with its `.import`.
+The repository is public, so ask before pushing, as for anything else. The steps are in `docs/artist_safety.md`.
 
 **Designer protection.** Read `docs/designer_protected.json` before editing. Ask before changing, moving, deleting or
-staging anything listed there, including indirect changes made by tools. Respect the designer's instructions about
-other scenes in active use. See `docs/truth_studio.md` for the optional editor plugin and isolated trial workflow.
+staging anything listed there, including indirect changes made by tools (staging `art/` to commit it is settled above).
+Respect the designer's instructions about other scenes in active use. See `docs/truth_studio.md` for the optional editor
+plugin and isolated trial workflow.
 
 **The game's words: who wrote them** (the designer, 2026-12-18; `docs/wording_authorship.md`). Keep a record of every word a
 player reads: who wrote it (the designer's own, AI-written and approved, AI-written and pending review, unknown), whether it is

@@ -2,13 +2,25 @@
 
 **Artist's originals are off limits to AI.** This includes all existing and future files under `art/`, drawings and
 source art anywhere, batches, animation resources, import sidecars and backups. Folder entries ending in / protect
-the entire subtree. Never send these to a model or image tool, generate replacements, edit, convert, move, remove,
-stage, commit or publish them. Do not run imports against the artist's working files. Use disposable copies for
-engine tests. Use paths and metadata for integration. Respect the same boundary in automated tasks and tools.
-Keep the designer's manual backup workflow in `docs/artist_safety.md` available. Never remove this protection.
+the entire subtree. Never send these to a model or image tool, generate replacements, edit, convert, move, remove or
+publish them. Committing and pushing them to this repository is allowed, as the next paragraph says. Do not run
+imports against the artist's working files. Use disposable copies for engine tests. Use paths and metadata for
+integration. Respect the same boundary in automated tasks and tools. Keep the designer's manual backup workflow in
+`docs/artist_safety.md` available. Never remove this protection.
+
+**Committing art** (the designer, 2026-12-24: "I'd like the agents to be able to commit and push art, as long it
+distinguishes between my artist's art and the placeholders. The rest of the rules remain the same"). Every picture is the
+artist's or a placeholder, and `docs/art_record.csv` says which before it is committed. A placeholder is whatever the
+artist did not draw: the designer's own drawings too ("these are placeholders still, since they are my drawing",
+2026-12-11), and anything an assistant made. Never work out who made a picture from its name, its folder or a date: ask
+the designer, and ask again when one has changed, since the artist's go in over placeholders under the same name. Until
+they have said, it is `unknown` and stays uncommitted. The artist's art and placeholders go in separate commits, titled
+`Artist's art: ...` and `Placeholder art: ...`, staged by name, as they are on disk, each picture with its `.import`.
+The repository is public, so ask before pushing, as for anything else. The steps are in `docs/artist_safety.md`.
 
 Read `docs/designer_protected.json` before editing. The designer is working on the listed resources. Ask before changing,
-moving, deleting or staging them. This applies to tools and indirect changes too. Unlisted scenes can also be in active use.
+moving, deleting or staging them (staging `art/` to commit it is settled above). This applies to tools and indirect
+changes too. Unlisted scenes can also be in active use.
 
 This project's working rules are in `CLAUDE.md`. It was written for Claude Code, but it holds the project's rules for anybody who
 works on it: read it as if it were addressed to you. Start with `docs/handoff_2026-12-19.md`, which says what is under way right now

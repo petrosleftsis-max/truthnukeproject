@@ -184,7 +184,7 @@ section 18.
 
 ## Artist protection (2026-12-14)
 
-All artist originals and future batches are off limits to AI. Read [artist safety](artist_safety.md).
+All artist originals and future batches are off limits to AI. Read [artist safety](artist_safety.md). Since 24 December 2026 assistants may commit and push them, marked as the artist's or a placeholder in [the art record](art_record.csv).
 Studio protects the full art tree and known image formats, including import settings. Numbered previews save
 new references under animations/. The designer can double-click Save Artist Work.cmd to back up all art or
 drop one batch folder onto it. A first local snapshot verified 1,505 files. No originals were changed or staged.
