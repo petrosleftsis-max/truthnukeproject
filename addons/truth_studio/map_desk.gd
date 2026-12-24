@@ -43,7 +43,7 @@ func _init(plugin):
 	view = host.options(row,["Artwork","Movement","Elevation","Cover","Vision","Patrol","Interactions","Environment","Lighting","Audio","Threat","Camera","Diagnostics"])
 	view.item_selected.connect(func(_i): refresh())
 	tool = host.options(row,["Select","Measure","Sample","Line","Rectangle","Scatter","Copy region","Paste","Place scene","Place guard","Patrol point","Spawn","Play here","Listen","Terrain path","Move region","Cut cells"])
-	tool.item_selected.connect(func(_i): origin = null; show_cursor = false; host.update_overlays())
+	tool.item_selected.connect(reset_stroke)
 	route_mode = host.options(row,["Ordinary","Avoid sight","Climber"])
 	issues = host.options(row,["Checks"])
 	issues.fit_to_longest_item = false
@@ -54,6 +54,10 @@ func _init(plugin):
 	host.button(row,"Palette",palette)
 	layers_row = host.flow(panel)
 	layer = host.options(layers_row,["Layers"])
+	layer.item_selected.connect(func(_i):
+		tool.select(0)
+		reset_stroke()
+		host.say("Active layer · " + layer.text + " · choose a tool"))
 	layer.fit_to_longest_item = false
 	layer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layer.custom_minimum_size.x = 130
@@ -82,7 +86,7 @@ func _init(plugin):
 			host.update_overlays())
 	host.button(bar,"+1s",func(): clock.value += 1)
 	host.button(bar,"Reset",func(): playing = false;clock.value = 0)
-	detail = host.label(panel,"Tools use Alt + left click · right click cancels · Patrol time is illustrative.")
+	detail = host.label(panel,"Select a tool to use left click · Esc returns to Select · Patrol time is illustrative.")
 	status = host.label(panel,"Open a terrain or exploration scene and press Check map.")
 	status.clip_text = true
 	detail.clip_text = true
@@ -90,6 +94,8 @@ func _init(plugin):
 		if not panel.is_visible_in_tree():
 			host.player.stop()
 			playing = false
+			tool.select(0)
+			reset_stroke()
 			restore()
 		host.update_overlays())
 
@@ -99,6 +105,7 @@ func active() -> bool:
 func refresh():
 	restore()
 	var root := EditorInterface.get_edited_scene_root()
+	var previous = chosen()
 	var old = atlas.grid
 	atlas = Atlas.new()
 	layers.clear()
@@ -109,24 +116,41 @@ func refresh():
 		host.say("Open a 2D map first.")
 		return
 	var grid: TileMap = root as TileMap
+	if root.get_node_or_null("TileMap") is TileMap:
+		grid = root.get_node("TileMap")
+	elif not grid:
+		# Match ExplorationScene's wrapper lookup before considering preview layers.
+		for child in root.get_children():
+			if child.get_node_or_null("TileMap") is TileMap:
+				grid = child.get_node("TileMap")
+				break
 	for n in root.find_children("*","Node2D",true,false):
 		if n is TileMap and not grid:
 			grid = n
 		if n is TileMap or n is GroundOverlay or n is Guard or n is Interactable or n is DepthPiece or n is TerraceEdge or n.get_parent() == root:
-			layer.add_item(str(root.get_path_to(n)))
+			var role := "Ground · " if n == grid else ("Decoration · " if n is GroundOverlay else ("Other grid · " if n is TileMap else ""))
+			layer.add_item(role + str(root.get_path_to(n)))
 			layers.append(n)
 	if not grid:
 		host.say("No gameplay TileMap here.")
 		return
+	if grid == root:
+		layer.add_item(str(root.name))
+		layers.append(root)
 	if not is_instance_valid(old) or old != grid:
+		tool.select(0)
 		samples.clear()
 		origin = null
 		clipboard.clear()
 	atlas.build(root,grid)
 	if atlas.sight:
 		atlas.project(clock.value)
-	if grid in layers:
+	if is_instance_valid(previous) and previous in layers and is_instance_valid(old) and old == grid:
+		layer.select(layers.find(previous))
+	else:
 		layer.select(layers.find(grid))
+		tool.select(0)
+	reset_stroke()
 	for issue in atlas.issues:
 		issues.add_item(str(issue[0]) + " " + issue[1])
 	issues.set_item_text(0,"%d checks" % atlas.issues.size())
@@ -330,25 +354,54 @@ func draw(canvas: Control):
 			canvas.draw_rect(Rect2(middle-size/2,size),Color.AQUA,false,6)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
 
-func handle(event):
-	if not active() or not event is InputEventMouse:
+func reset_stroke(_index := 0):
+	origin = null
+	show_cursor = false
+	detail.text = "Select · native Godot controls" if tool.selected == 0 else "%s · %s · Left click · Esc returns to Select" % [tool.text,layer.text]
+	host.update_overlays()
+
+func capture(event) -> bool:
+	if not active() or tool.selected == 0:
 		return false
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and origin != null:
-		origin = null
-		host.update_overlays()
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		tool.select(0)
+		reset_stroke()
+		host.say("Studio tool cancelled")
 		return true
-	if not event.alt_pressed or tool.text == "Select":
+	if not event is InputEventMouse:
+		return false
+	var vp := EditorInterface.get_editor_viewport_2d()
+	var surface := vp.get_parent() as Control
+	var hovered: Control = host.get_viewport().gui_get_hovered_control()
+	if not surface or not surface.is_visible_in_tree() or not hovered or hovered.get_class() != "CanvasItemEditorViewport":
+		return false
+	var point: Vector2 = surface.get_global_transform_with_canvas().affine_inverse()*event.position
+	if not Rect2(Vector2.ZERO,surface.size).has_point(point):
 		return false
 	var map: TileMap = atlas.grid
-	cursor = map.local_to_map((map.get_viewport_transform()*map.global_transform).affine_inverse()*event.position)
+	cursor = map.local_to_map((map.get_viewport_transform()*map.global_transform).affine_inverse()*point)
 	show_cursor = true
-	detail.text = "%s   ·   %s   ·   %s   ·   %d samples   ·   Alt + click" % [cursor,tool.text,atlas.tiles.get(cursor,"Void"),samples.size()]
-	host.update_overlays()
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				reset_stroke()
+				host.say("Stroke cancelled · Esc returns to Select")
+			return true
+		if event.button_index != MOUSE_BUTTON_LEFT:
+			return false
 		if event.pressed:
 			apply(cursor)
-		return true
-	return false
+		if tool.selected == 0:
+			reset_stroke()
+			return true
+	var step_hint := "Left click" if origin == null else "From %s · click end or right click to cancel" % origin
+	if origin != null and tool.text in ["Rectangle","Cut cells","Move region","Copy region","Scatter"]:
+		var size: Vector2i = (cursor - origin).abs() + Vector2i.ONE
+		step_hint = "%d × %d · %d cells in region · right click cancels" % [size.x,size.y,size.x*size.y]
+	detail.text = "%s · %s · %s · %d samples · %s · Esc to select" % [tool.text,layer.text,cursor,samples.size(),step_hint]
+	detail.tooltip_text = str(atlas.tiles.get(cursor,"Void"))
+	host.update_overlays()
+	return event is InputEventMouseButton or (event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0)
 
 func apply(p: Vector2i):
 	var map = chosen()
@@ -372,8 +425,13 @@ func apply(p: Vector2i):
 		host.say(atlas.measure(origin,p,route_mode.text))
 		origin = null
 		return
-	if not (map is TileMap or map is GroundOverlay) or (map is GroundOverlay and (map.get_parent() != atlas.grid or map.transform != Transform2D.IDENTITY)):
-		host.say("Select the terrain or an aligned GroundOverlay.")
+	if not is_instance_valid(map) or (map != atlas.grid and not (map is GroundOverlay and map.get_parent() == atlas.grid and map.transform == Transform2D.IDENTITY)):
+		host.say("Choose Ground or an aligned decoration. Edit other grids in their source scene.")
+		return
+	if not map.tile_set:
+		host.say("Assign a TileSet first.")
+		return
+	if mode not in ["Sample","Copy region"] and not can_paint(map):
 		return
 	if mode == "Sample":
 		var value := Atlas.cell(map,p)
@@ -382,7 +440,9 @@ func apply(p: Vector2i):
 				samples.clear()
 				sample_source = map.tile_set
 			samples.append(value)
-			host.say("Sample %d · %s" % [samples.size(),value])
+			host.say("Sample %d · %s · %s" % [samples.size(),value,layer.text])
+		else:
+			host.say("Empty cell · choose a painted tile or use Palette")
 		return
 	if mode == "Paste":
 		if clipboard.is_empty() or clipboard.source_set != map.tile_set:
@@ -446,9 +506,13 @@ func apply(p: Vector2i):
 			if data[0] >= 0:
 				clipboard.cells[q-lo] = data
 				erase[q] = [-1,Vector2i(-1,-1),-1]
+		if erase.is_empty():
+			clipboard.clear()
+			host.say("No occupied cells in this region")
+			return
 		if mode == "Cut cells":
 			paint(map,erase)
-		host.say("Selected %d occupied cells · Alt + click to paste · layer only" % clipboard.cells.size())
+		host.say("Selected %d occupied cells · Click to paste · layer only" % clipboard.cells.size())
 		tool.select(7)
 		return
 	if mode == "Scatter" and not map is GroundOverlay:
@@ -459,11 +523,22 @@ func apply(p: Vector2i):
 		return
 	paint(map,Atlas.brush(map,cells,samples,int(seed_box.value),int(density.value) if mode == "Scatter" else 100))
 
+func can_paint(map) -> bool:
+	if not editable(map):
+		return false
+	if atlas.root is EncounterEditor:
+		host.say("Open the encounter terrain scene to paint.")
+		return false
+	if not map.is_visible_in_tree() or solo.has(map):
+		host.say("Layer hidden · restore visibility before painting")
+		return false
+	return true
+
 func paint(map,edits: Dictionary):
 	if edits.is_empty():
 		host.say("Empty stroke or incompatible gameplay samples.")
 		return
-	if not editable(map) or atlas.root is EncounterEditor:
+	if not can_paint(map):
 		return
 	var undo = host.get_undo_redo()
 	undo.create_action("Paint terrain selection",UndoRedo.MERGE_DISABLE,atlas.root)
@@ -566,10 +641,14 @@ func smoke():
 	if ProjectSettings.get_setting("application/config/custom_user_dir_name","") != "Truth Studio sandbox":
 		return
 	EditorInterface.open_scene_from_path("res://maps/terrain_template.tscn")
-	await host.get_tree().process_frame
-	await host.get_tree().process_frame
-	host.open_map()
-	await host.get_tree().process_frame
+	for frame in 45:
+		await host.get_tree().process_frame
+		var edited := EditorInterface.get_edited_scene_root()
+		if edited and edited.scene_file_path == "res://maps/terrain_template.tscn":
+			host.open_map()
+			await host.get_tree().process_frame
+			if active():
+				break
 	if active():
 		var canvas := Control.new()
 		panel.add_child(canvas)
@@ -598,7 +677,7 @@ func smoke():
 		palette()
 		print("STUDIO VIEWPORT ",atlas.tiles.size())
 	else:
-		push_error("STUDIO viewport did not bind")
+		push_error("STUDIO viewport did not bind · %s · panel visible %s · %s" % [EditorInterface.get_edited_scene_root(),panel.is_visible_in_tree(),status.text])
 
 # Save only explicit selections. Cloning and packing happen off tree.
 func assembly():
@@ -642,16 +721,17 @@ func own_copy(node,group):
 
 func palette():
 	var map = chosen()
-	if not active() or not (map is TileMap or map is GroundOverlay) or not map.tile_set:
+	if not active() or not is_instance_valid(map) or (map != atlas.grid and not map is GroundOverlay) or not map.tile_set:
 		host.say("Choose a terrain or decorative layer first.")
 		return
 	var library := AcceptDialog.new()
 	library.title = "Terrain palette · click to sample"
-	library.exclusive = false
+	library.exclusive = true
 	panel.add_child(library)
 	var list := VBoxContainer.new()
 	library.add_child(list)
 	var find = host.input(list,"Filter by name, raised, cost, water, standing, source or coordinate")
+	var count_label = host.label(list,"")
 	var choices := ItemList.new()
 	choices.fixed_icon_size = Vector2i(68,68)
 	choices.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -688,10 +768,12 @@ func palette():
 	var search = func(q):
 		choices.clear()
 		for value in entries:
-			if q.to_lower() in value[0].to_lower():
+			if q.strip_edges().is_empty() or value[0].findn(q.strip_edges()) >= 0:
 				var i := choices.add_item(value[0],value[1])
 				choices.set_item_metadata(i,value[2])
 				choices.set_item_tooltip(i,value[3])
+		count_label.text = "%d of %d tiles · %s" % [choices.item_count,entries.size(),layer.text] if choices.item_count else ("No matching tiles · clear the search" if entries.size() else "No atlas tiles on this layer")
+	find.clear_button_enabled = true
 	find.text_changed.connect(search)
 	search.call("")
 	choices.item_selected.connect(func(i):
@@ -699,6 +781,7 @@ func palette():
 			samples.clear()
 			sample_source = set_value
 		samples.append(choices.get_item_metadata(i))
+		host.say("Sampled %s · %d samples" % [choices.get_item_text(i),samples.size()])
 		library.title = "Sampled %d · %s" % [samples.size(),choices.get_item_text(i)])
 	library.close_requested.connect(library.queue_free)
 	library.confirmed.connect(library.queue_free)

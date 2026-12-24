@@ -232,6 +232,8 @@ what is already in the game as a placeholder:
 
 Enfina’s trial is opt-in. Section 26 in `docs/wording_2026-12-10.md` tracks proposed names and action labels from the brief separately from Codex’s descriptions, buttons, forecasts, reasons, invitations and log lines. The mechanics are the designer’s trial decisions. Authorship of the brief’s proposed wording is unconfirmed. All trial wording awaits review.
 
+Section 27 records the Inventory selection hint. The designer chose how Back behaves. The displayed wording is Codex’s and awaits review.
+
 Section 28 records the new technique and reaction interface copy by Codex. The designer proposed integrating techniques into the skills panel and chose the interaction rules, implicit trade-offs and coverage of all reaction skills. The alternatives, previews and playtest plan were developed in discussion. Diagram colours and placeholder labels are provisional. The artist’s direction is still open.
 
 Section 29 records Codex’s revised preview labels. The designer identified the vertical text and requested the existing interface conventions. The shared hit preview supplies the established damage and reaction messages.

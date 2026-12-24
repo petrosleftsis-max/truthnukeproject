@@ -39,12 +39,13 @@ func _ready():
 		var toggle := CheckButton.new()
 		toggle.text = option[1]
 		toggle.button_pressed = option[2]
-		toggle.tooltip_text = "Inspect with F2 or LB + Y. Back returns to the same selection."
+		FieldGuide.inspection_prompt(toggle, "Inspect with {inspect}. Back returns to the same selection.", "tooltip_text")
 		toggle.toggled.connect(func(on): FieldGuide.setting(option[0], on))
 		options.add_child(toggle)
 	var sample := Button.new()
-	sample.text = "Preview reading size   ·   F2 / LB + Y"
-	sample.pressed.connect(func(): FieldGuide.instance.show_page(sample, "Reading size", "Alithia   ◆◇   Devotion\n\nHeal and Dread Visage share these castings.\n\nA spell can be prepared even when its Gate has been spent."))
+	FieldGuide.inspection_prompt(sample, "Preview reading size   ·   {inspect}")
+	sample.set_meta("inspection", "Alithia   ◆◇   Devotion\n\nHeal and Dread Visage share these castings.\n\nA spell can be prepared even when its Gate has been spent.")
+	sample.pressed.connect(func(): FieldGuide.instance.show_page(sample, "Reading size", sample.get_meta("inspection")))
 	add_child(sample)
 	var reset := Button.new()
 	reset.text = "Restore comfort defaults"

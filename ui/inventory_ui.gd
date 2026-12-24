@@ -39,6 +39,7 @@ var _root: Control = null
 var _columns: HBoxContainer = null
 ## The bags scroll, past the height the screen has for them.
 var _scroll: ScrollContainer = null
+var _focus: FocusOnDemand
 ## Which slot is waiting for a second click: {"key": combatant_key, "slot": int}.
 var _holding: Dictionary = {}
 ## Which container is waiting for a second click: {"key", "kind"} for somebody's,
@@ -97,7 +98,9 @@ func _build():
 	column.add_child(_gold)
 
 	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.follow_focus = true
+	get_viewport().size_changed.connect(_fit_to_screen)
 	_scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(_scroll)
 
@@ -126,6 +129,7 @@ func _build():
 	_name_keys()
 	if not Pad.changed.is_connected(_name_keys):
 		Pad.changed.connect(_name_keys)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", MUTED)
@@ -138,6 +142,8 @@ func _rebuild():
 		return
 	if _gold != null:
 		UiFeel.count_to(_gold, Campaign.gold, func(shown: int) -> String: return "%d gold" % shown)
+	var focused := get_viewport().gui_get_focus_owner()
+	var restore := get_path_to(focused) if focused and is_ancestor_of(focused) else NodePath()
 	for child in _columns.get_children():
 		_columns.remove_child(child)
 		child.queue_free()
@@ -145,6 +151,20 @@ func _rebuild():
 		_columns.add_child(_bag(key))
 	_show_stash()
 	_fit_to_screen()
+	_name_keys()
+	var first := _columns.find_child("Slot_*", true, false) as Button
+	if first == null:
+		first = _stash_row.get_node_or_null("PutAway") as Button
+	if _focus == null:
+		_focus = FocusOnDemand.attach(self, first)
+	else:
+		_focus.remember(first)
+	if visible and not restore.is_empty():
+		var same := get_node_or_null(restore) as Button
+		if same:
+			same.grab_focus()
+		elif first:
+			first.grab_focus()
 
 
 ## One of the party's bag: a grid per container they wear - belt, pouch,
@@ -189,7 +209,7 @@ func _container_header(key: String, kind: String) -> Button:
 	var piece := EquipmentDefinition.named(Campaign.container_in(key, kind))
 	var header := Button.new()
 	header.name = "Header_" + kind
-	header.focus_mode = Control.FOCUS_NONE
+	header.focus_mode = Control.FOCUS_ALL
 	header.flat = true
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	header.add_theme_font_size_override("font_size", 12)
@@ -219,7 +239,7 @@ func _show_stash():
 		seen[piece_key] = true
 		var button := Button.new()
 		button.name = "Stash_" + piece_key
-		button.focus_mode = Control.FOCUS_NONE
+		button.focus_mode = Control.FOCUS_ALL
 		var count := Campaign.gear.count(piece_key)
 		button.text = piece.name + (" x%d" % count if count > 1 else "")
 		button.tooltip_text = TooltipText.wrap(piece.reading())
@@ -229,7 +249,7 @@ func _show_stash():
 		_stash_row.add_child(button)
 	var away := Button.new()
 	away.name = "PutAway"
-	away.focus_mode = Control.FOCUS_NONE
+	away.focus_mode = Control.FOCUS_ALL
 	away.text = "Put in the stash"
 	away.tooltip_text = "Press a pouch or a baldric, then this, to take it off - what is in it goes into the other containers."
 	away.pressed.connect(_on_put_away_pressed)
@@ -301,14 +321,21 @@ func _fit_to_screen():
 	await get_tree().process_frame
 	if not visible or _scroll == null:
 		return
-	var room := get_viewport().get_visible_rect().size.y - SCREEN_MARGIN
-	_scroll.custom_minimum_size.y = minf(_columns.get_combined_minimum_size().y, room)
+	var screen := get_viewport().get_visible_rect().size
+	var room := maxf(SLOT.y, screen.y - SCREEN_MARGIN)
+	var desired := _columns.get_combined_minimum_size()
+	if desired.y > room:
+		desired.x += _scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	if desired.x > screen.x:
+		desired.y += _scroll.get_h_scroll_bar().get_combined_minimum_size().y
+	_scroll.custom_minimum_size = desired.min(Vector2(screen.x,room))
 
 
 func _slot_button(key: String, index: int, item_id: String, tag: String = "") -> Button:
 	var button := Button.new()
+	button.name = "Slot_%d" % index
 	button.custom_minimum_size = SLOT
-	button.focus_mode = Control.FOCUS_NONE
+	button.focus_mode = Control.FOCUS_ALL
 	var in_combat_slots = index < Campaign.combat_slots_of(key)
 	var edge = COMBAT_EDGE if in_combat_slots else CARD_EDGE
 	var held = _holding.get("key", "") == key and _holding.get("slot", -1) == index
@@ -407,6 +434,8 @@ func open():
 
 
 func close():
+	if _focus:
+		_focus.remember(null)
 	_holding = {}
 	_holding_container = {}
 	visible = false
@@ -417,6 +446,10 @@ func close():
 ## keyboard or from a pad.
 func _name_keys():
 	if _hint == null or not is_instance_valid(_hint):
+		return
+	if not _holding.is_empty() or not _holding_container.is_empty():
+		# PROPOSAL wording for the designer’s two-step Back.
+		_hint.text = "Choose a destination. %s clears the selection. %s closes the bag." % [Pad.key(&"ui_cancel"), Pad.key([&"inventory", &"menus"])]
 		return
 	var pick := "Press %s on a slot" % Pad.key(&"pointer_click") if Pad.using_pad else "Click a slot"
 	_hint.text = ("%s, then another, to move or swap - including into somebody else's bag.\n"
@@ -461,7 +494,12 @@ func is_open() -> bool:
 
 func _unhandled_input(event):
 	if event.is_action_pressed("ui_cancel") and visible:
-		close()
+		if not _holding.is_empty() or not _holding_container.is_empty():
+			_holding = {}
+			_holding_container = {}
+			_rebuild()
+		else:
+			close()
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"inventory"):

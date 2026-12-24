@@ -200,14 +200,16 @@ func _exit_tree():
 func _handles(object):
 	return object is Node2D
 
-func _forward_canvas_gui_input(event):
-	return desk.handle(event) if desk else false
-
 func _forward_canvas_draw_over_viewport(overlay):
 	if desk:
 		desk.draw(overlay)
 
 func _input(event):
+	# A main-screen plugin may not receive the 2D tool callback. Intercept
+	# only armed viewport gestures, before native selection or node dragging.
+	if desk and desk.capture(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.shift_pressed and event.keycode == KEY_SPACE:
 		EditorInterface.set_main_screen_editor(_get_plugin_name())
 		query.grab_focus()
@@ -406,7 +408,7 @@ func health():
 func help():
 	page("Authoring guides")
 	label(body,"Select a library entry to review, then Open for Godot's full Inspector. Use Map Studio below the 2D viewport. Brush and placement tools are explicit and use editor Undo. Refresh the map after native edits. Save changes before launching an isolated test.",false,true)
-	for path in ["res://docs/truth_studio.md","res://docs/artist_safety.md","res://docs/evergrove_editor.md","res://README.md","res://docs/quests.md","res://docs/depth_on_maps.md","res://docs/light_on_maps.md","res://docs/art_slots.md"]:
+	for path in ["res://docs/truth_studio.md","res://docs/artist_safety.md","res://docs/evergrove_editor.md","res://docs/map_changes.md","res://docs/creatures.md","res://docs/scenes.md","res://README.md","res://docs/quests.md","res://docs/depth_on_maps.md","res://docs/light_on_maps.md","res://docs/art_slots.md"]:
 		if catalog.files.has(path):
 			link(body,path)
 	for node in EditorInterface.get_selection().get_selected_nodes():
@@ -439,6 +441,14 @@ func smoke():
 	stories.overview()
 	stories.review()
 	lab.panel()
+	for i in lab.MODES.size():
+		lab.mode_picker.select(i)
+		lab.update_form()
+		var fields := []
+		for key in lab.fields:
+			if lab.fields[key].get_parent().visible:
+				fields.append(key)
+		print("STUDIO setup ",lab.mode_picker.text," ",fields)
 	health()
 	help()
 	stories.world()

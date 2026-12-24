@@ -15,6 +15,60 @@ var report: TextEdit
 var last_failures := []
 var fields := {}
 var last_coverage := ""
+const MODES = ["Explore","Scout","Ambush preview","Dialogue","Encounter","Skill","Simulate"]
+var mode_picker: OptionButton
+var advanced: CheckBox
+var run_button: Button
+var explanation: Label
+var initial := {}
+
+# Mode-specific fields are reset in the request only. Switching back retains drafts.
+static func primary(mode: String) -> Array:
+	match mode:
+		"Dialogue": return ["map","talk","title","party","level"]
+		"Skill": return ["fight","skill","caster","target","level"]
+		"Encounter": return ["fight","party","level","phase"]
+		"Simulate": return ["fight","party","level","runs","limit","seed"]
+		_: return ["map","at","party","level"]
+
+static func relevant(mode: String) -> Array:
+	var keys := primary(mode) + ["flags","quest","time","weather","items","equipment","spells","clues"]
+	if mode in ["Encounter","Skill","Simulate"]:
+		keys.append_array(["caster","target","omit","surprise","phase","seed","spawn","aim"])
+	elif mode == "Dialogue":
+		keys.append("at")
+	return keys
+
+func update_form(_value = null):
+	var mode := mode_picker.text
+	var visible := primary(mode)
+	var allowed := relevant(mode)
+	var changed := []
+	for key in fields:
+		fields[key].get_parent().visible = key in visible or (advanced.button_pressed and key in allowed)
+		if key in allowed and key not in visible and fields[key].text.strip_edges() != initial[key]:
+			changed.append(key)
+	run_button.text = "Run simulation" if mode == "Simulate" else "Launch " + mode
+	explanation.text = {
+		"Explore":"Start on a saved exploration map. Leave the tile blank to use the entry.",
+		"Scout":"Start scouting on a saved map. Check the party order first.",
+		"Ambush preview":"Inspect the projected encounter with F9 on a watched map.",
+		"Dialogue":"Start a conversation on a map. Leave the section blank to start at the beginning.",
+		"Skill":"Try a caster and an opponent on the encounter terrain.",
+		"Encounter":"The encounter supplies the combatants. Party sets campaign state.",
+		"Simulate":"Automated offensive planner. The encounter supplies combatants. Unfinished runs are unresolved. Only human playtests can establish player difficulty."
+	}[mode]
+	advanced.text = "Advanced settings" + (" · %d changed" % changed.size() if changed else "")
+	advanced.tooltip_text = ", ".join(changed)
+
+func request_for(mode: String) -> Dictionary:
+	var data := config()
+	var allowed := relevant(mode)
+	for key in fields:
+		if key not in allowed:
+			data[key] = initial[key] if key in ["seed","phase","runs","limit","caster","target"] else ""
+	data.mode = mode
+	return data
 
 func _init(plugin):
 	host = plugin
@@ -38,6 +92,10 @@ func panel():
 	var body = host.body
 	host.label(body,"Save edits first. Playtests use saved files and separate user data. F6 reports, F7 saves an exploration checkpoint, F8 restores, F9 inspects, F10 restarts.",false,true)
 	fields.clear()
+	var start: String = {"skills":"Skill","enemies":"Skill","encounters":"Encounter","dialogue":"Dialogue"}.get(kind,"Explore")
+	host.label(body,"What are you testing?",true)
+	mode_picker = host.options(body,MODES,start)
+	explanation = host.label(body,"",false,true)
 	var row = host.box(body)
 	var presets: Dictionary = host.catalog.local.get("presets",{})
 	var list = host.options(row,["Saved setups…"]+presets.keys())
@@ -45,6 +103,7 @@ func panel():
 	host.button(row,"Save setup locally",func():
 		if name.text.strip_edges():
 			presets[name.text] = config()
+			presets[name.text]["mode"] = mode_picker.text
 			host.catalog.local.presets = presets
 			host.catalog.save()
 			list.clear()
@@ -54,9 +113,12 @@ func panel():
 	list.item_selected.connect(func(i):
 		if i:
 			name.text = list.text
-			for key in presets[list.text]:
-				if fields.has(key):
-					fields[key].text = str(presets[list.text][key]))
+			var preset: Dictionary = presets[list.text]
+			if preset.get("mode") in MODES:
+				mode_picker.select(MODES.find(preset.mode))
+			for key in fields:
+				fields[key].text = str(preset.get(key,initial[key]))
+			update_form())
 	field("map","Map",path if kind == "maps" and path.ends_with(".tscn") else "res://maps/crossroads_explore.tscn")
 	field("at","Tile x,y",("%d,%d" % start_at) if start_at.size() == 2 else "")
 	field("party","Party · leader first","cyrus,alithia,enfina,prometheus")
@@ -86,10 +148,18 @@ func panel():
 	start_title = ""
 	at_map = ""
 	start_at.clear()
-	var actions := HFlowContainer.new()
-	body.add_child(actions)
-	for action in ["Explore","Scout","Ambush preview","Dialogue","Encounter","Skill","Simulate"]:
-		host.button(actions,action,play.bind(action))
+	initial = config()
+	advanced = CheckBox.new()
+	body.add_child(advanced)
+	body.move_child(advanced,fields["map"].get_parent().get_index())
+	var actions = host.flow(body)
+	run_button = host.button(actions,"Launch",func(): play(mode_picker.text))
+	host.button(actions,"Open reports",func(): OS.shell_open(ProjectSettings.globalize_path("res://.godot")))
+	mode_picker.item_selected.connect(update_form)
+	advanced.toggled.connect(update_form)
+	for field_ui in fields.values():
+		field_ui.text_changed.connect(update_form)
+	update_form()
 	host.label(body,"Automated suites   /   tests/run.sh",true)
 	var tests_row = host.box(body)
 	var names = host.input(tests_row,"Suite names separated by spaces",related(kind))
@@ -108,21 +178,20 @@ func panel():
 func related(kind):
 	match kind:
 		"skills","passives": return "skills skillkeys passive everycast"
-		"maps","tilesets": return "explore sneak openly heights depth stages"
+		"maps","tilesets": return "explore sneak openly heights depth stages mapchange routines scenes"
 		"dialogue","quests","clues": return "quests flags sweep"
 		"encounters","enemies","characters": return "ai fightcards danger sweep"
 		"objects": return "rottenfruit glutton erysichthon"
 		_: return "studio"
 
-func config():
+func config() -> Dictionary:
 	var data := {}
 	for key in fields:
 		data[key] = fields[key].text.strip_edges()
 	return data
 
 func play(mode):
-	var data: Dictionary = config()
-	data.mode = mode
+	var data: Dictionary = request_for(mode)
 	var keys := ["map"] if mode in ["Explore","Scout","Ambush preview","Dialogue"] else ["fight"]
 	if mode == "Dialogue":
 		keys.append("talk")

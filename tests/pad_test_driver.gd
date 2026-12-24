@@ -167,13 +167,21 @@ func actions_and_names():
 		and Pad.layout_named("Nintendo Switch Pro Controller") == "nintendo"
 		and Pad.layout_named("Xbox Series Controller") == "xbox" and Pad.layout_named("") == "xbox",
 		"what a pad calls itself says whose names to use")
+	var example := Button.new()
+	add_child(example)
+	FieldGuide.inspection_prompt(example, "Read {inspect}")
+	ok(example.text == "Read LB + Y", "Xbox inspection chord")
 	Pad.layout = "playstation"
+	FieldGuide.instance._device()
+	ok(example.text == "Read L1 + Triangle", "PlayStation inspection prompt updates in place")
 	ok(Pad.key(&"interact") == "Cross" and Pad.key(&"pause") == "Options" and Pad.key(&"throw") == "R2",
 		"a PlayStation pad's", "%s %s %s" % [Pad.key(&"interact"), Pad.key(&"pause"), Pad.key(&"throw")])
 	Pad.layout = "nintendo"
 	ok(Pad.key(&"interact") == "B" and Pad.key(&"ui_cancel") == "A", "a Nintendo one's, its A and B the other way round")
 	Pad.layout = "xbox"
 	await key(KEY_K)
+	ok(example.text == "Read F2", "Switching back to the keyboard updates inspection")
+	example.queue_free()
 	ok(not Pad.using_pad and changes[0] == 2, "a key: back to the keyboard", "%d" % changes[0])
 	await tap(JOY_BUTTON_B)
 	var where := Pad.pointer()
@@ -215,6 +223,27 @@ func actions_and_names():
 
 func walking_and_sneaking():
 	var m = await open_map()
+	var help = preload("res://exploration/TeachingPoint.gd").new()
+	help.hint = "Test hint"
+	help.explanation = "Test details"
+	m.map.add_child(help)
+	help.global_position = m.scene.party_position()
+	await settle(4)
+	ok(help._card != null and help._card.visible and not MenuPause.is_held(), "a teaching point offers help without pausing")
+	await key(KEY_F2)
+	ok(FieldGuide.up() and FieldGuide.instance._text.get_parsed_text().contains("Test details"), "inspect opens the longer explanation")
+	await key(KEY_ESCAPE)
+	await settle(3)
+	ok(not FieldGuide.up() and help._card.visible, "back returns to the hint")
+	await tap(JOY_BUTTON_B)
+	ok(not help._card.visible and not MenuPause.is_held(), "pad dismiss leaves play active")
+	help.position += Vector2(Grid.TILE_SIZE * 3, 0)
+	await settle(2)
+	help.global_position = m.scene.party_position()
+	await settle(2)
+	ok(help._card.visible, "revisiting offers the explanation again")
+	help.queue_free()
+	await settle(2)
 	var post: Vector2i = m.post
 	var sentry = add_guard(m, "Sentry", post, 0.0)
 	sentry.route_known_flag = "pad_knows_the_round"
@@ -371,6 +400,10 @@ func throwing_and_hands():
 	await tap(JOY_BUTTON_A)
 	await settle(2)
 	ok(not watch.is_aiming() and Campaign.count_of(m.leader, "pebble") == 1, "and A, while aiming, is the mouse's click: thrown")
+	# The pebble can have sent him away. Start the next input check back
+	# at the actual post, regardless of how long the thrown pebble took.
+	sentry.global_position = sentry.post()
+	sentry._leg.clear()
 	settle_guard(watch, sentry)
 	await settle(2)
 
@@ -426,7 +459,10 @@ func the_menus():
 	ok(Pad.mode() == Pad.Mode.MENU, "which is a menu")
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
 	ok(not Journal.is_open() and inventory.is_open(), "RB: on to the inventory")
-	ok(Pad.pointer_showing(), "with the pointer up, the slots being things to click")
+	ok(inventory._focus.is_waiting() and not Pad.pointer_showing(), "the inventory now offers directional navigation")
+	await tap(JOY_BUTTON_DPAD_DOWN)
+	var slot_focus = get_viewport().gui_get_focus_owner()
+	ok(slot_focus is Button and inventory.is_ancestor_of(slot_focus), "the D-pad can actually reach the inventory")
 	ok(watch.ears_left() == 0.0, "(and LB and RB, with a menu open, are not the ears and the dash)")
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
 	ok(not inventory.is_open() and sheet.is_open(), "RB: the character sheet")
@@ -443,10 +479,26 @@ func the_menus():
 	ok(Pad.mode() == Pad.Mode.WALK, "and it is walking about again")
 	await tap(JOY_BUTTON_BACK)
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	var owner_key := Campaign.leader()
+	var before_bag := Campaign.inventory_of(owner_key).duplicate()
+	inventory._on_slot_pressed(owner_key, 0)
+	ok(not inventory._holding.is_empty() and inventory._hint.text.contains("B clears"), "A selected slot explains Back")
+	await tap(JOY_BUTTON_B)
+	ok(inventory.is_open() and inventory._holding.is_empty() and Campaign.inventory_of(owner_key) == before_bag, "First Back clears the transfer without changing the bag")
+	inventory._on_container_pressed(owner_key, "belt")
+	await tap(JOY_BUTTON_B)
+	ok(inventory.is_open() and inventory._holding_container.is_empty(), "Back clears a selected container too")
 	await tap(JOY_BUTTON_B)
 	ok(not inventory.is_open(), "B closes the inventory, as Escape does")
 	ok(inventory._hint.text.contains("Press A on a slot") and inventory._hint.text.contains("View or B to close"),
 		"which says what to press", inventory._hint.text)
+	inventory.open()
+	inventory._on_slot_pressed(owner_key, 0)
+	var shortcut := InputEventAction.new()
+	shortcut.action = &"inventory"
+	shortcut.pressed = true
+	inventory._unhandled_input(shortcut)
+	ok(not inventory.is_open() and inventory._holding.is_empty(), "Inventory shortcut closes immediately during a transfer")
 
 	log_line("")
 	log_line("======== pause ========")

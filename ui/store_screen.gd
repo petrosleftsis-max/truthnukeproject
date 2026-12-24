@@ -130,6 +130,7 @@ func _side(sides: HBoxContainer, heading: String) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0, LIST_HEIGHT)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	column.add_child(scroll)
 	var list := VBoxContainer.new()
 	list.name = heading + "List"
@@ -229,7 +230,9 @@ func _row(row_name: String, text: String, reading: String, price: int, verb: Str
 	row.name = row_name
 	row.add_theme_constant_override("separation", 8)
 	var label := Label.new()
-	label.text = text
+	# PROPOSAL. A disabled purchase cannot take pad focus. Keep its reason visible.
+	label.text = text if refusal.is_empty() else text + "\n" + refusal
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.tooltip_text = TooltipText.wrap(reading)

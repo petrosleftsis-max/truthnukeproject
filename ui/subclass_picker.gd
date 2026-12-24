@@ -161,7 +161,8 @@ func _on_choose(subclass: String):
 			var after := what_it_brings(SubclassDefinition.named(subclass))
 			_confirm_text.tooltip_text = "Lose\n" + "\n".join(before.filter(func(line): return not after.has(line))) + "\nGain\n" + "\n".join(after.filter(func(line): return not before.has(line)))
 			_confirm_text.mouse_filter = Control.MOUSE_FILTER_STOP
-			_confirm_text.text += "   ·   F2 to compare"
+			FieldGuide.inspection_prompt(_confirm_text, _confirm_text.text + "   ·   {inspect} to compare")
+			_take.set_meta("inspection", _confirm_text.tooltip_text)
 	_confirm_row.visible = true
 	_take.grab_focus.call_deferred()
 

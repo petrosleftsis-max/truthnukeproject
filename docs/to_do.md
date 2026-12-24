@@ -28,8 +28,9 @@
 
 - [x] Resume Claude’s [reliability pass](evergrove_pass.md). Walks, save during regrouping, interrupted terrain changes and local group checks are included.
 - [x] [Enfina trial](enfina_trial.md) available in Arena and through the Evergrove pause menu. Review the action picker limits, especially Keep Fighting.
+- [x] Inventory Back clears a pending transfer first. The inventory shortcut closes immediately.
 - [ ] Compare the three trial loadouts with the ordinary fight. Record what you gave up to spend each point. Check the actual map, controller comfort and a live network trial.
-- [ ] Review the trial’s provisional values and wording section 26. Empty-ground darts and AI valuation of damage sharing still need design decisions.
+- [ ] Review the trial’s provisional values and wording sections 26 and 27. Empty-ground darts and AI valuation of damage sharing still need design decisions.
 - [x] Before the technique UI pass, combined results cover 195 of 195 suites. The reliability pass lists the failed checks and their reruns.
 - [ ] Keep the mixed changes uncommitted for review. Batch 7 is separate. Truth Studio completion and the cleanup warning investigation are scheduled for 26 December at 09:00 Athens time.
 
