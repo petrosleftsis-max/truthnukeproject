@@ -197,7 +197,9 @@ Everything routes through `power_behind(attacker, skill)` in `combat/Combat.gd`:
 
 From there `Stats.final_damage` is `base x ability_modifier x 40/(40+defence)`,
 rounded, never below 1. Defence gives diminishing returns and can never soak a
-hit to nothing.
+hit to nothing. Deals Damage is the blow: a Damage effect written under Effects
+beside it is a second one, landed and listed as well. Breakthrough had one by
+mistake until 2026-12-25; `tooltips` fails on a line listed twice.
 
 **Conditions tick differently on purpose.** `dot_base_damage` is
 `power_behind x the condition's own dial`, deliberately *without*

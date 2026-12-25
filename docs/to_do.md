@@ -2,6 +2,16 @@
 
 Everything built on 24 and 25 December is in one place: [the report](report_2026-12-25.md). Its part 5 has the questions that matter most, and part 6 what to play, in order.
 
+## Updates, looked at on 25 December
+
+The project is on Godot 4.7.2 and Dialogue Manager 4.1.0.
+
+- [ ] **Dialogue Manager 4.3.0** (19 December). It works on Godot 4.6 and later, so it can go in by itself, and the laptop gets it with the next pull. The game needs nothing that is in it. What it mends here is small: every conversation played stays in memory until the game closes (its one line for that was tried in a copy, and works). First in a copy, with the suites that hold conversations, then as a change of its own. A 3 MB download, from [its page on GitHub](https://github.com/nathanhoad/godot_dialogue_manager/releases).
+- [ ] **Godot 4.8** (10 December), once 4.8.1 is out. Nothing here needs it yet.
+  - It brings: the crash when several fonts are imported at once is mended ([111039](https://github.com/godotengine/godot/issues/111039)). That is most likely the one `tools/import_project.sh` works round.
+  - Why wait: faults new in 4.8, still open, touch what this game does all the time. A pad can go to the wrong button when two are equally near ([126346](https://github.com/godotengine/godot/issues/126346)), and a panel of wrapped text can be put in the wrong place ([126714](https://github.com/godotengine/godot/issues/126714)).
+  - It takes: both computers on the same day, since 4.8 writes `project.godot` in a new form. On each, the editor and 1.4 GB of export templates. A new import, which can add lines to the pictures' `.import` files, the artist's too. Its path in `tools/find_godot.sh`, and every suite again.
+
 ## 25 December · Throwing and moving things (a trial)
 
 [The rules, the tables and how to try it](throwing_trial.md). Four fights, the last cards in Arena Mode.
@@ -31,7 +41,8 @@ Everything built on 24 and 25 December is in one place: [the report](report_2026
 [What was wrong and what happens now](evergrove_pass.md#phase-2-what-lasts-moves-in-the-middle-of-others-tethers-walls-and-two-machines).
 
 - [x] Built: spells carried between maps, saves and fights, moves in the middle of other moves, whose choice a question is, enemies at walls, and what the joiner hears during a fight.
-- [ ] Breakthrough strikes twice. Its file has a blow of its own on top of the one every damaging move has, and has had since it was made. So its ×0.5 lands twice, ×1.0 in all, and takes 18 off a tether. The aim prompt shows both. The tooltip and the character sheet show one, half of what it does. One blow of ×1.0 (the same damage, 12 off a tether), or one of ×0.5 (half of what it does now)?
+- [x] Breakthrough strikes once (you, 25 December): one blow of ×0.5. It landed two since it was made, so it does half of what you have played, and takes 12 off a tether instead of 18.
+- [ ] Play Breakthrough again. At level 20 with a basic weapon, a Barbarian of the same level takes 11 from it, and 33 from her Greatsword Attack. If that is too little for a charge, ×1.0 gives back what it did.
 - [ ] Amplifying goes no deeper than the third gate. So Overcharge (level 24) gives nothing to a third gate spell or a deeper one, though it says "for each gate deeper". Should amplifying reach further, or Overcharge say so?
 - [ ] If Enfina falls, the shield Protective Strike gave an ally stays, and so does Make It Count's mark. Should they go with her?
 - [ ] Element Up is not used by a readied move or a reaction. It waits for the next move of a turn. Is that right?
@@ -181,7 +192,7 @@ To decide (nothing was changed for these):
 
 - [ ] Titanfall's splash comes with Enfina's opportunity attacks but not with Riposte, which has no Titanfall rank. Leave it, or
   should Riposte splash too?
-- [ ] The brief calls Reads the Form Alithia's. In the game it is Enfina's, from level 32, and it stayed so. Is that right?
+- [x] Reads the Form is Enfina's, from level 32 (you, 25 December).
 - [ ] Reads the Form counts a creature anybody has studied, not only one she has. Keep it?
 - [ ] Moves with a quick time (Intimidate, Persuade, Deceive, Accusation) have none when readied, and land in full. A readied
   Breakthrough strikes without charging. Secondary actions can be readied, though the button says "Main Action". Which of these

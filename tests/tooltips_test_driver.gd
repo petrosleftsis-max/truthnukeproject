@@ -113,6 +113,17 @@ func run_test():
 			if line.replace("(on yourself)", "").strip_edges() == "-":
 				blank.append(skill.name)
 	ok(blank.is_empty(), "and every effect on them is described", "%s" % [blank])
+	# Nor is any said twice. Breakthrough had a blow written beside the one Deals Damage gives: it was listed twice, and landed twice
+	# (the designer, 2026-12-25: "breakthrough should strike once").
+	var twice := []
+	for book in [SkillDatabase.skills, ItemDatabase.items]:
+		for key in book:
+			var said := {}
+			for line in ui.build_skill_tooltip(book[key], holder).split("\n"):
+				if line.begins_with("- ") and said.has(line):
+					twice.append("%s: %s" % [book[key].name, line])
+				said[line] = true
+	ok(twice.is_empty(), "and none of them is said twice", "%s" % [twice])
 	for key in ["run", "guard", "stealth", "study"]:
 		for line in ui.build_skill_tooltip(SkillDatabase.skills[key], holder).split("\n"):
 			if line.begins_with("- "):

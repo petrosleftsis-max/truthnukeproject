@@ -803,6 +803,8 @@ func breakthrough():
 	ok(combat.get_range_tiles(charge, enfina.position, 0, enfina).has(there + Vector2i(4, 0)), "as far as she walks, through what she can smash")
 	ok(charge.uses_stat_contest and is_equal_approx(charge.ability_modifier, 0.5) and is_equal_approx(charge.charge_aside_share, 1.0),
 		"contested, at half the multiplier it had, the whole of it on whoever she beats")
+	var blows := charge.all_effects().filter(func(effect): return effect.type == EffectDefinition.EffectType.DAMAGE)
+	ok(blows.size() == 1, "one blow, as its tooltip says (the designer, 2026-12-25: \"breakthrough should strike once\")", "%d" % blows.size())
 	weak_at_it(foe)
 	var hp: int = foe.hp
 	var foreseen: Dictionary = combat.charge_outcome(enfina, charge, there + Vector2i(4, 0))
@@ -917,6 +919,8 @@ func contested_down_the_line():
 		and not said.contains(third.name), "  the prompt: pushed aside, too strong to be, and nobody past them", said)
 	ui.hide_hit_preview()
 	var full: int = combat.predict_hit(enfina, first, charge).damage
+	var once: int = combat.resisted_damage(first, charge.damage_type, combat.skill_damage(enfina, first, charge))
+	ok(full == once, "  the whole blow is one of her blows with it, not two", "%d, one is %d" % [full, once])
 	await combat.use_skill("breakthrough", enfina, there + Vector2i(6, 0), false)
 	await settle(5)
 	ok(first.position.y != there.y and 9999 - first.hp == full, "the first loses: the whole blow, and shoved aside", "%s, %d (whole %d)" % [first.position, 9999 - first.hp, full])

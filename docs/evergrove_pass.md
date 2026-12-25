@@ -326,8 +326,8 @@ the queue and the question are played as in a fight. `erysichthon` holds the Cla
 reaction, `enfinatrial` and `grovetime` the settled rule. The 34 suites that
 touch reactions, walks and hits passed on this code, and so did the probe `groveready`.
 
-**Left for the designer** (in the [to-do list](to_do.md), "Reactions"): Riposte and Titanfall's splash; whose Reads the Form is (the brief
-says Alithia's, the game has it as Enfina's); whether anybody's Study counts for it; quick times, a charge and secondary actions when
+**Left for the designer** (in the [to-do list](to_do.md), "Reactions"): Riposte and Titanfall's splash; whose Reads the Form is (Enfina's:
+the designer, 25 December; the brief said Alithia's by mistake); whether anybody's Study counts for it; quick times, a charge and secondary actions when
 readied; what a reaction leaves out of a cast. If the party ever has two turns in a round, the free reaction would come back at each of
 them: that is reported in the ledger, and no rule was made for it.
 
@@ -373,7 +373,7 @@ designer". No number of a skill or an enemy was changed.
 
 | What was wrong | What happens now |
 | --- | --- |
-| The aim prompt said Breakthrough would take 9 off a tether, and it took 18. It lands two blows, and the prompt counted one | It says 18 |
+| The aim prompt said Breakthrough would take 9 off a tether, and it took 18. It landed two blows, and the prompt counted one | It said 18. Since then it lands one, and both say 12 (the designer, 25 December: "breakthrough should strike once") |
 
 **Things that go off** (suite `chains`)
 
@@ -429,7 +429,7 @@ holds, and a rest wherever it is taken.
 - What two machines compare each turn is health, tiles, standing and conditions. Gates, uses and tethers are not in it.
 - Effects on guards do not carry into the fight. That is approved and not built (ledger, "Effects on guards carry into a fight").
 
-**Left for the designer** (in the [to-do list](to_do.md), "Shared systems"): Breakthrough's second blow, the three-gate limit of amplifying, two of Enfina's techniques
+**Left for the designer** (in the [to-do list](to_do.md), "Shared systems"): the three-gate limit of amplifying, two of Enfina's techniques
 once she has fallen, Element Up with readied moves, a stopped Self Destruct, and Erysichthon at walls.
 
 ### Phase 3: what a frame costs, starting, exports, and the sight and sound of a place
@@ -498,6 +498,8 @@ and the text of the brief of 16 December, if anything in its section 5 is still 
 
 ## Test runs
 
+- 25 December, later: with Breakthrough striking once, **212 of 212 again**: 205 side by side, then the seven that go by the clock one at a
+  time. Its new checks failed on the file as it was: `enfina` (60 damage where one blow is 30) and `tooltips` (a line listed twice).
 - 25 December, everything in the working copy together (the reliability brief's three phases, 100% scaling, Hurl and Grab on allies with
   Sealed and Buffeted, the kegs, and the throwing trial): **212 of 212 registered suites pass**. 205 side by side over six copies in 23 minutes,
   then `net castcost impact sneak outside erysichthon cards` one at a time in 6. `scaling` failed once and was corrected: it expected a weapon
