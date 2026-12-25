@@ -819,11 +819,15 @@ func claw_reacts():
 	ok(outside.x > -99999, "a step from two tiles out to three", "%s -> %s" % [inside, outside])
 	combat.current_combatant = combat.combatants.find(cyrus)
 	var had: int = cyrus.hp
+	var most: int = combat.get_effective_stat(cyrus, "max_hp")
 	said.clear()
 	put(cyrus, outside)
 	await combat.check_reactive_skills(cyrus, inside, outside)
 	await settle()
 	ok(cyrus.hp < had and heard("Claw"), "Cyrus walks out of it and is clawed as he goes", "%d -> %d" % [had, cyrus.hp])
+	# Vitality Devour takes its 10 with that Claw as with any other: every qualifying hit, reactions too (the designer, 2026-12-24).
+	ok(combat.get_effective_stat(cyrus, "max_hp") == most - 10, "and 10 of his maximum health drained with it, once",
+		"%d -> %d" % [most, combat.get_effective_stat(cyrus, "max_hp")])
 	ok(int(boss.get("reactions_spent", 0)) == 1 and not boss.reaction_used, "one of his three reactions spent; two left for Gate Devour",
 		"%d spent" % int(boss.get("reactions_spent", 0)))
 	# Walking about within reach sets nothing off.

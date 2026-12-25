@@ -26,6 +26,7 @@ words of Claude's are PROPOSAL, in `docs/design_status_ledger.csv` and `docs/wor
 | 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | Done 2026-12-18 |
 | 6 | Reliability: previews against what happens, exploration | section 6 | Working copy, Claude and Codex, 19 December |
 | 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | To do |
+| 8 | Reactions as standard play, the first phase of the reliability brief of 24 December | that brief | Built 2026-12-24 (below, "The reliability brief") |
 | - | Tall objects, depth and the artist's specs | section 1 | Done in a separate session: trees in parts (`a209f46`), tall things as painted (`f9f6a77`); its wording is section 20 |
 
 ## What was there (the audit)
@@ -279,6 +280,56 @@ Found on the way (2026-12-18, while building the Feast wash), each of this batch
 - The danger view's stripes do not count a move's uses (`threat_skills` asks `can_afford_skill`, which leaves uses out), so a move
   with none left still paints where it would reach. The wash asks `uses_left`, as the AI does.
 - The log said "Alithia healed Cyrus for 1099" when his health rose from 7 to 14: it says the heal as rolled, not what it did.
+
+## The reliability brief (24 December 2026)
+
+The designer's brief "Evergrove — Gameplay Reliability and Batch 7 Continuation". They have played A and B and Enfina's techniques, and
+liked them, so none of their numbers or rules is changed here.
+
+### Phase 1: reactions, apart from Prepared Wind Shot
+
+**What was wrong.** Two rules the designer approved on 18 December only worked with the Prepared Wind Shot option on, since
+`Combat.wind_trial()` stood in front of them. Both are standard play now, and the option is only about preparing Wind Shot.
+
+| Rule | What happens now |
+| --- | --- |
+| On-hit passives on every qualifying hit | Ordinary reactions, opportunity attacks, readied moves and a last lunge set off what a hit on the owner's own turn does, for both sides. Once for each creature hit, never on a miss or a graze |
+| Reads the Form | Her free reaction is apart from her ordinary one and is used first. Spending the ordinary one leaves it, and the same studied creature can draw both. It gives no room to prepare anything |
+
+**What each passive does on a reaction**, by its own words:
+
+| Passive | On a reaction |
+| --- | --- |
+| Tremor | Shoves whoever stands beside the one hit. The step afterwards is only for the owner's own turn |
+| Titanfall | Splashes on an opportunity attack made with her greatsword. Not on Riposte, which has no Titanfall rank |
+| Measured Eye | Studies, as before: it was always part of every hit |
+| Vitality Devour | Erysichthon's Claw drains 10 of the most health as somebody walks out of its reach |
+| Rampage | Gives an action back only for a felling on the owner's own turn, so never on somebody else's |
+| Overload, Spellstrike, Spreads It | Work, once for a hit, and what they deal sets off nothing more |
+| Night Hunter | Only for a felling begun from hiding on Cyrus's own turn |
+
+**Faults found while testing it, and fixed.** Each has a check that failed first.
+
+| What was wrong | Where |
+| --- | --- |
+| A readied move gave its target what it should give its user: a readied Light Swing healed the enemy | `Combat._land_reaction`, `_done_to_its_user` |
+| A readied tethered spell (Sleep) left its condition on for good, with no tether | `Combat._hold_reaction_on_tether` |
+| A readied spell of the ground, or a summons, spent its casting and left nothing | `Combat._fire_readied`, `_sets_down` |
+| Somebody shoved off their way in mid-walk was put back on the old way at once | `CController._shoved_off_the_way` |
+| The reaction question left Drills III out of the damage it showed, and called a free readied move paid | `ReactionPrompt.forecast`, `cost_line` |
+
+**One change to a number, to know about.** Drills III says "every reaction of hers has +25% Output Efficiency". A readied move of
+Enfina's now counts as one, as a prepared Wind Shot's release already did.
+
+**Checks.** The new suite `everyhit` plays all of this through the real paths, once with the option off and once with it on. The walk,
+the queue and the question are played as in a fight. `erysichthon` holds the Claw's drain, `undo` what may not be undone after a free
+reaction, `enfinatrial` and `grovetime` the settled rule. The 34 suites that
+touch reactions, walks and hits passed on this code, and so did the probe `groveready`.
+
+**Left for the designer** (in the [to-do list](to_do.md), "Reactions"): Riposte and Titanfall's splash; whose Reads the Form is (the brief
+says Alithia's, the game has it as Enfina's); whether anybody's Study counts for it; quick times, a charge and secondary actions when
+readied; what a reaction leaves out of a cast. If the party ever has two turns in a round, the free reaction would come back at each of
+them: that is reported in the ledger, and no rule was made for it.
 
 ## Later batches
 

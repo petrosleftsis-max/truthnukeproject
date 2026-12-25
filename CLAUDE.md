@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 197 suites and takes a while. Each one boots the real game
+A full run is 198 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -515,7 +515,7 @@ in darkness without `sees_in_darkness`.
 how you fight. `burn_turns_of`. Blazed Path: `blaze_where_they_walk` from the walk, a zone with "blazed_by", `blazed_for` in `hem_cost`, `blazed_path_bonus` in `set_controlled_combatant`. Flashover and
 Cauterise: `needs_own_burn`, `ends_own_burn` (`_after_own_fire`), `modifier_per_burn_turn` in `modifier_of`, `heal_per_burn_turn`. Share the Fire: a condition's `dot_lands_on_source` (`_who_a_tick_lands_on`).
 Through the Fire: `walks_through_fire`, `immune_while_burning`. Burning Titanfall: `_burning_titanfall`, from `_after_landing`. Drills: a passive's `reactions_granted` (`_reactions_open_to`, read by
-`_react`; off the action bar), Riposte, Step In (`steps_in`, `_stepped_in`, `_take_blows_stepped_into`), `reactions_harder`. Reads the Form: `_spend_the_reaction`. Throw a Friend and Anything Is a Weapon:
+`_react`; off the action bar), Riposte, Step In (`steps_in`, `_stepped_in`, `_take_blows_stepped_into`), `reactions_harder` (a readied move too). Reads the Form: below, "Reactions". Throw a Friend and Anything Is a Weapon:
 `throws_friends`, `throws_things`, `BattleObjectDefinition.can_be_thrown`, in `_grip_refusal`, `throw_destinations`, `_hurl` and `CController.is_valid_skill_target`. Arrest: `needs_nerve_shaken`,
 EffectType ARREST. Carries Them: `StealthWatch._carries_at_full_pace`, whoever leads.
 **Through, not around** (`docs/proposals_2026-11-26_enfina.md`, the designer's picks of 2026-11-26; PassiveDefinition group of that
@@ -2808,7 +2808,19 @@ one section each, and every rule is a per-creature switch:
   `_reaction_target` is who it lands on. `_choose_option` asks the player through
   `ReactionPrompt.ask/choose` with a `happening` line. `acting_foreseen` is set
   around `_ai_follow_intent`'s use_skill, for Foreseen Blow.
+  **What a hit sets off** (the designer, 2026-12-24; `everyhit`): `_land_reaction` calls `_after_landing` once for each it lands on,
+  as `_use_skill` does, so an on-hit passive works on every reaction, opportunity attack, readied move and last lunge, either
+  side's. What is only for its owner's own turn asks that itself (`_after_felling`, `on_whoever_acts`), and what a passive deals
+  never goes through `_after_landing`. `_land_reaction` says whether it landed; what the move does to its own user is
+  `_done_to_its_user`, once, by whoever called it.
+  **Reads the Form** (`reads_the_form`): her free reaction is apart from her ordinary one. Ask `reaction_left_for(reactor, against)`
+  or `_can_react(reactor, against)`, never `reaction_used` alone: the free one may be left for that one creature. `free_against`
+  is whom it is free for among those it lands on, `_spend_the_reaction` pays, and both come back as her turn begins.
+  `ReactionPrompt.cost_line` asks the same.
 - **"Ready"**: `comb.readied` (`ready_action`, `drop_readied`, `_fire_readied`).
+  Going off it does all the same move does on a turn, by the same functions: `_readied_landing` says where and on whom,
+  `_sets_down` lays its zone, trap or summons, `_done_to_its_user` is its user's part, and `_hold_reaction_on_tether` ties whatever
+  a tethered one put on or set down (2026-12-24).
   The gate and main action are spent at readying. It's dropped at the start of
   its user's turn, by a stagger, by changing sides or breaking, and by a hold
   only when `_ready_impossible`. ENTERS_AREA's `area` is `ready_area(comb,

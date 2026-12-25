@@ -1,5 +1,24 @@
 # Prepared Actions · first slice and original proposal
 
+## 24 December · two of these rules are standard play now
+
+The designer asked for two rules of this proposal apart from the Wind Shot option. Both are built, for every game, whether Prepared
+Wind Shot is on or off:
+
+- **Reads the Form** (section 6). Her free reaction is apart from her ordinary one, is used first, and is still there after the
+  ordinary one is spent. The same studied creature can draw both. It covers a readied move going off, judged by who stands where it
+  lands, before the roll.
+- **On-hit passives on every qualifying hit** (section 6a): ordinary reactions, opportunity attacks, readied moves and
+  Erysichthon's last lunge, for both sides.
+
+Three faults of the old Ready were found while testing this and are fixed. What a move does to its own user went to its target
+(a readied Light Swing healed the enemy). A readied tethered spell left its condition on for good, with no tether. A readied spell
+of the ground, or one that calls somebody up, spent its casting and left nothing. A readied move now does all that the same move
+does on a turn, by the same functions (`Combat._sets_down`, `_done_to_its_user`, `_hold_reaction_on_tether`).
+
+The suite `everyhit` plays all of it twice, with the option off and on. Renewal, more triggers, chains and the Intuition change are
+not built. The sections below are the proposal as it was written on 18 December, with notes where the code now differs.
+
 ## 21 December · Kindling retired
 
 The designer removed all three ranks. Earlier examples about counting spells no longer apply to either ordinary casts or prepared releases.
@@ -191,7 +210,7 @@ an ordinary reaction, an opportunity attack, a prepared move. It holds for the p
 says it works only on its owner's turn keeps to that. Nothing acts twice for one hit, and nothing a passive does sets it off
 again.
 
-**What is there now** (looked into, 2026-12-18):
+**What is there now** (looked into, 2026-12-18; built 2026-12-24, so this is how it was):
 - The after-landing passives run in one place, `_after_landing`, called only from `_use_skill`'s loop over a move's targets.
   Reactions, opportunity attacks (Leaves Reach), readied moves and Erysichthon's last lunge land through `_land_reaction`,
   which never calls it.
@@ -220,10 +239,12 @@ again.
   - `_after_landing` is not entered again for the same attacker while it runs.
 
 **What it changes in play** (for the designer to watch; nothing decided here):
-- Enfina's Riposte carries Titanfall's splash and Tremor's shove, where she has them.
+- Enfina's Riposte carries Tremor's shove, where she has it. (Corrected 2026-12-24: not Titanfall's splash. Titanfall is
+  Greatsword Attack's rank at 64, so it comes with her opportunity attacks. Riposte has no ranks. Open for the designer.)
 - Any other reaction, of either side, carries what its owner's passives do on a hit.
-- Erysichthon: nothing now. His one reaction, Gate Devour, deals no damage, and his last lunge's bites are Chomps, which
-  Vitality Devour leaves alone. A damaging reaction given him later would drain.
+- Erysichthon: his Claw, when somebody walks out of its reach, now drains 10 of their most health as his Claw does on his own
+  turn. (Corrected 2026-12-24: this said "nothing now", but Claw has been a reaction of his since 5 December.) His last lunge's
+  bites are Chomps, which Vitality Devour leaves alone.
 
 ## 7. Cancelling, lapsing, revalidating
 

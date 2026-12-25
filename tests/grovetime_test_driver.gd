@@ -334,7 +334,7 @@ func preparation(battle: Combat):
 		ok(battle._can_react(reader,foe) and battle.free_against(reader,[owner,foe]) == foe,"studied in area permits response after paid one")
 		ok(battle.free_against(reader,[owner]).is_empty(),"trigger-only enemy does not qualify")
 		battle._spend_the_reaction(reader,foe)
-		ok(reader.get("free_round",-1) == battle.round_number and not battle._can_react(reader,foe),"free response spent once")
+		ok(reader.get("free_reaction_spent",false) and not battle._can_react(reader,foe),"free response spent once")
 		var barrier := battle.board_fingerprint(reader)
 		reader.erase("free_reaction_spent")
 		ok(barrier != battle.board_fingerprint(reader),"even a free response prevents undo")

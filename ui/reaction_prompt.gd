@@ -43,14 +43,18 @@ func _ready():
 var battle: Combat
 
 
-# PROPOSAL wording. Ready already paid for its spell and always uses a reaction.
-static func cost_line(fight: Combat, actor: Dictionary, target: Dictionary, ready := false) -> String:
+# PROPOSAL wording. A readied spell was paid for as it was readied, and what is left to pay is the reaction. Free or not is asked of
+# whoever `skill` would land on, a readied move's too, as the reaction itself asks it (Combat.free_against: Reads the Form).
+static func cost_line(fight: Combat, actor: Dictionary, target: Dictionary, ready := false, skill: SkillDefinition = null) -> String:
 	if not is_instance_valid(fight):
 		return "Reaction"
 	var left := maxi(0, int(actor.get("reactions_per_round", 1)) - int(actor.get("reactions_spent", 0)))
 	if actor.get("reaction_used", false):
 		left = 0
-	if not ready and fight.reaction_is_free(actor, target):
+	var lands_on: Array = [target]
+	if skill != null and target.has("position"):
+		lands_on = fight._readied_landing(actor, skill, target).victims if ready else fight.reaction_targets(actor, target, skill, target.position)
+	if not fight.free_against(actor, lands_on).is_empty():
 		return "Reads the Form · Free reaction · %d left" % left
 	return "Reactions %d → %d · Return next turn" % [left, maxi(0, left - 1)]
 
@@ -67,7 +71,12 @@ static func health(who: Dictionary) -> String:
 static func forecast(fight: Combat, actor: Dictionary, target: Dictionary, skill: SkillDefinition) -> String:
 	if not is_instance_valid(fight) or not actor.has("position") or not target.has("position"):
 		return ""
+	# Out of turn, as it will land: some of what is behind it is for that alone (Drills III).
+	var reacting: bool = actor.has("reacting")
+	actor["reacting"] = true
 	var hit := fight.predict_hit(actor, target, skill)
+	if not reacting:
+		actor.erase("reacting")
 	if hit.heal > 0:
 		return "+%d HP" % hit.heal
 	if hit.deals_damage:
@@ -90,7 +99,7 @@ func detail_for(reactor: Dictionary, target: Dictionary, skill: SkillDefinition,
 			lines.append("%s · About %d incoming on hit" % [health(victim), roundi(estimate.damage * option.get("power", 1.0))])
 	var using := label if label != "" else skill.name
 	lines.append("%s · %s → %s" % [health(reactor), using, health(target) if not is_same(target, reactor) else "Self"])
-	var charge := cost_line(battle, reactor, target, ready)
+	var charge := cost_line(battle, reactor, target, ready, skill)
 	var blocked := ready and skill.spell_slot_level > 0 and is_instance_valid(battle) and battle.cannot_cast_here(reactor)
 	var preview := "Casting blocked" if blocked else forecast(battle, reactor, target, skill)
 	if preview != "":

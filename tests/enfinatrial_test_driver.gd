@@ -782,7 +782,8 @@ func overlapping_protections():
 	c.passives.append(load("res://data/passives/reads_the_form.tres"))
 	c.reaction_used = false
 	boss.studied = true
-	ok("Free" in ReactionPrompt.cost_line(combat, c, boss) and not "Free" in ReactionPrompt.cost_line(combat, c, boss, true), "Reads the Form applies to ordinary reactions, never Ready")
+	# A readied move as well, since 2026-12-24: the designer's rule of 2026-12-18, "prepared or ordinary" (the ledger, Reads the Form).
+	ok("Free" in ReactionPrompt.cost_line(combat, c, boss) and "Free" in ReactionPrompt.cost_line(combat, c, boss, true), "Reads the Form applies to ordinary reactions, and to a readied move")
 	trial.choices = func(_title, _labels): return 0
 	ok(await use("coordinate", boss, c) and c.get("free_reaction_spent", false) and not c.reaction_used, "An eligible Reads the Form keeps the paid reaction")
 	await close()

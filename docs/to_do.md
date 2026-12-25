@@ -8,6 +8,11 @@
 - [ ] H3, H5, H7, H8 and H9 are still only ideas ([the list](handoff_2026-12-12.md#unfinished-or-waiting)). Say if you want any of them.
 - [x] Evergrove replaces the planned dungeon demo, so its questions and its maps are off this list. The Dungeon Demo already on the title screen is left as it is.
 
+## 24 December · What you said about A, B and Enfina's techniques
+
+- [x] You have played Batches A and B and Enfina's techniques, and liked them. They stay as they are, but for the attribute scaling you then
+  asked for.
+
 ## 24 December · Moving to your good PC
 
 - [x] Everything else is on GitHub's main, as you asked: Codex's unfinished work, your Evergrove map and its Auvren tileset, the Rotten Fruit's re-save and three Arena playtest logs.
@@ -90,10 +95,32 @@
   acceptance tests (now 46).
 - [ ] The two they leave open (section 17): Rampage's action back when a prepared move fells somebody during its owner's own
   turn; and the gates spent amplifying a casting cut short, given back with it?
-- [ ] On-hit passives on every qualifying hit (section 6a) changes ordinary reactions in play once built: Enfina's Riposte
-  with Titanfall's splash and Tremor's shove. Worth a look when it comes.
+- [x] On-hit passives on every qualifying hit (section 6a), and Reads the Form's free reaction apart from the ordinary one: built
+  2026-12-24, in every game. What they left open is in the 24 December section below.
 - [ ] Reads the Form's "once per round": it comes back at each of her turns, which is once a round while nobody of the party
   has a second turn (section 6). Nothing changed; to decide if extra turns ever come to the party.
+
+## Reactions (2026-12-24)
+
+To play:
+
+- [ ] Enfina at 32 or more against somebody studied: let them walk off twice in one round. The first swing is free, the second
+  spends her reaction. Is it clear on the screen which one you are being asked for?
+- [ ] Erysichthon at 18: walk out of his reach. His Claw now drains 10 of your most health as well as hitting, as on his own turn.
+  Fair, or too much on top of the hit?
+- [ ] Ready a Light Swing, a Silence and a Sleep. The mend, the zone and the tether should come as on a turn of your own.
+
+To decide (nothing was changed for these):
+
+- [ ] Titanfall's splash comes with Enfina's opportunity attacks but not with Riposte, which has no Titanfall rank. Leave it, or
+  should Riposte splash too?
+- [ ] The brief calls Reads the Form Alithia's. In the game it is Enfina's, from level 32, and it stayed so. Is that right?
+- [ ] Reads the Form counts a creature anybody has studied, not only one she has. Keep it?
+- [ ] Moves with a quick time (Intimidate, Persuade, Deceive, Accusation) have none when readied, and land in full. A readied
+  Breakthrough strikes without charging. Secondary actions can be readied, though the button says "Main Action". Which of these
+  are as you want them?
+- [ ] A reaction leaves out what a cast does as a cast: plasma through water, fire fanned by wind, barrels broken, chains and
+  repeated castings, the offer of a ward. These are not on-hit passives, so they were left out. Should any come with a reaction?
 
 ## Ambush and stealth (2026-12-17)
 

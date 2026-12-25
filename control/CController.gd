@@ -2312,6 +2312,8 @@ const STEP_ARRIVAL_TIMEOUT = 15.0
 ## Only one step arrival is ever in flight at a time (_processing_step itself
 ## guarantees that), so a single shared flag is safe here.
 var _step_arrival_finished := false
+## Whether the last step ended with the walker shoved somewhere else by what it set off (_handle_step_arrival).
+var _shoved_off_the_way := false
 
 func _process(delta):
 	_keep_the_threads()
@@ -2482,6 +2484,8 @@ func _handle_step_arrival():
 	update_points_weight()
 	# Walked away from somebody they had hold of, they let go (Grab).
 	combat.check_holds()
+	# Where they stand before what the step sets off, which may shove them away from it.
+	var stood: Vector2i = mover.position
 	await combat.check_reactive_skills(mover, old_position, new_position)
 	# Into a zone or out of one (Combat "Zones").
 	combat.sync_zones()
@@ -2533,12 +2537,20 @@ func _handle_step_arrival():
 		controlled_node.play_idle()
 		check_turn_completion.call_deferred()
 		return
+	# Shoved off the way by what the step set off (Tremor, water that sweeps along): the way drawn does not start where they are
+	# now, and the next step of it would take them back over whatever lies between, for the price of a tile. The step is paid for
+	# and the walk ends there, with the rest of it still theirs: the player says where to go, and the AI goes on from there (ai_move).
+	_shoved_off_the_way = mover.position != stood
+	if _shoved_off_the_way:
+		refresh_occupancy()
+		update_points_weight()
+		controlled_node.position = combat.sprite_point(mover)
 	# Somebody may have just walked into view, or walked into somebody's view.
 	# Stopping here is the point of it: the reveal is worth seeing rather than
 	# happening somewhere in the middle of a run, and whoever was walking gets
 	# to decide what to do now that there is somebody on the map who was not
 	# there a moment ago.
-	if not combat.reveal_anyone_now_seen().is_empty():
+	if not combat.reveal_anyone_now_seen().is_empty() or _shoved_off_the_way:
 		movement -= get_tile_cost(new_position) * (2 if squeezing else 1) * dragging * hemmed
 		settle_undo_point()
 		_path = []
@@ -2650,8 +2662,19 @@ var _walk_is_awaited := false
 
 func ai_move(target_position: Vector2i):
 	# Nobody who is down walks on, whatever whoever plays them still had in mind for them.
-	if not combat.get_current_combatant().get("alive", false):
+	var walker: Dictionary = combat.get_current_combatant()
+	if not walker.get("alive", false):
 		return
+	await _ai_walk_to(target_position)
+	# Shoved off the way by what a step set off: on from there by a way of its own, with what is left of their walk. Each time
+	# round has paid for a step at the least, so it ends.
+	while _shoved_off_the_way and still_in_a_battle() and is_same(walker, combat.get_current_combatant()) and walker.get("alive", false) \
+			and movement > 0 and walker.position != target_position and not combat.has_restriction(walker, "prevents_movement"):
+		await _ai_walk_to(target_position)
+
+
+func _ai_walk_to(target_position: Vector2i):
+	_shoved_off_the_way = false
 	var current_position = tile_map.local_to_map(controlled_node.position)
 	find_path(target_position)
 	_walk_is_awaited = true

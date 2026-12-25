@@ -174,7 +174,7 @@ func _hits(user: Dictionary, skill: SkillDefinition, target: Dictionary) -> Arra
 
 func _ordinary(ally: Dictionary, t: Dictionary, part: int) -> Array:
 	var found := []
-	if not party(ally) or not battle._can_react(ally) or battle.hidden_from(ally, t):
+	if not party(ally) or not battle._can_react(ally, t) or battle.hidden_from(ally, t):
 		return found
 	for key in ORDINARY.get(ally.combatant_key, []):
 		if not key in ally.skill_list:

@@ -180,6 +180,14 @@ func run_test():
 	someone.reaction_used = true
 	ok(not controller.can_undo_move(), "nor once somebody's reaction is spent")
 	someone.reaction_used = false
+	# The free one of Reads the Form, and one of several a round, are spent as surely (2026-12-24).
+	someone["free_reaction_spent"] = true
+	ok(not controller.can_undo_move(), "nor their free one")
+	someone.erase("free_reaction_spent")
+	var spent: int = someone.get("reactions_spent", 0)
+	someone["reactions_spent"] = spent + 1
+	ok(not controller.can_undo_move(), "nor one of several")
+	someone["reactions_spent"] = spent
 	combat.set_hidden(someone, true)
 	ok(not controller.can_undo_move(), "nor once somebody's hiding has changed")
 	ui.refresh_action_buttons()

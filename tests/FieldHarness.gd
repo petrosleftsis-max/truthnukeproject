@@ -22,9 +22,9 @@ func spot(x: int, y: int) -> Vector2i:
 	return origin + Vector2i(x, y)
 
 
-func open_fight():
+func open_fight(level: int = 32):
 	Campaign.reset()
-	Campaign.set_party(PARTY, 32)
+	Campaign.set_party(PARTY, level)
 	Campaign.calendar_minutes = 720
 	Campaign.set_weather("clear", 3)
 	Campaign.current_map = "res://maps/crossroads_explore.tscn"

@@ -2091,10 +2091,8 @@ func board_fingerprint(walker: Dictionary) -> String:
 	# A blazed trail is left on the board: no walking that back ("Enfina").
 	parts.append(zones.filter(func(zone): return zone.has("blazed_by")).map(func(zone): return zone.tiles.size()))
 	for comb in combatants:
-		if wind_trial():
-			# Cancelling by walking is reversible. Consuming even a free
-			# response or a spare capacity is an ordinary undo barrier.
-			parts.append([comb.get("free_reaction_spent",false),comb.get("reactions_spent",0)])
+		# A reaction spent, the free one or one of several, is not to be walked back past.
+		parts.append([comb.get("free_reaction_spent", false), comb.get("reactions_spent", 0)])
 		var working := []
 		for passive in active_passives(comb):
 			working.append(passive.resource_path)
@@ -2619,27 +2617,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			_studied_tiles[impact_position] = {"name": breakable_name(impact_position),
 				"max_hp": breakable_health(impact_position), "physical": physical_on(controller.tile_map, impact_position)}
 			combatant_studied.emit(studied_tile(impact_position))
-		for effect in skill.all_effects():
-			if effect != null and effect.type == EffectDefinition.EffectType.SUMMON and effect.summons != "":
-				_summon_all(attacker, effect, impact_position, skill)
-			# A trap on the ground aimed at ("Traps"), or a zone left on it ("Zones").
-			if effect != null and effect.type == EffectDefinition.EffectType.TRAP:
-				set_trap(attacker, effect, impact_position, skill)
-				trapped_ground = true
-			if effect != null and effect.type == EffectDefinition.EffectType.ZONE:
-				# Where a beckoning light goes, if it has somewhere (Beckoning Light).
-				lay_zone(attacker, effect, [destination] if effect.zone_at_destination and skill.beckons and destination != NO_AREA else tiles, skill)
-				trapped_ground = true
-			# Dispel Magic at bare ground: the zone on it; at cover that is not there,
-			# the spell that made it - nothing else ever touches it ("Dispelling").
-			if effect != null and effect.type == EffectDefinition.EffectType.DISPEL_MAGIC:
-				var there := get_combatant_at(impact_position)
-				if there.is_empty():
-					dispel_zones_at(attacker, impact_position, skill)
-					trapped_ground = true
-				elif there.has("object") and there.get("illusion", false):
-					dispel_magic(attacker, there, skill)
-					trapped_ground = true
+		if _sets_down(attacker, skill, impact_position, tiles, destination):
+			trapped_ground = true
 		_dealt_now = 0
 		# A roll each, rather than one for the whole use. A blast landing among
 		# two enemies is two chances to connect, and each is judged against that
@@ -2795,15 +2774,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		# arm that swung it. Once, however many it caught, and only because the
 		# skill landed on somebody.
 		if connected:
-			# Light Swing's finishing mend: twice the share, once a foe.
-			_share_times = _wounded_bonus(attacker, skill, struck)
-			for effect in skill.all_effects():
-				if not effect.applies_to_caster or not attacker.alive:
-					continue
-				apply_effect(attacker, attacker, effect, skill, false)
-			_share_times = 1.0
-			# Their Guard covering those beside them too (Covering Stance).
-			_cover_with_guard(attacker, skill_key, skill)
+			_done_to_its_user(attacker, skill_key, skill, struck)
 		elif targets.is_empty() and _summoned_now.is_empty() and not trapped_ground:
 			# Nothing was standing there to roll against in the first place.
 			update_information.emit("{0} hit nothing.\n".format([attacker.name]))
@@ -3146,9 +3117,10 @@ func use_reactive_skill(skill_key: String, attacker: Dictionary, target: Diction
 	# Further than beside them, burning: she runs to them first (Intercept).
 	if skill.steps_in and rect_gap(rect_of(attacker), rect_of(target)) > 1 and not _intercept_to(attacker, target):
 		return
-	var affected := reaction_targets(attacker,target,skill,trigger_position)
-	var free := free_against(attacker,affected) if wind_trial() else target
-	if wind_trial() and attacker.get("reaction_used",false) and free.is_empty():
+	var affected := reaction_targets(attacker, target, skill, trigger_position)
+	# The free one first, where it lands on somebody they have studied (Reads the Form); with their own spent, that alone.
+	var free := free_against(attacker, affected)
+	if attacker.get("reaction_used", false) and free.is_empty():
 		return
 	if reserved_by(attacker,affected):
 		drop_readied(attacker,"another reaction")
@@ -3202,25 +3174,41 @@ func use_reactive_skill(skill_key: String, attacker: Dictionary, target: Diction
 	var previous_aim = _aimed_tile
 	if part_aim != null:
 		_aimed_tile = part_aim
+	var landed := []
 	for victim in affected:
 		if still_running() and attacker.get("alive",false) and victim.get("alive",false):
-			await _land_reaction(attacker, skill, victim, false, trial != null and part_aim != null)
+			if await _land_reaction(attacker, skill, victim):
+				landed.append(victim)
 	_aimed_tile = previous_aim
 	attacker.erase("reacting")
+	if not still_running():
+		return
+	if not landed.is_empty():
+		_done_to_its_user(attacker, skill_key, skill, _hurt_among(attacker, skill, landed))
 	if skill.tethered:
 		_hold_reaction_on_tether(attacker, skill_key, skill, carried_before)
 	Projectile.settle()
 
 
-## A tethered reaction has landed: whatever it put on anybody is held on a tether, as on a turn ("Tethers").
-func _hold_reaction_on_tether(attacker: Dictionary, skill_key: String, skill: SkillDefinition, carried_before: Array):
-	var took_hold := []
+## Those of `landed` whom `skill` was a blow at: of the other side, by a move that does damage.
+func _hurt_among(attacker: Dictionary, skill: SkillDefinition, landed: Array) -> Array:
+	return landed.filter(func(target): return skill.deals_damage and target.get("side", -1) != attacker.get("side", -1))
+
+
+## A tethered reaction, or a readied move, has landed: whatever it put on anybody is held on a tether, as on a turn ("Tethers"),
+## and `set_down`, what it called up and laid on the ground (a readied one's). With nobody left to hold it, none of it stays.
+func _hold_reaction_on_tether(attacker: Dictionary, skill_key: String, skill: SkillDefinition, carried_before: Array, set_down: Array = []):
+	var took_hold := set_down.duplicate()
+	var standing: bool = attacker.get("alive", false)
 	for pair in carried_before:
 		var had: Array = pair[1]
-		for entry in pair[0].get("status_effects", []):
-			if not had.any(func(old): return is_same(old, entry)):
-				took_hold.append(entry)
-	if took_hold.is_empty() or not attacker.get("alive", false):
+		var added: Array = pair[0].get("status_effects", []).filter(func(entry): return not had.any(func(old): return is_same(old, entry)))
+		if standing:
+			took_hold.append_array(added)
+		else:
+			pair[0]["status_effects"] = pair[0].get("status_effects", []).filter(func(entry):
+				return not entry.get("held_by_tether", false) or not added.any(func(new): return is_same(new, entry)))
+	if took_hold.is_empty() or not standing:
 		return
 	var tether_id := tie_tether(attacker, skill_key, skill)
 	for entry in took_hold:
@@ -3230,7 +3218,10 @@ func _hold_reaction_on_tether(attacker: Dictionary, skill_key: String, skill: Sk
 
 ## A reaction's skill landing on `target`: the roll (or the contest), and what
 ## it does - the same for a reactive skill and a readied move. `sure`: no roll and no contest, it lands (A last lunge's bites).
-func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false, coordinated := false):
+## What a passive does with a hit it does with this one too, either side's (_after_landing; the designer, 2026-12-24), but for
+## what is only for somebody's own turn. What the skill does to its own user is not done here, once for each it caught, but by
+## whoever calls this, once (_done_to_its_user). Whether it landed on them.
+func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false) -> bool:
 	# Whether something was seen flying at them (Projectile), which lands for itself.
 	var flown := Projectile.style_for(self, attacker, skill, target.get("position", attacker.position)) != SkillDefinition.ProjectileStyle.NONE
 	var connected = true
@@ -3241,7 +3232,7 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 		Projectile.verdict(target, Projectile.Verdict.IMAGE)
 		if not flown:
 			MoveFeel.shatter(self, MoveFeel.middle_of(self, target))
-		return
+		return false
 	if connected:
 		var mention_skill = true
 		var grazed = skill.uses_stat_contest and not sure and not resolve_contest(attacker, target, skill)
@@ -3252,24 +3243,26 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 		# A blow that would fell them, and somebody of theirs to see that it never lands (Fallen Friend).
 		var falling: bool = await _falls_instead(attacker, target, skill)
 		if not still_running():
-			return
+			return false
 		if falling:
 			_weapon_attack_made(attacker, skill)
-			return
+			return true
 		# What they are ordered to do, for a spell that orders ("Orders").
 		_order_given = Order.NOTHING
 		if not grazed:
 			_order_given = await _choose_order(attacker, target, skill)
 			if not still_running():
-				return
+				return false
 			_way_given = await _choose_way(attacker, target, skill)
 			if not still_running():
-				return
+				return false
 			_element_given = await _choose_element(attacker, target, skill)
 			if not still_running():
-				return
+				return false
 		_grazing = grazed
 		for effect in skill.all_effects():
+			if effect.applies_to_caster:
+				continue
 			if grazed and effect.type != EffectDefinition.EffectType.DAMAGE:
 				continue
 			apply_effect(attacker, target, effect, skill, mention_skill, 0.5 if grazed else 1.0)
@@ -3278,12 +3271,7 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 			mention_skill = false
 		_grazing = false
 		if not grazed:
-			# The coordinated attack is an ordinary attack. _after_landing includes
-			# the sweep. Keep other reactions on their existing path outside the trial.
-			if coordinated or wind_trial():
-				_after_landing(attacker, target, skill)
-			else:
-				_swept_along(attacker, target, skill)
+			_after_landing(attacker, target, skill)
 		if skill.deals_damage:
 			_note_struck(attacker, [target])
 			var opened: Array = attacker.get("opened_on", [])
@@ -3296,6 +3284,49 @@ func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictio
 			MoveFeel.missed(self, attacker, target, skill)
 		update_information.emit("{0} missed.\n".format([attacker.name]))
 	_weapon_attack_made(attacker, skill)
+	return connected
+
+
+## What `skill` sets down where it comes down, at `at` over `tiles`, apart from what it does to whoever it lands on: what it calls
+## up, a trap, a zone, and what a dispel undoes there. Whether any of it was the ground's. On its user's turn and readied alike.
+func _sets_down(attacker: Dictionary, skill: SkillDefinition, at: Vector2i, tiles: Array, destination: Vector2i = NO_AREA) -> bool:
+	var trapped_ground := false
+	for effect in skill.all_effects():
+		if effect != null and effect.type == EffectDefinition.EffectType.SUMMON and effect.summons != "":
+			_summon_all(attacker, effect, at, skill)
+		# A trap on the ground aimed at ("Traps"), or a zone left on it ("Zones").
+		if effect != null and effect.type == EffectDefinition.EffectType.TRAP:
+			set_trap(attacker, effect, at, skill)
+			trapped_ground = true
+		if effect != null and effect.type == EffectDefinition.EffectType.ZONE:
+			# Where a beckoning light goes, if it has somewhere (Beckoning Light).
+			lay_zone(attacker, effect, [destination] if effect.zone_at_destination and skill.beckons and destination != NO_AREA else tiles, skill)
+			trapped_ground = true
+		# Dispel Magic at bare ground: the zone on it; at cover that is not there,
+		# the spell that made it - nothing else ever touches it ("Dispelling").
+		if effect != null and effect.type == EffectDefinition.EffectType.DISPEL_MAGIC:
+			var there := get_combatant_at(at)
+			if there.is_empty():
+				dispel_zones_at(attacker, at, skill)
+				trapped_ground = true
+			elif there.has("object") and there.get("illusion", false):
+				dispel_magic(attacker, there, skill)
+				trapped_ground = true
+	return trapped_ground
+
+
+## What `skill` does to whoever used it, having landed on somebody (EffectDefinition.applies_to_caster): once, however many it
+## caught. `struck` is whom it hurt. On its user's turn and as a reaction alike, and never to whom it landed on.
+func _done_to_its_user(attacker: Dictionary, skill_key: String, skill: SkillDefinition, struck: Array):
+	# Light Swing's finishing mend: twice the share, once a foe.
+	_share_times = _wounded_bonus(attacker, skill, struck)
+	for effect in skill.all_effects():
+		if effect == null or not effect.applies_to_caster or not attacker.alive:
+			continue
+		apply_effect(attacker, attacker, effect, skill, false)
+	_share_times = 1.0
+	# Their Guard covering those beside them too (Covering Stance).
+	_cover_with_guard(attacker, skill_key, skill)
 
 
 ## Remembers that `attacker` hurt each of `struck` this turn, for Exposed.
@@ -6531,9 +6562,6 @@ func set_next_combatant():
 		turn = 0
 		Grove.close_round(self)
 		round_number += 1
-		if wind_trial():
-			for body in combatants:
-				body.erase("free_reaction_spent")
 		_metric("round", {"round": round_number})
 		_words_due("round:%d" % round_number)
 		# A zone whose caster is down counts its turns by the round ("Zones").
@@ -6997,8 +7025,7 @@ func _advance_turn():
 		comb.erase("set_reach")
 		# A boss Reeling since this one's last turn steadies now (stagger, The Staggerer's Next Turn).
 		_reeling_ends_for(comb)
-		if not wind_trial() or comb.get("free_round",-1) != round_number:
-			comb.erase("free_reaction_spent")
+		comb.erase("free_reaction_spent")
 		comb.reactions_suppressed = false
 		# Caught off guard: able to react again from now, and this turn's main action is gone ("Caught off guard").
 		comb.erase("off_guard_turn")
@@ -8662,16 +8689,31 @@ func _take_blows_stepped_into(targets: Array) -> Array:
 	return taken
 
 
-## A reaction is spent: unless it was the free one, on somebody studied (Reads the Form).
+## Whether `reactor` reacting to `target` costs them nothing: somebody studied, with Reads the Form and its one a round still
+## there. It is apart from their ordinary reaction (the designer, 2026-12-24): the first eligible one is the free one, the
+## ordinary one is still theirs after it, and having spent the ordinary one does not take the free one away. It comes back
+## with the ordinary one, as their turn begins (_advance_turn).
 func reaction_is_free(reactor: Dictionary, target: Dictionary) -> bool:
 	return target.get("studied", false) and not reactor.get("free_reaction_spent", false) and _has_passive_switch(reactor, &"reads_the_form")
 
 
+## The one of the other side among `targets` whom `reactor` may react to for nothing, or {}: a reaction for a friend is paid for.
+func free_against(reactor: Dictionary, targets: Array) -> Dictionary:
+	for target in targets:
+		if target.get("side") != reactor.side and reaction_is_free(reactor, target):
+			return target
+	return {}
+
+
+## Whether `reactor` has a reaction left for something `against` does: their ordinary one, or the free one for somebody studied.
+func reaction_left_for(reactor: Dictionary, against: Dictionary) -> bool:
+	return not reactor.get("reaction_used", false) or not free_against(reactor, [against]).is_empty()
+
+
+## A reaction of `reactor`'s is spent, on `target`: the free one if they are somebody it is free for, or else an ordinary one.
 func _spend_the_reaction(reactor: Dictionary, target: Dictionary):
 	if reaction_is_free(reactor, target):
 		reactor["free_reaction_spent"] = true
-		if wind_trial():
-			reactor["free_round"] = round_number
 		update_information.emit("[color=yellow]%s[/color] knows this one, and it costs her nothing.\n" % reactor.name)
 		return
 	use_up_a_reaction(reactor)
@@ -13274,7 +13316,7 @@ func find_triggering_reactions_along_path(comb: Dictionary, path: Array) -> Arra
 		var from_tile = path[i - 1]
 		var to_tile = path[i]
 		for reactor in combatants:
-			if not reactor.alive or reactor == comb or reactor.reaction_used or reactor in already_triggered \
+			if not reactor.alive or reactor == comb or not reaction_left_for(reactor, comb) or reactor in already_triggered \
 					or has_restriction(reactor, "prevents_reactions"):
 				continue
 			if is_hidden(reactor) or is_hidden(comb):
@@ -17064,7 +17106,7 @@ func _ai_read_kit(foe: Dictionary, viewer: Dictionary) -> Dictionary:
 	for key in items_of(foe):
 		if not moves.has(key):
 			moves.append(key)
-	var can_react := _can_react(foe)
+	var can_react := _can_react(foe, viewer)
 	for key in moves:
 		var skill: SkillDefinition = SkillDatabase.skills.get(key)
 		if skill == null or not meets_level_for(foe, skill) or not can_afford_skill(foe, skill):
@@ -24516,12 +24558,14 @@ func _regrow_part(comb: Dictionary, index: int):
 const Trigger := SkillDefinition.Trigger
 
 
-## Whether `reactor` is in a state to react at all: standing, their reaction
+## Whether `reactor` is in a state to react at all: standing, a reaction
 ## unspent, not hidden (nobody hidden gives themselves away by striking), and not
-## sick, stunned, confused or deceived.
+## sick, stunned, confused or deceived. With `against`, the free one for somebody
+## studied counts (Reads the Form); `checking_area`, it does whoever set it off,
+## since whom it lands on is still to be worked out (_react_all).
 func _can_react(reactor: Dictionary, against: Dictionary = {}, checking_area := false) -> bool:
-	var possible: bool = checking_area and wind_trial() and not reactor.get("free_reaction_spent",false) and _has_passive_switch(reactor,&"reads_the_form")
-	if not reactor.get("alive", false) or (reactor.get("reaction_used", false) and not possible and not (wind_trial() and reaction_is_free(reactor,against))) \
+	var possible: bool = checking_area and not reactor.get("free_reaction_spent", false) and _has_passive_switch(reactor, &"reads_the_form")
+	if not reactor.get("alive", false) or not (possible or reaction_left_for(reactor, against)) \
 			or reactor.get("illusion", false) or reactor.has("object") or is_hidden(reactor) or is_inside(reactor):
 		return false
 	for restriction in ["prevents_reactions", "skips_turn", "confuses", "turns_on_own_side"]:
@@ -24532,7 +24576,7 @@ func _can_react(reactor: Dictionary, against: Dictionary = {}, checking_area := 
 
 ## Leaving reach has its own existing readiness checks, shared by the board and the blow.
 func _can_react_as_they_leave(reactor: Dictionary, mover: Dictionary) -> bool:
-	return reactor.alive and not is_same(reactor, mover) and (not reactor.reaction_used or (wind_trial() and reaction_is_free(reactor,mover))) \
+	return reactor.alive and not is_same(reactor, mover) and reaction_left_for(reactor, mover) \
 		and not is_inside(reactor) and not has_restriction(reactor, "prevents_reactions") \
 		and not is_hidden(reactor) and not hidden_from(reactor, mover)
 
@@ -24556,7 +24600,7 @@ func melee_reaction_tiles(mover: Dictionary, crossings: Array = []) -> Dictionar
 			if leaving:
 				if not _can_react_as_they_leave(reactor, mover):
 					continue
-			elif not _can_react(reactor):
+			elif not _can_react(reactor, mover):
 				continue
 			for key in (reactor.skill_list if leaving else _reactions_open_to(reactor)):
 				var skill: SkillDefinition = SkillDatabase.skills.get(key)
@@ -24691,8 +24735,10 @@ func _react_all(source: Dictionary, asks: Array, only: Dictionary = {}):
 						options.append({"key": readied.skill, "skill": skill, "target": target, "readied": true, "why": ask.why, "incoming": ask.get("incoming"), "power": ask.get("power", 1.0), "protected": protected, "source": source})
 		if options.is_empty():
 			continue
-		if wind_trial() and reactor.get("reaction_used",false):
-			options = options.filter(func(option): return not option.readied and not free_against(reactor,reaction_targets(reactor,option.target,option.skill,option.target.position)).is_empty())
+		# Their own spent, only what the free one can answer is left - never what they readied, which waits on their own.
+		if reactor.get("reaction_used", false):
+			options = options.filter(func(option): return not option.readied \
+				and not free_against(reactor, reaction_targets(reactor, option.target, option.skill, option.target.position)).is_empty())
 			if options.is_empty():
 				continue
 		var picked := await _choose_option(reactor, source, options, options[0].why)
@@ -24911,7 +24957,7 @@ func melee_counters_for(attacker: Dictionary, skill: SkillDefinition, key: Strin
 		return found
 	var asks := _attack_reaction_asks(attacker, skill, key, targets)
 	for reactor in combatants:
-		if reactor.side == attacker.side or unseen_by_party(reactor) or not _can_react(reactor) or hidden_from(reactor, attacker):
+		if reactor.side == attacker.side or unseen_by_party(reactor) or not _can_react(reactor, attacker) or hidden_from(reactor, attacker):
 			continue
 		for reactive_key in _reactions_open_to(reactor):
 			var reacting: SkillDefinition = SkillDatabase.skills.get(reactive_key)
@@ -25148,14 +25194,25 @@ func _ready_impossible(comb: Dictionary) -> bool:
 	return skill != null and skill.all_effects().any(func(effect): return effect != null and effect.type == EffectDefinition.EffectType.CLIMB)
 
 
+## Where what `reactor` readied lands, going off at `target`: {"aim", "tiles", "victims"}. An area bursts on them, catching
+## whoever else is there.
+func _readied_landing(reactor: Dictionary, skill: SkillDefinition, target: Dictionary) -> Dictionary:
+	var aim: Vector2i = nearest_across(target, reactor.position)
+	if aoe_radius_of(reactor, skill) <= 0:
+		return {"aim": aim, "tiles": [aim], "victims": [target]}
+	var tiles := get_impact_tiles(skill, nearest_across(reactor, aim), aim, terrain_class(reactor), reactor.get("size", Sizes.Size.HUMAN), reactor)
+	return {"aim": aim, "tiles": tiles, "victims": get_targets_in_tiles(tiles, reactor, skill.targets_ally, skill.affects_both_sides)}
+
+
 ## What `reactor` readied going off at `target`, as their reaction: the gate was
 ## spent when it was readied. An area skill bursts on them, catching whoever
-## else is there.
+## else is there. It is free where any other reaction would be, by who stands
+## where it lands as it goes off, whether or not it then hits (Reads the Form).
 func _fire_readied(reactor: Dictionary, target: Dictionary, why: String):
 	var readied: Dictionary = reactor.readied
 	reactor.erase("readied")
 	var skill: SkillDefinition = SkillDatabase.skills[readied.skill]
-	use_up_a_reaction(reactor)
+	_spend_the_reaction(reactor, free_against(reactor, _readied_landing(reactor, skill, target).victims))
 	# Standing in a silence now, what they readied dies on their lips; its gate is spent.
 	if skill.spell_slot_level > 0 and cannot_cast_here(reactor):
 		update_information.emit("[color=yellow]%s[/color]'s readied %s comes to nothing: no spell can be cast there.\n" % [reactor.name, skill.name])
@@ -25180,23 +25237,46 @@ func _fire_readied(reactor: Dictionary, target: Dictionary, why: String):
 		game_ui.refresh_action_buttons()
 	if not reactor.alive or not target.alive:
 		return
-	var victims := [target]
-	var aim: Vector2i = nearest_across(target, reactor.position)
-	var tiles := [aim]
-	if aoe_radius_of(reactor, skill) > 0:
-		tiles = get_impact_tiles(skill, nearest_across(reactor, aim), aim, terrain_class(reactor), reactor.get("size", Sizes.Size.HUMAN), reactor)
-		victims = get_targets_in_tiles(tiles, reactor, skill.targets_ally, skill.affects_both_sides)
+	var lands := _readied_landing(reactor, skill, target)
 	# A quick line from whoever readied it to whoever set it off, just before it
 	# fires - so it is plain who reacted to whom - and a "!" over them (MoveFeel).
 	MoveFeel.exclaim(self, reactor)
 	MoveFeel.readied_line(self, reactor, target)
-	MoveFeel.hand(self, reactor, skill, aim)
-	await Projectile.fly(self, reactor, skill, aim, tiles, target if aoe_radius_of(reactor, skill) == 0 else {})
+	MoveFeel.hand(self, reactor, skill, lands.aim)
+	await Projectile.fly(self, reactor, skill, lands.aim, lands.tiles, target if aoe_radius_of(reactor, skill) == 0 else {})
 	if not still_running() or not reactor.alive:
 		return
-	for victim in victims:
-		if victim.get("alive", false):
-			await _land_reaction(reactor, skill, victim)
+	# All that the move does besides, as on a turn of theirs: what it sets down where it lands, what it does to its user, and the
+	# tether that holds any of it. Another move may be in the middle of its own, so its workings are put back after.
+	var carried_before := []
+	if skill.tethered:
+		for other in combatants:
+			carried_before.append([other, other.get("status_effects", []).duplicate()])
+	var workings := [_landing_at, _wall_ends_at, _beckoned_to, _summoned_now, _zones_now]
+	_landing_at = lands.aim
+	_wall_ends_at = NO_AREA
+	_beckoned_to = NO_AREA
+	_summoned_now = []
+	_zones_now = []
+	reactor["reacting"] = true
+	_sets_down(reactor, skill, lands.aim, lands.tiles)
+	var landed := []
+	for victim in lands.victims:
+		if victim.get("alive", false) and await _land_reaction(reactor, skill, victim):
+			landed.append(victim)
+		if not still_running():
+			return
+	reactor.erase("reacting")
+	if not landed.is_empty():
+		_done_to_its_user(reactor, readied.skill, skill, _hurt_among(reactor, skill, landed))
+	if skill.tethered:
+		_hold_reaction_on_tether(reactor, readied.skill, skill, carried_before, _summoned_now + _zones_now)
+	_landing_at = workings[0]
+	_wall_ends_at = workings[1]
+	_beckoned_to = workings[2]
+	_summoned_now = workings[3]
+	_zones_now = workings[4]
+	sync_zones()
 	Projectile.settle()
 
 
@@ -27083,8 +27163,8 @@ func _lunge_blow(attacker: Dictionary, skill_key: String, target: Dictionary, su
 	if swallowing != null:
 		Projectile.verdict(target, Projectile.Verdict.HIT)
 		swallow_whole(attacker, target, swallowing, skill)
-	else:
-		await _land_reaction(attacker, skill, target, sure)
+	elif await _land_reaction(attacker, skill, target, sure) and still_running():
+		_done_to_its_user(attacker, skill_key, skill, _hurt_among(attacker, skill, [target]))
 	Projectile.settle()
 
 
@@ -28312,7 +28392,7 @@ func _run_for_a_way_out(comb: Dictionary):
 ## Whether anybody of the other side who could react has `comb` in reach.
 func _leaves_a_reach(comb: Dictionary) -> bool:
 	for other in combatants:
-		if not other.alive or other.side == comb.side or other.get("reaction_used", false) or has_restriction(other, "prevents_reactions"):
+		if not other.alive or other.side == comb.side or not reaction_left_for(other, comb) or has_restriction(other, "prevents_reactions"):
 			continue
 		if rect_gap(rect_of(other), rect_of(comb)) <= 1:
 			return true
@@ -28474,12 +28554,6 @@ func reaction_targets(reactor: Dictionary, target: Dictionary, skill: SkillDefin
 		return [target]
 	var area := get_impact_tiles(skill,reactor.position,tile,terrain_class(reactor),reactor.get("size",Sizes.Size.HUMAN),reactor)
 	return get_targets_in_tiles(area,reactor,skill.targets_ally,skill.affects_both_sides)
-
-func free_against(reactor: Dictionary, targets: Array) -> Dictionary:
-	for target in targets:
-		if target.get("side") != reactor.side and reaction_is_free(reactor,target):
-			return target
-	return {}
 
 func reserved_by(owner: Dictionary, targets: Array) -> bool:
 	return prepared(owner) and free_against(owner,targets).is_empty() and owner.get("reactions_spent",0)+1 >= owner.get("reactions_per_round",1)
