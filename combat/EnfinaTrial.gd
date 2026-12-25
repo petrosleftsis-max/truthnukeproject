@@ -780,24 +780,19 @@ func _intervene(t: Dictionary, amount: int):
 	if e.reaction_used:
 		battle.drop_readied(e, ROSTER.keep[0])
 	say(row.title)
-	var saved := [actor.skill_used_this_turn, actor.secondary_used_this_turn, battle.controller.movement,
-		battle.aim_choice, battle._aimed_tile, battle._dealt_now, battle._landing_at, battle._grazing, battle._casting_skill, battle._casting_gate, battle._wall_ends_at, battle._off_the_ground]
+	# Given, not taken out of their turn: what they have left of that is as it was, the action a Grand Design gives back too.
+	var turn := [actor.skill_used_this_turn, actor.secondary_used_this_turn, battle.controller.movement, actor.get("designed", false)]
+	actor["designed"] = true
+	var kept := battle._put_by()
 	battle.aim_choice = row.target.id
 	await battle._use_skill(row.key, actor, row.tile, false, row.secondary, Combat.NO_AREA, false)
 	if not battle.still_running():
 		return
-	actor.skill_used_this_turn = saved[0]
-	actor.secondary_used_this_turn = saved[1]
-	battle.controller.movement = saved[2]
-	battle.aim_choice = saved[3]
-	battle._aimed_tile = saved[4]
-	battle._dealt_now = saved[5]
-	battle._landing_at = saved[6]
-	battle._grazing = saved[7]
-	battle._casting_skill = saved[8]
-	battle._casting_gate = saved[9]
-	battle._wall_ends_at = saved[10]
-	battle._off_the_ground = saved[11]
+	battle._take_up_again(kept)
+	actor.skill_used_this_turn = turn[0]
+	actor.secondary_used_this_turn = turn[1]
+	battle.controller.movement = turn[2]
+	actor["designed"] = turn[3]
 
 
 func flush():

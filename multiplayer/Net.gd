@@ -106,7 +106,7 @@ const DISCOVERY_PORT := 24701
 const BEACON := "MOT-HOST"
 ## What the two machines say to each other. Bumped whenever that changes; a
 ## joiner with another is turned away.
-const PROTOCOL := 13
+const PROTOCOL := 14
 const BEACON_SECONDS := 1.0
 ## How long a game goes unheard before the Join list forgets it.
 const FORGET_SECONDS := 4.0
@@ -222,6 +222,8 @@ var _steering_due := {}
 var _turn_fresh := true
 ## The host: Campaign.controllers as the fight's own record last had them.
 var _steering_noted := {}
+## The joiner: how many of the fight's moves have been made here, its own and the host's (the host has them all in _history).
+var _moves_made := 0
 ## The joiner: the host's controllers, kept for once its fight is over.
 var _controllers_after_fight = null
 
@@ -1221,9 +1223,17 @@ func _state(state):
 	_put_on_state(state)
 
 
+## What a fight's own moves change of Campaign, on each machine as it makes them: the bags, the gold, the flags a lever or a broken
+## wall sets, the spells that last. The host may be a move ahead of the fight here, a long way ahead of somebody still catching up, or a
+## move behind one made here, so what it says of these is put on only where both fights stand at the same move (_in_step_with). By then
+## the moves have made them the same on both, and only what something else gave on the host's side is new: a quest's reward, words said in
+## the fight. No menu opened in a fight changes any of them, and none sends them (_keep_track).
+const FIGHT_KEYS := ["inventories", "containers", "stacks", "gold", "flags", "evergrove"]
+
+
 ## The Campaign keys a state from the host leaves as this machine has them now:
 ## what a menu open here may change, and in a fight who steers whom, which
-## changes there only with the fight's own moves.
+## changes there only with the fight's own moves - and what those moves change.
 func _kept_here() -> Array:
 	var kept: Array = MENU_KEYS.duplicate() if _menu_open else []
 	if in_a_shared_fight() or _fight_coming:
@@ -1231,6 +1241,8 @@ func _kept_here() -> Array:
 		# During combat the recorded moves spend these points on both machines.
 		# A later state packet must not pay again before the replay does.
 		kept.append("enfina_trial")
+	if in_a_shared_fight():
+		kept.append_array(FIGHT_KEYS.filter(func(key): return not kept.has(key)))
 	if not _hack_costs.is_empty():
 		kept.append_array(HACK_KEYS)
 	return kept
@@ -1248,7 +1260,25 @@ func _send_state():
 		return
 	_state_digest = digest
 	_state_anyway = STATE_ANYWAY_SECONDS
+	state["fight_at"] = _fight_stands_at()
 	_state.rpc(state)
+
+
+## Where the fight here stands, waiting for a player's next move: its turn and how many moves have been made in it. Empty in the middle
+## of anything.
+func _fight_stands_at() -> Array:
+	if not in_a_fight() or _playing_move or _fight.deployment_active or _fight.cards_playing:
+		return []
+	var controller := _fight.controller
+	if controller == null or not is_instance_valid(controller) or not controller.player_turn or not controller.is_idle() or controller.action_locked:
+		return []
+	return [fight_turn, _moves_made if follows() else _history.size()]
+
+
+## The joiner: whether the host said `state` with its fight standing where the one here stands now.
+func _in_step_with(state: Dictionary) -> bool:
+	var there = state.get("fight_at")
+	return there is Array and not there.is_empty() and there == _fight_stands_at()
 
 
 ## `state` with the last change taken from each machine (`acked`, by peer), so
@@ -1279,6 +1309,9 @@ func fight_begins(combat: Combat):
 	checked_turns = 0
 	_turn_fresh = true
 	_steering_noted = _plain_controllers(Campaign.controllers)
+	_moves_made = 0
+	for key in FIGHT_KEYS:
+		_change_base.erase(key)
 	_history.clear()
 	_answers_given.clear()
 	_known_answers.clear()
@@ -1323,7 +1356,9 @@ func fight_move(combat: Combat, kind: String, args: Array):
 	else:
 		_turn_fresh = false
 	var move := [fight_turn, combat.get_current_combatant().get("id", -1), kind, args]
-	if not follows():
+	if follows():
+		_moves_made += 1
+	else:
 		_history.append(move)
 	if in_a_shared_fight():
 		_fight_move.rpc(move[0], move[1], move[2], move[3])
@@ -1393,6 +1428,8 @@ func _play_moves():
 	# The joiner's moves are part of the fight's record as the host plays them.
 	if is_host():
 		_history.append(move)
+	else:
+		_moves_made += 1
 	_playing_move = true
 	_replaying = true
 	await _make(combat, move[2], move[3])
@@ -1408,10 +1445,11 @@ func _make(combat: Combat, kind: String, args: Array):
 			if args.size() == 1 and args[0] is Array:
 				controller.walk_along(args[0])
 		"skill":
-			if args.size() == 5 and typeof(args[0]) == TYPE_STRING and SkillDatabase.skills.has(args[0]) \
+			if args.size() == 6 and typeof(args[0]) == TYPE_STRING and SkillDatabase.skills.has(args[0]) \
 					and typeof(args[1]) == TYPE_VECTOR2I and typeof(args[2]) == TYPE_BOOL \
-					and typeof(args[3]) == TYPE_VECTOR2I and typeof(args[4]) == TYPE_INT:
+					and typeof(args[3]) == TYPE_VECTOR2I and typeof(args[4]) == TYPE_INT and typeof(args[5]) == TYPE_INT:
 				combat.aim_choice = args[4]
+				comb["amplify"] = clampi(args[5], 0, 2)
 				await combat.use_skill(args[0], comb, args[1], true, args[2], args[3])
 		"technique":
 			if combat.trial != null and args.size() == 4 and args[0] is String and args[1] is int and args[2] is Vector2i and args[3] is int:
@@ -1604,6 +1642,9 @@ func _tether_answered(spell, asked, yes):
 ## up, a quick time played, a hack) and its answer sent, so that on the other
 ## machine the same call waits for that answer instead. Outside a fight played
 ## on both machines, simply `deciding` called.
+##
+## Until it is answered, here or there, what it was asked in the middle of is not over, and whoever has the board begins nothing
+## else: no other move, no walk, no end to the turn (_hold_the_board).
 func decided(who: int, deciding: Callable):
 	if not in_a_fight():
 		return await deciding.call()
@@ -1616,6 +1657,7 @@ func decided(who: int, deciding: Callable):
 		return known
 	if who < 0 or who >= Coop.players.size():
 		who = 0
+	var held := _hold_the_board()
 	var answer = null
 	if not in_a_shared_fight() or Coop.is_local(who):
 		answer = await deciding.call()
@@ -1630,9 +1672,30 @@ func decided(who: int, deciding: Callable):
 		if _answers.has(asked):
 			answer = _answers[asked]
 			_answers.erase(asked)
+	_give_back_the_board(held)
 	if not follows() and is_plain(answer):
 		_answers_given[asked] = answer
 	return answer
+
+
+## The controller of the fight being played, locked as while a move's animation plays - or null, when it was locked already or is no
+## player's to use just now.
+func _hold_the_board() -> CController:
+	var controller: CController = _fight.controller
+	if controller == null or not is_instance_valid(controller) or controller.action_locked or not controller.player_turn:
+		return null
+	controller.action_locked = true
+	if _fight.game_ui != null:
+		_fight.game_ui.lock_action_buttons()
+	return controller
+
+
+func _give_back_the_board(held):
+	if held == null or not is_instance_valid(held):
+		return
+	held.action_locked = false
+	if in_a_fight() and _fight.game_ui != null:
+		_fight.game_ui.refresh_action_buttons()
 
 
 ## Whether a fight is being played here now.
@@ -2709,10 +2772,16 @@ const SHOWN_KEYS := ["flags", "inventories", "stacks", "containers", "gear", "eq
 ## The joiner: Campaign as it stands now taken as where this machine's changes
 ## start from - `keys`, or everything saved but who steers whom.
 func _keep_track(keys: Array = []):
+	var fighting := in_a_shared_fight()
 	for key in (keys if not keys.is_empty() else Campaign.SAVED):
-		if key != "controllers":
-			var value = Campaign.get(key)
-			_change_base[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+		if key == "controllers":
+			continue
+		# The fight's moves change these, and the host makes them too: sent as well, a bribe would be paid twice.
+		if fighting and FIGHT_KEYS.has(key):
+			_change_base.erase(key)
+			continue
+		var value = Campaign.get(key)
+		_change_base[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 
 
 ## The joiner: what has changed of `keys` here since _change_base - each
@@ -2913,11 +2982,12 @@ func _keys_of(a: Dictionary, b: Dictionary) -> Array:
 
 
 ## The joiner: `changes` (from _changes_since) laid over Campaign here, as the
-## host will lay them - none of them, where one would clash.
-func _lay_over(changes: Dictionary):
+## host will lay them - none of them, where one would clash. But for what was
+## left as it is here (`kept`), which has them already.
+func _lay_over(changes: Dictionary, kept: Array = []):
 	var merged := {}
 	for key in changes:
-		if not Campaign.SAVED.has(key) or key == "controllers" or not changes[key] is Dictionary:
+		if not Campaign.SAVED.has(key) or key == "controllers" or kept.has(key) or not changes[key] is Dictionary:
 			continue
 		var result := _merged(Campaign.get(key), changes[key])
 		if not result[0]:
@@ -2938,12 +3008,14 @@ func _put_on_state(state: Dictionary, keeping: bool = true):
 		var taken := int(acked.get(multiplayer.get_unique_id(), 0))
 		_changes_out = _changes_out.filter(func(out): return out[0] > taken)
 	var kept: Array = _kept_here() if keeping else []
+	if _in_step_with(state):
+		kept = kept.filter(func(key): return not FIGHT_KEYS.has(key))
 	var unsent := _changes_since(Campaign.SAVED.filter(func(key): return not kept.has(key)))
 	var shown_before := hash(var_to_str(_shown()))
 	_take_what_is_new(state, kept)
 	Campaign.apply(state, kept)
 	for out in _changes_out:
-		_lay_over(out[1])
+		_lay_over(out[1], kept)
 	if not _change_base.is_empty():
 		_keep_track(Campaign.SAVED.filter(func(key): return not kept.has(key)))
 	_lay_over(unsent)

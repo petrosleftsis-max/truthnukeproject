@@ -97,7 +97,9 @@ static func enter(battle):
 	arrive(battle)
 
 static func arrive(battle, only := ""):
-	for item in records().duplicate():
+	# The Hound first: what lies on it (a ward) finds it on the field by then.
+	var hounds := records().filter(func(item): return item.skill == "kindled_hound")
+	for item in hounds + records().filter(func(item): return item.skill != "kindled_hound"):
 		if only != "" and item.owner != only and item.target != only:
 			continue
 		if item.clock == "map":
@@ -150,7 +152,7 @@ static func close_round(battle, final := false):
 			if body.tether.counted != battle.round_number:
 				body.tether.counted = battle.round_number
 				battle.fray_tether(body, body.tether.per_turn, "worn through")
-			if final and body.has("tether") and body.get("alive", false) and body.side == 0:
+			if final and body.has("tether") and goes_on(body):
 				leave(battle, body)
 		for effect in body.get("status_effects", []).duplicate():
 			if effect.has("shared_uid"):
@@ -254,6 +256,55 @@ const AREA := ["light_void","daylight","blight","silence","restorative_aura"]
 const AIM := ["light_void","daylight","wall_of_stone","kindled_hound"]
 const ALLY := ["shrink","elemental_ward"]
 
+# Whether `body` goes on with the party once the fight is over, to hold a spell or bear one: its own people, as
+# Campaign.record_party has them, and the Hound. Nobody bought or rebound for the fight, no other summon and no image.
+static func goes_on(body: Dictionary) -> bool:
+	return body.get("alive", false) and body.side == 0 and not body.has("turncoat") and not body.get("illusion", false) \
+		and (not body.has("summoner") or body.get("combatant_key") == "kindled_hound")
+
+# Whether `battle` is fought where the map's tiles are its own: on the ground the map is laid on, or on the same ground under another
+# name (the crossroads' and the laboratory's fights have terrains of their own). Spells laid on the map lie on no other field, and
+# what is laid on another field does not come to the map. A fight with no map before it is always its own ground.
+const SAME_GROUND := 0.9
+
+static func same_place(battle) -> bool:
+	if not battle.has_meta("grove_same_place"):
+		battle.set_meta("grove_same_place", _is_same_place(battle))
+	return battle.get_meta("grove_same_place")
+
+static func _is_same_place(battle) -> bool:
+	var terrain: Node = battle.get_node_or_null("../Terrain")
+	if Campaign.map_ground == "" or terrain == null or battle._on_the_maps_ground(terrain):
+		return true
+	if not ResourceLoader.exists(Campaign.map_ground):
+		return false
+	var ground: Node = load(Campaign.map_ground).instantiate()
+	var theirs := _tiles_of(terrain)
+	var ours := _tiles_of(ground)
+	var alike := false
+	if theirs != null and ours != null:
+		var cells := ours.get_used_cells(0)
+		var same := 0
+		for cell in cells:
+			if theirs.get_cell_source_id(0, cell) == ours.get_cell_source_id(0, cell) \
+					and theirs.get_cell_atlas_coords(0, cell) == ours.get_cell_atlas_coords(0, cell) \
+					and theirs.get_cell_alternative_tile(0, cell) == ours.get_cell_alternative_tile(0, cell):
+				same += 1
+		alike = same > 0 and same >= SAME_GROUND * maxi(cells.size(), theirs.get_used_cells(0).size())
+	ground.free()
+	return alike
+
+static func _tiles_of(place: Node) -> TileMap:
+	if place is TileMap:
+		return place
+	var named := place.get_node_or_null("TileMap")
+	if named is TileMap:
+		return named
+	for child in place.get_children():
+		if child is TileMap:
+			return child
+	return null
+
 static func member(battle, key: String) -> Dictionary:
 	for body in battle.combatants:
 		if body.get("combatant_key") == key and body.side == 0 and body.get("alive", false):
@@ -295,12 +346,17 @@ static func attach(battle, item: Dictionary):
 	var target := member(battle, item.target)
 	if item.target != "" and target.is_empty():
 		return
+	# One tether to a caster: whoever comes in late with a spell on them finds its caster holding another by now.
+	if battle.holds_tether(caster):
+		records().erase(item)
+		return
 	var id: int = battle._next_tether_id
 	battle._next_tether_id += 1
 	item.id = id
 	caster.tether = item
 	records().erase(item)
-	if item.target == "" and item.map != Campaign.current_map:
+	var here: bool = item.map == Campaign.current_map and same_place(battle)
+	if item.target == "" and not here:
 		item["off_map"] = true
 		return
 	item.erase("off_map")
@@ -313,6 +369,7 @@ static func attach(battle, item: Dictionary):
 		battle._landing_at = old
 		for zone in battle._zones_now:
 			zone["tether_of"] = id
+			zone.gate = item.get("gate", zone.gate)
 			if item.skill == "daylight":
 				zone.follows = not target.is_empty()
 				if zone.follows:
@@ -323,14 +380,18 @@ static func attach(battle, item: Dictionary):
 	elif item.skill in ["kindled_hound","wall_of_stone"]:
 		var wall: bool = item.skill == "wall_of_stone"
 		for part in item.parts:
-			var at: Vector2i = part.tile if wall or item.map == Campaign.current_map else caster.position
+			var at: Vector2i = part.tile if here else caster.position
 			var previous: bool = battle._quiet_summons
 			battle._quiet_summons = true
 			var called: Dictionary = battle.summon(caster, skill.effects[0], at, skill, wall)
+			# No room for it round where it stood: beside whoever called it.
+			if called.is_empty() and not wall and at != caster.position:
+				called = battle.summon(caster, skill.effects[0], caster.position, skill)
 			battle._quiet_summons = previous
 			if called.is_empty():
 				continue
 			called["tether_of"] = id
+			called["spell_gate"] = item.get("gate", called.get("spell_gate", 0))
 			called.max_hp = part.get("max_hp",called.max_hp)
 			called.hp = mini(called.max_hp, part.get("hp", called.hp))
 			if not wall:
@@ -351,6 +412,9 @@ static func attach(battle, item: Dictionary):
 		var entry: Dictionary = item.entry.duplicate(true)
 		entry.tether_of = id
 		entry.source_id = caster.id
+		# What Dispel Magic asks of it. One cast on a map came through the spell's own gate.
+		if not entry.has("spell_gate"):
+			entry["spell_gate"] = skill.spell_slot_level
 		if item.skill == "shared_burden":
 			entry.condition = skill.effects[0].condition
 		target.status_effects.append(entry)
@@ -376,21 +440,33 @@ static func leave(battle, caster: Dictionary):
 	if not item.has("uid"):
 		item.uid = Campaign.evergrove.next
 		Campaign.evergrove.next += 1
+	var here := same_place(battle)
 	if key in AREA:
 		for zone in battle.zones:
 			if zone.get("tether_of") != held.id:
 				continue
 			item["centre"] = zone.centre
 			item["tiles"] = zone.tiles.duplicate()
+			item["gate"] = zone.gate
 			if zone.follows:
 				var bearer: Dictionary = battle._combatant_by_id(zone.get("follows_id", caster.id))
+				if not goes_on(bearer):
+					return
 				item.target = bearer.get("combatant_key","")
+			elif not here:
+				return
 			records().append(item)
 			return
 	elif key in ["kindled_hound","wall_of_stone"]:
+		if not here:
+			# The Hound comes to the map with them, from no tile of this field.
+			item["map"] = ""
+			if key == "wall_of_stone":
+				return
 		item["parts"] = []
 		for ally in battle.combatants:
 			if ally.get("alive",false) and ally.get("tether_of") == held.id:
+				item["gate"] = ally.get("spell_gate", 0)
 				var part := {"tile":ally.position, "hp":ally.hp, "max_hp":ally.max_hp}
 				if key == "kindled_hound":
 					part["conditions"] = []
@@ -415,14 +491,14 @@ static func leave(battle, caster: Dictionary):
 			records().append(item)
 	elif key in ["elemental_ward","shrink","shared_burden"]:
 		for ally in battle.combatants:
-			if not ally.get("alive",false) or ally.side != 0:
+			if not goes_on(ally):
 				continue
 			for eff in ally.get("status_effects",[]):
 				if eff.get("tether_of") != held.id:
 					continue
 				item.target = ally.combatant_key
 				item.entry = {}
-				for field in ["stat","amount","op","duration","ends_at_start","held_by_tether","source_name","gate"]:
+				for field in ["stat","amount","op","duration","ends_at_start","held_by_tether","source_name","spell_gate"]:
 					if eff.has(field):
 						item.entry[field] = eff[field]
 				records().append(item)
@@ -450,8 +526,15 @@ static func pulse(scene, delta: float):
 
 static func sync_map(scene):
 	var watch = scene.stealth
+	var walking := Campaign.living_party()
 	for item in records().duplicate():
-		if not Campaign.is_alive(item.owner) or (item.target != "" and not Campaign.is_alive(item.target)):
+		if not walking.has(item.owner):
+			records().erase(item)
+	# The Hound, back from a fight, is of the party from `companion` on, a moment after this.
+	if not find("kindled_hound").is_empty():
+		walking.append("kindled_hound")
+	for item in records().duplicate():
+		if item.target != "" and not walking.has(item.target):
 			records().erase(item)
 	if watch != null:
 		for key in watch.outside_tethers.keys():
@@ -469,7 +552,8 @@ static func sync_map(scene):
 	var keeper = scene.familiar_keeper
 	if keeper != null:
 		var companion: Dictionary = Campaign.evergrove.get("companion",{})
-		if companion.get("eye",false) and find("arcane_eye").is_empty():
+		var gone: bool = not companion.is_empty() and not walking.has(companion.owner)
+		if gone or (companion.get("eye",false) and find("arcane_eye").is_empty()):
 			Campaign.evergrove.erase("companion")
 			companion = {}
 		if companion.is_empty():

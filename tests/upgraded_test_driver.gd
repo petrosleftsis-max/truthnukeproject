@@ -376,6 +376,6 @@ class StandIn extends ReactionPrompt:
 	var answer := 0
 	var asked := []
 
-	func pick(_title: String, _detail: String, labels: Array) -> int:
+	func pick(_title: String, _detail: String, labels: Array, _whose: Dictionary = {}) -> int:
 		asked.append(labels)
 		return answer

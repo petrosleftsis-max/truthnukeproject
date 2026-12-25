@@ -677,6 +677,38 @@ func order():
 	ok(not combat.turn_queue.has(index), "No refund at the skipped slot")
 	await close()
 
+	# Somebody joining in the middle of a round: a turn that was moved, or borrowed, stays where it was put.
+	for borrowed in [false, true]:
+		await start()
+		index = combat.combatants.find(p)
+		leader = combat.combatants.find(e)
+		combat._base_queue = [index, leader] if borrowed else [leader, combat.combatants.find(c), index]
+		combat.turn_queue = combat._base_queue.duplicate()
+		combat.turn = combat.turn_queue.find(leader)
+		combat.current_combatant = leader
+		p.turn_taken = borrowed
+		ok(await use("initiative", p) and trial.moved.borrowed == borrowed, "Prometheus next, %s" % ("a turn borrowed" if borrowed else "his own turn moved"))
+		for when in ["on her turn", "on his", "in the round after"]:
+			if when == "on his":
+				await combat.advance_turn()
+				ok(combat.current_combatant == index, "His turn comes right after hers", combat.get_current_combatant().name)
+			elif when == "in the round after":
+				combat.turn = combat.turn_queue.size() - 1
+				combat.set_next_combatant()
+			var acting: int = combat.current_combatant
+			var helper: Dictionary = combat.create_combatant(CombatantDatabase.combatants["sellsword"], "sellsword")
+			combat.add_mid_round(helper, 1, combat._free_tile_for(helper, boss.position))
+			var joined: int = combat.combatants.size() - 1
+			var due: int = combat.turn_queue.slice(combat.turn + 1).count(index)
+			var wanted := {"on her turn": 1, "on his": 0, "in the round after": 0 if borrowed else 1}
+			if when == "in the round after" and acting == index:
+				wanted[when] = 0
+			ok(combat.turn_queue[combat.turn] == acting and combat.turn_queue.has(joined) and due == wanted[when],
+				"Somebody joins %s, and he has %s to come this round" % [when, "no turn" if wanted[when] == 0 else "one turn"], "%s, at %d, %d" % [combat.turn_queue, combat.turn, due])
+			if when == "on her turn":
+				ok(combat.turn_queue[combat.turn + 1] == index, "  and he is still next")
+		await close()
+
 
 func rescue():
 	for mode in ["Cyrus · Cure Potion", "Alithia · Heal", "Cyrus · Gun", "Cyrus · Catalyst", "decline", "empty"]:

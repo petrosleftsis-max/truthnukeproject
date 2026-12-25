@@ -1366,6 +1366,8 @@ func step_party_back_from(interactable: Node) -> void:
 func reload_map():
 	if not Net.may_change_scene(scene_file_path):
 		return
+	if stealth != null:
+		stealth.leave_the_company()
 	Net.scene_changing(scene_file_path)
 	get_tree().reload_current_scene()
 
@@ -2265,6 +2267,10 @@ func drown(keys: Array):
 		if familiar_keeper != null and familiar_keeper.familiar != null and familiar_keeper.caster == key:
 			familiar_keeper.dismiss()
 	var left := Campaign.living_party().filter(func(key): return not keys.has(key))
+	# The Hound goes with whoever called it, and goes on without nobody.
+	var hound := Combat.Grove.find("kindled_hound")
+	if not hound.is_empty() and not left.has(hound.owner):
+		left.erase("kindled_hound")
 	if not left.is_empty():
 		places["next"] = left[0]
 		_places_kept = places
@@ -2272,6 +2278,7 @@ func drown(keys: Array):
 		if next != null:
 			_lead_from = next.global_position
 	Campaign.fall_outside(keys)
+	load("res://exploration/GroveMap.gd").companion(self)
 	if left.is_empty():
 		_all_lost()
 

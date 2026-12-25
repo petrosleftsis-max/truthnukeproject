@@ -71,12 +71,12 @@ static func health(who: Dictionary) -> String:
 static func forecast(fight: Combat, actor: Dictionary, target: Dictionary, skill: SkillDefinition) -> String:
 	if not is_instance_valid(fight) or not actor.has("position") or not target.has("position"):
 		return ""
-	# Out of turn, as it will land: some of what is behind it is for that alone (Drills III).
-	var reacting: bool = actor.has("reacting")
+	# Out of turn, as it will land: some of what is behind it is for that alone (Drills III), and nothing of a cast of theirs that
+	# may be under way, or about to be amplified, goes into it.
+	var kept := fight._put_by()
 	actor["reacting"] = true
 	var hit := fight.predict_hit(actor, target, skill)
-	if not reacting:
-		actor.erase("reacting")
+	fight._take_up_again(kept)
 	if hit.heal > 0:
 		return "+%d HP" % hit.heal
 	if hit.deals_damage:
@@ -117,8 +117,16 @@ func detail_for(reactor: Dictionary, target: Dictionary, skill: SkillDefinition,
 
 
 func ask(reactor: Dictionary, target: Dictionary, skill: SkillDefinition, happening: String = "", label: String = "", option: Dictionary = {}) -> bool:
-	_decider = Coop.controller_of(reactor.get("combatant_key", ""))
-	return await ask_about("%s can react" % reactor.name, detail_for(reactor, target, skill, happening, label, option))
+	return await ask_about("%s can react" % reactor.name, detail_for(reactor, target, skill, happening, label, option), reactor)
+
+
+## Whose question it is about `comb`: whoever plays them, and what somebody called up is asked of whoever plays its summoner
+## (Combat.player_of). Never whoever has the focus: that is each machine's own - a menu open on one of two - and each would take the
+## question for its own to answer.
+func _asked_of(comb: Dictionary) -> int:
+	if comb.is_empty():
+		return Coop.ANYONE
+	return battle.player_of(comb) if is_instance_valid(battle) else Coop.controller_of(comb.get("combatant_key", ""))
 
 
 func _show_detail(words: String):
@@ -150,7 +158,7 @@ func choose(reactor: Dictionary, target: Dictionary, skills: Array, happening: S
 		made.append(button)
 	FocusLoop.link(made + [skip_button])
 	_choice = -1
-	_decider = Coop.controller_of(reactor.get("combatant_key", ""))
+	_decider = _asked_of(reactor)
 	var detail: String = details[0] if not details.is_empty() else happening
 	var used := await _put_up("%s can react" % reactor.name, detail, made[0] if not made.is_empty() else skip_button)
 	for button in made:
@@ -162,8 +170,8 @@ func choose(reactor: Dictionary, target: Dictionary, skills: Array, happening: S
 
 ## One of `labels`, a button each - which of somebody's containers a Steal
 ## empties (Combat._choose_container), say. The index picked; Escape takes the
-## first, since something has to be chosen.
-func pick(title: String, detail: String, labels: Array) -> int:
+## first, since something has to be chosen. `whose` choice it is, and so whom to ask.
+func pick(title: String, detail: String, labels: Array, whose: Dictionary = {}) -> int:
 	var row := $Panel/VBox/Buttons
 	var use_button: Button = $Panel/VBox/Buttons/UseButton
 	var skip_button: Button = $Panel/VBox/Buttons/SkipButton
@@ -180,6 +188,7 @@ func pick(title: String, detail: String, labels: Array) -> int:
 		made.append(button)
 	FocusLoop.link(made)
 	_choice = -1
+	_decider = _asked_of(whose)
 	var chose := await _put_up(title, detail, made[0] if not made.is_empty() else use_button)
 	for button in made:
 		button.queue_free()
@@ -190,8 +199,9 @@ func pick(title: String, detail: String, labels: Array) -> int:
 
 
 ## The same question in other words - a ward (Combat._offer_ward) rather than a
-## swing at somebody leaving.
-func ask_about(title: String, detail: String) -> bool:
+## swing at somebody leaving. `whose` it is, and so whom to ask.
+func ask_about(title: String, detail: String, whose: Dictionary = {}) -> bool:
+	_decider = _asked_of(whose)
 	return await _put_up(title, detail, $Panel/VBox/Buttons/UseButton)
 
 
@@ -206,7 +216,8 @@ func _put_up(title: String, detail: String, first: Control) -> bool:
 	var net = get_node_or_null("/root/Net")
 	if net == null or not net.in_a_fight():
 		return await _ask_here(decider, title, detail, first)
-	var who := decider if decider != Coop.ANYONE else (Coop.focus if Coop.focus != Coop.ANYONE else 0)
+	# Nobody named: whoever plays the one whose turn it is, which both machines know alike.
+	var who := decider if decider != Coop.ANYONE else (_asked_of(battle.get_current_combatant()) if is_instance_valid(battle) else 0)
 	_asking_afar = true
 	var answer = await net.decided(who, func(): return [await _ask_here(decider, title, detail, first), _choice])
 	_asking_afar = false

@@ -197,3 +197,7 @@ walks
 grovetime
 everyhit
 scaling
+carried
+interrupted
+breach
+replayed

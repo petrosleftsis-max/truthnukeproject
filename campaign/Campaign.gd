@@ -1307,21 +1307,42 @@ var stealth_checkpoint := {}
 # One arrival only. A save holds positions, never the transient route of a call.
 var separated_on_arrival := {}
 
+## What goes back with the map, each of Campaign's own as it was: how everybody is, what they carry and what of it is where, the
+## story's flags, and the castings, the uses until a rest, Meditate and the free familiar spent since. Gold, gear, spells learned and
+## the clock are left as they have come to be. Under these come where the party came in and its order, the spells they held
+## ("evergrove"), what the elements had done to this map ("elements") and Enfina's techniques, which _as_it_was gives.
+const CHECKPOINT_KEYS := ["party_level", "party_state", "inventories", "containers", "stacks", "flags", "cleared_triggers",
+	"gates_spent_outside", "outside_spent", "meditated", "free_familiar_used"]
+
 
 func save_stealth_checkpoint(map_path: String, arrived_at: Vector2):
-	stealth_checkpoint = {
-		"evergrove": evergrove.duplicate(true),
-		"map": map_path,
-		"at": arrived_at,
-		"party_order": party_order.duplicate(),
-		"party_level": party_level,
-		"party_state": party_state.duplicate(true),
-		"inventories": inventories.duplicate(true),
-		"containers": containers.duplicate(true),
-		"stacks": stacks.duplicate(true),
-		"flags": flags.duplicate(true),
-		"cleared_triggers": cleared_triggers.duplicate(),
-	}
+	stealth_checkpoint = {"map": map_path, "at": arrived_at, "party_order": party_order.duplicate(),
+		"evergrove": evergrove.duplicate(true), "elements": map_elements.get(map_path, {}).duplicate(true),
+		"enfina_trial": enfina_trial.duplicate(true)}
+	for key in CHECKPOINT_KEYS:
+		stealth_checkpoint[key] = _copied(get(key))
+
+
+static func _copied(value):
+	return value.duplicate(true) if value is Dictionary or value is Array else value
+
+
+## The run as it was when the party walked onto the stealth map being played, by Campaign's keys: what Restart Stage puts back and
+## what a save made there holds (snapshot), so that the two are always one. The map's guards are at their posts again, and nothing is
+## strewn on it. What a checkpoint does not have is left out, to stay as it is.
+func _as_it_was() -> Dictionary:
+	var back: Dictionary = stealth_checkpoint
+	var was := {"evergrove": back.get("evergrove", {}).duplicate(true), "strewn": {},
+		"stealth_state": stealth_state.duplicate(true), "map_elements": map_elements.duplicate(true)}
+	was.stealth_state.erase(back.map)
+	if back.has("elements"):
+		was.map_elements.erase(back.map)
+		if not back.elements.is_empty():
+			was.map_elements[back.map] = back.elements.duplicate(true)
+	for key in CHECKPOINT_KEYS + ["enfina_trial"]:
+		if back.has(key):
+			was[key] = _copied(back[key])
+	return was
 
 
 ## Whether Restart Stage has somewhere to go back to: a stealth map being
@@ -1340,18 +1361,11 @@ func restart_stealth():
 	if not can_restart_stealth():
 		return
 	var back: Dictionary = stealth_checkpoint
-	evergrove = back.get("evergrove", {}).duplicate(true)
 	party_order.assign(back.party_order)
-	party_level = back.party_level
-	party_state = back.party_state.duplicate(true)
-	inventories = back.inventories.duplicate(true)
-	containers = back.get("containers", {}).duplicate(true)
-	stacks = back.get("stacks", {}).duplicate(true)
-	flags = back.flags.duplicate(true)
+	var was := _as_it_was()
+	for key in was:
+		set(key, was[key])
 	quests.hush()
-	cleared_triggers = back.cleared_triggers.duplicate()
-	stealth_state.erase(back.map)
-	strewn = {}
 	current_map = back.map
 	current_encounter = null
 	_pending_trigger = ""
@@ -1393,17 +1407,16 @@ func snapshot(map: String, at: Vector2) -> Dictionary:
 	if not enfina_trial.is_empty():
 		state["enfina_trial"] = enfina_trial.duplicate(true)
 	for key in SAVED:
-		var value = get(key)
-		state[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+		state[key] = _copied(get(key))
+	# The Company Unseen has one player steering everybody, and ends with the map it is on.
+	if is_instance_valid(stealth_watch):
+		state.controllers = stealth_watch.steering().duplicate()
 	if not stealth_checkpoint.is_empty() and stealth_checkpoint.map == map:
-		var back: Dictionary = stealth_checkpoint
-		state.evergrove = back.get("evergrove", {}).duplicate(true)
-		state.at = back.at
-		state.party_order = back.party_order.duplicate()
-		for key in ["party_level", "party_state", "inventories", "flags", "cleared_triggers"]:
-			state[key] = back[key].duplicate(true) if back[key] is Dictionary else back[key]
-		state.stealth_state.erase(map)
-		state.strewn = {}
+		state.at = stealth_checkpoint.at
+		state.party_order = stealth_checkpoint.party_order.duplicate()
+		state.merge(_as_it_was(), true)
+		if state.get("enfina_trial", {}).is_empty():
+			state.erase("enfina_trial")
 	else:
 		var scene := get_tree().current_scene
 		if scene is ExplorationScene and scene.map_path() == map and (not scene.staying.is_empty() or scene.groups.size() > 1):

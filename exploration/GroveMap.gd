@@ -40,7 +40,7 @@ static func party_cast(scene, owner: String, key: String, target: String, elemen
 	item.paid = paid
 	item.entry = {"stat": Damage.resistance_key(element) if key == "elemental_ward" else "size",
 		"amount":50 if key == "elemental_ward" else -1, "op":"add", "duration":Combat.HELD_BY_TETHER,
-		"held_by_tether":true, "source_name":Campaign.display_name_of(owner), "gate":skill.spell_slot_level}
+		"held_by_tether":true, "source_name":Campaign.display_name_of(owner), "spell_gate":skill.spell_slot_level}
 	refresh(scene)
 	Net.send_now()
 	return true

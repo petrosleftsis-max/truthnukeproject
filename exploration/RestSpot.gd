@@ -111,6 +111,8 @@ func travel_to(id: String):
 	var spot: Dictionary = Campaign.rest_spots.get(id, {})
 	if spot.is_empty() or _scene_used == null:
 		return
+	# Held through the rainbow, as the menu held it: nobody walks off, or is seen, on the way.
+	_scene_used.begin_blocking_interaction()
 	_close_menu()
 	MapFeel.sound(&"rainbow", -2.0)
 	await _rainbow()
@@ -122,6 +124,7 @@ func travel_to(id: String):
 func dream():
 	if dream_map == "" or _scene_used == null:
 		return
+	_scene_used.begin_blocking_interaction()
 	_close_menu()
 	MapFeel.sound(&"dream", -2.0)
 	# Where to wake (DreamWake).

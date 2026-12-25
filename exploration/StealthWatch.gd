@@ -992,6 +992,23 @@ var _company_steering := {}
 var company_other := -1
 
 
+## Who steers whom once the company is over, which is what a save has (Campaign.snapshot).
+func steering() -> Dictionary:
+	return Campaign.controllers if _company_steering.is_empty() else _company_steering
+
+
+## Whoever steered whom before the company does again. The map left with it under way - caught, through a door, by the menu - it goes
+## no further, and nobody here is told, since the map is going: the fight, or wherever they come out, begins with it so.
+func leave_the_company():
+	if Coop.on() and not _company_steering.is_empty():
+		Campaign.controllers = _company_steering
+		# The Hound called meanwhile goes with whoever called it.
+		var hound := Combat.Grove.find("kindled_hound")
+		if Campaign.party_order.has("kindled_hound") and not hound.is_empty() and not Campaign.controllers.has("kindled_hound"):
+			Campaign.controllers["kindled_hound"] = Coop.controller_of(hound.owner)
+	_company_steering = {}
+
+
 func company_on() -> bool:
 	return company_left > 0.0
 
@@ -1042,10 +1059,10 @@ func _company_goes_on(delta: float):
 	if company_left > 0.0:
 		return
 	company_left = 0.0
-	if Coop.on() and not _company_steering.is_empty():
-		Campaign.controllers = _company_steering.duplicate()
+	var shared := Coop.on() and not _company_steering.is_empty()
+	leave_the_company()
+	if shared:
 		Coop.players_changed.emit()
-	_company_steering = {}
 	company_other = -1
 	_world_version += 1
 	_seen_key.clear()
@@ -5175,6 +5192,16 @@ func _play_puppet():
 	_meters.queue_redraw()
 
 
+## Whether the map has been seen with no change of scene under way (_process).
+var _has_come_up := false
+
+
+## Whether the map is on its way out, the screen fading: held as it is, and nobody is caught any more - a fight begun now would be
+## lost with the map, and wherever they were going with it. The fade the map came up under is no leaving.
+func is_going() -> bool:
+	return _has_come_up and SceneTransition.is_changing()
+
+
 func _process(delta):
 	if scene == null:
 		return
@@ -5187,7 +5214,10 @@ func _process(delta):
 		# Still drawing: the "!" is popping.
 		_meters.queue_redraw()
 		return
-	var holding: bool = scene.has_method("is_holding") and scene.is_holding()
+	_has_come_up = _has_come_up or not SceneTransition.is_changing()
+	if is_going():
+		leave_the_company()
+	var holding: bool = is_going() or (scene.has_method("is_holding") and scene.is_holding())
 	for guard in guards:
 		if is_instance_valid(guard):
 			guard.holding = holding
@@ -5411,6 +5441,7 @@ func music_cutoff() -> float:
 ## Anything this turned on for the whole game comes off with the map - slowed
 ## time most of all, which would otherwise carry into the fight and beyond.
 func _exit_tree():
+	leave_the_company()
 	if Campaign.stealth_watch == self:
 		Campaign.stealth_watch = null
 	if _slowed or _hurried:
@@ -5713,6 +5744,8 @@ func _sees_in_the_dark(guard: Guard) -> bool:
 ## of anything - he sprang on `guard` (see ambush), and whoever had not noticed
 ## him loses their first turn.
 func _caught_by(guard: Guard, ambushed: bool = false):
+	if is_going():
+		return
 	# A ward or a sensor fights nobody: with nobody left who would, there is no fight to have.
 	if not _anybody_to_fight(guard):
 		_nobody_to_answer(guard)
@@ -5777,6 +5810,7 @@ func _caught_by(guard: Guard, ambushed: bool = false):
 	# Sprung on, a captain has no time to shout for anybody.
 	if guard.kind == Guard.Kind.CAPTAIN and not ambushed:
 		_shout(guard)
+	leave_the_company()
 	var fight = build_fight(ambushed)
 	# Written down before the scene goes, for walking back in after the fight.
 	Campaign.stealth_state[scene.map_path()] = snapshot(fight)
@@ -5957,6 +5991,10 @@ func build_fight(ambushed: bool = false) -> EncounterDefinition:
 		var sprite = party.sprite_for(member.key) if party != null else null
 		if sprite == null:
 			continue
+		# The Hound is there already, as Prometheus's tether has it (Campaign.battle_party, Evergrove.attach): only its place is kept.
+		if member.key == "kindled_hound" and Campaign.evergrove.get("walking_hound", false):
+			taken[tile_of(sprite.global_position)] = true
+			continue
 		var tile = _free_tile_near(tile_of(sprite.global_position), taken)
 		taken[tile] = true
 		fighters.append(member.key)
@@ -5966,7 +6004,7 @@ func build_fight(ambushed: bool = false) -> EncounterDefinition:
 		spawns.back().invisible = unseen(member.key)
 	# Where those caught stand: whoever could hit one of them on his first turn
 	# is in the fight from the start.
-	var party_tiles: Array = spawns.map(func(spawn): return spawn.position)
+	var party_tiles: Array = taken.keys()
 	# Whoever comes running, if this map says anybody does.
 	if setup != null and not setup.backup.is_empty():
 		var arrive = spawns[0].position if not spawns.is_empty() else Vector2i.ZERO

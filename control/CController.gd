@@ -182,6 +182,9 @@ func _swap_deployed(comb: Dictionary, tile: Vector2i):
 		_set_deployed_position(occupant, from)
 	_set_deployed_position(comb, tile)
 	update_points_weight()
+	# Only shown with them while they are placed: what it does begins with the fight (Combat.finish_deployment).
+	combat.zones_go_along()
+	combat.relight()
 	# Placed with a thump, whoever made way sliding past (MoveFeel "Into a fight").
 	MoveFeel.placed(combat, comb, from, tile, occupant if occupant != null else {})
 
@@ -3269,15 +3272,16 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 	_clear_aim_marks()
 	refresh_watched_tiles(combat.get_current_combatant())
 	queue_redraw()
-	# Over a network the other machine uses it too, at the same tiles (Net).
+	# Over a network the other machine uses it too, at the same tiles and as far amplified (Net).
+	var amplified: int = combat.get_current_combatant().get("amplify", 0)
 	if lies_at != NO_TILE:
-		Net.fight_move(combat, "skill", [_using, lies_at, _selected_skill_is_secondary, position, combat.aim_choice])
+		Net.fight_move(combat, "skill", [_using, lies_at, _selected_skill_is_secondary, position, combat.aim_choice, amplified])
 		await combat.use_skill(_using, combat.get_current_combatant(), lies_at, true, _selected_skill_is_secondary, position)
 	elif aimed_twice(skill) or throwing:
-		Net.fight_move(combat, "skill", [_selected_skill, subject, _selected_skill_is_secondary, position, combat.aim_choice])
+		Net.fight_move(combat, "skill", [_selected_skill, subject, _selected_skill_is_secondary, position, combat.aim_choice, amplified])
 		await combat.use_skill(_selected_skill, combat.get_current_combatant(), subject, true, _selected_skill_is_secondary, position)
 	else:
-		Net.fight_move(combat, "skill", [_selected_skill, position, _selected_skill_is_secondary, Vector2i(-99999, -99999), combat.aim_choice])
+		Net.fight_move(combat, "skill", [_selected_skill, position, _selected_skill_is_secondary, Vector2i(-99999, -99999), combat.aim_choice, amplified])
 		await combat.use_skill(_selected_skill, combat.get_current_combatant(), position, true, _selected_skill_is_secondary)
 	target_selection_finished.emit()
 	queue_redraw()
@@ -3329,7 +3333,7 @@ func _pick_up(tile: Vector2i, thing: Dictionary):
 		combat.game_ui.hide_hit_preview()
 	queue_redraw()
 	combat.aim_choice = chose
-	Net.fight_move(combat, "skill", [key, tile, _selected_skill_is_secondary, NO_TILE, chose])
+	Net.fight_move(combat, "skill", [key, tile, _selected_skill_is_secondary, NO_TILE, chose, acting.get("amplify", 0)])
 	await combat.use_skill(key, acting, tile, true, _selected_skill_is_secondary)
 	target_selection_finished.emit()
 	queue_redraw()

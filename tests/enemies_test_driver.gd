@@ -1331,6 +1331,29 @@ func climbing():
 		combat._ai_shake_off(behemoth)
 		tries += 1
 	ok(enfina.hp < hp, "shaking her hurts")
+	# Under Damage Transfer, half of any damage: of this too, and none of it frays the caster's tether.
+	var alithia := who("alithia")
+	sturdy(alithia)
+	give_turn(enfina)
+	ok(beside(enfina, behemoth), "beside it once more")
+	give_turn(enfina)
+	await combat.use_skill("climb", enfina, combat.nearest_tile_of(behemoth, enfina.position), false)
+	var burden := {"stat": "condition", "condition": load("res://data/conditions/burden_shared.tres"), "source_id": alithia.id, "source_name": alithia.name, "duration": 9}
+	enfina.status_effects.append(burden)
+	alithia["tether"] = {"skill": "test", "name": "Test", "bar": 60.0, "max": 60.0, "per_turn": 0.0, "per_damage": 1.0, "id": 99992}
+	burden["tether_of"] = 99992
+	hp = enfina.hp
+	var hers: int = alithia.hp
+	combat._ai_shake_off(behemoth)
+	var kept_on: int = hp - enfina.hp
+	ok(kept_on > 0 and absi(kept_on - (hers - alithia.hp)) <= 1, "Alithia takes half of a bucking meant for her", "%d and %d" % [kept_on, hers - alithia.hp])
+	ok(alithia.tether.bar == 60.0, "and it does not fray her tether", str(alithia.tether.bar))
+	enfina.status_effects.erase(burden)
+	alithia.erase("tether")
+	tries = 0
+	while enfina.has("riding") and tries < 30:
+		combat._ai_shake_off(behemoth)
+		tries += 1
 	ok(not enfina.has("riding") and combat.room_for(enfina, enfina.position), "and in the end she is thrown clear", "%d tries" % tries)
 	ok(not enfina.skill_list.has("climb_down") and not has_condition(enfina, "riding"), "with nothing of riding left")
 	var down: float = combat.damage_dealt_multiplier(enfina, behemoth, SkillDatabase.skills.greatsword_attack)

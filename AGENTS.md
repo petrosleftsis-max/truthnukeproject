@@ -29,7 +29,7 @@ to read the rest (`CLAUDE.md`, `docs/where_we_are.md`, `docs/to_do.md`, `tests/R
 
 The rules that cost the most when missed (each is explained in `CLAUDE.md`):
 
-- Godot 4.7.2, GDScript. Run the tests with `tests/run.sh <suites>` (all 199 with no arguments); on Windows Godot's `_console` build.
+- Godot 4.7.2, GDScript. Run the tests with `tests/run.sh <suites>` (all 203 with no arguments); on Windows Godot's `_console` build.
 - Only what the designer approves is built. Every number or word you invent is a PROPOSAL: say so in the code's comment and in
   `docs/design_status_ledger.csv` (13 columns, append only).
 - `.tres` files: never give a new `@export` a non-default value, never rename one, append to enums only, and put `script =` first in
