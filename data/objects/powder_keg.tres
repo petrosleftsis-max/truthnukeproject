@@ -10,6 +10,8 @@
 [resource]
 script = ExtResource("6_16wsc")
 can_be_thrown = true
+physical_to_move = 25
+throw_damage_modifier = 0.6
 breakable = true
 physical_to_burst = 10
 set_off_line = "The powder keg goes up!"

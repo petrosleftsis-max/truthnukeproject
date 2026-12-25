@@ -104,8 +104,10 @@ func every_move():
 					continue
 				asked += 1
 				var stat: int = comb.stats[Stats.stat_key(combat.scaling_stat_of(comb, skill))]
-				if not is_equal_approx(combat.power_behind(comb, skill), 9.0 + stat):
-					wrong.append("%s's %s at %d: %.1f, not %d" % [key, move, level, combat.power_behind(comb, skill), 9 + stat])
+				# A move that says it goes without the weapon (Throw) is the attribute alone, and all of it.
+				var behind := stat + (0 if skill.without_weapon else 9)
+				if not is_equal_approx(combat.power_behind(comb, skill), behind):
+					wrong.append("%s's %s at %d: %.1f, not %d" % [key, move, level, combat.power_behind(comb, skill), behind])
 	ok(asked > 1500 and wrong.is_empty(), "a hero's, an enemy's and a summon's, weapon or spell", "%d asked, wrong: %s" % [asked, wrong.slice(0, 5)])
 	# What the panel says before anybody's Defense, as numbers to hold it to.
 	var prometheus := made("prometheus", 18)

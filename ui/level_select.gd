@@ -17,6 +17,10 @@ extends Control
 ## all; the choice is passed through Campaign.current_encounter.
 @export_file("*.tscn") var battle_scene: String = "res://scenes/game.tscn"
 
+## Fights for trying something out, offered after all the rest, in the order of their file names: the throwing trial's
+## (combat/ThingsTrial.gd, docs/throwing_trial.md). Not in the public build, which leaves the folder out.
+const TRIALS := "res://data/encounters/trials"
+
 ## Palette. Kept in one place so the whole menu can be re-tinted by editing
 ## these colours rather than hunting through the builders below.
 const INK := Color("dce8f5")        ## Headings.
@@ -69,6 +73,11 @@ func _rebuild():
 			trial.pressed.connect(_trial.bind(encounter))
 			_list.add_child(trial)
 			buttons.append(trial)
+	for encounter in _trials():
+		var card = _build_encounter_card(encounter)
+		card.name = "ThingsTrial%d" % buttons.size()
+		_list.add_child(card)
+		buttons.append(card)
 
 	# The way out too, or the D-pad goes round the cards and never
 	# reaches it - the mouse was the only way back to the menu.
@@ -77,6 +86,12 @@ func _rebuild():
 	# Held back rather than taken: a first card lit up under a mouse that is
 	# elsewhere reads as already chosen. See FocusOnDemand.
 	FocusOnDemand.attach(self, buttons[0])
+
+
+func _trials() -> Array:
+	if Release.on():
+		return []
+	return Array(ResourceLoader.list_directory(TRIALS)).filter(func(file): return file.ends_with(".tres")).map(func(file): return load(TRIALS.path_join(file)))
 
 
 ## Escape, or a pad's B, goes back the way the bottom button does: to the menu,

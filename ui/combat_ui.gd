@@ -3108,7 +3108,7 @@ func _build_skill_tooltip(skill: SkillDefinition) -> String:
 		lines.append("Scales with: %s%s" % [Stats.stat_name(_scaling_stat(skill)), through])
 	if skill.deals_damage and skill.ignores_defense > 0:
 		lines.append("Ignores %d%% of the target's Defense" % mini(skill.ignores_defense, 100))
-	lines.append("Targets: %s" % ("The ground" if _only_lies_there(skill) else "Everyone caught in it" if skill.affects_both_sides else ("Allies" if skill.targets_ally else "Enemies")))
+	lines.append("Targets: %s" % ("Things on the map" if skill.throws_only_things else "The ground" if _only_lies_there(skill) else "Everyone caught in it" if skill.affects_both_sides else ("Allies" if skill.targets_ally else "Enemies")))
 	# A melee blow's area is as big as whoever swings it (Combat.aoe_radius_of).
 	var radius: int = skill.aoe_radius
 	var shape: int = skill.aoe_shape
@@ -3127,6 +3127,9 @@ func _build_skill_tooltip(skill: SkillDefinition) -> String:
 		lines.append("Requires a clear line of sight")
 	if skill.is_reactive:
 		lines.append("%s: goes off when %s" % ["Reaction only" if skill.reaction_only else "Reactive", skill.describe_triggers()])
+	# What it does with the things on the map, in a fight of the throwing trial (ThingsTrial).
+	if combat != null and combat.things_trial != null:
+		lines.append_array(combat.things_trial.said_of_move(skill, _caster()))
 	if skill.all_effects().size() > 0:
 		lines.append("")
 		lines.append("Effects:")
@@ -3986,7 +3989,10 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	_clear_ghosts()
 	# What it would shove, and what running into something would cost (Combat "Shoves,
 	# foreseen"), however it comes about.
-	var shoves: Array = combat.foresee_shoves(caster, skill, targets)
+	var shoves: Array = combat.foresee_shoves(caster, skill, targets, aim if cannot_get_there == "" else Combat.NO_AREA)
+	# What each has lost by all of it, by id, for what goes off after it, and the row each has.
+	var told := {}
+	var rows := {}
 	var slammed := {}
 	for shove in shoves:
 		if not shove.into.is_empty() and shove.bump > 0:
@@ -4005,6 +4011,7 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		var shove := _shove_of(shoves, target)
 		var row := _hit_row(caster, target, skill, hit, not shove.is_empty())
 		_hit_rows.add_child(row)
+		rows[target.get("id", -1)] = row
 		if hit.has("tether_loss"):
 			# PROPOSAL wording. Only this hit, never promises future ticks.
 			var message := "Tether −%s · %s left" % [String.num(hit.tether_loss, 2), String.num(hit.tether_left, 2)]
@@ -4018,7 +4025,8 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		if not charge.is_empty():
 			row.add_child(_charge_line(charge, target, caster, driven_aside))
 		var collided: int = shove.get("damage", 0) + slammed.get(target.get("id", -1), 0)
-		_show_ghost(target, int(hit.heal) - int(hit.damage) - collided)
+		told[target.get("id", -1)] = int(hit.heal) - int(hit.damage) - collided
+		_show_ghost(target, told[target.get("id", -1)])
 		if not shove.is_empty():
 			row.add_child(_shove_line(shove, int(hit.damage), target))
 		# The parts of somebody big, each in its colour on the board: the one aimed at, and what breaking it does (the designer,
@@ -4038,12 +4046,19 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 				_hit_rows.add_child(label)
 	# Whoever else it would move, or who would be run into, not being aimed at.
 	for shove in shoves:
-		if not targets.has(shove.who):
-			_hit_rows.add_child(_bystander_row(caster, shove.who, _shove_line(shove, 0, shove.who)))
-			_show_ghost(shove.who, -shove.damage - slammed.get(shove.who.get("id", -1), 0))
+		# Thrown a second time by something that goes off, it is told under what is said of them already. A barrel of the map that a
+		# wind carries is told of with what breaks, below.
+		var again: bool = not is_same(shove, _shove_of(shoves, shove.who))
+		if not shove.who.has("of_tile") and (again or not targets.has(shove.who)):
+			var whose: int = shove.who.get("id", -1)
+			_say_of(rows, caster, shove.who, _shove_line(shove, 0, shove.who))
+			told[whose] = (told[whose] if again else -slammed.get(whose, 0)) - shove.damage
+			_show_ghost(shove.who, told[whose])
 		if not shove.into.is_empty() and shove.bump > 0 and not targets.has(shove.into) and _shove_of(shoves, shove.into).is_empty():
-			_hit_rows.add_child(_bystander_row(caster, shove.into, _hit_label("Run into: %d damage" % shove.bump, 12, HIT_PREVIEW_LOSES)))
-			_show_ghost(shove.into, -shove.bump)
+			var into: int = shove.into.get("id", -1)
+			_say_of(rows, caster, shove.into, _hit_label("Run into: %d damage" % shove.bump, 12, HIT_PREVIEW_LOSES))
+			told[into] = int(told.get(into, 0)) - shove.bump
+			_show_ghost(shove.into, told[into])
 	# Caltrops along a charge's way: what they do to whoever charges.
 	if charge.get("strewn", 0) > 0:
 		_hit_rows.add_child(_hit_label("%s treads on the caltrops: %d damage" % [caster.get("name", "?"), charge.strewn], 12, HIT_PREVIEW_LOSES))
@@ -4051,7 +4066,12 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	# What breaks under it: each with its health, and what is left after (the designer, 2026-12-04: "Allow the player to see the
 	# hp of breakable objects as well as the damage preview").
 	for thing in breakables.slice(0, THINGS_LISTED):
-		_hit_rows.add_child(_thing_row(thing.name, int(thing.health), int(thing.most), int(thing.blow)))
+		var broken := _thing_row(thing.name, int(thing.health), int(thing.most), int(thing.blow))
+		_hit_rows.add_child(broken)
+		# Carried along by a wind, or why not (ThingsTrial).
+		for shove in shoves:
+			if shove.who.get("of_tile", Combat.NO_AREA) == thing.tile:
+				broken.add_child(_shove_line(shove, int(thing.blow), shove.who))
 	if breakables.size() > THINGS_LISTED:
 		_hit_rows.add_child(_hit_label("and %d more that break" % (breakables.size() - THINGS_LISTED), 12, TAB_OFF))
 	if not smashed.is_empty():
@@ -4060,6 +4080,10 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 			var thing: Dictionary = combat.breakable_thing_at(tile)
 			names.append(thing.name if not thing.is_empty() else combat.breakable_name(tile))
 		_hit_rows.add_child(_hit_label("Smashes through in the way: %s" % ", ".join(names), 12, HIT_PREVIEW_THING))
+	# What a thing carried along sets off where it comes to (ThingsTrial).
+	for shove in shoves:
+		if shove.has("sets_off"):
+			_say_who_it_goes_off_on(caster, shove.sets_off.hurt, told, rows)
 	# What the weather does to it, each in the weather's own colour (Combat "The weather, said").
 	for note in combat.weather_notes(caster, skill, aim, targets):
 		_hit_rows.add_child(_hit_label(note.text, 12, WEATHER_COLOURS.get(note.weather, HIT_PREVIEW_WINS)))
@@ -4102,6 +4126,79 @@ func show_thrown_preview(thing: Dictionary, thrower: Dictionary, eater: Dictiona
 	_show_preview_rows()
 	_hit_preview.reset_size()
 	_place_hit_preview()
+
+
+## What throwing `thing` with `skill_key` comes to, beside the pointer, in the throwing trial (ThingsTrial): while it is being picked (`at`
+## NO_AREA), what it takes, how far it would go and how hard; with the pointer where it would go, whoever it would hit there, whether it
+## breaks, and whoever what goes off would catch. `refusal`: why a click would do nothing.
+func show_throw_preview(skill_key: String, thing: Dictionary, at: Vector2i, refusal: String):
+	if combat == null or exploration_mode or combat.things_trial == null or not SkillDatabase.skills.has(skill_key):
+		hide_hit_preview()
+		return
+	if _hit_preview == null:
+		_build_hit_preview()
+	for row in _hit_rows.get_children():
+		_hit_rows.remove_child(row)
+		row.queue_free()
+	_clear_ghosts()
+	var thrower: Dictionary = controller.aiming_caster() if controller != null and controller.has_method("aiming_caster") \
+			else combat.get_current_combatant()
+	var skill: SkillDefinition = SkillDatabase.skills[skill_key]
+	var secondary: bool = skill.is_secondary or (controller != null and controller.get("_selected_skill_is_secondary") == true)
+	_hit_rows.add_child(_hit_label(skill.name, 13, TAB_OFF))
+	_hit_rows.add_child(_hit_label("Secondary" if secondary else "Main", 13, FieldGuide.IVORY))
+	_hit_rows.add_child(_hit_label(thing.name, 15, HIT_PREVIEW_THING))
+	if _looking_only():
+		_hit_rows.add_child(_hit_label("%s's - just looking, can't be used now" % thrower.name, 12, TAB_OFF))
+	if refusal != "":
+		_hit_rows.add_child(_hit_label(refusal, 12, HIT_PREVIEW_LOSES))
+	var colours := {"short": HIT_PREVIEW_LOSES, "passive": FieldGuide.GOLD, "breaks": HIT_PREVIEW_THING}
+	for line in combat.things_trial.throw_lines(thrower, skill, thing, refusal, at == Combat.NO_AREA):
+		_hit_rows.add_child(_hit_label(("◆ " if line.kind == "passive" else "") + line.text, 12, colours.get(line.kind, HIT_PREVIEW_WINS)))
+	if at != Combat.NO_AREA and refusal == "":
+		var comes: Dictionary = combat.things_trial.outcome(thrower, skill, thing, at)
+		var told := {}
+		var rows := {}
+		for each in comes.struck:
+			var who: Dictionary = each.who
+			if who.has("of_tile"):
+				_hit_rows.add_child(_thing_row(who.name, int(who.hp), int(who.max_hp), int(each.damage)))
+				continue
+			rows[who.get("id", -1)] = _hit_row(thrower, who, comes.blow, each.hit)
+			_hit_rows.add_child(rows[who.get("id", -1)])
+			told[who.get("id", -1)] = -int(each.damage)
+			_show_ghost(who, -int(each.damage))
+		_say_who_it_goes_off_on(thrower, comes.hurt, told, rows)
+		for shove in comes.shoves:
+			var thrown: int = shove.who.get("id", -1)
+			_say_of(rows, thrower, shove.who, _shove_line(shove, -int(told.get(thrown, 0)), shove.who))
+			told[thrown] = int(told.get(thrown, 0)) - int(shove.damage)
+			_show_ghost(shove.who, told[thrown])
+			if shove.bump > 0:
+				var struck: int = shove.into.get("id", -1)
+				_say_of(rows, thrower, shove.into, _hit_label("Run into: %d damage" % shove.bump, 12, HIT_PREVIEW_LOSES))
+				told[struck] = int(told.get(struck, 0)) - int(shove.bump)
+				_show_ghost(shove.into, told[struck])
+	_ground_said_at = NOT_SAID
+	_show_preview_rows()
+	_hit_preview.reset_size()
+	_place_hit_preview()
+
+
+## What going off does to each of `hurt` (ThingsTrial's), under what is said of them in `rows` already, else in a row of its own;
+## `told` is what each has lost by then. Both by id.
+func _say_who_it_goes_off_on(caster: Dictionary, hurt: Array, told: Dictionary, rows: Dictionary):
+	for each in hurt:
+		var who: Dictionary = each.who
+		var lost: int = int(each.damage) - int(told.get(who.get("id", -1), 0))
+		var parts: Array = ["%d damage" % each.damage] if each.damage > 0 else []
+		var said: String = ", ".join(parts + each.also)
+		if lost >= int(who.get("hp", 0)):
+			said += THING_BREAKS if who.has("object") else " - lethal"
+		var ours: bool = who.get("side", -1) == caster.get("side", -2) and not who.has("object")
+		_say_of(rows, caster, who, _hit_label(combat.things_trial.GOES_OFF % said, 12, HIT_PREVIEW_LOSES if ours else HIT_PREVIEW_WINS))
+		told[who.get("id", -1)] = -lost
+		_show_ghost(who, -lost)
 
 
 func hide_hit_preview():
@@ -4309,7 +4406,7 @@ func _shove_line(shove: Dictionary, already: int, target: Dictionary) -> Label:
 		if shove.damage > 0:
 			said += ": %d damage" % shove.damage
 			if already + shove.damage >= target.get("hp", 0):
-				said += " - lethal"
+				said += THING_BREAKS if target.has("object") else " - lethal"
 		if shove.dazes != "":
 			said += ", %s" % shove.dazes
 	if not shove.drift.is_empty():
@@ -4317,12 +4414,27 @@ func _shove_line(shove: Dictionary, already: int, target: Dictionary) -> Label:
 	return _hit_label(said, 12, colour)
 
 
+## `line` said of `who`, under what `rows` (by id) has of them already, else in a row of its own.
+func _say_of(rows: Dictionary, caster: Dictionary, who: Dictionary, line: Label):
+	var id: int = who.get("id", -1)
+	if rows.has(id):
+		rows[id].add_child(line)
+		return
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_bystander_row(caster, who, line))
+	_hit_rows.add_child(row)
+	rows[id] = row
+
+
 ## Somebody it would move or be run into, though it is not aimed at them.
 func _bystander_row(caster: Dictionary, who: Dictionary, line: Label) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(_hit_label(who.get("name", "?"), 13, HIT_PREVIEW_ALLY if who.get("side", -1) == caster.get("side", -2) else HIT_PREVIEW_ENEMY))
+	var whose := HIT_PREVIEW_ALLY if who.get("side", -1) == caster.get("side", -2) else HIT_PREVIEW_ENEMY
+	row.add_child(_hit_label(who.get("name", "?"), 13, HIT_PREVIEW_THING if who.has("object") else whose))
 	row.add_child(line)
 	return row
 

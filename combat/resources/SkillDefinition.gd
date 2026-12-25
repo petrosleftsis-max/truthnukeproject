@@ -525,6 +525,19 @@ var outside_use: int = 0
 ## Breaks Reinforced Objects. Spells and consumables qualify if damaging.
 @export var breaks_reinforced_objects := false
 
+@export_group("Things on the map (Trial)")
+## Only in a fight with Things Trial on (EncounterDefinition; combat/ThingsTrial.gd, docs/throwing_trial.md). How many tiles this
+## carries each thing it lands on that can be moved, before it does anything else to it: straight away from its user. 0: none.
+@export_range(0, 30, 1) var moves_things: int = 0
+## What its user's main attribute has to reach for that: the thing's Physical To Move times this.
+@export_range(0.0, 10.0, 0.25, "or_greater") var things_need: float = 0.0
+## Towards its user instead.
+@export var moves_things_closer: bool = false
+## A throw that picks up things and never anybody (Throw).
+@export var throws_only_things: bool = false
+## Nothing of the weapon in how hard it hits: the attribute it scales with alone, times its Ability Modifier.
+@export var without_weapon: bool = false
+
 @export_group("Tether")
 ## Zero selects the ordinary hit or the split for a multi-hit skill.
 @export_range(0.0, 1000.0, 0.1) var tether_damage := 0.0

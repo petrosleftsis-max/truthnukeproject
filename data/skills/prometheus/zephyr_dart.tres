@@ -19,4 +19,6 @@ ability_modifier = 0.7
 scaling_stat = 2
 damage_type = 3
 tether_damage = 6.0
+moves_things = 3
+things_need = 2.0
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

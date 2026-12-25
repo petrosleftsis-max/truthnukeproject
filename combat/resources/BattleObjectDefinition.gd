@@ -93,6 +93,17 @@ class_name BattleObjectDefinition
 ## Whether somebody who throws things can pick it up and hurl it (PassiveDefinition.throws_things).
 @export var can_be_thrown: bool = false
 
+@export_subgroup("Moved (Trial)")
+## Only in a fight with Things Trial on (EncounterDefinition; combat/ThingsTrial.gd, docs/throwing_trial.md). The Physical it takes
+## to pick this up and throw it, and what the winds that move things go by. Its own number: nothing to do with its health or with
+## Physical To Burst, and there is no highest. 0: it is fixed where it stands.
+@export_range(0, 1000, 1, "or_greater") var physical_to_move: int = 0
+## Thrown into somebody, it hurts them by the thrower's Physical times this, with nothing of their weapon's: by what it is made of,
+## its shape, its weight and what is dangerous on it. A heavy pillow little, a light spiked ball a lot.
+@export_range(0.0, 10.0, 0.05, "or_greater") var throw_damage_modifier: float = 0.0
+## Whole where it lands when it is thrown. Off: it breaks there, and what it does when it breaks happens there.
+@export var survives_impact: bool = false
+
 @export_subgroup("Thrown To Be Eaten")
 ## Used, it is picked up and thrown, all for the one action Use costs, at somebody of the other side who Eats What Is Thrown
 ## (CombatantDefinition) - Erysichthon, who swallows it whole. This says how far it goes (Max Range), over what (Respects

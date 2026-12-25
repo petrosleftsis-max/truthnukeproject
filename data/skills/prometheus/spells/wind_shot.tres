@@ -20,4 +20,6 @@ damage_type = 3
 spell_slot_level = 1
 aoe_radius = 1
 tether_damage = 10.0
+moves_things = 3
+things_need = 1.5
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

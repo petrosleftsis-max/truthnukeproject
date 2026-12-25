@@ -241,11 +241,22 @@ func run_test():
 	get_tree().root.add_child(menu)
 	await get_tree().process_frame
 	var list = menu.get_node("Center/VBox/EncounterScroll/EncounterList")
-	var cards: Array = list.get_children().filter(func(node): return node.name != "EnfinaTrial")
+	var trials: Array = list.get_children().filter(func(node): return node.name.begins_with("ThingsTrial"))
+	var cards: Array = list.get_children().filter(func(node): return node.name != "EnfinaTrial" and not trials.has(node))
 	ok(cards.map(func(card): return card.text) == menu.encounters.map(func(encounter): return encounter.display_name), "one ordinary card per encounter in order")
 	var trial = list.get_node_or_null("EnfinaTrial")
 	ok(trial != null and trial.get_index() > 0 and list.get_child(trial.get_index() - 1).text == load("res://data/encounters/boss_erysichthon.tres").display_name,
 		"the opt-in level 18 trial follows Erysichthon")
+	ok(trials.map(func(card): return card.text) == ["Throwing Trial · Level 9", "Throwing Trial · Level 18", "Throwing Trial · Level 54", "Throwing Trial · Level 64"]
+		and trials[0].get_index() == list.get_child_count() - 4, "the throwing trial's four fights come last", str(trials.map(func(card): return card.text)))
+	Release.pretend = true
+	var public_menu = load("res://scenes/level_select.tscn").instantiate()
+	get_tree().root.add_child(public_menu)
+	await get_tree().process_frame
+	ok(public_menu.get_node("Center/VBox/EncounterScroll/EncounterList").get_children().map(func(card): return card.text) \
+		== menu.encounters.slice(0, Release.PUBLIC_ARENA_STAGES).map(func(encounter): return encounter.display_name), "and none of it is in the public build")
+	Release.pretend = false
+	public_menu.queue_free()
 	var first_encounter: EncounterDefinition = menu.encounters[0]
 	ok(list.get_child(0).text == first_encounter.display_name,
 		"first button carries the encounter's own name",

@@ -1,5 +1,22 @@
 # Your to-do list
 
+Everything built on 24 and 25 December is in one place: [the report](report_2026-12-25.md). Its part 5 has the questions that matter most, and part 6 what to play, in order.
+
+## 25 December · Throwing and moving things (a trial)
+
+[The rules, the tables and how to try it](throwing_trial.md). Four fights, the last cards in Arena Mode.
+
+- [x] Built: Throw for everybody, twice the distance and impact for Enfina, and Prometheus's four winds moving things. Only in those four fights.
+- [ ] Play the one at level 18 first, then 54. Is it clear what can be thrown and why the rest cannot?
+- [ ] Wind Shot sends everything in its area straight away from Prometheus. Or should it scatter outwards from the middle?
+- [ ] A throw goes over walls, into closed rooms too. Keep that?
+- [ ] Nobody can throw anything the game has before Enfina at 9, and Alithia and Prometheus never can. Do you want lighter things on the maps, or is throwing hers and Cyrus's?
+- [ ] The Tar Cauldron does not break, so it can be thrown again and again. Keep that?
+- [ ] My numbers for how hard each thing lands: urn and Meat-Wrapped Keg ×0.5, keg ×0.6, barrel ×0.8, cauldron ×1.0.
+- [ ] The ten smaller questions are at the end of [the document](throwing_trial.md#questions-for-you).
+- [ ] Review the words in [section 35](wording_2026-12-10.md).
+- [ ] Then say: keep it for good, change it or take it out.
+
 ## 25 December · Hurl and Grab on allies, Sealed, Buffeted
 
 - [x] Built: Enfina hurls and grabs allies and always succeeds. Nobody moves somebody Sealed. Buffeted moves them five tiles in all eight ways.

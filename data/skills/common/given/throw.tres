@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="SkillDefinition" format=3]
+
+[ext_resource type="Texture2D" path="res://art/icons/hurl_skill.png" id="1_icon"]
+[ext_resource type="Script" path="res://combat/resources/SkillDefinition.gd" id="2_skill"]
+[ext_resource type="AudioStream" path="res://audio/sfx/Metal_Strike_-_Free_Sound_Effect.wav" id="3_sfx"]
+
+[resource]
+script = ExtResource("2_skill")
+name = "Throw"
+description = "Pick up something beside you and throw it where you choose. The more Physical you have, the further it goes and the harder it lands."
+min_range = 1
+max_range = 1
+icon = ExtResource("1_icon")
+can_be_copied = false
+teleports = 2
+throws = true
+animation = "attack"
+sound = ExtResource("3_sfx")
+sound_volume_db = -6.0
+melee = true
+accuracy = 100
+deals_damage = false
+throws_only_things = true
+without_weapon = true

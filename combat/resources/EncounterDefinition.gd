@@ -107,6 +107,9 @@ class_name EncounterDefinition
 ## The enemy neither sets off the things on the map that go off nor keeps away from them, for a fight
 ## where they are the players' mechanic.
 @export var ai_leaves_hazards: bool = false
+## The throwing trial (combat/ThingsTrial.gd, docs/throwing_trial.md): in this fight things on the map are picked up and thrown by
+## anybody strong enough, and moved by Prometheus's winds. Off, nothing of it is there. Never in the public build.
+@export var things_trial: bool = false
 ## The ways out, as tiles: somebody broken and running gets away once they stand
 ## on one, and does all they can to reach one - walking, and their skills for
 ## getting about (Combat "Getting away"). Place them in the encounter editor.

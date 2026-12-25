@@ -1,0 +1,191 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/EncounterDefinition.gd" id="1_enc"]
+[ext_resource type="Script" path="res://combat/resources/SpawnDefinition.gd" id="2_spawn"]
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/stealth_6_terrain.tscn" id="3_map"]
+
+[sub_resource type="Resource" id="Party_cyrus"]
+script = ExtResource("2_spawn")
+combatant_key = "cyrus"
+position = Vector2i(16, 12)
+level = 64
+subclass = "trapper"
+starting_items = Array[String](["potent_cure_potion", "big_bomb", "poison_bottle"])
+equipment = Array[String](["fencers_rapier", "feather_charm"])
+
+[sub_resource type="Resource" id="Party_alithia"]
+script = ExtResource("2_spawn")
+combatant_key = "alithia"
+position = Vector2i(15, 15)
+level = 64
+subclass = "illusory_shepherd"
+starting_items = Array[String](["potent_cure_potion", "big_bomb", "medicine"])
+equipment = Array[String](["votive_mace"])
+
+[sub_resource type="Resource" id="Party_prometheus"]
+script = ExtResource("2_spawn")
+combatant_key = "prometheus"
+position = Vector2i(16, 17)
+level = 64
+subclass = "elemental_conductor"
+starting_items = Array[String](["potent_cure_potion", "big_bomb", "medicine"])
+equipment = Array[String](["rowan_staff"])
+
+[sub_resource type="Resource" id="Party_enfina"]
+script = ExtResource("2_spawn")
+combatant_key = "enfina"
+position = Vector2i(16, 14)
+level = 64
+subclass = "juggernaut"
+starting_items = Array[String](["potent_cure_potion", "medium_bomb", "burn_bottle"])
+equipment = Array[String](["ember_greatsword", "plate_harness", "iron_charm"])
+
+[sub_resource type="Resource" id="Foe_1"]
+script = ExtResource("2_spawn")
+combatant_key = "barbarian"
+side = 1
+position = Vector2i(31, 14)
+level = 64
+weapon_base = 12
+
+[sub_resource type="Resource" id="Foe_2"]
+script = ExtResource("2_spawn")
+combatant_key = "barbarian"
+side = 1
+position = Vector2i(32, 16)
+level = 64
+weapon_base = 12
+
+[sub_resource type="Resource" id="Foe_3"]
+script = ExtResource("2_spawn")
+combatant_key = "ranger"
+side = 1
+position = Vector2i(39, 12)
+level = 64
+weapon_base = 12
+
+[sub_resource type="Resource" id="Foe_4"]
+script = ExtResource("2_spawn")
+combatant_key = "ogre"
+side = 1
+position = Vector2i(36, 14)
+level = 64
+weapon_base = 12
+
+[sub_resource type="Resource" id="Foe_5"]
+script = ExtResource("2_spawn")
+combatant_key = "sorcerer"
+side = 1
+position = Vector2i(28, 6)
+level = 64
+weapon_base = 12
+
+[sub_resource type="Resource" id="Thing_1"]
+script = ExtResource("2_spawn")
+combatant_key = "gale_urn"
+side = 1
+position = Vector2i(17, 14)
+level = 64
+
+[sub_resource type="Resource" id="Thing_2"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(16, 13)
+level = 64
+
+[sub_resource type="Resource" id="Thing_3"]
+script = ExtResource("2_spawn")
+combatant_key = "gale_urn"
+side = 1
+position = Vector2i(17, 12)
+level = 64
+
+[sub_resource type="Resource" id="Thing_4"]
+script = ExtResource("2_spawn")
+combatant_key = "tar_cauldron"
+side = 1
+position = Vector2i(17, 17)
+level = 64
+
+[sub_resource type="Resource" id="Thing_5"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(20, 15)
+level = 64
+
+[sub_resource type="Resource" id="Thing_6"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(21, 15)
+level = 64
+
+[sub_resource type="Resource" id="Thing_7"]
+script = ExtResource("2_spawn")
+combatant_key = "bait_keg"
+side = 1
+position = Vector2i(23, 12)
+level = 64
+
+[sub_resource type="Resource" id="Thing_8"]
+script = ExtResource("2_spawn")
+combatant_key = "brazier"
+side = 1
+position = Vector2i(22, 17)
+level = 64
+
+[sub_resource type="Resource" id="Thing_9"]
+script = ExtResource("2_spawn")
+combatant_key = "breakable_wall"
+side = 1
+position = Vector2i(25, 13)
+level = 64
+
+[sub_resource type="Resource" id="Thing_10"]
+script = ExtResource("2_spawn")
+combatant_key = "breakable_wall"
+side = 1
+position = Vector2i(25, 14)
+level = 64
+
+[sub_resource type="Resource" id="Thing_11"]
+script = ExtResource("2_spawn")
+combatant_key = "breakable_wall"
+side = 1
+position = Vector2i(25, 15)
+level = 64
+
+[sub_resource type="Resource" id="Thing_12"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(35, 14)
+level = 64
+
+[sub_resource type="Resource" id="Thing_13"]
+script = ExtResource("2_spawn")
+combatant_key = "gale_urn"
+side = 1
+position = Vector2i(31, 17)
+level = 64
+
+[sub_resource type="Resource" id="Thing_14"]
+script = ExtResource("2_spawn")
+combatant_key = "tar_cauldron"
+side = 1
+position = Vector2i(30, 12)
+level = 64
+
+[resource]
+script = ExtResource("1_enc")
+display_name = "Throwing Trial · Level 64"
+description = "Things to throw, at level 64: the longest throws there are. One enemy stands behind a wall."
+terrain_scene = ExtResource("3_map")
+spawns = Array[ExtResource("2_spawn")]([SubResource("Party_cyrus"), SubResource("Party_alithia"), SubResource("Party_prometheus"), SubResource("Party_enfina"), SubResource("Foe_1"), SubResource("Foe_2"), SubResource("Foe_3"), SubResource("Foe_4"), SubResource("Foe_5"), SubResource("Thing_1"), SubResource("Thing_2"), SubResource("Thing_3"), SubResource("Thing_4"), SubResource("Thing_5"), SubResource("Thing_6"), SubResource("Thing_7"), SubResource("Thing_8"), SubResource("Thing_9"), SubResource("Thing_10"), SubResource("Thing_11"), SubResource("Thing_12"), SubResource("Thing_13"), SubResource("Thing_14")])
+ambient = 1
+time_of_day = 0
+fighters = Array[String](["cyrus", "alithia", "prometheus", "enfina"])
+skip_deployment = true
+things_trial = true

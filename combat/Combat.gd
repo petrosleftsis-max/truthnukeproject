@@ -70,6 +70,8 @@ const FUTURE_HIT_STOP := 0.12
 ## script or of game.tscn.
 var encounter: EncounterDefinition = null
 var trial
+## The throwing trial, in a fight that has it (combat/ThingsTrial.gd): null anywhere else, and then nothing of it is asked.
+var things_trial
 
 ## Tiles the party may start on, from the encounter's side-0 spawns. Also what
 ## the player is allowed to rearrange across during deployment.
@@ -157,6 +159,8 @@ func _ready():
 	# Played on another machine too, it is told of every turn (Net).
 	if not Campaign.enfina_trial.is_empty():
 		trial = load("res://combat/EnfinaTrial.gd").for_fight(self)
+	if encounter != null and encounter.things_trial:
+		things_trial = load("res://combat/ThingsTrial.gd").for_fight(self)
 	Net.fight_begins(self)
 
 	if encounter == null:
@@ -1329,6 +1333,9 @@ func items_as_secondary_from(comb: Dictionary) -> PassiveDefinition:
 ## (CombatantDefinition.spellcasting_stat), whichever spell it is; a skill
 ## that costs no gate from its own.
 func scaling_stat_of(attacker: Dictionary, skill: SkillDefinition) -> int:
+	# A thing thrown is as hard as the arm behind it, whoever throws it (Without Weapon).
+	if skill.without_weapon:
+		return skill.scaling_stat
 	var passive = scaling_stat_from(attacker)
 	if passive != null:
 		return passive.scales_every_skill_with
@@ -2643,13 +2650,25 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			return
 		if trial_key == "relentless" and targets.size() == 1 and is_same(targets[0], technique.target):
 			targets = [targets[0], targets[0], targets[0]]
+		# What a wind carries along goes before anything else is done to it, and whether it hit is settled as it goes (ThingsTrial).
+		var rolled := {}
+		var carried: Array = []
+		if things_trial != null and not stopped:
+			carried = await things_trial.carry(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position), targets, rolled)
+			if not still_running():
+				return
 		for target in targets:
 			if trial_key == "relentless" and (not is_same(target, technique.target) or not trial.still_legal(attacker, technique)):
 				break
 			# Felled already by what the move has set off - a keg beside them - they are no longer there to be hit.
 			if not target.get("alive", false) and not skill.targets_fallen:
 				continue
-			if not skill.uses_stat_contest and (rng.randi() % 100) >= hit_chance(attacker, skill, target):
+			var missed: bool
+			if rolled.has(target.get("id", -1)):
+				missed = not rolled[target.id]
+			else:
+				missed = not skill.uses_stat_contest and (rng.randi() % 100) >= hit_chance(attacker, skill, target)
+			if missed:
 				update_information.emit("[color=yellow]%s[/color] missed [color=red]%s[/color].\n" % [
 					attacker.name, target.name])
 				# Seen to miss (MoveFeel): what was flying flies on past them, and a
@@ -2762,6 +2781,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		var broke_into := false
 		if not skill.whole_field and not stopped:
 			broke_into = _hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
+		if not carried.is_empty():
+			things_trial.land(attacker, skill, carried)
 		# The water (see "Water"): plasma runs on through it to everybody else in it, ice freezes it where the move came down - all
 		# of an area, a blow at one only where it did not miss - and fire melts the ice.
 		_conduct_through_water(attacker, skill, landed_on)
@@ -2783,7 +2804,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		# skill landed on somebody.
 		if connected:
 			_done_to_its_user(attacker, skill_key, skill, struck)
-		elif targets.is_empty() and not broke_into and _summoned_now.is_empty() and not trapped_ground and not stopped:
+		elif targets.is_empty() and not broke_into and carried.is_empty() and _summoned_now.is_empty() and not trapped_ground and not stopped:
 			# Nothing was standing there to roll against in the first place.
 			update_information.emit("{0} hit nothing.\n".format([attacker.name]))
 		# Held on a tether from now on, if anything came of it: everything it
@@ -3300,11 +3321,14 @@ func _hold_reaction_on_tether(attacker: Dictionary, skill_key: String, skill: Sk
 ## What a passive does with a hit it does with this one too, either side's (_after_landing; the designer, 2026-12-24), but for
 ## what is only for somebody's own turn. What the skill does to its own user is not done here, once for each it caught, but by
 ## whoever calls this, once (_done_to_its_user). Whether it landed on them.
-func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false) -> bool:
+## `rolled`: whether it hit, by id, for a thing it has carried along already (ThingsTrial.carry), which is not rolled for again.
+func _land_reaction(attacker: Dictionary, skill: SkillDefinition, target: Dictionary, sure: bool = false, rolled: Dictionary = {}) -> bool:
 	# Whether something was seen flying at them (Projectile), which lands for itself.
 	var flown := Projectile.style_for(self, attacker, skill, target.get("position", attacker.position)) != SkillDefinition.ProjectileStyle.NONE
 	var connected = true
-	if not skill.uses_stat_contest and not sure:
+	if rolled.has(target.get("id", -1)):
+		connected = rolled[target.id]
+	elif not skill.uses_stat_contest and not sure:
 		connected = (rng.randi() % 100) < hit_chance(attacker, skill, target)
 	# An illusion takes it instead (see "The paths").
 	if connected and _evades(attacker, target, skill):
@@ -6218,7 +6242,7 @@ func _shoved_to(target: Dictionary, direction: Vector2i, max_steps: int) -> Dict
 		if not controller.is_in_bounds(candidate):
 			hit_obstacle = true
 			break
-		if controller.is_tile_blocking(candidate, target.movement_class):
+		if controller.is_tile_blocking(candidate, target.movement_class) and not (things_trial != null and things_trial.lifted.has(candidate)):
 			hit_obstacle = true
 			break
 		var occupant = get_combatant_at(candidate)
@@ -6245,7 +6269,10 @@ func _shoved_to(target: Dictionary, direction: Vector2i, max_steps: int) -> Dict
 ## move, or ""), "wall", "into" (who stopped them, or {}), "at" (the tile they ran into),
 ## "damage", "bump" (what the one they ran into takes), "dazes", "drift" (the tiles a
 ## Windswept could blow them to, since which way is anybody's guess)}.
-func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array) -> Array:
+##
+## `aim` is the tile `skill` is aimed at, for what it does to what stands on the ground it covers and is nobody (ThingsTrial); without
+## one that is left out.
+func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array, aim: Vector2i = NO_AREA) -> Array:
 	var foreseen := []
 	if skill == null:
 		return foreseen
@@ -6255,7 +6282,12 @@ func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array
 		if other.get("alive", false) and other.get("side", -1) != attacker.get("side", -2) and is_hidden(other) and not targets.has(other):
 			moved[other.get("id", -1)] = [other, other.position]
 			other.position = NO_AREA
+	# What a wind carries along goes first, as it will.
+	var winds: bool = things_trial != null and things_trial.carries(skill)
+	var carried: Dictionary = things_trial.foresee(attacker, skill, targets, aim, foreseen, moved) if winds else {}
 	for target in targets:
+		if winds and target.get("alive", false) and not things_trial.foresee_struck(attacker, skill, target, carried):
+			continue
 		if not target.get("alive", false) or (skill.uses_stat_contest and not wins_contest(attacker, target, skill)):
 			continue
 		# Felled by the blow, nothing is left to shove - and it is no longer in the way.
@@ -6270,7 +6302,11 @@ func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array
 				if effect == null or effect.applies_to_caster:
 					continue
 				if effect.type == EffectDefinition.EffectType.PUSH or effect.type == EffectDefinition.EffectType.PULL:
-					_foresee_one(attacker, target, effect.knockback_distance, effect.type == EffectDefinition.EffectType.PULL, effect, skill, foreseen, moved)
+					var pulling: bool = effect.type == EffectDefinition.EffectType.PULL
+					if not winds:
+						_foresee_one(attacker, target, effect.knockback_distance, pulling, effect, skill, foreseen, moved)
+					elif not target.has("object"):
+						things_trial.foresee_shoved(attacker, target, effect.knockback_distance, pulling, effect, skill, carried)
 				elif effect.type == EffectDefinition.EffectType.CONDITION and effect.condition != null and effect.condition.drift_tiles > 0 \
 						and not immune_to_condition(target, effect.condition):
 					var held := held_fast_by(target, effect.condition)
@@ -6295,8 +6331,12 @@ func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array
 		if felled and not moved.has(target.get("id", -1)):
 			moved[target.get("id", -1)] = [target, target.position]
 			target.position = NO_AREA
+	if winds:
+		things_trial.foresee_the_landing(attacker, skill, carried)
 	for id in moved:
 		moved[id][0].position = moved[id][1]
+	if winds:
+		things_trial.put_down()
 	return foreseen
 
 
@@ -6314,6 +6354,9 @@ func _entry_for(who: Dictionary, foreseen: Array) -> Dictionary:
 ## One shove of `who`, played out on the positions (foresee_shoves). `effect` is the
 ## skill's, or null for a shove that hurts nobody (a passive's).
 func _foresee_one(attacker: Dictionary, who: Dictionary, distance: int, pulling: bool, effect: EffectDefinition, skill: SkillDefinition, foreseen: Array, moved: Dictionary):
+	# A thing a wind has carried along is told of already, and nothing else shoves it.
+	if things_trial != null and who.has("object") and foreseen.any(func(told): return is_same(told.who, who)):
+		return
 	var entry := _entry_for(who, foreseen)
 	entry.pulled = pulling
 	var stays := shove_refusal(attacker, who, skill)
@@ -8469,7 +8512,7 @@ func power_behind(attacker: Dictionary, skill: SkillDefinition) -> float:
 	if skill is ItemDefinition:
 		return float(skill.item_power)
 	return Stats.base_damage(stat_of(attacker, scaling_stat_of(attacker, skill)),
-		attacker.get("weapon_base", Stats.WEAPON_BASE))
+		0 if skill.without_weapon else attacker.get("weapon_base", Stats.WEAPON_BASE))
 
 
 ## A negative element uses the skill’s own damage type.
@@ -8556,7 +8599,7 @@ func damage_dealt_multiplier(attacker: Dictionary, target: Dictionary, skill: Sk
 ## Whether `skill` is a weapon attack.
 static func is_weapon_attack(skill: SkillDefinition) -> bool:
 	return skill != null and skill.deals_damage and not skill is ItemDefinition and not is_spell(skill) \
-		and skill.damage_type == Damage.Type.PHYSICAL
+		and skill.damage_type == Damage.Type.PHYSICAL and not skill.without_weapon
 
 
 ## What `attacker`'s conditions do to `skill`'s damage: 1.0 but for a weapon
@@ -8917,6 +8960,8 @@ func _thrown_as_a_friend(thrower: Dictionary, thrown: Dictionary) -> bool:
 func meant_for_a_friend(user: Dictionary, target: Dictionary, skill: SkillDefinition) -> bool:
 	if skill == null or user.is_empty() or target.is_empty() or is_same(user, target) or target.get("side", -1) != user.get("side", -2):
 		return false
+	if skill.throws_only_things:
+		return target.has("object")
 	if skill.throws:
 		return throws_things(user) if target.has("object") else throws_friends(user)
 	return _grabs_a_friend(user, target, skill)
@@ -11641,6 +11686,8 @@ const INTERACT_SKILL := "use"
 
 ## Gives the party the Interact skill, if there is something on the map to use.
 func _offer_interact():
+	if things_trial != null:
+		things_trial.offer()
 	if not SkillDatabase.skills.has(INTERACT_SKILL):
 		return
 	var something := combatants.any(func(comb): return comb.alive and comb.has("object") and comb.object.interactable)
@@ -12220,7 +12267,11 @@ func hurt_tile(tile: Vector2i, amount: int, by: Dictionary = {}, skill: SkillDef
 ## The log's line for `amount` dealt to the thing on `tile` by `by` with `skill`, as do_damage says a creature's: "Enfina used Blink
 ## Strike on Barrel, dealing 52 physical damage." Without a move, "dealt ... to"; without anybody, "takes".
 func tile_hurt_line(tile: Vector2i, amount: int, by: Dictionary = {}, skill: SkillDefinition = null) -> String:
-	var what := breakable_name(tile)
+	return thing_hurt_line(breakable_name(tile), amount, by, skill)
+
+
+## The same for a thing called `what`.
+func thing_hurt_line(what: String, amount: int, by: Dictionary = {}, skill: SkillDefinition = null) -> String:
 	var element: int = Damage.Type.PHYSICAL
 	if skill != null:
 		for effect in skill.all_effects():
@@ -12242,22 +12293,11 @@ func tile_hurt_line(tile: Vector2i, amount: int, by: Dictionary = {}, skill: Ski
 func break_tile(tile: Vector2i, by: Dictionary = {}, told: bool = false):
 	if not is_breakable_tile(tile) or controller == null:
 		return
-	var tile_map: TileMap = controller.tile_map
-	var ground := _floor_around(tile)
-	if ground.is_empty():
+	if _floor_around(tile).is_empty():
 		return
 	var what := breakable_name(tile)
-	tile_map.set_cell(0, tile, ground.source, ground.atlas, ground.alternative)
-	tile_health.erase(tile)
-	_breakables.erase(tile)
 	broken_tiles[tile] = true
-	controller.retile(tile)
-	if DepthView.showing != null and is_instance_valid(DepthView.showing):
-		DepthView.showing.build()
-	relight()
-	controller.refresh_occupancy()
-	if get_current_combatant().get("alive", false):
-		controller.update_points_weight()
+	_lay_floor([tile])
 	var at := sprite_point({}, tile)
 	MoveFeel.shatter(self, at)
 	MoveFeel.sound(self, GameSounds.stream(&"thing_breaks"), "thing_breaks", {}, 0.0, at)
@@ -12268,6 +12308,25 @@ func break_tile(tile: Vector2i, by: Dictionary = {}, told: bool = false):
 			else "The [color=orange]%s[/color] breaks apart." % what))
 	_strewn_is_destroyed(tile)
 	update_combatants.emit(combatants)
+
+
+## `tiles` made the floor most of the tiles round each are, and everything that reads the map reading it again: what stood there is
+## broken (break_tile), or has been carried off (ThingsTrial.lift).
+func _lay_floor(tiles: Array):
+	for tile in tiles:
+		var ground := _floor_around(tile)
+		if ground.is_empty():
+			continue
+		controller.tile_map.set_cell(0, tile, ground.source, ground.atlas, ground.alternative)
+		tile_health.erase(tile)
+		_breakables.erase(tile)
+		controller.retile(tile)
+	if DepthView.showing != null and is_instance_valid(DepthView.showing):
+		DepthView.showing.build()
+	relight()
+	controller.refresh_occupancy()
+	if get_current_combatant().get("alive", false):
+		controller.update_points_weight()
 
 
 ## The floor most of the tiles round `tile` are, for what it is once broken: {source, atlas, alternative}, or {} with none about.
@@ -17797,7 +17856,8 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 	# A standing breakable wall is a wall: nothing is done to it but knocking it
 	# down - by a spell, an item, or somebody who Breaks Walls (breaks_wall).
 	var aimed_at := get_combatant_at(impact)
-	if reinforced(aimed_at) and not aimed_at.get("illusion", false) and aoe_radius_of(attacker, skill) == 0 and not studies_with(skill):
+	if reinforced(aimed_at) and not aimed_at.get("illusion", false) and aoe_radius_of(attacker, skill) == 0 and not studies_with(skill) \
+			and not skill.throws_only_things:
 		if not skill.deals_damage:
 			return "That is a wall"
 		if not breaks_wall(attacker, skill):
@@ -17861,7 +17921,7 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 		var held := get_combatant_at(impact)
 		if held.is_empty() or holder_of(held).get("id", -2) != attacker.get("id", -1):
 			return "%s has to have hold of them first" % attacker.name
-	var target := get_combatant_at(impact)
+	var target := picked_up_at(impact, skill)
 	# Too heavy to throw, too small to climb (see "Grappling").
 	var grip := _grip_refusal(attacker, skill, target)
 	if grip != "":
@@ -18245,7 +18305,10 @@ func throw_reach(thrower: Dictionary, skill: SkillDefinition) -> int:
 func _grip_refusal(user: Dictionary, skill: SkillDefinition, target: Dictionary) -> String:
 	if skill.lifts_sizes_above < 0 and skill.needs_size_at_least < 0 and not skill.throws and not _climbs(skill):
 		return ""
-	if target.is_empty():
+	# A thing to throw is the throwing trial's to answer for; with no trial on, nobody has anything to throw but by Hurl.
+	if things_trial != null and skill.throws and (skill.throws_only_things or target.has("object")):
+		return things_trial.throw_refusal(user, skill, target)
+	if target.is_empty() or skill.throws_only_things:
 		return "Nobody there to get hold of"
 	if target.has("object") and skill.throws and target.object.can_be_thrown and throws_things(user):
 		return ""
@@ -18336,6 +18399,8 @@ static func _climbs(skill: SkillDefinition) -> bool:
 ## Every tile `thrown` could be sent to by `thrower`'s `skill`: free ground in
 ## reach, or somebody to throw them at.
 func throw_destinations(thrower: Dictionary, skill: SkillDefinition, thrown: Dictionary) -> Array:
+	if things_trial != null and thrown.has("object"):
+		return things_trial.destinations(thrower, skill, thrown)
 	var reach := throw_reach(thrower, skill)
 	var friendly := _thrown_as_a_friend(thrower, thrown)
 	if friendly:
@@ -18374,13 +18439,24 @@ func _nearest_free_tile(comb: Dictionary, tile: Vector2i, within: int = 4) -> Ve
 	return comb.position
 
 
+## Who, or what, `skill` aimed at `tile` is about: whoever is there, but for a throw in the throwing trial, which may pick up a barrel
+## of the map, or a thing with somebody on it.
+func picked_up_at(tile: Vector2i, skill: SkillDefinition) -> Dictionary:
+	return things_trial.picked_up_at(tile, skill) if things_trial != null and skill != null and skill.throws else get_combatant_at(tile)
+
+
 ## `thrower` hurls whoever is on `subject_tile` to `destination` (Hurl).
 func _hurl(thrower: Dictionary, skill: SkillDefinition, subject_tile: Vector2i, destination: Vector2i, end_turn_after: bool, as_secondary: bool):
-	var thrown := get_combatant_at(subject_tile)
+	var thrown := picked_up_at(subject_tile, skill)
+	var by_the_trial: bool = things_trial != null and thrown.has("object")
 	if thrown.is_empty() or not throw_destinations(thrower, skill, thrown).has(destination):
-		update_information.emit("[color=yellow]%s[/color] cannot throw anybody there.\n" % thrower.name)
+		update_information.emit(things_trial.NOT_THERE % [thrower.name, thrown.name] if by_the_trial \
+			else "[color=yellow]%s[/color] cannot throw anybody there.\n" % thrower.name)
 		if ai_plays(thrower) and end_turn_after:
 			await advance_turn()
+		return
+	if by_the_trial:
+		await things_trial.throw_thing(thrower, skill, thrown, destination, end_turn_after, as_secondary)
 		return
 	controller.action_locked = true
 	game_ui.lock_action_buttons()
@@ -18558,7 +18634,7 @@ func _ai_hurl(comb: Dictionary) -> bool:
 		return false
 	for key in comb.get("skill_list", []):
 		var skill: SkillDefinition = SkillDatabase.skills.get(key)
-		if skill == null or not skill.throws or skill.is_secondary:
+		if skill == null or not skill.throws or skill.throws_only_things or skill.is_secondary:
 			continue
 		if not can_afford_skill(comb, skill) or not meets_level_for(comb, skill):
 			continue
@@ -18983,6 +19059,8 @@ static func steps_over_size(size: int, movement_class: int) -> bool:
 func blocks_for(comb: Dictionary, tile: Vector2i, size: int = -1) -> bool:
 	if size < 0:
 		size = comb.get("size", Sizes.Size.HUMAN)
+	if things_trial != null and things_trial.lifted.has(tile):
+		return false
 	if not controller.is_tile_blocking(tile, walking_class(comb)):
 		return false
 	# A stance may already be high, including the projected landing of a leap.
@@ -22547,7 +22625,11 @@ func ground_said(tile: Vector2i) -> Array:
 			if comb.get("alive", false) and _has_passive_switch(comb, &"burns_through"):
 				lines.append("%s will not be stopped by it." % comb.name if has_the_physical_to_burst(comb, tile) \
 					else "Burning, %s bursts through it with Physical %d or more (has %d)" % [comb.name, physical_to_burst(tile), stat_of(comb, Stats.Type.PHYSICAL)])
+		if things_trial != null:
+			lines.append_array(things_trial.said_of(things_trial.stand_in_at(tile)))
 		said.append({"title": breakable_name(tile), "hostile": false, "thing": true, "lines": lines})
+	elif things_trial != null:
+		things_trial.say_too(said, things_trial.thing_at(tile))
 	return said
 
 
@@ -25552,13 +25634,22 @@ func _fire_readied(reactor: Dictionary, target: Dictionary, why: String):
 	_note_what_they_carry(skill)
 	reactor["reacting"] = true
 	_sets_down(reactor, skill, lands.aim, lands.tiles)
+	# The things it lands on carried along first (ThingsTrial). A readied move has never touched a barrel of the map, nor does it now.
+	var rolled := {}
+	var carried: Array = []
+	if things_trial != null:
+		carried = await things_trial.carry(reactor, skill, [], lands.victims, rolled)
+		if not still_running():
+			return
 	var landed := []
 	for victim in lands.victims:
-		if victim.get("alive", false) and await _land_reaction(reactor, skill, victim):
+		if victim.get("alive", false) and await _land_reaction(reactor, skill, victim, false, rolled):
 			landed.append(victim)
 		if not still_running():
 			return
 	reactor.erase("reacting")
+	if not carried.is_empty():
+		things_trial.land(reactor, skill, carried)
 	if not landed.is_empty():
 		_done_to_its_user(reactor, readied.skill, skill, _hurt_among(reactor, skill, landed))
 	if skill.tethered:
@@ -28893,10 +28984,17 @@ func _release_wind(owner: Dictionary, targets: Array, free: Dictionary):
 		MoveFeel.hand(self,owner,skill,shot.aim)
 		await Projectile.fly(self,owner,skill,shot.aim,wind_area(shot.aim,1),{})
 		owner["reacting"] = true
+		# The things in its area carried along first (ThingsTrial): but for the map's barrels, which it has never touched.
+		var rolled := {}
+		var carried: Array = []
+		if things_trial != null:
+			carried = await things_trial.carry(owner,skill,[],targets,rolled)
 		for victim in targets:
 			if still_running() and owner.alive and victim.get("alive",false):
-				await _land_reaction(owner,skill,victim)
+				await _land_reaction(owner,skill,victim,false,rolled)
 		owner.erase("reacting")
+		if still_running() and not carried.is_empty():
+			things_trial.land(owner,skill,carried)
 		Projectile.settle()
 	if still_running():
 		_take_up_again(kept)

@@ -177,6 +177,9 @@ func run_test():
 		# erysichthon suite plays it.
 		if skill.whole_field:
 			continue
+		# Throw picks up a thing beside its user, and there is none here - the throwing suite plays it.
+		if skill.throws_only_things:
+			continue
 		# Loot wants somebody fallen with something on them - the loot suite
 		# plays it.
 		if Combat.loots(skill):

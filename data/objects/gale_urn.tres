@@ -7,6 +7,8 @@
 [resource]
 script = ExtResource("6_object")
 can_be_thrown = true
+physical_to_move = 20
+throw_damage_modifier = 0.5
 interactable = false
 breakable = true
 physical_to_burst = 10

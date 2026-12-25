@@ -963,6 +963,8 @@ func _show_object(entry: Dictionary):
 		var needed: int = entry.physical
 		if needed > 0:
 			_object_detail("Burst through", "%d Physical" % needed)
+		if combat != null and combat.things_trial != null:
+			_show_how_it_moves(combat.things_trial.stand_in_at(entry.terrain_tile))
 		return
 	var thing: Dictionary = entry.combatant
 	var object: BattleObjectDefinition = thing.object
@@ -1012,6 +1014,14 @@ func _show_object(entry: Dictionary):
 		var on_break := (outcome + " " + drops).strip_edges()
 		_object_detail("Break", on_break if not on_break.is_empty() else "Clears the obstacle.")
 		_stat_rows.move_child(_stat_rows.get_child(-1), 1 if object.interactable else 0)
+	if combat != null and combat.things_trial != null:
+		_show_how_it_moves(thing)
+
+
+## What it takes to throw `thing` or carry it along, in a fight of the throwing trial (ThingsTrial.sheet_rows).
+func _show_how_it_moves(thing: Dictionary):
+	for row in combat.things_trial.sheet_rows(thing):
+		_object_detail(row[0], row[1])
 
 
 func _object_detail(label: String, description: String):
@@ -1458,6 +1468,8 @@ func _show_passives(entry: Dictionary):
 		var reading := [passive.name, passive.describe_when()]
 		if passive.description != "":
 			reading.append_array(["", passive.description])
+		if passive.throws_things and combat != null and combat.things_trial != null:
+			reading.append_array(["", combat.things_trial.PASSIVE_SAYS])
 		var new := newly.has(passive.name)
 		var origin := _origin(entry, passive)
 		var favourite := _stars.has(who + "/" + Combat.passive_family(passive))

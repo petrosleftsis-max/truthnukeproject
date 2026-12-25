@@ -38,3 +38,5 @@ damage_type = 3
 uses_stat_contest = true
 projectile_look = 9
 spell_slot_level = 2
+moves_things = 9
+things_need = 1.0

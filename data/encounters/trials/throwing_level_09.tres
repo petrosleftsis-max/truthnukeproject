@@ -1,0 +1,157 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" format=3]
+
+[ext_resource type="Script" path="res://combat/resources/EncounterDefinition.gd" id="1_enc"]
+[ext_resource type="Script" path="res://combat/resources/SpawnDefinition.gd" id="2_spawn"]
+[ext_resource type="PackedScene" path="res://maps/stealth_stages/stealth_9_fight_terrain.tscn" id="3_map"]
+
+[sub_resource type="Resource" id="Party_cyrus"]
+script = ExtResource("2_spawn")
+combatant_key = "cyrus"
+position = Vector2i(3, 5)
+level = 9
+starting_items = Array[String](["cure_potion", "tiny_bomb", "medicine"])
+
+[sub_resource type="Resource" id="Party_alithia"]
+script = ExtResource("2_spawn")
+combatant_key = "alithia"
+position = Vector2i(3, 7)
+level = 9
+starting_items = Array[String](["cure_potion", "poison_bottle"])
+
+[sub_resource type="Resource" id="Party_prometheus"]
+script = ExtResource("2_spawn")
+combatant_key = "prometheus"
+position = Vector2i(4, 9)
+level = 9
+starting_items = Array[String](["cure_potion", "gale_bottle"])
+
+[sub_resource type="Resource" id="Party_enfina"]
+script = ExtResource("2_spawn")
+combatant_key = "enfina"
+position = Vector2i(4, 12)
+level = 9
+starting_items = Array[String](["cure_potion", "burn_bottle"])
+
+[sub_resource type="Resource" id="Foe_1"]
+script = ExtResource("2_spawn")
+combatant_key = "barbarian"
+side = 1
+position = Vector2i(15, 7)
+level = 9
+
+[sub_resource type="Resource" id="Foe_2"]
+script = ExtResource("2_spawn")
+combatant_key = "ranger"
+side = 1
+position = Vector2i(18, 4)
+level = 9
+
+[sub_resource type="Resource" id="Foe_3"]
+script = ExtResource("2_spawn")
+combatant_key = "ogre"
+side = 1
+position = Vector2i(16, 9)
+level = 9
+
+[sub_resource type="Resource" id="Thing_1"]
+script = ExtResource("2_spawn")
+combatant_key = "gale_urn"
+side = 1
+position = Vector2i(5, 12)
+level = 9
+
+[sub_resource type="Resource" id="Thing_2"]
+script = ExtResource("2_spawn")
+combatant_key = "gale_urn"
+side = 1
+position = Vector2i(4, 5)
+level = 9
+
+[sub_resource type="Resource" id="Thing_3"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(4, 13)
+level = 9
+
+[sub_resource type="Resource" id="Thing_4"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(8, 8)
+level = 9
+
+[sub_resource type="Resource" id="Thing_5"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(9, 8)
+level = 9
+
+[sub_resource type="Resource" id="Thing_6"]
+script = ExtResource("2_spawn")
+combatant_key = "bait_keg"
+side = 1
+position = Vector2i(8, 13)
+level = 9
+
+[sub_resource type="Resource" id="Thing_7"]
+script = ExtResource("2_spawn")
+combatant_key = "tar_cauldron"
+side = 1
+position = Vector2i(6, 6)
+level = 9
+
+[sub_resource type="Resource" id="Thing_8"]
+script = ExtResource("2_spawn")
+combatant_key = "brazier"
+side = 1
+position = Vector2i(10, 5)
+level = 9
+
+[sub_resource type="Resource" id="Thing_9"]
+script = ExtResource("2_spawn")
+combatant_key = "breakable_wall"
+side = 1
+position = Vector2i(12, 7)
+level = 9
+
+[sub_resource type="Resource" id="Thing_10"]
+script = ExtResource("2_spawn")
+combatant_key = "breakable_wall"
+side = 1
+position = Vector2i(12, 8)
+level = 9
+
+[sub_resource type="Resource" id="Thing_11"]
+script = ExtResource("2_spawn")
+combatant_key = "breakable_wall"
+side = 1
+position = Vector2i(12, 9)
+level = 9
+
+[sub_resource type="Resource" id="Thing_12"]
+script = ExtResource("2_spawn")
+combatant_key = "powder_keg"
+side = 1
+position = Vector2i(15, 9)
+level = 9
+
+[sub_resource type="Resource" id="Thing_13"]
+script = ExtResource("2_spawn")
+combatant_key = "gale_urn"
+side = 1
+position = Vector2i(17, 12)
+level = 9
+
+[resource]
+script = ExtResource("1_enc")
+display_name = "Throwing Trial · Level 9"
+description = "Things to throw, at level 9: Enfina has the Physical for a Gale Urn, and Prometheus the Intellect to move one with Gust Blast or Wind Vacuum."
+terrain_scene = ExtResource("3_map")
+spawns = Array[ExtResource("2_spawn")]([SubResource("Party_cyrus"), SubResource("Party_alithia"), SubResource("Party_prometheus"), SubResource("Party_enfina"), SubResource("Foe_1"), SubResource("Foe_2"), SubResource("Foe_3"), SubResource("Thing_1"), SubResource("Thing_2"), SubResource("Thing_3"), SubResource("Thing_4"), SubResource("Thing_5"), SubResource("Thing_6"), SubResource("Thing_7"), SubResource("Thing_8"), SubResource("Thing_9"), SubResource("Thing_10"), SubResource("Thing_11"), SubResource("Thing_12"), SubResource("Thing_13")])
+ambient = 1
+time_of_day = 0
+fighters = Array[String](["cyrus", "alithia", "prometheus", "enfina"])
+skip_deployment = true
+things_trial = true

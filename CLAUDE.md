@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 210 suites and takes a while. Each one boots the real game
+A full run is 212 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -2684,6 +2684,16 @@ designer, the same day), and may still keep it. It is drawn as its own icon (`_i
 party put down goes back to whoever did (`_pick_up_what_was_put_down`) and the rest to "Search the fallen". `EncounterDefinition.belly_prize_lies_there`
 lays a belly's first prize there (`_falls_out_of_the_belly`, `_tile_by_the_belly`: free, and where the party can walk to) in place of giving it
 to whoever tore it. A fight's numbers on it: metrics `item_fell`, `picked_up`, `gate_nade`.
+**Throwing and moving things, a trial** (`combat/ThingsTrial.gd`, `Combat.things_trial`; `throwing`, `throwntwice`; `docs/throwing_trial.md`; the
+designer's brief of 2026-12-24). Null but in a fight whose encounter has Things Trial on (Arena Mode's last four cards, `data/encounters/trials`,
+not in the public build), and with it null every rule is what it was: whatever is added for it asks that first. A thing's Physical To Move
+(0 fixed), Throw Damage Modifier and Survives Impact are BattleObjectDefinition's; Moves Things, Things Need and Moves Things Closer are
+SkillDefinition's (the four winds). Throw (`common/given`, so nobody's until `offer` gives it) and a Hurl at a thing go through the same
+functions; a throw has no weapon in it (`without_weapon`) and is not rolled. A barrel of the map is a tile, known by a stand-in
+(`stand_in_at`), and a thing (`wooden_barrel.tres`) only once it leaves its tile (`lift`, which lays the floor as `break_tile` does). A wind carries things
+before its blow (`carry`, from `_use_skill`), and what they ran into is settled after it (`land`), once for each. What aiming shows is worked out
+by playing the same thing through on the positions, in the same order (`foresee`, `outcome`), and `throwing` holds it to some 240 boards laid
+out at random: a change to one side has to go into the other. Its words are the consts at the top of the file, all waiting in section 35.
 
 **The turn order is `_base_queue` (everybody once, as it always was) spread into
 `turn_queue`** by `_spread_turn_queue` for anybody with `turns_per_round` above

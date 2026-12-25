@@ -1,6 +1,6 @@
 # The headless harness
 
-210 suites that boot the real game without a window, play something out and
+212 suites that boot the real game without a window, play something out and
 write down what happened.
 
 ```bash
@@ -90,7 +90,10 @@ being tested is timed.
 clicked on the board as a player clicks it (`turn_for`, `click_with`).
 `ReplayHarness.gd` extends it for `replayed` and `heard`: a fight played by a
 script of steps, then played again from nothing but its moves and answers, as
-the other machine plays it, and compared after every step.
+the other machine plays it, and compared after every step. `throwntwice` plays
+the four fights of the throwing trial that way. Each new turn sets the game's
+speed afresh, so a suite that plays whole turns and wants them quick has to set
+`Engine.time_scale` every frame, as that one does.
 
 `net` is two machines: it starts a second headless Godot on the same copy
 (`--net-client`) for the joiner's half, and the two wait on each other with

@@ -269,7 +269,7 @@ func told(value, deep: int) -> String:
 			return value.resource_path.get_file()
 		return value.get("name") if value is Resource and value.get("name") != null else value.get_class()
 	if value is Dictionary:
-		if deep > 0 and value.has("combatant_key") and value.has("id"):
+		if value.has("combatant_key") and value.has("id"):
 			return "#%d" % value.id
 		if deep > 5:
 			return "..."

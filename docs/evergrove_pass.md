@@ -498,6 +498,11 @@ and the text of the brief of 16 December, if anything in its section 5 is still 
 
 ## Test runs
 
+- 25 December, everything in the working copy together (the reliability brief's three phases, 100% scaling, Hurl and Grab on allies with
+  Sealed and Buffeted, the kegs, and the throwing trial): **212 of 212 registered suites pass**. 205 side by side over six copies in 23 minutes,
+  then `net castcost impact sneak outside erysichthon cards` one at a time in 6. `scaling` failed once and was corrected: it expected a weapon
+  behind every move, and Throw says it has none. What failed on the way, and why, is in [the report](report_2026-12-25.md#3-test-evidence).
+- 24 December, the reactions of phase 1 with 100% scaling: 199 of 199, the same way. And with the health bars alone: 197 of 197.
 - 2026-12-17: `mapchange threads wander sluice towndemo stealthkit stages`, all pass. Every suite but `net` (189): 188 pass; `audio`
   failed only because its list of slots left empty on purpose did not have the new `map_change` stand-in, which it has now, and passes.
 - 2026-12-17, batch 3: `routines` until it passed (85 checks), with `audio wander guardlife stealthkit stealthworld towndemo mapchange

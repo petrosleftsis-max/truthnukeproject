@@ -656,6 +656,13 @@ func _unhandled_input(event):
 						# Only where a piece will stand: nothing goes up on somebody, or on a barrel.
 						_aoe_preview_positions = landable_tiles(combat.wall_tiles_of(caster, skill, _teleport_subject, mouse_position_i), combat.summon_probe(skill, caster.get("side", 0)))
 						_aoe_preview_is_ally = true
+					# A thing thrown there: the ground it goes off over, and whatever it sets off (ThingsTrial).
+					elif not thing_thrown(mouse_position_i).is_empty():
+						_aoe_preview_positions = combat.things_trial.outcome(caster, skill, thing_thrown(mouse_position_i), mouse_position_i).tiles
+						_aoe_preview_is_ally = false
+				elif not thing_thrown(mouse_position_i).is_empty():
+					# Something to pick up, to which nothing is done where it is.
+					_ally_target_position = local_map
 				elif comb != null:
 					# In reach and the right person - refusal_at has said so.
 					if skill.targets_ally or combat.meant_for_a_friend(caster, comb, skill):
@@ -749,12 +756,20 @@ func _preview_blast(caster: Dictionary, skill: SkillDefinition, target: Dictiona
 ## an aim that would go - the prompt says the rest.
 func _preview_shoves(caster: Dictionary, skill: SkillDefinition, tile: Vector2i):
 	_shove_preview = []
+	var comb = get_combatant_at_position(tile)
+	# A thing thrown: whoever what goes off there would throw (ThingsTrial).
+	if waiting_for_destination() and not thing_thrown(tile).is_empty() and refusal_at(tile, comb if comb != null else {}) == "":
+		_shove_preview = combat.things_trial.outcome(caster, skill, thing_thrown(tile), tile).shoves
 	if aimed_twice(skill) or skill.is_reactive and skill.reaction_only:
 		return
-	var comb = get_combatant_at_position(tile)
 	if refusal_at(tile, comb if comb != null else {}) != "":
 		return
-	_shove_preview = combat.foresee_shoves(caster, skill, combat.targets_if_aimed(caster, skill, tile))
+	_shove_preview = combat.foresee_shoves(caster, skill, combat.targets_if_aimed(caster, skill, tile), tile)
+	# What a thing carried along sets off where it comes to is lit as the blow's own ground is.
+	for shove in _shove_preview:
+		if shove.has("sets_off"):
+			_aoe_preview_positions = _aoe_preview_positions + shove.sets_off.tiles.filter(func(each): return not _aoe_preview_positions.has(each))
+			_aoe_preview_is_ally = false
 
 
 ## Asks the HUD to say what the skill being aimed would do to whoever the tile
@@ -777,7 +792,12 @@ func _preview_hits(tile: Vector2i, subject: int = -1):
 		return
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
 	if aimed_twice(skill):
-		hud.hide_hit_preview()
+		# A thing to throw: what it takes, how far it would go, and what it would do there (ThingsTrial).
+		var to_throw := thing_thrown(tile)
+		if not to_throw.is_empty() and hud.has_method("show_throw_preview"):
+			hud.show_throw_preview(_selected_skill, to_throw, tile if waiting_for_destination() else combat.NO_AREA, refusal_at(tile, aim_subject_at(tile)))
+		else:
+			hud.hide_hit_preview()
 		return
 	# An item lying there, with Use: what it is and what can be done with it (Combat "Lying on the ground").
 	if not combat.lying_at(skill, tile).is_empty() and hud.has_method("show_ground_preview"):
@@ -3125,11 +3145,23 @@ func path_ahead() -> Array:
 func travelling_combatant() -> Dictionary:
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
 	if aimed_twice(skill) and not Combat.places_a_wall(skill):
-		return combat.get_combatant_at(_teleport_subject)
+		return combat.picked_up_at(_teleport_subject, skill)
 	# What it calls up, as big as it is (Combat "Summons").
 	if Combat.summons_with(skill) != "":
 		return combat.summon_probe(skill, aiming_caster().get("side", 0))
 	return aiming_caster()
+
+
+## The thing a throw being aimed is about in the throwing trial (ThingsTrial): the one picked up, or while none is yet the one on
+## `tile`. {} for anybody, and for any other move.
+func thing_thrown(tile: Vector2i) -> Dictionary:
+	if combat == null or combat.things_trial == null or not _skill_selected or _technique != null:
+		return {}
+	var skill: SkillDefinition = SkillDatabase.skills.get(_selected_skill)
+	if skill == null or not skill.throws:
+		return {}
+	var there: Dictionary = combat.picked_up_at(_teleport_subject if waiting_for_destination() else tile, skill)
+	return there if there.has("object") else {}
 
 
 ## Whether aiming the selected teleport at the traveller's own tile is worth
@@ -3159,6 +3191,9 @@ func is_valid_landing_tile(tile: Vector2i) -> bool:
 		return standing_still_does_something()
 	# A throw may land on somebody (Hurl - see Combat "Grappling").
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
+	# A thing, over up to twelve hundred tiles: marked as it was picked up, and asked of every one of them.
+	if skill.throws and combat.things_trial != null and traveller.has("object"):
+		return tile in _range_preview_positions
 	# Sealed, they go nowhere (Combat "Nobody can move them").
 	if skill.teleports != SkillDefinition.TeleportWho.NOBODY and combat.held_fast(traveller, skill, skill.teleports == SkillDefinition.TeleportWho.CASTER):
 		return false
@@ -3231,7 +3266,7 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 			return
 		# Now that we know who is travelling, narrow the marked tiles to the
 		# ones they could be set down on.
-		var subject_comb = combat.get_combatant_at(position)
+		var subject_comb = combat.picked_up_at(position, skill)
 		# Where the light they will follow goes: open ground in her reach (Beckoning Light).
 		if skill.beckons:
 			_range_preview_positions = _range_preview_positions.filter(func(tile): return tile != position and combat.trap_fits(tile))
@@ -3243,6 +3278,9 @@ func confirm_skill_target(position: Vector2i, chosen: int = NOBODY_CHOSEN):
 			_range_preview_positions = combat.throw_destinations(aiming_caster(), skill, subject_comb)
 			_hittable_dirty = true
 			_last_cue_aim = NO_HOVER
+			if not thing_thrown(position).is_empty():
+				_clear_aim_marks()
+				_preview_hits(position)
 		elif not subject_comb.is_empty():
 			_range_preview_positions = landable_tiles(_range_preview_positions, subject_comb)
 		queue_redraw()
@@ -3391,6 +3429,8 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 			return "%s needs somebody else there, of the same size" % skill.name
 		if skill.beckons:
 			return "%s needs open ground in reach for its light" % skill.name
+		if not thing_thrown(tile).is_empty():
+			return combat.things_trial.landing_refusal(caster, travelling_combatant(), tile)
 		if skill.throws:
 			return "Too far to throw them"
 		if skill.placed_in_reach or Combat.summons_with(skill) != "":
@@ -3439,6 +3479,11 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 		return "" if tile in _range_preview_positions else OUT_OF_REACH
 	# A charge (Breakthrough): any tile of a straight line in its reach, whoever is there or nobody (Combat "Breakthrough").
 	if skill.charges_through:
+		if tile not in _range_preview_positions:
+			return OUT_OF_REACH
+		return combat.refusal_for(caster, skill, tile)
+	# Something to pick up and throw, a barrel with nobody there too (ThingsTrial).
+	if skill.throws_only_things or not thing_thrown(tile).is_empty():
 		if tile not in _range_preview_positions:
 			return OUT_OF_REACH
 		return combat.refusal_for(caster, skill, tile)
@@ -4665,9 +4710,11 @@ var _target_cues := {}
 
 func _creatures_caught(caster: Dictionary, skill: SkillDefinition, tile: Vector2i) -> Array:
 	if skill.throws:
-		var thrown: Dictionary = combat.get_combatant_at(_teleport_subject if picking_a_landing_tile() else tile)
+		var thrown: Dictionary = combat.picked_up_at(_teleport_subject if picking_a_landing_tile() else tile, skill)
 		if thrown.is_empty() or combat._thrown_as_a_friend(caster, thrown):
 			return []
+		if combat.things_trial != null and thrown.has("object"):
+			return combat.things_trial.caught_if_thrown(caster, skill, thrown, tile) if picking_a_landing_tile() else [thrown]
 		if picking_a_landing_tile():
 			return [thrown] + combat._thrown_into(thrown, caster, tile)
 		return [] if combat.throw_destinations(caster, skill, thrown).is_empty() else [thrown]
@@ -4688,10 +4735,15 @@ func _refresh_target_cues():
 	elif _skill_selected:
 		var skill: SkillDefinition = SkillDatabase.skills.get(_selected_skill)
 		var caster := aiming_caster()
-		if skill != null and skill.deals_damage and not caster.is_empty() and (not aimed_twice(skill) or skill.throws):
+		if skill != null and (skill.deals_damage or skill.throws_only_things) and not caster.is_empty() and (not aimed_twice(skill) or skill.throws):
 			if _hittable_dirty:
 				_hittable.clear()
-				if combat.lands_on_one(caster, skill) and not skill.charges_through and not skill.throws:
+				if picking_a_landing_tile() and not thing_thrown(_teleport_subject).is_empty():
+					# Whoever it could be thrown at, or go off beside: not asked of every tile it could go to.
+					for target in combat.things_trial.could_catch(thing_thrown(_teleport_subject), _range_preview_positions):
+						if _visible_creature(caster, target):
+							_hittable[target.id] = 1
+				elif combat.lands_on_one(caster, skill) and not skill.charges_through and not skill.throws:
 					for target in combat.combatants:
 						if not _visible_creature(caster, target):
 							continue
@@ -5093,6 +5145,13 @@ func _draw_shove_burst(at: Vector2):
 ## The figure of `who`, see-through, on `tile`.
 func _draw_shove_ghost(who: Dictionary, tile: Vector2i, alpha: float):
 	var sprite = who.get("sprite")
+	# A barrel still on the map is nobody, and has only the picture made of it (ThingsTrial.picture_of).
+	if who.has("of_tile"):
+		var picture: Texture2D = combat.things_trial.picture_of(who)
+		if picture != null:
+			var half := Vector2(picture.get_size()) * Vector2(0.5, 1.0)
+			draw_texture_rect_region(picture, Rect2(_square_middle(who, tile) - half * 0.5, half), Rect2(Vector2.ZERO, half), Color(1, 1, 1, alpha))
+		return
 	if sprite == null or not is_instance_valid(sprite) or not sprite.has_method("current_frame"):
 		return
 	var frame: Dictionary = sprite.current_frame()
