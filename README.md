@@ -2247,6 +2247,9 @@ if Campaign.flag("read_the_notice")          # and read it back anywhere
 `dialogue/walking_example.dialogue` and `dialogue/flag_example.dialogue` are
 runnable examples of the last two.
 
+The last way in a row of `if` and `elif` is `else:`. An `elif:` with no condition has
+Dialogue Manager refuse the whole file, and `tests/run.sh refs` names the line.
+
 Flags are also how a door waits on a lever: any Interactable can **set** a flag
 when used and **require** one before it works, with a message for when it
 refuses. That needs no script at all.

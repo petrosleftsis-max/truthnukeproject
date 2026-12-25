@@ -4,9 +4,11 @@ Everything built on 24 and 25 December is in one place: [the report](report_2026
 
 ## Updates, looked at on 25 December
 
-The project is on Godot 4.7.2 and Dialogue Manager 4.1.0.
+The project is on Godot 4.7.2 and Dialogue Manager 4.3.0.
 
-- [ ] **Dialogue Manager 4.3.0** (19 December). It works on Godot 4.6 and later, so it can go in by itself, and the laptop gets it with the next pull. The game needs nothing that is in it. What it mends here is small: every conversation played stays in memory until the game closes (its one line for that was tried in a copy, and works). First in a copy, with the suites that hold conversations, then as a change of its own. A 3 MB download, from [its page on GitHub](https://github.com/nathanhoad/godot_dialogue_manager/releases).
+- [x] **Dialogue Manager 4.3.0** is in. Every conversation plays as it did, and all 212 suites pass with it. A conversation no longer stays in memory once it is over.
+  - One line had to change: the `elif:` with no condition near the end of [the church door's conversation](../dialogue/church_after_reveal_door_blocked.dialogue) is `else:` now. It plays the same. The update refuses a whole file over that, so a last branch is always `else:`. The suite `refs` says which file and line if it happens again.
+- [ ] **Open the project in the editor once, on each computer,** before pressing Run in the Project Manager. The update has two scripts the editor has to see first.
 - [ ] **Godot 4.8** (10 December), once 4.8.1 is out. Nothing here needs it yet.
   - It brings: the crash when several fonts are imported at once is mended ([111039](https://github.com/godotengine/godot/issues/111039)). That is most likely the one `tools/import_project.sh` works round.
   - Why wait: faults new in 4.8, still open, touch what this game does all the time. A pad can go to the wrong button when two are equally near ([126346](https://github.com/godotengine/godot/issues/126346)), and a panel of wrapped text can be put in the wrong place ([126714](https://github.com/godotengine/godot/issues/126714)).

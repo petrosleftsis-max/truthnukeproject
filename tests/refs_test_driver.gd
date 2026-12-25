@@ -37,14 +37,14 @@ func _ready():
 	await run_test()
 
 
-## Every .tscn and .tres the project owns.
-func project_files() -> Array:
+## Every .tscn and .tres the project owns, or every file with another ending.
+func project_files(endings: Array = [".tscn", ".tres"]) -> Array:
 	var found: Array = []
-	_walk("res://", found)
+	_walk("res://", found, endings)
 	return found
 
 
-func _walk(path: String, into: Array):
+func _walk(path: String, into: Array, endings: Array):
 	for skip in SKIP:
 		if path.begins_with(skip):
 			return
@@ -52,9 +52,9 @@ func _walk(path: String, into: Array):
 	if dir == null:
 		return
 	for name in dir.get_directories():
-		_walk(path.path_join(name), into)
+		_walk(path.path_join(name), into, endings)
 	for name in dir.get_files():
-		if name.ends_with(".tscn") or name.ends_with(".tres"):
+		if endings.any(func(ending): return name.ends_with(ending)):
 			into.append(path.path_join(name))
 
 
@@ -91,6 +91,18 @@ func run_test():
 			if not ResourceLoader.exists(referenced) and not FileAccess.file_exists(referenced):
 				missing.append("%s -> %s" % [path.get_file(), referenced])
 	ok(missing.is_empty(), "nothing points at a file that is not there", "%s" % [missing])
+	log_line("")
+
+	log_line("======== every conversation is one Dialogue Manager reads ========")
+	# From its words as they are now, not from what was made of them. One it refuses goes on playing where an older version had
+	# read it, and is missing from a fresh copy and from a build: a bare "elif:" at the church's door, refused since 4.3.0.
+	var talks = project_files([".dialogue"])
+	ok(talks.size() > 20, "there are conversations to read", "%d" % talks.size())
+	var refused: Array = []
+	for path in talks:
+		for error in DMCompiler.compile_string(FileAccess.get_file_as_string(path), path).errors:
+			refused.append("%s, line %d: %s" % [path.get_file(), error.line_number, DMConstants.get_error_message(error.error)])
+	ok(refused.is_empty(), "none of them is refused", "%s" % [refused])
 	log_line("")
 
 	log_line("======== the HUD's own pieces, which a rename broke once ========")
