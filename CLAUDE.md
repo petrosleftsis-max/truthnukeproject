@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 209 suites and takes a while. Each one boots the real game
+A full run is 210 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -2658,7 +2658,8 @@ A new way of doing something to somebody needs its own check against
 entry and no turn order.** So nothing that counts a side - winning,
 watching, allies, `side_standing` - ever sees them, while targeting, occupancy
 and sight (which walk `combatants`) do. `combatant_die` sets them off and
-`_object_gone` removes them. `blast_push` and `blast_collision_damage` throw whoever a blast
+`_object_gone` removes them, both through `_broken_up`. Each goes off once, whatever it sets off: `set_off` marks it `going_off` meanwhile, and
+`_caught_by_blast` and `combatant_die` leave such a one alone (`chains`; two kegs side by side set each other off without end until 2026-12-25). `blast_push` and `blast_collision_damage` throw whoever a blast
 catches (Gale Urn; `_blast_throw`), `costly_radius` makes the ground dear (Tar Cauldron;
 `_thing_costs_double`, `costly_ground`, drawn by the board); Max Hp, Blast Radius and Blast
 Damage are the designer's to set per object. `hazards` covers them. A spawn of one is never a party tile, whatever its

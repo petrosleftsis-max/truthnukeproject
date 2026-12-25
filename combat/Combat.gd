@@ -2646,6 +2646,9 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		for target in targets:
 			if trial_key == "relentless" and (not is_same(target, technique.target) or not trial.still_legal(attacker, technique)):
 				break
+			# Felled already by what the move has set off - a keg beside them - they are no longer there to be hit.
+			if not target.get("alive", false) and not skill.targets_fallen:
+				continue
 			if not skill.uses_stat_contest and (rng.randi() % 100) >= hit_chance(attacker, skill, target):
 				update_information.emit("[color=yellow]%s[/color] missed [color=red]%s[/color].\n" % [
 					attacker.name, target.name])
@@ -2756,8 +2759,9 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			landed_on.append([target, CONDUCTED_SHARE * (0.5 if grazed else 1.0) * warded * (quick if quick_time_governs(skill, target) else 1.0)])
 		# A barrel, a crate - whatever the map has that breaks - under the blow or in the blast (see "Things that break").
 		# Not under a move over the whole field, which goes at people and at no tile: a Feast broke the barrels Erysichthon stood on.
+		var broke_into := false
 		if not skill.whole_field and not stopped:
-			_hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
+			broke_into = _hurt_breakables_in(attacker, skill, tiles.filter(func(tile): return not spares_the_tile or tile != impact_position))
 		# The water (see "Water"): plasma runs on through it to everybody else in it, ice freezes it where the move came down - all
 		# of an area, a blow at one only where it did not miss - and fire melts the ice.
 		_conduct_through_water(attacker, skill, landed_on)
@@ -2779,7 +2783,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		# skill landed on somebody.
 		if connected:
 			_done_to_its_user(attacker, skill_key, skill, struck)
-		elif targets.is_empty() and _summoned_now.is_empty() and not trapped_ground and not stopped:
+		elif targets.is_empty() and not broke_into and _summoned_now.is_empty() and not trapped_ground and not stopped:
 			# Nothing was standing there to roll against in the first place.
 			update_information.emit("{0} hit nothing.\n".format([attacker.name]))
 		# Held on a tether from now on, if anything came of it: everything it
@@ -9320,16 +9324,12 @@ func combatant_die(combatant: Dictionary):
 	if not combatant.has("object") and not combatant.get("illusion", false):
 		_say_of_the_fallen(combatant)
 	# A thing on the map does not fall either: broken, it goes off and is gone
-	# (see "Things on the map").
+	# (see "Things on the map"). Once: what goes off beside it in turn can only
+	# find it going off already.
 	if combatant.has("object"):
-		if combatant.alive:
+		if combatant.alive and not combatant.get("going_off", false):
 			set_off(combatant)
-			var stood_on: Array = tiles_of(combatant)
-			_object_gone(combatant, "breaks")
-			for tile in stood_on:
-				_strewn_is_destroyed(tile)
-			_metric("thing_broken", {"who": combatant, "by": combatant.get("broken_by", {})})
-			_drops_from(combatant)
+			_broken_up(combatant)
 		return
 	# An image does not fall: it shatters (see summon_decoy).
 	if combatant.get("illusion", false):
@@ -11661,6 +11661,16 @@ func _usable_object_at(tile: Vector2i) -> bool:
 	return combatants_at(tile).any(func(comb): return comb.has("object") and comb.object.interactable)
 
 
+## What is left of `thing` once it has broken: gone off the board, with whatever was strewn under it, and what it leaves behind.
+func _broken_up(thing: Dictionary):
+	var stood_on: Array = tiles_of(thing)
+	_object_gone(thing, "breaks")
+	for tile in stood_on:
+		_strewn_is_destroyed(tile)
+	_metric("thing_broken", {"who": thing, "by": thing.get("broken_by", {})})
+	_drops_from(thing)
+
+
 ## `user` Using `thing` (the Interact skill).
 func use_object(user: Dictionary, thing: Dictionary):
 	if not thing.has("object") or not thing.object.interactable or not thing.alive:
@@ -11671,6 +11681,10 @@ func use_object(user: Dictionary, thing: Dictionary):
 		_becomes(thing, thing.object.used_becomes, user)
 		return
 	set_off(thing, user)
+	# Broken meanwhile by something it threw into it.
+	if thing.alive and thing.hp <= 0:
+		_broken_up(thing)
+		return
 	if thing.uses_left > 0:
 		thing.uses_left -= 1
 		if thing.uses_left == 0 and thing.alive:
@@ -11699,7 +11713,14 @@ func _becomes(thing: Dictionary, into: BattleObjectDefinition, user: Dictionary)
 
 ## `thing` going off - Used, or broken. `backfire`: a hack on it failed, and it
 ## goes off on the party (Backfire Hits) with nothing for a boss's bar.
+##
+## Once, whatever it sets off: while it goes off it is `going_off`, and no blast
+## that one of them answers with finds it again (_caught_by_blast). Two kegs side
+## by side used to set each other off without end (found 2026-12-25).
 func set_off(thing: Dictionary, by: Dictionary = {}, backfire: bool = false):
+	if thing.get("going_off", false):
+		return
+	thing["going_off"] = true
 	var object: BattleObjectDefinition = thing.object
 	cue("used:%s" % thing.name)
 	if backfire:
@@ -11727,16 +11748,18 @@ func set_off(thing: Dictionary, by: Dictionary = {}, backfire: bool = false):
 			for comb in caught_by_it:
 				if comb.alive:
 					apply_knockback(thing, comb, throw, false, null)
+	thing.erase("going_off")
 	update_combatants.emit(combatants)
 
 
 ## Who a blast from `thing` catches: everybody and everything standing in it, of whichever
-## side `hits` says - other things on the map too, which may go off in turn.
+## side `hits` says - other things on the map too, which may go off in turn, but for one
+## that is going off already.
 func _caught_by_blast(thing: Dictionary, hits: int) -> Array:
 	var blast := _tiles_within(thing, thing.object.blast_radius)
 	var caught := []
 	for comb in combatants:
-		if comb == thing or not comb.alive or not (hits == HazardDefinition.Hits.EVERYONE \
+		if is_same(comb, thing) or not comb.alive or comb.get("going_off", false) or not (hits == HazardDefinition.Hits.EVERYONE \
 				or (hits == HazardDefinition.Hits.THE_PARTY and comb.side == 0) \
 				or (hits == HazardDefinition.Hits.THE_ENEMIES and comb.side == 1)):
 			continue
@@ -12278,14 +12301,17 @@ static func floor_around(tile_map: TileMap, tile: Vector2i) -> Dictionary:
 
 ## Every breakable tile `skill` of `attacker`'s covers, hurt by what it would do to somebody with no Defense: once it has landed on
 ## everybody (_use_skill).
-func _hurt_breakables_in(attacker: Dictionary, skill: SkillDefinition, tiles: Array):
+func _hurt_breakables_in(attacker: Dictionary, skill: SkillDefinition, tiles: Array) -> bool:
 	if skill == null or not skill.deals_damage or skill.targets_ally:
-		return
+		return false
 	# A thing has no Defense, faction or parts to weigh: the blow as its attacker strikes, with their path's share.
 	var blow := tile_blow(attacker, skill)
+	var hurt_any := false
 	for tile in tiles:
 		if is_breakable_tile(tile):
 			hurt_tile(tile, blow, attacker, skill)
+			hurt_any = true
+	return hurt_any
 
 
 ## What `skill` of `attacker`'s does to a barrel or a crate of the map: the blow as they strike it, with their path's share, against

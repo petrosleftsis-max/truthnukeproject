@@ -375,6 +375,16 @@ designer". No number of a skill or an enemy was changed.
 | --- | --- |
 | The aim prompt said Breakthrough would take 9 off a tether, and it took 18. It lands two blows, and the prompt counted one | It says 18 |
 
+**Things that go off** (suite `chains`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| Two Powder Kegs side by side set each other off without end: some 680 blasts each, every one of them hurting whoever stood near, until the game ran out of room and stopped the move | Each goes off once, however many stand together |
+| The same when one of them was Used | Each goes off once |
+| A keg that a Gale Urn threw somebody into did not go off | It does |
+| Somebody felled by a keg that went off in the middle of a move was struck by the rest of that move, and fell again | A move leaves alone whoever has already fallen |
+| The battle log said a blow at a barrel of the map alone had hit nothing, right after the line with the barrel's damage | It says what the barrel took |
+
 **Amplifying, and whose choice it is** (suite `replayed`)
 
 | What was wrong | What happens now |
@@ -401,7 +411,7 @@ designer". No number of a skill or an enemy was changed.
 | A bribe paid on the host, with gold the joiner had not heard of yet, was refused there | A move already made is made there too, and gold never goes below nothing |
 
 **Checks.** The suites on the code as it was: `carried` 42 failures, `interrupted` 39, `breach` 9, `replayed` 10 (the board not held) and
-`heard` 32. All pass now. `replayed` and `heard` play a fight with the players' own controls and then play it again from its moves alone, as
+`heard` 32, `chains` 12 with 1974 errors. All pass now. `replayed` and `heard` play a fight with the players' own controls and then play it again from its moves alone, as
 the other machine does, comparing the two after every step (`tests/ReplayHarness.gd`). A new one, `tethercost`, lets every move in the game
 that does damage go at somebody holding a tether: each takes off what its prompt said, also behind temporary health, with Composure, and
 with an ally bearing half.
