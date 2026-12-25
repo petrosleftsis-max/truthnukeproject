@@ -658,7 +658,7 @@ func _unhandled_input(event):
 						_aoe_preview_is_ally = true
 				elif comb != null:
 					# In reach and the right person - refusal_at has said so.
-					if skill.targets_ally:
+					if skill.targets_ally or combat.meant_for_a_friend(caster, comb, skill):
 						_ally_target_position = local_map
 					else:
 						_attack_target_position = local_map
@@ -3159,9 +3159,12 @@ func is_valid_landing_tile(tile: Vector2i) -> bool:
 		return standing_still_does_something()
 	# A throw may land on somebody (Hurl - see Combat "Grappling").
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
+	# Sealed, they go nowhere (Combat "Nobody can move them").
+	if skill.teleports != SkillDefinition.TeleportWho.NOBODY and combat.held_fast(traveller, skill, skill.teleports == SkillDefinition.TeleportWho.CASTER):
+		return false
 	# And Transposition is only ever on somebody (Combat "Prometheus's other magic").
 	if skill.swaps_places:
-		return combat.can_transpose(traveller, combat.get_combatant_at(tile))
+		return combat.can_transpose(traveller, combat.get_combatant_at(tile), skill)
 	if skill.throws:
 		return combat.throw_destinations(aiming_caster(), skill, traveller).has(tile)
 	return combat.can_land_on(traveller, tile)
@@ -3170,12 +3173,18 @@ func is_valid_landing_tile(tile: Vector2i) -> bool:
 ## Of `tiles`, the ones `traveller` could really be put down on.
 func landable_tiles(tiles: Array, traveller: Dictionary) -> Array:
 	var landable: Array = []
-	if SkillDatabase.skills[_selected_skill].swaps_places:
-		return tiles.filter(func(tile): return combat.can_transpose(traveller, combat.get_combatant_at(tile)))
+	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
+	if skill.swaps_places:
+		return tiles.filter(func(tile): return combat.can_transpose(traveller, combat.get_combatant_at(tile), skill))
+	# Sealed, nowhere but where they are (Combat "Nobody can move them").
+	var going_nowhere: bool = skill.teleports != SkillDefinition.TeleportWho.NOBODY \
+			and combat.held_fast(traveller, skill, skill.teleports == SkillDefinition.TeleportWho.CASTER)
 	for tile in tiles:
 		if tile == traveller.position:
 			if standing_still_does_something():
 				landable.append(tile)
+			continue
+		if going_nowhere:
 			continue
 		if combat.can_land_on(traveller, tile):
 			landable.append(tile)
@@ -3374,6 +3383,10 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 	if picking_a_landing_tile():
 		if tile in _range_preview_positions and is_valid_landing_tile(tile):
 			return ""
+		# Sealed, whoever was to go there or the other one to change places with (Combat "Nobody can move them").
+		for held in ([travelling_combatant(), comb] if skill.swaps_places else [travelling_combatant()]):
+			if skill.teleports != SkillDefinition.TeleportWho.NOBODY and combat.held_fast(held, skill, skill.teleports == SkillDefinition.TeleportWho.CASTER):
+				return combat.held_fast_said(held, skill)
 		if skill.swaps_places:
 			return "%s needs somebody else there, of the same size" % skill.name
 		if skill.beckons:
@@ -3447,7 +3460,7 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 		if not skill.affects_both_sides:
 			if skill.targets_ally and comb.side != caster.side:
 				return "%s is only for allies" % skill.name
-			if not skill.targets_ally and comb.side == caster.side:
+			if not skill.targets_ally and comb.side == caster.side and not combat.meant_for_a_friend(caster, comb, skill):
 				return "%s is only for enemies" % skill.name
 		if Combat.steals(skill) and combat.carries_as_seen(comb).is_empty():
 			return "%s has nothing on them to steal" % comb.name
@@ -3543,7 +3556,7 @@ func preview_aim_at_combatant(comb: Dictionary):
 		if combat.aoe_radius_of(caster, skill) > 0:
 			_aoe_preview_positions = combat.get_impact_tiles(skill, Combat.nearest_tile_of(caster, aim), aim, caster.movement_class, caster.get("size", Sizes.Size.HUMAN), caster)
 			_aoe_preview_is_ally = skill.targets_ally
-		elif skill.targets_ally:
+		elif skill.targets_ally or combat.meant_for_a_friend(caster, comb, skill):
 			_ally_target_position = tile_map.map_to_local(aim)
 		else:
 			_attack_target_position = tile_map.map_to_local(aim)
@@ -3621,11 +3634,8 @@ func is_valid_skill_target(target: Dictionary, tile = null) -> bool:
 		# A skill that affects both sides can be aimed at anyone; otherwise
 		# targets_ally decides which side is legal.
 		var right_side = target.side == caster.side if skill.targets_ally else target.side != caster.side
-		# A friend to throw, or a thing (Combat "Enfina").
-		if skill.throws and not right_side and (combat.throws_friends(caster) or (target.has("object") and combat.throws_things(caster))):
-			right_side = combat._grip_refusal(caster, skill, target) == ""
-		# A friend to take hold of (Grab on an ally: carried along, Combat.drag_cost).
-		if not right_side and combat._grabs_a_friend(caster, target, skill):
+		# A friend to throw or to take hold of (carried along, Combat.drag_cost), or a thing to throw (Combat "Enfina").
+		if not right_side and combat.meant_for_a_friend(caster, target, skill):
 			right_side = combat._grip_refusal(caster, skill, target) == ""
 		if not right_side:
 			return false

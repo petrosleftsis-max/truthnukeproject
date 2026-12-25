@@ -495,6 +495,8 @@ func _page_for_condition(condition: ConditionDefinition):
 		stops.append("taking their turn at all")
 	if condition.prevents_movement:
 		stops.append("moving")
+	if condition.cannot_be_moved:
+		stops.append("being moved by anyone's effects unless the effect says so")
 	if condition.prevents_secondary:
 		stops.append("secondary actions")
 	if condition.prevents_reactions:

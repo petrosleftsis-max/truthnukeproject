@@ -2482,7 +2482,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 		elif skill.teleports == SkillDefinition.TeleportWho.CASTER:
 			# A puff where they vanish, and another where they arrive (MoveFeel).
 			var gone_from: Vector2 = MoveFeel.middle_of(self, attacker)
-			if teleport_to(attacker, impact_position):
+			if impact_position != attacker.position and not stays_put(attacker, skill, true) and teleport_to(attacker, impact_position):
 				MoveFeel.puff(self, gone_from)
 				MoveFeel.puff(self, MoveFeel.middle_of(self, attacker))
 				MoveFeel.sound(self, null, "launch_puff", attacker)
@@ -2490,6 +2490,8 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			var travelling = get_combatant_at(impact_position)
 			if not travelling.is_empty() and immune_to(travelling, Immunity.Kind.TELEPORTED):
 				shrug_off(travelling, Immunity.name_of(Immunity.Kind.TELEPORTED))
+			elif stays_put(travelling, skill):
+				pass
 			elif not travelling.is_empty() and skill.swaps_places:
 				transpose(attacker, skill, travelling, get_combatant_at(destination))
 			elif not travelling.is_empty():
@@ -5151,6 +5153,64 @@ func has_restriction(comb: Dictionary, restriction: String) -> bool:
 	return false
 
 
+## --- Nobody can move them ---
+##
+## Sealed (the designer, 2026-12-25: "whoever has the Sealed condition cannot be moved by anyone's effects, except if the effect
+## specifies so"), and any other condition with Cannot Be Moved. Whatever puts somebody somewhere else asks held_fast first, and
+## so does whatever says beforehand where they would end up, so the prompt and the board agree with it: a shove, a pull and what
+## splashes from one (apply_knockback, shove_refusal), a drift and a drive (apply_drift, _drive_the_buffeted), a blink, a sending
+## and a swap, a throw (_grip_refusal), a drag, a charge and a shoulder (_aside_tile), a zone's wind and the weather's, a sluice's
+## pull, a spring and a leap clear, being bucked off and being swallowed. Their own moves are effects like anybody's: a blink or a
+## charge of theirs takes them nowhere (`own`), unless they are Unstoppable, whom nothing roots. The exception is written on what
+## moves them, Moves The Unmovable on a move or a condition; a blast, the wind and water have no such say. What is nobody's effect -
+## ground closing under them, coming back from the dead - still puts them where there is room. A new way of moving somebody asks
+## here too (`sealed` lists them all).
+
+## The condition that keeps `comb` where they are whatever would move them, or null. `by` is the move or the condition that would,
+## `own` whether it is a move of theirs.
+func held_fast_by(comb: Dictionary, by: Resource = null, own: bool = false) -> ConditionDefinition:
+	if comb.is_empty() or (by != null and by.get("moves_the_unmovable")) or (own and unstoppable(comb)):
+		return null
+	for condition in conditions_of(comb):
+		if condition.cannot_be_moved:
+			return condition
+	return null
+
+
+func held_fast(comb: Dictionary, by: Resource = null, own: bool = false) -> bool:
+	return held_fast_by(comb, by, own) != null
+
+
+## Why `by` cannot move `comb`, in words, or "".
+func held_fast_said(comb: Dictionary, by: Resource = null, own: bool = false) -> String:
+	var fast := held_fast_by(comb, by, own)
+	return "" if fast == null else "%s cannot be moved while %s" % [comb.get("name", "They"), fast.display_name]
+
+
+## Whether `comb` stays where they are, though `by` would have moved them: said in the log and over them.
+func stays_put(comb: Dictionary, by: Resource = null, own: bool = false) -> bool:
+	var fast := held_fast_by(comb, by, own)
+	if fast == null:
+		return false
+	update_information.emit("[color=yellow]%s[/color] cannot be moved while %s.\n" % [comb.get("name", "They"), fast.display_name])
+	float_number(comb, "Held", Color("cfd8e3"))
+	return true
+
+
+## Whether all `skill` does is take its own user somewhere: a blink with nothing else to it, a climb, a charge.
+func only_takes_you_somewhere(skill: SkillDefinition) -> bool:
+	return skill.charges_through or _climbs(skill) or (skill.teleports == SkillDefinition.TeleportWho.CASTER and skill.all_effects().is_empty())
+
+
+## Why `skill` of `user`'s, aimed at `impact`, would leave the one it is to move where they are, or "": `target` is whoever is there.
+func _unmoved_refusal(user: Dictionary, skill: SkillDefinition, impact: Vector2i, target: Dictionary) -> String:
+	if only_takes_you_somewhere(skill) or (skill.teleports == SkillDefinition.TeleportWho.CASTER and impact != user.get("position", impact)):
+		return held_fast_said(user, skill, true)
+	if skill.teleports == SkillDefinition.TeleportWho.TARGET or _swallows(skill):
+		return held_fast_said(target, skill)
+	return ""
+
+
 ## What is costing `comb` their turn, as the log says it - "stunned", "caught
 ## off guard".
 func _why_turn_lost(comb: Dictionary) -> String:
@@ -6001,6 +6061,9 @@ func apply_knockback(attacker: Dictionary, target: Dictionary, effect: EffectDef
 	if immune_to(target, Immunity.Kind.SHOVED):
 		shrug_off(target, Immunity.name_of(Immunity.Kind.SHOVED))
 		return
+	# Sealed ("Nobody can move them").
+	if stays_put(target, skill):
+		return
 	# Somebody of theirs holding the line around them (Hold the Line).
 	if target.get("side", -1) != attacker.get("side", -2) and _line_held(target):
 		update_information.emit("[color=yellow]%s[/color] holds the line, and does not give ground.\n" % target.name)
@@ -6206,7 +6269,11 @@ func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array
 					_foresee_one(attacker, target, effect.knockback_distance, effect.type == EffectDefinition.EffectType.PULL, effect, skill, foreseen, moved)
 				elif effect.type == EffectDefinition.EffectType.CONDITION and effect.condition != null and effect.condition.drift_tiles > 0 \
 						and not immune_to_condition(target, effect.condition):
-					_entry_for(target, foreseen)["drift"] = drift_landings(target, effect.condition.drift_tiles)
+					var held := held_fast_by(target, effect.condition)
+					if held != null:
+						_entry_for(target, foreseen)["stays"] = held.display_name
+					else:
+						_entry_for(target, foreseen)["drift"] = drift_landings(target, effect.condition.drift_tiles)
 		# What spreads from them (_splash), even from somebody the blow felled.
 		if target.get("side", -1) != attacker.get("side", -2) and skill.deals_damage:
 			for each in _splash_caught(attacker, target, skill):
@@ -6289,6 +6356,9 @@ func shove_refusal(attacker: Dictionary, target: Dictionary, skill: SkillDefinit
 		return "nowhere to shove them from"
 	if immune_to(target, Immunity.Kind.SHOVED):
 		return "immune to being shoved"
+	var fast := held_fast_by(target, skill)
+	if fast != null:
+		return fast.display_name
 	if target.get("side", -1) != attacker.get("side", -2) and _line_held(target):
 		return "holds the line"
 	return ""
@@ -7165,6 +7235,15 @@ func _advance_turn():
 			comb = combatants[current_combatant]
 			continue
 		if has_restriction(comb, "skips_turn"):
+			# Moved the way chosen for them first ("Buffeted"): the turn is lost, but it has started.
+			if not buffeting(comb).is_empty():
+				await _driven_as_a_turn_starts(comb)
+				if not still_running() or combat_over:
+					return
+				if not comb.alive:
+					set_next_combatant()
+					comb = combatants[current_combatant]
+					continue
 			# Stunned. The turn is lost but still spent: it ends here, and the
 			# condition comes off with it, so it wears off on schedule.
 			update_information.emit("[color=red]%s[/color] is %s and loses their turn.\n" % [comb.name, _why_turn_lost(comb)])
@@ -7194,13 +7273,8 @@ func _advance_turn():
 		await advance_turn()
 		return
 	_pace_turn(comb)
-	_carried_off_waits = true
-	apply_drift(comb)
-	# Moved the way chosen for them ("Buffeted") - which may be the end of them, or bring on a last lunge.
-	await _drive_the_buffeted(comb)
-	_carried_off_waits = false
-	await _show_the_carried_off()
-	await _lunge_if_due()
+	# Blown about (Windswept), and moved the way chosen for them ("Buffeted").
+	await _driven_as_a_turn_starts(comb, true)
 	if not still_running() or combat_over:
 		return
 	if not comb.alive:
@@ -7333,7 +7407,10 @@ func apply_drift(comb: Dictionary):
 		return
 	var tiles = 0
 	for condition in conditions_of(comb):
-		tiles = maxi(tiles, condition.drift_tiles)
+		if condition.drift_tiles > tiles:
+			if stays_put(comb, condition):
+				return
+			tiles = condition.drift_tiles
 	if tiles <= 0:
 		return
 	const DIRECTIONS = [
@@ -7590,9 +7667,23 @@ static func buffeting(comb: Dictionary) -> Dictionary:
 ## Where `comb` will be driven as their next turn starts (_driven_to), or {}: for the board to show.
 func buffeted_walk(comb: Dictionary) -> Dictionary:
 	var entry := buffeting(comb)
-	if entry.is_empty() or not comb.get("alive", false) or not comb.has("position") or comb.has("riding") or immune_to(comb, Immunity.Kind.SHOVED):
+	if entry.is_empty() or not comb.get("alive", false) or not comb.has("position") or comb.has("riding") or immune_to(comb, Immunity.Kind.SHOVED) \
+			or held_fast(comb, entry.condition):
 		return {}
 	return _driven_to(comb, entry.way, entry.condition.pushed_tiles)
+
+
+## `comb` carried off as a turn of theirs starts, one of a summoner's for a summon and a turn lost to a Stun included: driven the way
+## chosen for them ("Buffeted") and, with `blown_too`, blown about before it (Windswept, apply_drift). Seen going. It may be the end
+## of them, or bring on a last lunge, so whoever calls this looks again at how things stand.
+func _driven_as_a_turn_starts(comb: Dictionary, blown_too: bool = false):
+	_carried_off_waits = true
+	if blown_too:
+		apply_drift(comb)
+	await _drive_the_buffeted(comb)
+	_carried_off_waits = false
+	await _show_the_carried_off()
+	await _lunge_if_due()
 
 
 ## `comb`, Buffeted, moved the way chosen for them as their turn starts: seen going (_show_the_carried_off), and only then hurt by
@@ -7603,6 +7694,8 @@ func _drive_the_buffeted(comb: Dictionary):
 		return
 	if immune_to(comb, Immunity.Kind.SHOVED):
 		shrug_off(comb, Immunity.name_of(Immunity.Kind.SHOVED))
+		return
+	if stays_put(comb, entry.condition):
 		return
 	var by := _combatant_by_id(entry.get("source_id", -1))
 	var push := EffectDefinition.new()
@@ -8566,8 +8659,8 @@ func healing_taken_share(comb: Dictionary) -> float:
 
 
 ## Whether these two can change places: both there, not the same, and the same size on the map.
-func can_transpose(one: Dictionary, other: Dictionary) -> bool:
-	if one.is_empty() or other.is_empty() or is_same(one, other):
+func can_transpose(one: Dictionary, other: Dictionary, skill: SkillDefinition = null) -> bool:
+	if one.is_empty() or other.is_empty() or is_same(one, other) or held_fast(one, skill) or held_fast(other, skill):
 		return false
 	if one.has("object") or other.has("object") or one.get("illusion", false) or other.get("illusion", false) or one.has("riding") or other.has("riding"):
 		return false
@@ -8576,7 +8669,9 @@ func can_transpose(one: Dictionary, other: Dictionary) -> bool:
 
 ## `one` and `other` change places (Transposition). Whoever is of the other side from `caster` gets a say, and it is all or nothing.
 func transpose(caster: Dictionary, skill: SkillDefinition, one: Dictionary, other: Dictionary):
-	if not can_transpose(one, other):
+	if stays_put(one, skill) or stays_put(other, skill):
+		return
+	if not can_transpose(one, other, skill):
 		update_information.emit("%s finds no way to change those two over.\n" % skill.name)
 		return
 	for each in [one, other]:
@@ -8811,6 +8906,18 @@ func _thrown_as_a_friend(thrower: Dictionary, thrown: Dictionary) -> bool:
 	return thrown.get("side", -1) == thrower.get("side", -2) and not thrown.has("object")
 
 
+## Whether `skill`, a move for the other side, may be aimed at `target` of `user`'s own: a friend to take hold of (Grab), one to
+## throw, by somebody who throws friends, or a thing, by somebody who throws things (Hurl). The one question every aim asks - the
+## board's refusal, a face's, a pad's, the prompt - so none of them can forget it: the refusal did, and a click on a friend with
+## either was told "only for enemies" (the designer, 2026-12-25: "Allow Enfina to use hurl and grab on allies").
+func meant_for_a_friend(user: Dictionary, target: Dictionary, skill: SkillDefinition) -> bool:
+	if skill == null or user.is_empty() or target.is_empty() or is_same(user, target) or target.get("side", -1) != user.get("side", -2):
+		return false
+	if skill.throws:
+		return throws_things(user) if target.has("object") else throws_friends(user)
+	return _grabs_a_friend(user, target, skill)
+
+
 func heal_amount(healer: Dictionary, skill: SkillDefinition, effect: EffectDefinition = null) -> int:
 	# A path that heals harder (the Carer's) - here, so the panel says so too.
 	var bonus := 1.0
@@ -8893,7 +9000,7 @@ func targets_if_aimed(caster: Dictionary, skill: SkillDefinition, aim: Vector2i)
 	var from = aim if skill.teleports == SkillDefinition.TeleportWho.CASTER else nearest_tile_of(caster, aim)
 	var tiles = get_impact_tiles(skill, from, aim, terrain_class(caster), caster.get("size", Sizes.Size.HUMAN), caster)
 	var found := []
-	for target in targets_for_skill(tiles, caster, skill, skill.affects_both_sides):
+	for target in targets_for_skill(tiles, caster, skill, skill.affects_both_sides or _grabs_a_friend(caster, get_combatant_at(aim), skill)):
 		if target.side != caster.side and hidden_from(caster, target):
 			continue
 		found.append(target)
@@ -8904,7 +9011,7 @@ func targets_if_aimed(caster: Dictionary, skill: SkillDefinition, aim: Vector2i)
 ## that one tile, if the skill is for them - not the rest of a blast, since where a
 ## blast from somewhere else would spread is not known - and nobody hidden.
 func targets_if_reached(caster: Dictionary, skill: SkillDefinition, aim: Vector2i) -> Array:
-	return targets_for_skill([aim], caster, skill, skill.affects_both_sides).filter(
+	return targets_for_skill([aim], caster, skill, skill.affects_both_sides or _grabs_a_friend(caster, get_combatant_at(aim), skill)).filter(
 		func(target): return target.side == caster.side or not hidden_from(caster, target))
 
 
@@ -8919,7 +9026,7 @@ static func fells(target: Dictionary, damage: int) -> bool:
 ##
 ##   hit_chance   the roll it has to make, or 100 for a contested skill, which
 ##                never rolls
-##   contested    whether it is decided by a contest instead
+##   contested    whether it is decided by a contest instead - never for a friend taken hold of (Grab)
 ##   wins         whether the caster wins that contest - lands in full - or it
 ##                is shrugged off, which leaves half the damage and nothing else
 ##   their_stat / their_stat_name, our_stat / our_stat_name   the two numbers
@@ -8952,6 +9059,9 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 			result.our_stat += trial.contest(attacker, target)
 		if not result.wins:
 			power = 0.5
+		# A friend lets themselves be taken hold of (Grab on an ally): nothing is weighed, so no numbers are said.
+		if _grabs_a_friend(attacker, target, skill):
+			result.contested = false
 	else:
 		result.hit_chance = hit_chance(attacker, skill, target)
 	# Whether the element is raised by it, nothing spent yet - or has been, for one already landing. Whatever asks what it lands
@@ -10052,7 +10162,7 @@ func step_tiles_after(comb: Dictionary, skill: SkillDefinition) -> Array:
 		if passive.step_after.has(key):
 			reach = maxi(reach, passive.step_tiles)
 	var found := []
-	if reach <= 0:
+	if reach <= 0 or held_fast(comb, null, true):
 		return found
 	for way in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN,
 			Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
@@ -12018,7 +12128,8 @@ func shouldered_at(mover: Dictionary, tile: Vector2i) -> Dictionary:
 		return {}
 	for comb in combatants_at(tile):
 		if comb.alive and not comb.has("object") and not comb.get("illusion", false) and comb.get("side", -1) != mover.get("side", -2) \
-				and comb.get("size", Sizes.Size.HUMAN) < mover.get("size", Sizes.Size.HUMAN) and footprint(comb) == Vector2i.ONE:
+				and comb.get("size", Sizes.Size.HUMAN) < mover.get("size", Sizes.Size.HUMAN) and footprint(comb) == Vector2i.ONE \
+				and not held_fast(comb):
 			return comb
 	return {}
 
@@ -12292,8 +12403,11 @@ func shoulder_aside(mover: Dictionary, shoved: Dictionary, heading: Vector2i = V
 			do_damage(mover, shoved, _shoulder_effect(), blow, false, share)
 
 
-## A free tile beside `from` for `who`, to the side of `heading` if it can be (off the way), else any; Vector2i(-99999) for none.
-func _aside_tile(who: Dictionary, from: Vector2i, heading: Vector2i, mover: Dictionary) -> Vector2i:
+## A free tile beside `from` for `who`, to the side of `heading` if it can be (off the way), else any; Vector2i(-99999) for none,
+## or for somebody nobody can move (Sealed), by `skill` or by a shoulder.
+func _aside_tile(who: Dictionary, from: Vector2i, heading: Vector2i, mover: Dictionary, skill: SkillDefinition = null) -> Vector2i:
+	if held_fast(who, skill):
+		return Vector2i(-99999, -99999)
 	var ways: Array = []
 	if heading != Vector2i.ZERO:
 		ways.append(Vector2i(-heading.y, heading.x))
@@ -12500,7 +12614,7 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 				continue
 			if there.get("side", -1) == charger.get("side", -2):
 				# Their own: stepped round, unhurt.
-				var aside := _aside_tile(there, tile, heading, charger)
+				var aside := _aside_tile(there, tile, heading, charger, skill)
 				if aside.x == -99999:
 					blocked = true
 					break
@@ -12512,7 +12626,7 @@ func _charge_through(charger: Dictionary, skill: SkillDefinition, aimed: Vector2
 				held = there
 				blocked = true
 				break
-			var away := _aside_tile(there, tile, heading, charger)
+			var away := _aside_tile(there, tile, heading, charger, skill)
 			if away.x == -99999:
 				stopper = there
 				blocked = true
@@ -12635,7 +12749,7 @@ func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i
 			if not there.get("alive", false) or there.get("illusion", false) or there.has("object"):
 				continue
 			if there.get("side", -1) == charger.get("side", -2):
-				if _aside_tile(there, tile, heading, charger).x == -99999:
+				if _aside_tile(there, tile, heading, charger, skill).x == -99999:
 					blocked = true
 					break
 				continue
@@ -12643,7 +12757,7 @@ func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i
 				outcome.held = there
 				blocked = true
 				break
-			if _aside_tile(there, tile, heading, charger).x == -99999:
+			if _aside_tile(there, tile, heading, charger, skill).x == -99999:
 				outcome.stopper = there
 				blocked = true
 				break
@@ -13132,13 +13246,20 @@ func wasted_on(comb: Dictionary, skill: SkillDefinition) -> String:
 		return "Nobody against %s is carrying anything, so %s would do nothing." % [comb.get("name", "them"), skill.name]
 	if sluices != null and FightSluices.pulls(skill):
 		return sluices.refusal(comb)
-	if skill == null or not only_gets_you_moving(skill):
+	if skill == null:
 		return ""
-	for condition in conditions_of(comb):
-		if condition.prevents_movement:
-			return "%s can't move while %s, so %s would do nothing." % [
-				comb.get("name", "They"), condition.display_name, skill.name]
-	return ""
+	var stopped: ConditionDefinition = null
+	if only_gets_you_moving(skill):
+		for condition in conditions_of(comb):
+			if condition.prevents_movement:
+				stopped = condition
+				break
+	elif only_takes_you_somewhere(skill):
+		# Sealed, a blink or a charge takes them nowhere ("Nobody can move them").
+		stopped = held_fast_by(comb, skill, true)
+	if stopped == null:
+		return ""
+	return "%s can't move while %s, so %s would do nothing." % [comb.get("name", "They"), stopped.display_name, skill.name]
 
 
 ## The movement an AI should plan around. Zero for anything rooting them, so a
@@ -13250,6 +13371,8 @@ func find_best_aim_and_count(skill: SkillDefinition, caster_position: Vector2i, 
 	# aim for Blink Strike is the target's own tile - the blast catches them
 	# from there, so it scores as a hit - and the blink quietly does nothing.
 	var must_land = skill.teleports == SkillDefinition.TeleportWho.CASTER and not caster.is_empty()
+	# Sealed, they arrive nowhere but where they are ("Nobody can move them").
+	var going_nowhere: bool = must_land and held_fast(caster, skill, true)
 	var radius := aoe_radius_of(caster, skill)
 	var catchable: Array[Vector2i] = []
 	if is_blast:
@@ -13270,7 +13393,7 @@ func find_best_aim_and_count(skill: SkillDefinition, caster_position: Vector2i, 
 			if d < skill.min_range:
 				continue
 			var aim = caster_position + Vector2i(dx, dy)
-			if must_land and not can_land_on(caster, aim):
+			if must_land and (not can_land_on(caster, aim) or (going_nowhere and aim != caster.position)):
 				continue
 			var count = 0
 			if is_blast:
@@ -14984,7 +15107,7 @@ func aim_for_copied_skill(comb: Dictionary, skill: SkillDefinition, target: Dict
 	var found = find_best_aim_and_count(skill, comb.position, comb.movement_class, comb)
 	if found.count > 0:
 		return found.position
-	return target.position
+	return comb.position if held_fast(comb, skill, true) else target.position
 
 
 func ai_pick_target(weights):
@@ -17710,6 +17833,10 @@ func refusal_for(attacker: Dictionary, skill: SkillDefinition, impact: Vector2i)
 	var grip := _grip_refusal(attacker, skill, target)
 	if grip != "":
 		return grip
+	# Sealed: sent, swapped, thrown and swallowed by nothing that does not say so, and going nowhere themselves ("Nobody can move them").
+	var unmoved := _unmoved_refusal(attacker, skill, impact, target)
+	if unmoved != "":
+		return unmoved
 	# Nothing on them to work with (Intimidate, Persuade, Deceive).
 	if skill.needs_leverage:
 		if target.is_empty() or target.has("object") or target.get("illusion", false):
@@ -18098,6 +18225,8 @@ func _grip_refusal(user: Dictionary, skill: SkillDefinition, target: Dictionary)
 		for kind in [Immunity.Kind.THROWN, Immunity.Kind.SHOVED]:
 			if immune_to(target, kind):
 				return "%s cannot be thrown" % target.name
+		if held_fast(target, skill):
+			return held_fast_said(target, skill)
 	if skill.lifts_sizes_above >= 0 and target.get("size", Sizes.Size.HUMAN) > user.get("size", Sizes.Size.HUMAN) + skill.lifts_sizes_above:
 		return "%s is too big for %s to %s" % [target.name, user.name, "lift" if skill.throws else "get hold of"]
 	var hold := holding_condition(skill)
@@ -18377,7 +18506,8 @@ func _ai_shake_off(mount: Dictionary):
 		if rider.hp <= 0:
 			combatant_die(rider)
 			continue
-		if rng.randi() % 100 < chance:
+		# Rolled whatever holds them there, so a fight played again rolls the same.
+		if rng.randi() % 100 < chance or held_fast(rider):
 			update_information.emit("[color=yellow]%s[/color] holds on.\n" % rider.name)
 		else:
 			dismount(rider)
@@ -18578,7 +18708,7 @@ func break_free(held: Dictionary, holder: Dictionary):
 ## `held`, grabbed as they left `holder`'s reach from `tile`, is dragged back
 ## onto it.
 func _drag_back(held: Dictionary, holder: Dictionary, tile: Vector2i):
-	if held.position == tile or not can_land_on(held, tile):
+	if held.position == tile or not can_land_on(held, tile) or stays_put(held):
 		return
 	var from: Vector2i = held.position
 	held.position = tile
@@ -18602,10 +18732,13 @@ func _drag_back(held: Dictionary, holder: Dictionary, tile: Vector2i):
 ## and get_reachable_tiles shares the budget out by it. A friend on their feet
 ## goes along with them for nothing (the designer, 2026-11-26: Grab on an ally
 ## "If the ally isn't stunned or dead, they don't lower her movement"); one who
-## is stunned is dead weight like anybody else.
+## is stunned is dead weight like anybody else. Somebody nobody can move (Sealed)
+## is dragged nowhere, and costs nothing: walked away from, they are let go.
 func drag_cost(mover: Dictionary) -> int:
 	var size: int = mover.get("size", Sizes.Size.HUMAN)
 	for held in held_by(mover):
+		if held_fast(held):
+			continue
 		if held.get("side", -1) == mover.get("side", -2) and not held.has("object") and not has_restriction(held, "skips_turn"):
 			continue
 		if held.get("size", Sizes.Size.HUMAN) > size - 1:
@@ -18618,7 +18751,7 @@ func drag_cost(mover: Dictionary) -> int:
 func drag_held(holder: Dictionary, say: bool = false) -> bool:
 	var dragged := false
 	for held in held_by(holder):
-		if rect_gap(rect_of(holder), rect_of(held)) <= 1:
+		if rect_gap(rect_of(holder), rect_of(held)) <= 1 or held_fast(held):
 			continue
 		if _floored and floor_of(holder.position) != floor_of(held.position):
 			continue
@@ -20709,7 +20842,7 @@ func _zones_at_turn_end(comb: Dictionary):
 ## nearest way that gets them out, stopped by nothing but what stands in the way. Hemmed
 ## in, as far as there is. Not their own walking, so it provokes nothing and costs nothing.
 func _blow_out_of_zone(comb: Dictionary, zone: Dictionary):
-	if immune_to(comb, Immunity.Kind.SHOVED):
+	if immune_to(comb, Immunity.Kind.SHOVED) or held_fast(comb, zone.get("skill")):
 		return
 	var from: Vector2i = comb.position
 	var ways := [Vector2i.RIGHT, Vector2i(1, 1), Vector2i.DOWN, Vector2i(-1, 1), Vector2i.LEFT, Vector2i(-1, -1), Vector2i.UP, Vector2i(1, -1)]
@@ -21168,7 +21301,7 @@ func _furthest(caster: Dictionary, skill: SkillDefinition, reach: int) -> int:
 ## `comb`, flying, is blown a tile down a strong wind as their turn starts - unless they have landed, or a roof is over them.
 func _blown_by_the_wind(comb: Dictionary):
 	if wind == Vector2i.ZERO or not comb.get("alive", false) or comb.get("movement_class", 0) != 1 or comb.has("object") \
-			or comb.get("illusion", false) or comb.has("riding") or is_inside(comb) or not light.under_the_sky(comb.position):
+			or comb.get("illusion", false) or comb.has("riding") or is_inside(comb) or not light.under_the_sky(comb.position) or held_fast(comb):
 		return
 	var from: Vector2i = comb.position
 	var to: Vector2i = from + wind
@@ -23689,6 +23822,9 @@ func _summons_turn_begins(summoner: Dictionary):
 		await start_of_turn_effects(summoned)
 		if summoned.get("alive", false):
 			_turn_begins_for(summoned)
+		# Moved the way chosen for it ("Buffeted"), as anybody is whose turn starts.
+		if summoned.get("alive", false) and not buffeting(summoned).is_empty() and still_running() and not combat_over:
+			await _driven_as_a_turn_starts(summoned)
 
 
 ## As `summoner`'s turn ends: every summon of theirs not commanded stands on
@@ -24310,6 +24446,8 @@ func swallow(attacker: Dictionary, target: Dictionary, effect: EffectDefinition,
 		return
 	if target.get("size", Sizes.Size.HUMAN) >= attacker.get("size", Sizes.Size.HUMAN):
 		update_information.emit("[color=yellow]%s[/color] is too big for [color=red]%s[/color] to swallow.\n" % [target.name, attacker.name])
+		return
+	if stays_put(target, skill):
 		return
 	_take_inside(attacker, target, effect.condition, effect.duration, skill)
 
@@ -27292,6 +27430,8 @@ func _lunge_blow(attacker: Dictionary, skill_key: String, target: Dictionary, su
 ## Where they landed (their own tile, if they did not move).
 func leap_clear(comb: Dictionary, away_from: Dictionary, tiles: int) -> Vector2i:
 	var start: Vector2i = comb.position
+	if stays_put(comb, null, true):
+		return start
 	var path := leap_path(comb, away_from, tiles)
 	var to := start
 	for i in range(path.size() - 1, -1, -1):
@@ -27737,7 +27877,8 @@ func _vitality_devour(attacker: Dictionary, target: Dictionary, skill: SkillDefi
 ## itself would fell them, for an effect that Fells First (Feast). `health`, given, is what they would have left by then, for
 ## foreseeing it.
 func _swallowing_effect(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, health: int = -1) -> EffectDefinition:
-	if skill == null or not _devourable(target) or is_inside(target) or target.get("side", -1) == attacker.get("side", -1):
+	if skill == null or not _devourable(target) or is_inside(target) or target.get("side", -1) == attacker.get("side", -1) \
+			or held_fast(target, skill):
 		return null
 	var left: int = health if health >= 0 else int(target.hp)
 	if target.get("size", Sizes.Size.HUMAN) >= attacker.get("size", Sizes.Size.HUMAN):
@@ -28171,6 +28312,8 @@ func _ai_tree_in_reach(comb: Dictionary, skill: SkillDefinition) -> Dictionary:
 ## such spot to where they are - provoking nothing, as a blink does. Nowhere to land, and they stay where they are, the set's
 ## reach still theirs. `reach`, given, is as near as they spring (A last lunge: right onto them), in place of the skill's own.
 func lunge_at(comb: Dictionary, target: Dictionary, skill: SkillDefinition, reach: int = 0) -> bool:
+	if held_fast(comb, skill, true):
+		return false
 	if reach <= 0:
 		reach = maxi(skill.max_range, 1)
 	var best := _lunge_spot(comb, target, skill, reach)
@@ -28427,7 +28570,7 @@ func _escape_skill_plan(comb: Dictionary, key: String, budget: int, field: Dicti
 			elif effect.type == EffectDefinition.EffectType.STAT_MODIFIER:
 				boosted += int(effect.modifier_amount)
 		return {"key": key, "left": _best_run(comb, boosted, field).left, "aim": comb.position}
-	if skill.teleports == SkillDefinition.TeleportWho.CASTER and not skill.deals_damage and not skill.targets_ally:
+	if skill.teleports == SkillDefinition.TeleportWho.CASTER and not skill.deals_damage and not skill.targets_ally and not held_fast(comb, skill, true):
 		var best := {}
 		var reach := effective_max_range(comb, skill)
 		for dx in range(-reach, reach + 1):

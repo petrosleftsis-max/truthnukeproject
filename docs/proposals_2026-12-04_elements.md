@@ -63,7 +63,7 @@ fire, grease and whatever else is there, and each does its own. Everything here 
   guard who walks onto them stops for 8 seconds to pull them out, seeing nothing, and his cry turns whoever is within 4 tiles; he does it
   once. A fight on that map's own ground has them lying there, and what still lies when it is won is there to be picked up. All but the picking up is mine.
 
-**Metal moves still to pick** (Sealed: they cannot move, and their range is 1):
+**Metal moves still to pick** (Sealed: they cannot move or, since 25 December, be moved, and their range is 1):
 
 - **Shackle**, Enfina's: a thrown chain, a Physical contest, Sealed for a turn.
 - **Scrap Shot**, Cyrus's: a cone three tiles long, close to; metal damage, Sealed on a failed contest.

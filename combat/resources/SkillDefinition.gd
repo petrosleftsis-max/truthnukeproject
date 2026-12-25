@@ -237,6 +237,9 @@ enum TeleportWho { NOBODY, CASTER, TARGET }
 ## How big the one it is used on has to be, at least (Sizes.Size): Climb is for
 ## the Monstrous and up. -1 for any size.
 @export_range(-1, 6, 1) var needs_size_at_least: int = -1
+## Moves even somebody nobody can move (a condition's Cannot Be Moved: Sealed): with its shoves, pulls and throws, by sending or
+## swapping them, with its zone's winds - and its own user, blinking or charging. Off, they stay where they are.
+@export var moves_the_unmovable: bool = false
 ## Which of a combatant's two action slots this uses. Main and secondary are
 ## spent separately, so a turn can use one of each.
 ##

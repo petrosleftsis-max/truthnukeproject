@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 203 suites and takes a while. Each one boots the real game
+A full run is 206 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -556,6 +556,8 @@ called from `_charge_through` for whoever is driven aside); the Warden of Cover'
 Interceptor (`intercept_unburnt` lets `intercept_reach` hold unburnt, `intercept_free` skips `walk_owed`); the Juggernaut is the
 designer's to rethink. The other side's Grab is secondary too (2026-11-27): the Barbarian's through `ai_secondary_attack`, the
 old Erysichthon's in `ai_glutton` before its bite (kept for anybody else; Erysichthon himself was started over the same day).
+**On her own side** (`onfriends`; the designer, 2026-12-25): Hurl and Grab at an ally are never contested. The board's refusal, its marks and
+the prompt all ask `meant_for_a_friend`, or a click at one of her own side is refused though the rules allow the move; Throw a Friend is hers from level 1.
 
 **Prometheus's other magic** (Combat of that name; `prometheus`; section 16). Shrink: an effect's `shrinks` on GROW; on a map `OutsideMoves.Use.SHRINK`, `ExplorationScene.shrink_party`, `shrunk`
 (small gaps walkable, `_shrink_on` waiting if it runs out inside one). Transposition: `swaps_places`, `transpose`, `can_transpose`, aimed twice (`CController.is_valid_landing_tile`, `landable_tiles`).
@@ -969,11 +971,19 @@ frame and grows it or has it break into floes and dwindle, from where `LightView
 is **Pressure**, Wind's upgraded element, and everything lightning did is Plasma's. Each base condition has a `ConditionDefinition.raised_form`:
 Burn Ionized (`raised_dot`, `movement_factor`), Frozen Glaciated (`slides_when_shoved`: a shove goes on until it meets something, `SLIDE_SHARE` of the blow
 at the least), Windswept Buffeted (`pushed_tiles` 5, the way chosen as it lands by `_choose_way`, or `_ai_way`, kept as "way" on the entry, at each of their
-turns' start by `_drive_the_buffeted`), Crystallised Sealed (`max_range`, read by `condition_range_cap`), Poisoned Corroded (`outranks` for Deeply Corroded).
+turns' start by `_drive_the_buffeted`; a turn lost to a Stun and a summon's too, `_driven_as_a_turn_starts`, `buffeted`), Crystallised Sealed (`max_range`,
+read by `condition_range_cap`; `cannot_be_moved`, below), Poisoned Corroded (`outranks` for Deeply Corroded).
 A raised cast puts on `raised_condition`. Never both: `_lift_weaker`, `_upgraded_on`, `_renew_upgraded`. Anything that asks for one condition by name has to ask
 `is_or_raises_to`, so an immunity, a cure or Enfina's burning counts the upgraded one. Deadly ground: the TileSet's **Deadly** (layer 10), `_over_the_edge`; no tile
 is painted with it. Frost or ice underfoot doubles every shove (`is_slippery`, `SLIPPERY_FROST`). Element Up is Prometheus's spell (Hermes, secondary; learned
 from a book) and a potion. `weather_notes` says in the aim prompt what is raised, takes another's place, slides or is shoved twice as far.
+
+**Nobody can move them** (Combat section of that name; `sealed`; the designer, 2026-12-25: "whoever has the Sealed condition cannot be moved by
+anyone's effects, except if the effect specifies so"). `ConditionDefinition.cannot_be_moved`. Whatever puts somebody on another tile asks
+`held_fast(comb, by, own)` first, or `stays_put`, which also says so, and so does whatever shows beforehand where they would end up. Their own
+blinks, climbs, charges and leaps count too (`own`), but for the Unstoppable. The exception is written on what moves them, Moves The Unmovable on
+a move or a condition. The suite reads Combat.gd for every function that sets a `position`: a new one goes on its list of those that ask, or of
+those that are nobody's effect.
 
 **Caltrops** (`data/skills/cyrus/caltrops.tres`; `caltrops`, `aimed`; the designer, 2026-12-11; numbers PROPOSAL; `docs/proposals_2026-12-04_elements.md`). Cyrus's
 secondary action: a ZONE with `zone_only_steps` (nothing at a turn's start), `zone_harm_spares_fliers`, `zone_one_at_a_time` (`lay_zone` takes up the one before) and

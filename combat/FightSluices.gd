@@ -274,6 +274,8 @@ func _draw_them_in(sluice: Sluice):
 		if combat.immune_to(comb, Immunity.Kind.SHOVED):
 			combat.shrug_off(comb, Immunity.name_of(Immunity.Kind.SHOVED))
 			continue
+		if combat.stays_put(comb):
+			continue
 		var near: Vector2i = combat.nearest_tile_of(comb, to)
 		if near == to:
 			continue

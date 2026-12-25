@@ -112,6 +112,9 @@ const DOT_STRENGTH_NAMES := {
 @export var max_range: int = 0
 ## They can't move at all this turn.
 @export var prevents_movement: bool = false
+## Nor can anybody move them: no shove, pull, throw, blink, swap, drag, wind or water, their own moves included, unless what would
+## move them says so (Moves The Unmovable, on a move or a condition). Sealed (Combat "Nobody can move them"; the designer, 2026-12-25).
+@export var cannot_be_moved: bool = false
 ## They can't move to a tile closer to their nearest enemy than the one they
 ## are standing on - they may hold position or back away, but not advance.
 @export var prevents_approach: bool = false
@@ -279,6 +282,8 @@ enum OffThem { NONE, EMBERS, DRIPS, FROST, SOFT_LIGHT, SPARKS, WIND }
 ## At the start of their turn they are moved this many tiles the way whoever put it on them chose as it landed, and whatever stops them
 ## hurts them as a shove into it would (Combat "Buffeted"). It spends none of their movement and provokes nothing. Buffeted.
 @export var pushed_tiles: int = 0
+## Moves them so (Drift Tiles, Pushed Tiles) even while nobody can move them (Cannot Be Moved: Sealed).
+@export var moves_the_unmovable: bool = false
 ## Pushed or pulled by anything, however few tiles, they go on until something stops them, and take the shoving damage of it
 ## (Glaciated).
 @export var slides_when_shoved: bool = false
@@ -327,7 +332,9 @@ func describe() -> String:
 	if getting_up_share > 0.0:
 		parts.append("getting up takes %d%% of their movement" % roundi(getting_up_share * 100))
 	elif prevents_movement:
-		parts.append("cannot move")
+		parts.append("cannot move or be moved" if cannot_be_moved else "cannot move")
+	elif cannot_be_moved:
+		parts.append("cannot be moved")
 	if less_from_ranged > 0.0:
 		parts.append("%d%% Damage Mitigation against ranged moves and areas" % roundi(less_from_ranged * 100))
 	if more_from_melee > 0.0:

@@ -1,7 +1,7 @@
 # The skill review: what each of the four has, in a fight and on a map
 
 For the designer's individual skill review (Task C, 2026-12-17). **Generated** by `tests/run.sh skillreview`
-(`tests/probes/skillreview_test_driver.gd`) from the game's own data and functions on 2026-12-24: run it again
+(`tests/probes/skillreview_test_driver.gd`) from the game's own data and functions on 2026-12-25: run it again
 after any change, rather than editing this file. Nothing in it is a new decision: where a value is a
 PROPOSAL or a default nobody chose, it says so. The legend is at the end.
 
@@ -39,7 +39,7 @@ Main attribute Physical; spells answer to Intellect; paths at 24: Vanguard, Jugg
 | 1 | **Slip Past** | main action | Move as though nobody were watching. Nothing can react to you for the rest of this turn. | at once | Only in a fight | - | - | none | not in the ledger or the sheet | - |
 | 1 | **Run** | main action | Doubles your movement for this turn only. | stat multiplier movement 1 turn of theirs | Only in a fight (set on the move) | - | - | none | ledger: APPROVED_DESIGN | - |
 | 1 | **Intimidate** | main action | Use what the party knows about them to break their nerve: they are afraid, and nearer to running or giving up. Only works on somebody the party has something on - their faction known, one of their kind questioned, a c... | Fear 2 turns of theirs | Aimed: a hit starts a fight, and whoever it hit takes it first. Or it breaks a wall (set on the move) | at once (the fight it starts) | Noise unmarked | into a fight: its opening blow, already paid for | not in the ledger or the sheet | noise unmarked |
-| 1 | **Hurl** | main action | Grab somebody beside you - your size or smaller, or one size bigger at most - and throw them. Throw them into somebody else and both are hurt. Further and harder the stronger you are. | Tether damage 12.0 per hit | Aimed: a hit starts a fight, and whoever it hit takes it first. Or it breaks a wall (worked out from its effects) | at once (the fight it starts) | Noise unmarked | into a fight: its opening blow, already paid for | not in the ledger or the sheet | noise unmarked |
+| 1 | **Hurl** | main action | Grab somebody beside you - your size or smaller, or one size bigger at most - and throw them. Throw them into somebody else and both are hurt. Further and harder the stronger you are. | Tether damage 12.0 per hit | Aimed: a hit starts a fight, and whoever it hit takes it first. Or it breaks a wall (worked out from its effects) | at once (the fight it starts) | Noise unmarked | into a fight: its opening blow, already paid for | ledger: APPROVED_DESIGN | noise unmarked |
 | 1 | **Grab** | secondary action; also a reaction (an enemy leaves its reach) | A secondary action. Take hold of somebody beside you - your size or smaller, or one size bigger at most - and keep them there: they cannot move until they spend their main action breaking free. Your Physical against t... | Grappled 999 turns of theirs | Only in a fight | - | - | none | ledger: APPROVED_DESIGN | - |
 | 1 | **Climb** | main action | Climb up onto something Monstrous or bigger and fight it from on top. Up there nobody can reach you, every blow on it lands, with +25% Output Efficiency, and it carries you wherever it goes. It will try to throw you o... | at once | Lifts the party over low things (set on the move) | 20 s (default) | Noise unmarked | none | not in the ledger or the sheet | whether what it does on a map has a counterpart in a fight; its seconds on a map are the default table's, a PROPOSAL; noise unmarked |
 | 4 | **Trailblaze** | secondary action | Blaze your way through. | Burn 5 turns of theirs | Only in a fight | - | - | none | not in the ledger or the sheet | - |
@@ -64,6 +64,7 @@ Main attribute Physical; spells answer to Intellect; paths at 24: Vanguard, Jugg
 | Lv | Passive | What it does | On a map | Lengthens | Decided |
 |---|---|---|---|---|---|
 | 1 | **Measured Eye** | Every blow she lands teaches her something. Whoever she hits is studied, just as Study would - their sheet open to the party, and her next blows landing with a studier's edge. | - | - | not in the ledger or the sheet |
+| 1 | **Throw a Friend** | Hurl can be aimed at a willing ally beside her: they land up to three tiles away, unhurt, ready to act. | - | - | not in the ledger or the sheet |
 | 1 | **Carries Them** | On a map, she drags a body at her full pace. | carries_at_full_pace | - | not in the ledger or the sheet |
 | 1 | **Breaker** | Anything that opposes her shall inevitably be met with destruction. She deals double damage to objects. | - | - | ledger: APPROVED_DESIGN |
 | 1 | **Weak Points** | She sees what breaks and what goes off: marked on the board on her turn. On a map, she spots a hidden Cracked Wall from further away. | sees_weak_points | - | not in the ledger or the sheet |
@@ -71,7 +72,6 @@ Main attribute Physical; spells answer to Intellect; paths at 24: Vanguard, Jugg
 | 8 | **Bulwark I** | Allies beside her are bulwarked: 10% Damage Mitigation. | - | - | progression sheet, level 8 |
 | 8 | **Blazed Path** | While she burns, every tile she walks in her turn stays alight until her next turn. Her side walks onto those tiles for one movement a tile, never double - not even when hemmed in, or in snow or tar - and anybody of h... | - | - | ledger: APPROVED_DESIGN |
 | 8 | **Drills I** | New reactions, drilled until there is no thinking in them. Riposte: strike whoever hits her. | - | - | not in the ledger or the sheet |
-| 8 | **Throw a Friend** | Hurl can be aimed at a willing ally beside her: they land up to three tiles away, unhurt, ready to act. | - | - | not in the ledger or the sheet |
 | 16 | **Iron Hide I** | Hide hardened by every blow she has taken: 10% Damage Mitigation from every hit. | - | - | ledger: APPROVED_TRIAL; progression sheet, level 16 |
 | 16 | **Anything Is a Weapon** | Hurl picks up a keg, an urn or a cauldron as well, and it goes off where it lands. | - | - | not in the ledger or the sheet |
 | 24 | **Drills II** | Riposte, and now Step In: a single blow about to land on an ally beside her lands on her instead. | - | - | not in the ledger or the sheet |

@@ -1,5 +1,14 @@
 # Your to-do list
 
+## 25 December · Hurl and Grab on allies, Sealed, Buffeted
+
+- [x] Built: Enfina hurls and grabs allies and always succeeds. Nobody moves somebody Sealed. Buffeted moves them five tiles in all eight ways.
+- [ ] Sealed also stops their own blinks, charges and leaps, and they cannot be swallowed. Is that what you meant, or should their own blink take them out?
+- [ ] She can hurl an ally from level 1. It was level 8, a number of mine. Keep 1?
+- [ ] Buffeted now also moves them when the turn is lost to a Stun, and moves a summon. Windswept (blown about 3 tiles) still does neither. Should it?
+- [ ] To let one effect move the Sealed all the same, tick Moves The Unmovable on that move or condition. Nothing has it yet. Which should?
+- [ ] Review the words in [section 33](wording_2026-12-10.md).
+
 ## 24 December · Every move by all of its attribute
 
 [The report](attribute_scaling.md) has the numbers behind each of these.

@@ -260,7 +260,9 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 	if condition.skips_turn:
 		doing.append("loses their turn")
 	if condition.prevents_movement:
-		doing.append("cannot move")
+		doing.append("cannot move or be moved" if condition.cannot_be_moved else "cannot move")
+	elif condition.cannot_be_moved:
+		doing.append("cannot be moved")
 	if condition.prevents_secondary:
 		doing.append("no secondary action")
 	if condition.prevents_reactions:

@@ -6,5 +6,4 @@
 script = ExtResource("1_passive")
 name = "Throw a Friend"
 description = "Hurl can be aimed at a willing ally beside her: they land up to three tiles away, unhurt, ready to act."
-required_level = 8
 throws_friends = true

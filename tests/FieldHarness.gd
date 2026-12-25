@@ -131,3 +131,71 @@ func bench():
 		comb.sprite.position = combat.sprite_point(comb)
 		x += 2
 	controller.refresh_occupancy()
+
+
+## --- Played by hand ---
+##
+## A move let go as a player lets it go: chosen, clicked at on the board, and clicked again where it has somewhere to go. Whatever is
+## asked meanwhile is answered with what `to_answer` says next, else the first there is.
+
+var to_answer: Array = []
+var was_asked: Array = []
+
+
+## `comb`'s turn on `tile`, all of their walk before them.
+func turn_for(comb: Dictionary, tile: Vector2i):
+	put(comb, tile)
+	give_turn(comb)
+	controller.movement = int(combat.get_effective_stat(comb, "movement"))
+
+
+## `key` chosen from the bar and clicked at `at`, then `to` for a move with somewhere to go. What the board said to the click: "" when
+## it went.
+func click_with(key: String, at: Vector2i, secondary := false, to := NOWHERE) -> String:
+	controller.set_selected_skill(key, secondary)
+	controller.begin_target_selection()
+	var said: String = controller.refusal_at(at, controller.aim_subject_at(at))
+	var went: bool = controller.aim_click(at)
+	if went and to != NOWHERE:
+		said = controller.refusal_at(to, controller.aim_subject_at(to))
+		went = controller.aim_click(to)
+	await board_waits()
+	if controller.is_skill_selected():
+		controller.cancel_skill_selection(true)
+	return "" if went else (said if said != "" else "nothing happened")
+
+
+## Until the board stands waiting for the player again, everything asked on the way answered.
+func board_waits(seconds := 30.0):
+	var by := Time.get_ticks_msec() + int(seconds * 1000.0)
+	var still := 0
+	while Time.get_ticks_msec() < by:
+		await get_tree().process_frame
+		if combat == null or not is_instance_valid(combat) or combat.combat_over:
+			return
+		answer_whatever()
+		var waiting: bool = controller.player_turn and controller.is_idle() and not controller.action_locked and not combat.cards_playing \
+			and not combat.reaction_prompt.is_asking() and not controller.is_stepping()
+		still = still + 1 if waiting else 0
+		if still >= 3:
+			return
+	ok(false, "the board stands waiting for the player", "%s's turn, theirs to play %s, idle %s, locked %s" % [
+		combat.get_current_combatant().get("name"), controller.player_turn, controller.is_idle(), controller.action_locked])
+
+
+func answer_whatever():
+	var prompt = combat.reaction_prompt
+	if prompt != null and is_instance_valid(prompt) and prompt.get("_waiting") == true:
+		was_asked.append(prompt.get_node("Panel/VBox/Title").text)
+		prompt._choose(to_answer.pop_front() if not to_answer.is_empty() else 0)
+	if controller.is_stepping():
+		was_asked.append("where to step")
+		controller.step_to(controller._step_tiles.back())
+
+
+## What the aim prompt says, each line of it, with "" for no prompt up.
+func prompt_reads() -> String:
+	var ui = combat.game_ui
+	if ui == null or ui._hit_preview == null or not ui._hit_preview.visible:
+		return ""
+	return " / ".join(ui._hit_preview.find_children("*", "Label", true, false).map(func(label): return label.text))

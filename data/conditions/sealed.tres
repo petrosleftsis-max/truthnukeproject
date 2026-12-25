@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Sealed"
 tag = "Sd"
-description = "Crystallised, upgraded to metal: cannot move, and the range of everything they use drops to 1 tile."
+description = "Crystallised, upgraded to metal: cannot move or be moved, and the range of everything they use drops to 1 tile."
 duration = 5
 dot_type = 10
 dot_strength = 1
@@ -14,6 +14,7 @@ dot_modifier = 1.0
 dot_min = 1
 dot_max = 3
 prevents_movement = true
+cannot_be_moved = true
 max_range = 1
 figure_tint = Color(0.55, 0.58, 0.66, 0.65)
 figure_pose = &"frozen"
