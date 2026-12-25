@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 198 suites and takes a while. Each one boots the real game
+A full run is 199 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -178,14 +178,18 @@ is Alegreya Sans.
 
 Everything routes through `power_behind(attacker, skill)` in `combat/Combat.gd`:
 
-- a **skill's** base is `WEAPON_BASE + 0.7 x scaling_stat` (6 and
-  `STAT_SCALING` in `combat/Stats.gd`), so it moves with whoever is holding it.
+- a **skill's** base is `WEAPON_BASE + scaling_stat` (6, and all of the attribute for
+  every move on either side: `STAT_SCALING` in `combat/Stats.gd` is 1.0 since
+  2026-12-24, 0.7 before that for all but the heroes' weapon attacks; `scaling`,
+  `docs/attribute_scaling.md`), so it moves with whoever is holding it.
   Read the stat through `scaling_stat_of`: a passive's `scales_every_skill_with`
   first, then for a spell (`is_spell`, not an item) the caster's
   `spellcasting_stat` (CombatantDefinition) - a spell's own `scaling_stat` is
   ignored and hidden in the inspector - and otherwise the skill's own
 - an **item's** base is the flat `item_power` written on it, and does not move
   at all - a bomb is the same bomb whoever throws it
+- what is **nobody's move** (lightning, a place's own fire) goes by the level of
+  whoever it catches, through `Stats.hazard_damage_at`, which kept its 0.7
 
 From there `Stats.final_damage` is `base x ability_modifier x 40/(40+defence)`,
 rounded, never below 1. Defence gives diminishing returns and can never soak a

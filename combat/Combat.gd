@@ -8282,7 +8282,7 @@ func _grabs_a_friend(user: Dictionary, target: Dictionary, skill: SkillDefinitio
 ## What one DAMAGE effect of `skill` does to `target`, before resistances.
 ## `power` is 1.0 for a clean hit and 0.5 for a graze.
 ##
-## BaseDamage = WeaponBase + 0.7 x Stat, FinalDamage = BaseDamage x
+## BaseDamage = WeaponBase + Stat, FinalDamage = BaseDamage x
 ## AbilityModifier x 40/(40 + Defense). The effect's own min/max amounts are
 ## not consulted at all - a skill's damage is entirely the caster's stat and
 ## the skill's modifier, which is what makes the same spell scale with whoever
@@ -8301,16 +8301,9 @@ func power_behind(attacker: Dictionary, skill: SkillDefinition) -> float:
 		attacker.get("weapon_base", Stats.WEAPON_BASE))
 
 
-## Direct attacks use the hero coefficient. Spells, healing and structural damage keep their base.
-func attack_power(attacker: Dictionary, skill: SkillDefinition) -> float:
-	# The four heroes use their full live attribute for weapon attacks only.
-	if skill != null and not skill is ItemDefinition and skill.spell_slot_level == 0 and attacker.get("side") == Group.PLAYERS and attacker.get("combatant_key") in ["enfina", "cyrus", "prometheus", "alithia"]:
-		return Stats.hero_weapon_damage(stat_of(attacker, scaling_stat_of(attacker, skill)), attacker.get("weapon_base", Stats.WEAPON_BASE))
-	return power_behind(attacker, skill)
-
 ## A negative element uses the skill’s own damage type.
 func skill_damage(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, power: float = 1.0, element: int = -1) -> int:
-	return Stats.final_damage(attack_power(attacker, skill),
+	return Stats.final_damage(power_behind(attacker, skill),
 		modifier_of(attacker, skill) * power * damage_dealt_multiplier(attacker, target, skill, element),
 		0 if _pierces_read(attacker, target, skill) else defense_against(target, skill))
 
@@ -8429,7 +8422,7 @@ func _weapon_attack_made(attacker: Dictionary, skill: SkillDefinition):
 ## mirror of heal_amount: a heal has never had a target's defence in it either,
 ## which is why the two now read the same way on the panel.
 func base_skill_damage(attacker: Dictionary, skill: SkillDefinition) -> int:
-	return maxi(roundi(attack_power(attacker, skill) * modifier_of(attacker, skill)), 0)
+	return maxi(roundi(power_behind(attacker, skill) * modifier_of(attacker, skill)), 0)
 
 
 ## A share of `target`'s own health a heal gives on top of its amount
@@ -8794,7 +8787,7 @@ func dot_base_damage(attacker: Dictionary, skill: SkillDefinition, modifier: flo
 	# and heal_amount all read. Left out, a tick was always worked out as though
 	# whoever inflicted it carried the default weapon - so a spawn given a
 	# heavier one hit harder with its attacks and burned exactly as before.
-	var base = attack_power(attacker, skill)
+	var base = power_behind(attacker, skill)
 	# The skill's own ability_modifier is deliberately not in here. It sizes what
 	# the skill does on impact, and a tick has its own dial - so a burn that
 	# lingers too long can be turned down without weakening the blow that set it,
@@ -11320,7 +11313,7 @@ func _hazard_lands(hazard: HazardDefinition, tiles: Array):
 func _hazard_damage(hazard: HazardDefinition, comb: Dictionary) -> int:
 	if hazard.damage_by_level <= 0.0:
 		return hazard.damage
-	return roundi(Stats.base_damage(Stats.main_stat_at(int(comb.get("level", 1)))) * hazard.damage_by_level)
+	return roundi(Stats.hazard_damage_at(int(comb.get("level", 1))) * hazard.damage_by_level)
 
 
 ## Where lightning comes down, `count` places: anywhere open to the sky, high ground three times as likely and whoever draws
@@ -20443,7 +20436,7 @@ func _zone_strikes(zone: Dictionary, comb: Dictionary):
 
 ## What the place's own fire does to `comb`, before their Defense: by their own level, since nobody's attribute is behind it.
 func place_fire_damage(comb: Dictionary) -> int:
-	return maxi(roundi(Stats.base_damage(Stats.main_stat_at(int(comb.get("level", 1)))) * PLACE_FIRE_DAMAGE), 1)
+	return maxi(roundi(Stats.hazard_damage_at(int(comb.get("level", 1))) * PLACE_FIRE_DAMAGE), 1)
 
 
 func _zone_strikes_as(zone: Dictionary, comb: Dictionary, effect: EffectDefinition, skill: SkillDefinition, caster: Dictionary, element: int):

@@ -104,7 +104,7 @@ A path hands something out at 24, 32, 41, 54 and 64. The Illusory Shepherd hands
 ## 4. How a hit is worked out
 
 ```
-Base damage   = Weapon Base + 0.7 x the attribute it scales from
+Base damage   = Weapon Base + the attribute it scales from
 Final damage  = Base x Ability Modifier x 40 / (40 + Defense), rounded, never below 1
 ```
 
@@ -818,7 +818,7 @@ shallower one. Zones outlast their casters.
 
 # Part 3 - Everything in the game, from its data files
 
-Generated from the game's resource files (data/). Every value here is PRESENT: what the game uses today - open design variables unless a sheet set them. `x1.5` is an ability modifier: damage = (weapon base + 0.7 x stat) x modifier x 40/(40 + defence). Only settings that differ from the default are listed under 'settings'.
+Generated from the game's resource files (data/). Every value here is PRESENT: what the game uses today - open design variables unless a sheet set them. `x1.5` is an ability modifier: damage = (weapon base + stat) x modifier x 40/(40 + defence). Only settings that differ from the default are listed under 'settings'.
 
 ## The party
 
@@ -1333,7 +1333,7 @@ Sorted the way the game's folders sort them: common to the party, each character
   - Says: A wave of freezing water over everything near where it lands: frozen for two turns.
   - Effect: {type: Condition; condition: Frozen (frozen); condition_duration: 2; condition_dot_modifier: 0.25}
   - Settings: respects_blocking: true; impact_look: Ice Spread
-- **Grace** (`grace`) - level 61; spell, Gates of Yaldabaoth; main action; range 0-10; ranged; area: Diamond 3; aimed at allies; no damage; heals (weapon base + 0.7 x the caster's spellcasting stat) x 0.7 + 100% of the target's max health (no defence, no randomness; the effect's min and max amount are unused)
+- **Grace** (`grace`) - level 61; spell, Gates of Yaldabaoth; main action; range 0-10; ranged; area: Diamond 3; aimed at allies; no damage; heals (weapon base + the caster's spellcasting stat) x 0.7 + 100% of the target's max health (no defence, no randomness; the effect's min and max amount are unused)
   - Who has it: Alithia
   - Says: Every ally near where it lands, back to full health.
   - Effect: {type: Heal; heal_share_of_health: 1.0}
@@ -1366,7 +1366,7 @@ Sorted the way the game's folders sort them: common to the party, each character
   - Who has it: Alithia
   - Says: A spear of light that finds the gaps in armour: a quarter of their defence counts for nothing.
   - Settings: respects_blocking: true; projectile_style: Beam
-- **Purification** (`purification`) - level 34; spell, Gates of Nemesis; main action; range 0-5; ranged; single target; aimed at allies; no damage; heals (weapon base + 0.7 x the caster's spellcasting stat) x 0.7 (no defence, no randomness; the effect's min and max amount are unused)
+- **Purification** (`purification`) - level 34; spell, Gates of Nemesis; main action; range 0-5; ranged; single target; aimed at allies; no damage; heals (weapon base + the caster's spellcasting stat) x 0.7 (no defence, no randomness; the effect's min and max amount are unused)
   - Who has it: Alithia
   - Says: Mends an ally and lifts every harmful condition from them.
   - Effect: {type: Heal}
@@ -2077,7 +2077,7 @@ Sorted the way the game's folders sort them: common to the party, each character
   - Says: An image of an ally - any of them, near or far - set down anywhere in reach. The enemy takes it for them: goes for it as it would for them, and plans around it as it would around them. It has one point of health, stops nothing, and is gone at the first touch.
   - Effect: {type: Summon Decoy}
   - Settings: placed_in_reach: true; can_be_copied: false
-- **Revitalizer** (`revitalizer`) - level 14; spell, Gates of Pandora; main action; range 0-20; ranged; area: Diamond 3; aimed at allies; no damage; heals (weapon base + 0.7 x the caster's spellcasting stat) x 1.3 (no defence, no randomness; the effect's min and max amount are unused)
+- **Revitalizer** (`revitalizer`) - level 14; spell, Gates of Pandora; main action; range 0-20; ranged; area: Diamond 3; aimed at allies; no damage; heals (weapon base + the caster's spellcasting stat) x 1.3 (no defence, no randomness; the effect's min and max amount are unused)
   - Says: Heal everyone back to shape.
   - Effect: {type: Heal}
 

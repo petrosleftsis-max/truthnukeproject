@@ -118,7 +118,7 @@ func run_test():
 	ok(foe.get("known_faction", "") == "testing_order", "known to be one of them")
 	var known: int = combat.skill_damage(cyrus, foe, rapier)
 	ok(known > plain, "and the party hits them harder for it", "%d -> %d" % [plain, known])
-	var expected: int = Stats.final_damage(combat.attack_power(cyrus, rapier), rapier.ability_modifier * 1.5,
+	var expected: int = Stats.final_damage(combat.power_behind(cyrus, rapier), rapier.ability_modifier * 1.5,
 		combat.stat_of(foe, Stats.Type.DEFENSE))
 	ok(known == expected, "by the faction's own dial, a half again here", "%d, wanted %d" % [known, expected])
 	var prompt: Dictionary = combat.predict_hit(cyrus, foe, rapier)

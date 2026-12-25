@@ -5,6 +5,7 @@
 > - The rest framework is kept for testing (sections 3-4), with Meditate option A.
 > - **2026-10-25:** short and long rests and Meditate (option A, Prometheus only) are implemented as the designer gave them - see the table at the end and the ledger. Alithia gets no gate recovery; she has Devotion instead (two castings of her own for Heal or Dread Visage).
 > - The current values (section 1) and the coherence list (section 5) still stand.
+> - **24 December 2026:** where this says 0.7 of an attribute, it is all of it now ([attribute scaling](attribute_scaling.md)).
 
 Prepared 2026-10-24 at the designer's request. **Nothing here is implemented.** Every new healing and rest value is a **PROPOSAL test value**, not final balance; the ledger (`docs/design_status_ledger.csv`) has a row for each.
 

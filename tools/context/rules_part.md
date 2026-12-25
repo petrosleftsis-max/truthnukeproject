@@ -104,7 +104,7 @@ A path hands something out at 24, 32, 41, 54 and 64. The Illusory Shepherd hands
 ## 4. How a hit is worked out
 
 ```
-Base damage   = Weapon Base + 0.7 x the attribute it scales from
+Base damage   = Weapon Base + the attribute it scales from
 Final damage  = Base x Ability Modifier x 40 / (40 + Defense), rounded, never below 1
 ```
 

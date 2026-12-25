@@ -42,7 +42,7 @@ func run_probe():
 			break
 
 	log_line("======== the base each thing is built on ========")
-	log_line("  a skill's base is WeaponBase + 0.7 x its scaling stat, so it")
+	log_line("  a skill's base is WeaponBase + its scaling stat, so it")
 	log_line("  moves with whoever is holding it. An item's is its own number.")
 	for comb in party:
 		var line = "  %-12s" % comb.name

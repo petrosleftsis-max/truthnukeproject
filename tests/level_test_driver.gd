@@ -158,11 +158,11 @@ func run_test():
 	# is not the same as breaking this test.
 	# The barbarian's own defence at its level, as no spawn says otherwise.
 	var soak: int = combat.stat_of(target, Stats.Type.DEFENSE)
-	var expected_weak = Stats.final_damage(6 + 0.7 * 10, melee.ability_modifier, soak)
+	var expected_weak = Stats.final_damage(6 + 10, melee.ability_modifier, soak)
 	ok(weak == expected_weak, "the level 1 number is the formula's", "%d, wanted %d" % [weak, expected_weak])
 	# Melee scales from Physical, which is Cyrus's secondary - 43 at level 64,
 	# not the 85 his main stat is at.
-	var expected_strong = Stats.final_damage(30 + 0.7 * 43, Combat.modifier_of(built, melee), soak)
+	var expected_strong = Stats.final_damage(30 + 43, Combat.modifier_of(built, melee), soak)
 	ok(strong == expected_strong, "and so is the level 64 one", "%d, wanted %d" % [strong, expected_strong])
 	log_line("")
 

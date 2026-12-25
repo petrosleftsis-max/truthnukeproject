@@ -177,6 +177,11 @@ other colour on the board, so the stripes still show where Claw, Chomp and his s
 waiting on review). None before Famished, none in Famished once his one Feast is used, every turn in Insatiable. An Intuition read of
 his turn is unchanged: the prediction of what he will do.
 
+**His numbers below are from before 24 December 2026.** Every move uses all of its attribute since, so his blows do about a quarter
+more: Claw 21 / 20 / 20 / 16, Chomp 32 / 30 / 30 / 24 and Feast 63 / 30 / 59 / 48 on Prometheus, Cyrus (his meal taken), Alithia and
+Enfina. The numbers proposed in [attribute scaling](attribute_scaling.md) (Claw ×0.63, Chomp ×0.95, Feast ×1.90) make the tables right
+again; they wait on the designer.
+
 At 18, the end of Chapter I, where his fight is set (the designer, 2026-12-06: "it'll be the final fight of that chapter"), in the
 armour a party of that level wears (the best of the level-17 tier each may: there is no better cloth than Prometheus's own):
 
@@ -187,7 +192,7 @@ armour a party of that level wears (the best of the level-17 tier each may: ther
 | Alithia | 86 | Scale Coat | 32 | **44** | 88 | about 22 |
 | Prometheus | 38 | Basic Cloth Armour | 24 | **50** | 99 | about 25 |
 
-Damage = (weapon base 12 + 0.7 x his Physical 30) x 2.4 x 40 / (40 + Defense), times 2 at the most Starving and a half for whoever
+Damage = (weapon base 12 + 0.7 x his Self 30, all of it since 24 December) x 2.4 x 40 / (40 + Defense), times 2 at the most Starving and a half for whoever
 it takes a Rotten Meal from; the `erysichthon` suite measures each in the game and logs it (Cyrus's 23 with his meal taken among
 them; the others' "about" are worked out, not measured). From full health only Prometheus goes down to a Feast; starving the most,
 Cyrus, Alithia and Prometheus do, and Enfina keeps 71 of 146. It also takes 30 of their maximum health (15 with their meal taken),

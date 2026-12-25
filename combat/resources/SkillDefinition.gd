@@ -327,7 +327,7 @@ enum TeleportWho { NOBODY, CASTER, TARGET }
 ## a skill feels weak or oppressive.
 ##
 ## What the skill is worth on impact: a hit or a heal works out to
-## (WeaponBase + 0.7 x ScalingStat) x this, so a healer's mending grows with her
+## (WeaponBase + ScalingStat) x this, so a healer's mending grows with her
 ## Mindfulness exactly as an attacker's damage grows with his Physical.
 ##
 ## Not what anything it leaves behind is worth. A condition ticks for the same
@@ -339,7 +339,7 @@ enum TeleportWho { NOBODY, CASTER, TARGET }
 ## carries, not here.
 @export_range(0.0, 5.0, 0.05, "or_greater") var ability_modifier: float = 1.0
 ## Which of the caster's attributes this scales from. The whole of a skill's
-## strength comes from this one stat: Base = WeaponBase + 0.7 x Stat.
+## strength comes from this one stat, all of it: Base = WeaponBase + Stat.
 ##
 ## Also the caster's side of a stat contest, whether or not the skill damages.
 ##

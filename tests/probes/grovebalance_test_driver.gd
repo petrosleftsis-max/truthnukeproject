@@ -19,6 +19,9 @@ const IDEAL := [
 	[[4,5],[3,4],[3,4],[2,3],[2,3]],
 	[[7,9],[6,8],[5,7],[5,6],[4,5]]]
 const PARTY := ["prometheus","cyrus","alithia","enfina"]
+## What every move but the heroes' weapon attacks added of its attribute until 24 December 2026. Written here so that this comparison
+## of 20 December goes on saying what it said. The newer one is tests/probes/scalingreport_test_driver.gd, docs/attribute_scaling.md.
+const FORMER := 0.7
 
 func suite() -> String:
 	return "grovebalance"
@@ -70,7 +73,7 @@ func run_sections():
 				var defense := enemy.defense_at(level)
 				var compare := roundi(lerpf(enemy.hp_at(24),enemy.hp_at(64)-50,(level-24.0)/40.0)) if level > 24 and group == 1 else hp
 				var damage := Stats.final_damage(weapon + alternate,1,defense)
-				totals[0].append(hits(hp,Stats.final_damage(Stats.base_damage(old,weapon),1,defense)))
+				totals[0].append(hits(hp,Stats.final_damage(weapon + FORMER * old,1,defense)))
 				totals[1].append(hits(hp,Stats.final_damage(weapon+old,1,defense)))
 				totals[2].append(hits(compare,damage))
 				if exact and band(totals[2].back(),group,chapter).ends_with("!"):
@@ -81,7 +84,7 @@ func run_sections():
 			row.append("/".join(ranges))
 		var beast: CombatantDefinition = CombatantDatabase.combatants.bound_beast
 		var stats := Stats.stats_for_level(level,beast.main_stat,beast.secondary_stat)
-		var base := Stats.base_damage(stats[Stats.KEYS[bite.scaling_stat]],SpawnDefinition.new().weapon_base)
+		var base: float = SpawnDefinition.new().weapon_base + FORMER * stats[Stats.KEYS[bite.scaling_stat]]
 		var rank := Combat.modifier_of({"level":level,"combatant_key":"bound_beast"},bite)
 		for index in PARTY.size():
 			var hero: CombatantDefinition = CombatantDatabase.combatants[PARTY[index]]
@@ -98,7 +101,7 @@ func run_sections():
 		var hero := Combat.Grove.member(battle,key)
 		file.store_line("- %s · HP %d, Defense %d, weapon %d" % [hero.name,hero.hp,battle.stat_of(hero,Stats.Type.DEFENSE),hero.weapon_base])
 	var foe: Dictionary = battle.combatants.filter(func(body): return body.get("combatant_key") == "glutton")[0]
-	var before := []
+	var attacks := []
 	for enable in [false,true]:
 		var first := battle.skill_damage(e,foe,SkillDatabase.skills.greatsword_attack)
 		var follow := battle.skill_damage(e,foe,SkillDatabase.skills.follow_up_attack)
@@ -106,15 +109,12 @@ func run_sections():
 			first = former_damage(battle,e,foe,SkillDatabase.skills.greatsword_attack)
 			follow = former_damage(battle,e,foe,SkillDatabase.skills.follow_up_attack)
 		file.store_line("- %s · Erysichthon at starting Defense, Greatsword %d + Follow Up %d = %d, assuming both land." % ["Current" if enable else "Former",first,follow,first+follow])
-		var attacks := []
-		for key in foe.skill_list:
-			var move: SkillDefinition = SkillDatabase.skills.get(key)
-			if move != null and move.deals_damage:
-				attacks.append("%s %d" % [move.name,battle.skill_damage(foe,e,move) if enable else former_damage(battle,foe,e,move)])
-		if enable:
-			ok(before == attacks and not attacks.is_empty(),"boss attack powers unchanged")
-		before = attacks
-	file.store_line("- Boss attacks against Enfina at starting Defense · " + ", ".join(before) + ". These are per landing. Belly attacks, drain, Devour and phase changes require separate encounter testing.")
+	for key in foe.skill_list:
+		var move: SkillDefinition = SkillDatabase.skills.get(key)
+		if move != null and move.deals_damage:
+			attacks.append("%s %d" % [move.name,former_damage(battle,foe,e,move)])
+	ok(not attacks.is_empty(),"the boss's attacks, as they were")
+	file.store_line("- Boss attacks against Enfina at starting Defense · " + ", ".join(attacks) + ". These are per landing. Belly attacks, drain, Devour and phase changes require separate encounter testing.")
 	ok(steady,"base Defense never decreases")
 	file.close()
 	game.queue_free()
@@ -122,4 +122,5 @@ func run_sections():
 
 # Historical reference only. The live game has no comparison switch.
 func former_damage(battle: Combat, attacker: Dictionary, target: Dictionary, skill: SkillDefinition) -> int:
-	return Stats.final_damage(battle.power_behind(attacker,skill), Combat.modifier_of(attacker,skill) * battle.damage_dealt_multiplier(attacker,target,skill,-1), battle.defense_against(target,skill))
+	var base: float = attacker.weapon_base + FORMER * battle.stat_of(attacker,battle.scaling_stat_of(attacker,skill))
+	return Stats.final_damage(base, Combat.modifier_of(attacker,skill) * battle.damage_dealt_multiplier(attacker,target,skill,-1), battle.defense_against(target,skill))

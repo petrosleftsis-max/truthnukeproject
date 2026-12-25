@@ -27,13 +27,14 @@ const KEYS := ["physical", "mindfulness", "intellect", "self_stat", "defense"]
 ## exists this is what it will replace.
 const WEAPON_BASE := 6
 
-## Spells, healing and enemy attacks retain their original coefficient.
-const STAT_SCALING := 0.7
-## The four heroes use their full attribute on weapon attacks.
-const HERO_WEAPON_SCALING := 1.0
+## How much of its attribute goes into a move: all of it, whoever makes it (the designer, 2026-12-24: "All moves should use 100% of
+## their relevant effective attribute, including enemy moves, unless the move explicitly specifies otherwise"). A heal on the flat rule
+## says its own share (EffectDefinition.heal_per_stat). It was 0.7 for everything but the four heroes' weapon attacks.
+const STAT_SCALING := 1.0
 
-static func hero_weapon_damage(stat_value: int, weapon_base: int = WEAPON_BASE) -> float:
-	return weapon_base + HERO_WEAPON_SCALING * stat_value
+## The same for what is nobody's move: lightning, a fire the place itself has. No attribute is behind those, only the level of whoever
+## they catch, so they keep the share their numbers were set at.
+const HAZARD_SCALING := 0.7
 
 ## The defense value at which damage is halved. Damage is multiplied by
 ## DEFENSE_PIVOT / (DEFENSE_PIVOT + defense), so defense gives diminishing
@@ -116,13 +117,19 @@ static func stat_key(type: int) -> String:
 	return KEYS[type]
 
 
-## WeaponBase + 0.7 x Stat, before the skill's own modifier and the target.
+## WeaponBase + Stat, before the skill's own modifier and the target.
 ##
 ## `weapon_base` is per combatant and set on the spawn, so the same character
 ## can be brought into one encounter better armed than another. Defaults to
 ## WEAPON_BASE for anything created without one.
 static func base_damage(stat_value: int, weapon_base: int = WEAPON_BASE) -> float:
 	return weapon_base + STAT_SCALING * stat_value
+
+
+## What the place itself hits somebody of `level` for, before its own multiplier and their Defense (HazardDefinition.damage_by_level,
+## Combat.place_fire_damage).
+static func hazard_damage_at(level: int) -> float:
+	return WEAPON_BASE + HAZARD_SCALING * main_stat_at(level)
 
 
 ## The full chain: BaseDamage x AbilityModifier x 40/(40 + Defense), rounded to

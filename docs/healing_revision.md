@@ -12,6 +12,8 @@
 >   - Purification;
 >   - no heal cap.
 > - **"Now" in this report means before the trial.**
+> - **Since 24 December 2026** every move uses all of its attribute, not 70% ([attribute scaling](attribute_scaling.md)). The heals on
+>   these formulas are as they were. Grace and Purification go by a dial, so they grew: 46 to 64 at 64, before the share of health.
 
 Prepared 2026-10-24. This supersedes the share-of-missing-health direction in `docs/healing_and_rest_proposal.md` (section 2) and `docs/healing_cap_proposal.md`. The cap document is now an optional tuning tool (section 8). The rest framework from the first report is kept for testing.
 

@@ -191,7 +191,7 @@ func _build():
 	w("# Appendix: everything in the game, from its data files")
 	w("")
 	w("Generated from the game's resource files (data/). Numbers are exactly what the game uses. " +
-		"`x1.5` is an ability modifier: damage = (weapon base + 0.7 x stat) x modifier x 40/(40 + defence). " +
+		"`x1.5` is an ability modifier: damage = (weapon base + stat) x modifier x 40/(40 + defence). " +
 		"Only settings that differ from the default are listed under 'settings'.")
 	w("")
 
@@ -330,7 +330,7 @@ func _heal_text(skill: SkillDefinition) -> String:
 			continue
 		var dial: float = effect.heal_modifier if effect.heal_modifier > 0.0 else skill.ability_modifier
 		var power := "item power %d" % int(skill.get("item_power")) if skill is ItemDefinition else \
-			"(weapon base + 0.7 x %s)" % ("the caster's spellcasting stat" if Combat.is_spell(skill) else Stats.stat_name(skill.scaling_stat))
+			"(weapon base + %s)" % ("the caster's spellcasting stat" if Combat.is_spell(skill) else Stats.stat_name(skill.scaling_stat))
 		var text := "%s x %s" % [power, snappedf(dial, 0.01)]
 		if effect.heals_flat() and not skill is ItemDefinition:
 			# The flat rule (Combat.heal_amount): the healer's healing stat is the

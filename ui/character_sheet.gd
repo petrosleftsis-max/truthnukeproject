@@ -1174,16 +1174,10 @@ func _show_attributes(entry: Dictionary):
 			reading += "\n%d usually: %+d from what is on them." % [base, now - base]
 			note = ("base %d" % base) + ("  " + note if note != "" else "")
 		grid.add_child(_attribute_cell(Stats.NAMES[i], now, note, GOOD if now > base else (BAD if now < base else INK), reading, lit))
-	# The weapon base is set per encounter. Show the coefficient for this attacker.
+	# The weapon base is set per encounter. PROPOSAL wording (docs/wording_2026-12-10.md, section 32).
 	var weapon: int = entry.get("weapon_base", Stats.WEAPON_BASE)
-	var fighter: Dictionary = entry.get("combatant", {})
-	var who: String = entry.get("key",fighter.get("combatant_key",""))
-	var scaling := Stats.STAT_SCALING
-	if fighter.get("side", Combat.Group.PLAYERS) == Combat.Group.PLAYERS and who in ["prometheus","alithia","cyrus","enfina"]:
-		scaling = Stats.HERO_WEAPON_SCALING
-	# PROPOSAL wording. A weapon preview should not imply that spells changed.
 	grid.add_child(_attribute_cell("Weapon base", weapon, "", INK,
-		"Weapon base %d\nWeapon attacks add %s%% of the relevant attribute." % [weapon, CharacterSheet._figure(scaling * 100.0)]))
+		"Weapon base %d\nEach move adds %s%% of its attribute to this." % [weapon, CharacterSheet._figure(Stats.STAT_SCALING * 100.0)]))
 	_stat_rows.add_child(row)
 
 
@@ -2205,11 +2199,8 @@ static func damage_on_the_map(entry: Dictionary, skill: SkillDefinition) -> int:
 			stat = passive.scales_every_skill_with
 	var value: int = entry.get("stats", {}).get(Stats.KEYS[stat], Stats.BASE_STAT)
 	var weapon: int = entry.get("weapon_base", Stats.WEAPON_BASE)
-	var power := Stats.base_damage(value,weapon)
 	var who := {"level":entry.get("level",1),"combatant_key":entry.get("key","")}
-	if skill.spell_slot_level == 0 and who.combatant_key in ["enfina","cyrus","prometheus","alithia"]:
-		power = Stats.hero_weapon_damage(value,weapon)
-	return roundi(power * Combat.modifier_of(who,skill))
+	return roundi(Stats.base_damage(value,weapon) * Combat.modifier_of(who,skill))
 
 
 ## What `skill`'s heal mends in `entry`'s hands, not counting any share of the

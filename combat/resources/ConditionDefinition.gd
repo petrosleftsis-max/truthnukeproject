@@ -63,7 +63,7 @@ const DOT_STRENGTH_NAMES := {
 ## nothing reads it but the book.
 @export var dot_strength: DotStrength = DotStrength.NONE
 ## How hard the tick is when a SKILL inflicts this, as a fraction of a direct
-## hit from whoever cast it: the same WeaponBase + 0.7 x Stat, times this, times
+## hit from whoever cast it: the same WeaponBase + Stat, times this, times
 ## the target's defence soak. So a Burn from a stronger caster genuinely burns
 ## harder, without a number here to maintain per level.
 @export_range(0.0, 5.0, 0.05, "or_greater") var dot_modifier: float = 0.0

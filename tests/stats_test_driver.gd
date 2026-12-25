@@ -40,9 +40,13 @@ func register_spell(key: String, level: int) -> SkillDefinition:
 
 func run_test():
 	log_line("======== the formula ========")
-	# BaseDamage = 6 + 0.7 x Stat; Final = Base x Modifier x 40/(40 + Defense)
-	ok(is_equal_approx(Stats.base_damage(50), 41.0), "base damage at stat 50 is 41", "%s" % Stats.base_damage(50))
+	# BaseDamage = 6 + Stat; Final = Base x Modifier x 40/(40 + Defense)
+	ok(is_equal_approx(Stats.base_damage(50), 56.0), "base damage at stat 50 is 56: all of it (the designer, 2026-12-24)", "%s" % Stats.base_damage(50))
 	ok(is_equal_approx(Stats.base_damage(0), 6.0), "a stat of 0 leaves just the weapon", "%s" % Stats.base_damage(0))
+	# Nobody's move: lightning and a place's own fire go by the level of whoever they catch, at the share they were set at.
+	for asked in [[1, 13.0], [18, 27.0], [64, 65.5]]:
+		ok(is_equal_approx(Stats.hazard_damage_at(asked[0]), asked[1]), "what the place itself does at level %d is as it was" % asked[0],
+			"%s" % Stats.hazard_damage_at(asked[0]))
 	ok(Stats.final_damage(41.0, 1.0, 0) == 41, "no defense means no reduction", "%d" % Stats.final_damage(41.0, 1.0, 0))
 	ok(Stats.final_damage(41.0, 1.0, 40) == 21, "defense 40 roughly halves it", "%d" % Stats.final_damage(41.0, 1.0, 40))
 	ok(Stats.final_damage(41.0, 1.0, 120) == 10, "defense 120 quarters it", "%d" % Stats.final_damage(41.0, 1.0, 120))

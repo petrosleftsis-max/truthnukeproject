@@ -112,7 +112,7 @@ func _heading():
 	var nade := ItemDatabase.item("wildfire_gate_nade")
 	out.append("**Wildfire** uses ×%s damage and contests the target’s %s with the caster’s %s. Each damaging hit costs %s tether points. The Gate Nade has Item Power %d and opens no gate. Neither directly applies Burn. Fire still ignites flammable ground and melts ice." % [CharacterSheet._figure(fire.ability_modifier), Stats.stat_name(fire.contest_stat), Stats.stat_name(fire.scaling_stat), CharacterSheet._figure(Combat.Grove.impact(fire)), nade.item_power])
 	out.append("")
-	out.append("Weapon attacks by the four heroes use the full relevant attribute. Spells, healing and enemy attacks retain their own calculations.")
+	out.append("Every move uses all of its relevant attribute, on both sides (docs/attribute_scaling.md). Items, and the heals that say their own share, do not.")
 	out.append("")
 
 

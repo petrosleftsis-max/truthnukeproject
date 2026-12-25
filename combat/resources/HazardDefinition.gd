@@ -58,8 +58,8 @@ enum Hits {
 ## Before defence and resistance, the way an item's power is.
 @export_range(0, 999, 1, "or_greater") var damage: int = 0
 @export var damage_type: Damage.Type = Damage.Type.PHYSICAL
-## In place of Damage: a blow as hard as one from somebody of the level of whoever it catches, this many times over
-## (Stats.base_damage of main_stat_at), so it is as dangerous at 64 as at 1 (Lightning). 0: Damage above.
+## In place of Damage: a blow by the level of whoever it catches, this many times over (Stats.hazard_damage_at), so it is as
+## dangerous at 64 as at 1 (Lightning). 0: Damage above.
 @export_range(0.0, 5.0, 0.05) var damage_by_level: float = 0.0
 ## The sky lights up as it lands, and thunder follows (Lightning).
 @export var flashes: bool = false

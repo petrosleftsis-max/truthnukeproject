@@ -170,7 +170,7 @@ func formula_of(skill: SkillDefinition) -> String:
 	for effect in heal_effects(skill):
 		var dial: float = effect.heal_modifier if effect.heal_modifier > 0.0 else skill.ability_modifier
 		var power := "item power %d (flat)" % int(skill.get("item_power")) if skill is ItemDefinition else \
-			"(weapon base + 0.7 x the caster's %s)" % ("spellcasting stat" if Combat.is_spell(skill) else Stats.stat_name(skill.scaling_stat))
+			"(weapon base + the caster's %s)" % ("spellcasting stat" if Combat.is_spell(skill) else Stats.stat_name(skill.scaling_stat))
 		var text := "round(%s x %s x (1 + the healer's heal bonus))" % [power, snappedf(dial, 0.01)]
 		if effect.heals_flat() and not skill is ItemDefinition:
 			text = "round((%s + %s x the healer's healing stat + %s x weapon base) x (1 + the healer's heal bonus))" % [

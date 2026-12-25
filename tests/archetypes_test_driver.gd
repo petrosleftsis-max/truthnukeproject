@@ -348,10 +348,15 @@ func caster():
 	if standing_as_laid_out(combat, cast):
 		ok(sorcerer.get("ai_function", "") == "ai_caster", "the Sorcerer casts", sorcerer.get("ai_function", ""))
 		# Contests are not what this measures. Flattened, every player loses one
-		# to the Sorcerer, so a spell that lands does its whole job on them.
+		# to the Sorcerer, so a spell that lands does its whole job on them. And
+		# nobody falls to it: with all of the caster's attribute behind it
+		# (2026-12-24) one Wildfire fells them all, and a fight that is over has
+		# no turn's end to look at.
 		for comb in [cyrus, enfina, prometheus]:
 			for key in Stats.KEYS:
 				comb.stats[key] = 1
+			comb.max_hp = 999
+			comb.hp = 999
 		var marks = {}
 		for comb in [cyrus, enfina, prometheus]:
 			marks[comb.name] = [comb.hp, comb.status_effects.size()]
@@ -526,10 +531,13 @@ func own_side():
 	var ally = who(combat, "barbarian", 1)
 	if standing_as_laid_out(combat, cast):
 		# Flattened, so every contest is won; and too hardy to be finished, so a
-		# kill cannot tip it one way or the other.
+		# kill cannot tip it one way or the other. Max raised with it, as in
+		# focus(): the turn handed over ends, and an ending turn holds health to
+		# its maximum - 79 again, just what a Wildfire now deals.
 		for comb in [who(combat, "cyrus", 0), who(combat, "enfina", 0), who(combat, "prometheus", 0)]:
 			for key in Stats.KEYS:
 				comb.stats[key] = 1
+			comb.max_hp = 999
 			comb.hp = 999
 		ok(SkillDatabase.skills["gust_blast"].affects_both_sides, "Gust Blast catches both sides")
 		ok(combat.can_afford_skill(sorcerer, SkillDatabase.skills["gust_blast"]), "and the Sorcerer can cast it")

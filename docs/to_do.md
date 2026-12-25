@@ -1,5 +1,20 @@
 # Your to-do list
 
+## 24 December · Every move by all of its attribute
+
+[The report](attribute_scaling.md) has the numbers behind each of these.
+
+- [x] Your rule and your six tether numbers are in.
+- [ ] **Enemies hit 23 to 39% harder until you decide.** 28 numbers would give them back what they did, your ×0.63, ×0.95 and ×1.90 for Erysichthon among them. Shall they go in?
+- [ ] Where should they be kept? One number on each move, used only by the other side (my pick), or a list on each enemy?
+- [ ] The Mimic uses the party's own moves. Correct only the moves other enemies have too, or give it one number of its own?
+- [ ] The big ones throw a rider off for ×0.50 of their Physical. ×0.40 would keep that as it was. Yes?
+- [ ] Flame Edge's Burn and Weird's Dread do 91 a turn at 64 before Defense (66 before), since they have no number of their own. Burner's Burn is ×0.25. Is ×1 what you meant for those two?
+- [ ] Play Prometheus: is a World spell worth its gate now, at 1.7 times a cantrip? His own Wildfire passes the Gate Nade at 22, where it was 34.
+- [ ] Play the Sorcerer and the Imp: their fire also takes only 6 or 10 off a tether now.
+- [ ] Review the words in [section 32](wording_2026-12-10.md) (the weapon base, on the character sheet).
+- [ ] `docs/perplexity_combat_context.md` has the new formula, but its lists are from November. Say if you want it built again.
+
 ## 24 December · Health bars, and the dungeon demo
 
 - [x] Your picks H1, H2, H4 and H6 are built. What a hit took stays longer on every health bar, and the board's bars and the boss's show it too. The boss's number counts. A bar shakes as it loses and glows as it gains.

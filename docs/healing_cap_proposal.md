@@ -6,6 +6,8 @@
 > - big boss heals only as explicit, limited, telegraphed mechanics;
 > - a per-boss cap or condition only if a specific boss proves degenerate.
 >
+> Since 24 December 2026 a move uses all of its attribute where this says 0.7 of it ([attribute scaling](attribute_scaling.md)).
+>
 > The share-of-missing-health formula modelled here is superseded by `docs/healing_revision.md`. Keep this document for its method and numbers, should a boss ever need a cap.
 
 Prepared 2026-10-24, following `docs/healing_and_rest_proposal.md`. **Nothing here is implemented.** Every new healing, cap and boss-healing value is a **PROPOSAL test value**; the ledger has a row for each.

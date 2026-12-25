@@ -20,4 +20,5 @@ scaling_stat = 2
 damage_type = 1
 spell_slot_level = 1
 aoe_radius = 1
+tether_damage = 10.0
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

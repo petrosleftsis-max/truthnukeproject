@@ -290,7 +290,7 @@ melee or ranged.
 
 **Ignores Defense** (under Power) is how much of the target's Defense the
 skill's hits go straight through, in percent. A hit works out to
-`(WeaponBase + 0.7 x Stat) x Power x 40 / (40 + Defense)`, and the Defense in
+`(WeaponBase + Stat) x Power x 40 / (40 + Defense)`, and the Defense in
 that is lowered by the share ignored. It's worth more the tougher the target,
 so it suits a caster who does less than the others to most enemies but more
 to the well armoured. It applies to the hit only; a burn it leaves still meets

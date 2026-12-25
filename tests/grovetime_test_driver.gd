@@ -173,8 +173,11 @@ func bars(battle: Combat, caster: Dictionary):
 	ok(bar.bar == 90 and bar.max == 120 and Grove.remaining(bar) == 90, "strength preserves fraction")
 	ok(not battle.breaks_wall(hero,book.rapier) and battle.breaks_wall(hero,book.greatsword_attack) and battle.breaks_wall(hero,book.wind_shot), "per-move reinforcement")
 	var weapon: SkillDefinition = book.greatsword_attack
-	var legacy := battle.power_behind(hero,weapon)
-	ok(battle.attack_power(hero,weapon) > legacy and battle.attack_power(caster,book.wind_shot) == battle.power_behind(caster,book.wind_shot), "weapon increase is independent of casting")
+	# The designer, 2026-12-24: every move by all of its attribute, a spell's and an enemy's as a hero's weapon's.
+	var foe_here: Dictionary = battle.combatants.filter(func(body): return body.side == 1 and body.alive)[0]
+	for asked in [[hero,weapon],[caster,book.wind_shot],[foe_here,weapon],[foe_here,book.wind_shot]]:
+		var whole: float = asked[0].get("weapon_base",Stats.WEAPON_BASE) + battle.stat_of(asked[0],battle.scaling_stat_of(asked[0],asked[1]))
+		ok(is_equal_approx(battle.power_behind(asked[0],asked[1]),whole),"%s's %s by the whole attribute" % [asked[0].name,asked[1].name],"%.1f, wanted %.1f" % [battle.power_behind(asked[0],asked[1]),whole])
 	ok(Combat.modifier_of({"level":64,"combatant_key":"barbarian"},weapon) == 1.5 and Combat.modifier_of({"level":64,"combatant_key":"enfina"},weapon) == 3.0,"Titanfall stays with Enfina")
 	for who in ["prometheus","cyrus","alithia","enfina"]:
 		for cat in 4:
