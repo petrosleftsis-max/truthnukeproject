@@ -41,6 +41,46 @@ func make_stream(seconds: float = 1.0) -> AudioStreamWAV:
 	return stream
 
 
+## A sound told to go round goes round all of itself, whatever its import says, and the one in the slot is left as it was: a WAV with
+## no loop of its own has one from 0 to 0, and told only to loop it is silence (found in Music, and then in four more places).
+func goes_round():
+	var plain := make_stream(0.5)
+	var round_and_round: AudioStreamWAV = GameSounds.looped(plain)
+	ok(round_and_round != plain and plain.loop_mode == AudioStreamWAV.LOOP_DISABLED, "a sound made to loop is a copy, the file's own as it was")
+	ok(round_and_round.loop_mode == AudioStreamWAV.LOOP_FORWARD and round_and_round.loop_end - round_and_round.loop_begin >= 3999,
+		"looping over all of it", "%d to %d" % [round_and_round.loop_begin, round_and_round.loop_end])
+	ok(GameSounds.looped(round_and_round) == round_and_round, "one that loops already is left alone")
+	ok(GameSounds.looped(null) == null, "and nothing is nothing")
+	# Everything that loops a slot does it that way: the hour's own sound, a room's, a place's.
+	var bank := GameSounds.bank()
+	var before := [bank.rain_falling, bank.indoors, bank.ambience_wind]
+	bank.rain_falling = make_stream(0.5)
+	bank.indoors = make_stream(0.5)
+	bank.ambience_wind = make_stream(0.5)
+	var view := LightView.new()
+	add_child(view)
+	view._set_day_sound(&"rain_falling")
+	ok(loops_whole(view._day_sound.stream), "the hour's own sound goes round")
+	view.queue_free()
+	var follows: SoundFollows = SoundFollows._self
+	follows._keep_the_bed(&"indoors")
+	ok(loops_whole(follows._bed.stream), "a room's does")
+	follows._keep_the_bed(&"")
+	var area := SoundArea.new()
+	area.ambience = SoundArea.Ambience.WIND
+	ok(loops_whole(area._bed()), "a place's does")
+	area.sound = make_stream(0.25)
+	ok(loops_whole(area._bed()) and area._bed().data.size() == area.sound.data.size(), "and so does a sound of its own, in place of the bank's")
+	area.free()
+	bank.rain_falling = before[0]
+	bank.indoors = before[1]
+	bank.ambience_wind = before[2]
+
+
+func loops_whole(sound: AudioStream) -> bool:
+	return sound is AudioStreamWAV and sound.loop_mode == AudioStreamWAV.LOOP_FORWARD and sound.loop_end > sound.loop_begin
+
+
 func run_test():
 	log_line("======== the mixer has somewhere to send each kind ========")
 	var buses = []
@@ -112,7 +152,8 @@ func run_test():
 		# And the next round's (the proposals of 2026-11-17: stealth felt, voices in a fight): stand-ins, or silence for a voice.
 		if property.name in ["guard_step", "takedown", "clatter", "rustle", "creak", "body_drag", "voice_effort", "voice_hurt", "voice_healed",
 				"secret_found", "mark_seen", "rest", "rainbow", "roamer_sees", "climb", "shift", "dream", "lethe", "gate_voice",
-				"ambience_wind", "ambience_city", "ambience_drips", "ambience_dream", "step_stone", "step_wood", "step_grass"]:
+				"ambience_wind", "ambience_city", "ambience_drips", "ambience_dream", "ambience_leaves", "ambience_water",
+				"step_stone", "step_wood", "step_grass", "step_earth", "step_leaves"]:
 			continue
 		# And 2026-11-26's: a barrel or crate breaking (Combat "Things that break") and every one of the card game's
 		# (cards/CardFeel.gd; the designer: "Anything that uses music, sound or art, will be slots for me to fill in later"):
@@ -166,6 +207,7 @@ func run_test():
 	ok(GameSounds.looping() == &"hack_clock_urgent", "and a new one takes its place")
 	GameSounds.stop_loop()
 	ok(GameSounds.looping() == &"", "and stops")
+	goes_round()
 	var before: int = Campaign.gold
 	GameSounds._last_at.clear()
 	Campaign.give_gold(5)

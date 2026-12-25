@@ -1,6 +1,6 @@
 # Sound slots: what is filled, what plays a stand-in, what is silent
 
-Every sound the game asks for, as of 2026-12-07 (made by `perl tools/sound_slots.pl` over the data; run it again when sounds go in). **Yours** is a
+Every sound the game asks for, as of 2026-12-25 (made by `perl tools/sound_slots.pl` over the data; run it again when sounds go in). **Yours** is a
 file you placed. A **stand-in** is a placeholder made in code on the spot (`exploration/PlaceholderSounds.gd`), heard until a file
 fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slot in the editor: the sound bank is
 `audio/sound_bank.tres`, the pictures' `pictures/feedback.tres`, a move's or a condition's own file (its Sound fields).
@@ -9,6 +9,8 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 
 | Group | Slot | Now |
 | --- | --- | --- |
+| Rest results | `short_rest_result` | **empty, silent** |
+| Rest results | `long_rest_result` | **empty, silent** |
 | Fights opening and closing | `card_opening` | yours |
 | Fights opening and closing | `card_victory` | yours |
 | Fights opening and closing | `card_defeat` | yours |
@@ -84,9 +86,13 @@ fills the slot. **Silent** is a slot that plays nothing until filled. Fill a slo
 | Wandering | `ambience_city` | stand-in |
 | Wandering | `ambience_drips` | stand-in |
 | Wandering | `ambience_dream` | stand-in |
+| Wandering | `ambience_leaves` | stand-in |
+| Wandering | `ambience_water` | stand-in |
 | Wandering | `step_stone` | stand-in |
 | Wandering | `step_wood` | stand-in |
 | Wandering | `step_grass` | stand-in |
+| Wandering | `step_earth` | stand-in |
+| Wandering | `step_leaves` | stand-in |
 | Voices in a fight | `voice_effort` | **empty, silent** |
 | Voices in a fight | `voice_hurt` | **empty, silent** |
 | Voices in a fight | `voice_healed` | **empty, silent** |
@@ -374,6 +380,7 @@ and by element.
 | Communion | stand-in | stand-in | stand-in |
 | Compel | stand-in | stand-in | stand-in |
 | Composure | stand-in | stand-in | stand-in |
+| Damage Transfer | stand-in | stand-in | stand-in |
 | Daylight | stand-in | stand-in | stand-in |
 | Detect Magic | stand-in | stand-in | stand-in |
 | Divine Verdict | stand-in | stand-in | yours |
@@ -398,7 +405,6 @@ and by element.
 | Resuscitate | stand-in | stand-in | stand-in |
 | Revelation | stand-in | stand-in | yours |
 | River Flow | stand-in | stand-in | yours |
-| Shared Burden | stand-in | stand-in | stand-in |
 | Silence | stand-in | stand-in | stand-in |
 | Sleep | stand-in | stand-in | stand-in |
 | Steady Heart | stand-in | stand-in | stand-in |

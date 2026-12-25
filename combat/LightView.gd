@@ -346,6 +346,24 @@ static var showing: LightView = null
 static var dithered := false
 ## Whether embers, dust, fog and shafts of light are drawn.
 static var air_on := true
+
+
+## --- What a map leaves out ---
+##
+## What the view puts on a map by itself, by the hour, the season and the weather, can be left out of one map (MapSetup's Leaves Out,
+## Campaign.map_leaves_out; the designer's Evergrove pass: "visual noise and the artist's control"): a place whose own pictures have
+## their mist, their fallen leaves or their light already, or want none. Nothing that is a rule as well is ever left out: rain, snow,
+## hail, sand, ash, a fog thick enough to hide in (Light.thick), the dark, water, ice and what lies on the ground.
+
+## Appended only: a scene holds the numbers. MapSetup's Leaves Out names them in the same order.
+enum Shows { CLOUDS, THIN_MIST, LOW_MIST, LEAVES, BIRDS, INSECTS, FIREFLIES, MOTHS, GLOW, EMBERS, DARK_EDGES, FAR_LIGHTNING, REFLECTIONS,
+	NEAR_THE_EYE, DAPPLES }
+
+
+static func leaves_out(what: Shows) -> bool:
+	return Campaign.map_leaves_out & (1 << what) != 0
+
+
 static var _light_picture: Texture2D = null
 
 var light: LightMap = null
@@ -916,6 +934,8 @@ func _add_what_hangs_in_the_air(node: PointLight2D, source: Dictionary):
 		shaft.reach = maxf(source.dim, source.bright)
 		node.add_child(shaft)
 		return
+	if leaves_out(Shows.EMBERS):
+		return
 	var tile := float(Grid.TILE_SIZE)
 	var flame: bool = source.get("flickers", false)
 	var bits := CPUParticles2D.new()
@@ -1106,7 +1126,7 @@ func _put_on_the_sky(at_once: bool):
 		_grade.material.set_shader_parameter("saturation", sky.saturation)
 		_grade.material.set_shader_parameter("contrast", sky.contrast)
 		_grade.material.set_shader_parameter("shimmer", shimmer if air_on else 0.0)
-		_grade.material.set_shader_parameter("vignette", VIGNETTE_MOST * _night_share(sky) if air_on else 0.0)
+		_grade.material.set_shader_parameter("vignette", VIGNETTE_MOST * _night_share(sky) if air_on and not leaves_out(Shows.DARK_EDGES) else 0.0)
 		_grade.visible = _grade_wanted(sky)
 		_grade_copy.visible = _grade.visible
 	CombatantSprite.set_shadows(sky)
@@ -1425,7 +1445,7 @@ func _show_the_sky(sky: Dictionary, at_once: bool = true):
 	var sand: float = float(sky.get("sand", 0.0))
 	var snow: float = float(sky.get("snow", 0.0))
 	if _clouds != null:
-		_clouds.visible = air_on and sky.clouds > 0.01
+		_clouds.visible = air_on and sky.clouds > 0.01 and not leaves_out(Shows.CLOUDS)
 		_clouds.material.set_shader_parameter("cover", sky.clouds)
 		_clouds.material.set_shader_parameter("speed", 1.0 + wind * 3.0)
 		var way := Vector2(Campaign.wind_now())
@@ -1433,7 +1453,7 @@ func _show_the_sky(sky: Dictionary, at_once: bool = true):
 		_mist.material.set_shader_parameter("drift", way)
 		# Sand in the air, or a whiteout, is a mist of its own colour.
 		var haze: float = maxf(sky.mist, sand * 0.85)
-		_mist.visible = air_on and haze > 0.01
+		_mist.visible = air_on and haze > 0.01 and (Light.thick(sky) or not leaves_out(Shows.THIN_MIST))
 		_mist.material.set_shader_parameter("mist", haze)
 		_mist.material.set_shader_parameter("speed", 1.0 + wind * 4.0)
 		var mist_colour := Color(0.86, 0.88, 0.92).lerp(Color(0.9, 0.7, 0.45), clampf(sand / maxf(haze, 0.01), 0.0, 1.0))
@@ -1454,7 +1474,7 @@ func _show_the_sky(sky: Dictionary, at_once: bool = true):
 	_set_falling("sand", sand if air_on else 0.0, wind)
 	_set_falling("ash", float(sky.get("ash", 0.0)) if air_on else 0.0, wind)
 	_set_falling("gusts", wind * (1.0 - snow) * (1.0 - sand) if air_on else 0.0, wind)
-	_set_life(sky.life if air_on else "")
+	_set_life(sky.life if air_on and not leaves_out(Shows.INSECTS) else "")
 	_set_fireflies(_fireflies_wanted(sky))
 	_set_leaves(_leaves_wanted(sky), wind)
 	_set_ground_mist(_ground_mist_wanted(sky))
@@ -1712,11 +1732,7 @@ func _set_day_sound(slot: StringName):
 		_day_sound.bus = &"SFX"
 		_day_sound.volume_db = -10.0
 		add_child(_day_sound)
-	var sound: AudioStream = GameSounds.stream(slot) if slot != &"" else null
-	if sound is AudioStreamWAV:
-		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	elif sound != null and "loop" in sound:
-		sound.loop = true
+	var sound: AudioStream = GameSounds.looped(GameSounds.stream(slot)) if slot != &"" else null
 	_day_sound.stream = sound
 	if sound != null:
 		_day_sound.play()
@@ -1823,14 +1839,15 @@ func _process(delta: float):
 		# Its glow after dark, breathing with it; its smoke leaning with the wind ("More to look at").
 		var bloom = entry.get("bloom")
 		if bloom != null and is_instance_valid(bloom):
-			bloom.modulate = Color(node.color, BLOOM * float(entry.get("dark", 0.0)) * clampf(node.energy / ENERGY, 0.0, 1.3) if air_on else 0.0)
+			bloom.modulate = Color(node.color, BLOOM * float(entry.get("dark", 0.0)) * clampf(node.energy / ENERGY, 0.0, 1.3) if air_on and not leaves_out(Shows.GLOW) else 0.0)
 		var smoke = entry.get("smoke")
 		if smoke != null and is_instance_valid(smoke):
 			ChimneySmoke.lean(smoke)
 		# Moths about it while it burns in the dark (the proposals of 2026-11-16, section 11).
 		var moths = entry.get("moths")
 		if moths != null and is_instance_valid(moths):
-			moths.emitting = air_on and _night_share(_sky_shown) > 0.5 and float(entry.get("dark", 0.0)) >= MOTHS_FROM_DARK and node.energy > entry.energy * 0.5
+			moths.emitting = air_on and not leaves_out(Shows.MOTHS) and _night_share(_sky_shown) > 0.5 and float(entry.get("dark", 0.0)) >= MOTHS_FROM_DARK \
+				and node.energy > entry.energy * 0.5
 
 
 ## --- Light that moves ---
@@ -1894,7 +1911,7 @@ class _NearTheEye extends Node2D:
 
 ## What passes by the eye now: "rain", "snow", a leaf's colour, or "" for nothing.
 func _near_kind() -> String:
-	if not air_on or _sky_shown.is_empty():
+	if not air_on or _sky_shown.is_empty() or leaves_out(Shows.NEAR_THE_EYE):
 		return ""
 	var camera := get_viewport().get_camera_2d()
 	if camera == null or not _under_the_sky(camera.get_screen_center_position()):
@@ -1990,7 +2007,7 @@ func _light_moves(entry: Dictionary) -> Vector2:
 
 ## How many fireflies there are, 0 to 1: the warm months' evenings and nights, out of doors, with no rain, snow or wind to speak of.
 func _fireflies_wanted(sky: Dictionary) -> float:
-	if not air_on or float(sky.get("amount", -1.0)) < 0.0 or not ["spring", "summer"].has(Campaign.season_now()):
+	if not air_on or leaves_out(Shows.FIREFLIES) or float(sky.get("amount", -1.0)) < 0.0 or not ["spring", "summer"].has(Campaign.season_now()):
 		return 0.0
 	if float(sky.get("rain", 0.0)) > 0.01 or float(sky.get("snow", 0.0)) > 0.01 or float(sky.get("hail", 0.0)) > 0.01 or float(sky.get("wind", 0.0)) > 0.45:
 		return 0.0
@@ -2386,7 +2403,7 @@ func _dark_round(source: Dictionary) -> float:
 ## Whether the grade over the view is wanted: a change of colour, the heat's shimmer, the night's darker edges, or the sky's pixels.
 func _grade_wanted(sky: Dictionary) -> bool:
 	return not (is_equal_approx(float(sky.get("saturation", 1.0)), 1.0) and is_equal_approx(float(sky.get("contrast", 1.0)), 1.0)) \
-		or (air_on and (float(sky.get("shimmer", 0.0)) > 0.01 or _night_share(sky) > 0.01 or _pixels > 0.0))
+		or (air_on and (float(sky.get("shimmer", 0.0)) > 0.01 or (_night_share(sky) > 0.01 and not leaves_out(Shows.DARK_EDGES)) or _pixels > 0.0))
 
 
 ## Moths about a light (the proposals of 2026-11-16, section 11, "moths at a lamp at night"; the designer: "add all"): a few pale
@@ -2529,7 +2546,7 @@ func _put_on_the_reflections(sky: Dictionary):
 	if _reflections == null:
 		return
 	var wet := float(_ground_wanted.get("wet", 0.0))
-	_reflections.visible = air_on and not _lights.is_empty() and (wet > 0.05 or not _water_tiles.is_empty())
+	_reflections.visible = air_on and not leaves_out(Shows.REFLECTIONS) and not _lights.is_empty() and (wet > 0.05 or not _water_tiles.is_empty())
 	if not _reflections.visible:
 		return
 	_reflections.material.set_shader_parameter("wet", wet)
@@ -2568,7 +2585,7 @@ class _Reflections extends Node2D:
 ## gale; none where there is no sky, nor in snow, hail, sand or ash.
 func _leaves_wanted(sky: Dictionary) -> Dictionary:
 	var none := {"what": "", "amount": 0.0}
-	if not air_on or float(sky.get("amount", -1.0)) < 0.0:
+	if not air_on or leaves_out(Shows.LEAVES) or float(sky.get("amount", -1.0)) < 0.0:
 		return none
 	for key in ["snow", "hail", "sand", "ash"]:
 		if float(sky.get(key, 0.0)) > 0.05:
@@ -2674,7 +2691,7 @@ static func _leaf_colours(what: String) -> Gradient:
 ## Whether birds' shadows would pass now, and how dark, 0 to 1: by day under the open sky, fainter the more cloud; none in rain,
 ## snow, hail, sand, ash, fog or a storm.
 func _birds_wanted(sky: Dictionary) -> float:
-	if not air_on or float(sky.get("amount", -1.0)) < 0.7:
+	if not air_on or leaves_out(Shows.BIRDS) or float(sky.get("amount", -1.0)) < 0.7:
 		return 0.0
 	var minute := Campaign.minute_of_day()
 	if minute < 390 or minute > 1110:
@@ -2758,7 +2775,7 @@ class _Birds extends Node2D:
 ## How much low mist lies in the hollows now, 0 to 1: through the night and the early morning, thinning as the sun climbs and gone
 ## by half past nine, coming in again after dusk; blown away by a wind; thinner in rain; none in snow, sand, ash, heat or a storm.
 func _ground_mist_wanted(sky: Dictionary) -> float:
-	if not air_on or float(sky.get("amount", -1.0)) < 0.0:
+	if not air_on or leaves_out(Shows.LOW_MIST) or float(sky.get("amount", -1.0)) < 0.0:
 		return 0.0
 	if float(sky.get("snow", 0.0)) > 0.1 or float(sky.get("sand", 0.0)) > 0.05 or float(sky.get("ash", 0.0)) > 0.05 \
 			or float(sky.get("shimmer", 0.0)) > 0.1 or float(sky.get("lightning", 0.0)) > 0.05:
@@ -2821,7 +2838,7 @@ func _ground_mist_mask() -> ImageTexture:
 ## How often far flashes come now, 0 to 1: a summer night under the open sky before a storm (the next day's weather a storm or
 ## rain), or a close one (a day of heat); never in a storm itself, nor in rain or snow.
 func _far_lightning_wanted(sky: Dictionary) -> float:
-	if not air_on or float(sky.get("amount", -1.0)) < 0.0 or Campaign.season_now() != "summer":
+	if not air_on or leaves_out(Shows.FAR_LIGHTNING) or float(sky.get("amount", -1.0)) < 0.0 or Campaign.season_now() != "summer":
 		return 0.0
 	if float(sky.get("lightning", 0.0)) > 0.05 or float(sky.get("rain", 0.0)) > 0.1 or float(sky.get("snow", 0.0)) > 0.01:
 		return 0.0

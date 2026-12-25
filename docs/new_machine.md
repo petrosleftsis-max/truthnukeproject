@@ -8,16 +8,19 @@ designer's sounds, which are kept off it by choice (2026-11-06) and live on thei
 1. Install **Godot 4.7.2** (the standard build, not .NET) and its **export templates** (Editor > Manage Export Templates) - the
    templates are only needed to build for itch.
 2. Clone `https://github.com/petrosleftsis-max/truthnukeproject`.
-3. Open the project in the Godot editor once and let it import everything (the `.godot` folder is never on GitHub). Running it
-   from the Project Manager before that first import can open on a black screen.
+3. Open the project in the Godot editor once and let it import everything (the `.godot` folder is never on GitHub), or run
+   `tools/import_project.sh` in Git Bash with the editor closed. If the editor closes by itself during that first import, open it
+   again: that is a crash of Godot's own, and it goes on from where it was. Run before it is imported, the game's window says that
+   this copy is not ready to run.
 
 ## 2. The sounds (not on GitHub)
 
 The game uses 45 sound files, 326 MB, git-ignored: `audio/music/*.wav` and `audio/sfx/fights`, `moves`, `world` and `menus`
 `*.wav`. Their `.import` files are on GitHub, so each one only has to be put back where it was. Copy those five folders' `.wav`
 files from the Drive into the same folders of the clone (or put the originals in `audio/sfx/New folder/` and run
-`tools/place_sfx.ps1`, which places what `tools/sfx_list.txt` names). Without them the game plays with placeholder sounds where a
-sound is missing, and runs. `audio/ambience/` (3 GB) is not used by anything yet.
+`tools/place_sfx.ps1`, which places what `tools/sfx_list.txt` names). Without them the game runs: moves and steps play a stand-in
+made in code, and the menus and the music are silent. `audio/ambience/` (3 GB) is not used by anything yet; a map's `SoundArea` can
+play any of them once it is placed (`docs/sound_by_place.md`).
 
 ## 3. Building and publishing
 

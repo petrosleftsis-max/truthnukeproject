@@ -15,6 +15,8 @@ extends "res://StealthHarness.gd"
 ## - a tree in parts (Tree Art): its canopy held at its trunk's top, its trunk sorted among the figures by its foot and seen through
 ##   about whoever is behind it, its roots under everybody, the foot still and no seam between trunk and canopy however it leans and
 ##   sways, Flip and Tree Size, what the Inspector shows; in a fight, what stands and a tree's trunk among the fighters at their height;
+## - a wood is cheap: a tree's crown is moved and its trunk bent by its shader with nothing drawn again, all pieces share their shaders,
+##   and what the view does not show rests, and is as it should be once the view comes to it;
 ## - one seeded fight played with the view and without ends the same.
 
 const STAGE := "res://maps/stealth_stages/stealth_9.tscn"
@@ -846,6 +848,17 @@ func a_tree_in_parts(scene: ExplorationScene, tree: DepthPiece):
 	ok(painted._bent(held, 1.0).is_equal_approx(held + painted._offset + painted._sway)
 		and painted._bent(beside, 1.0).is_equal_approx(held + painted._offset + painted._sway + (beside - held).rotated(painted._sway_turn)),
 		"and above that its picture moves as the canopy does: held where the canopy is, turned with it")
+	# None of it is drawn again for that (2026-12-25; docs/performance.md): the crown's canvas is moved, and the trunk's shader, told the
+	# same, bends it. That the two look alike is the probe treesame's to show, which wants a window.
+	painted._move_the_tree()
+	ok(painted._canvas.transform.is_equal_approx(painted._crown_from(held)) and (painted._canvas.transform * Vector2.ZERO).is_equal_approx(painted._bent(held, 1.0))
+		and (painted._canvas.transform * (beside - held)).is_equal_approx(painted._bent(beside, 1.0)), "its crown is moved to where its trunk's top is bent to, and turned with it")
+	var told: ShaderMaterial = painted.trunk_part().material
+	ok(told.get_shader_parameter("bends") == 1.0 and told.get_shader_parameter("foot") == foot and told.get_shader_parameter("held") == held
+		and told.get_shader_parameter("lean") == painted._offset and told.get_shader_parameter("sway") == painted._sway
+		and is_equal_approx(told.get_shader_parameter("turn"), painted._sway_turn), "and its trunk's shader is told where its foot and its top are, and how far it leans, sways and turns")
+	ok(painted._material.shader == tree._material.shader and told.shader == tree._material.shader and painted._shade.material.shader == tree._shade.material.shader,
+		"every piece shares its shaders with the rest")
 	# Who is drawn over it and who is seen through it.
 	var behind := stand_in(scene, Vector2i(3, 10))
 	var in_front := stand_in(scene, Vector2i(3, 12))
@@ -886,7 +899,63 @@ func a_tree_in_parts(scene: ExplorationScene, tree: DepthPiece):
 		"Tree Size two makes it twice as tall and wide on the same foot, and a landmark's lean is held to the most", "%s, %s" % [painted.attach_point(), painted.moves_now()])
 	painted.queue_free()
 	await settle(2)
+	await out_of_view(scene, tree)
 	log_line("")
+
+
+## What the view does not show rests, but for a look about every RESTS_SECONDS (DepthPiece "Every frame, in the game"): a tree in view
+## and one far off, and the far one as it should be when the view comes to it.
+func out_of_view(scene: ExplorationScene, tree: DepthPiece):
+	log_line("-- what the view does not show")
+	var tile := float(Grid.TILE_SIZE)
+	var was_at := scene.party_position()
+	# A view of the suite's own: the one there is belongs to the game's fight, which runs behind the map.
+	var old_view := get_viewport().get_camera_2d()
+	var view := Camera2D.new()
+	scene.add_child(view)
+	view.global_position = was_at
+	view.make_current()
+	var near := DepthPiece.new()
+	var far := DepthPiece.new()
+	for one in [near, far]:
+		one.kind = DepthPiece.Kind.TREE
+		tree.get_parent().add_child(one)
+	near.global_position = was_at + Vector2(1.0, 0.0) * tile
+	far.global_position = was_at + Vector2(60.0, 0.0) * tile
+	await settle(4)
+	var frames := [near.kept_up, far.kept_up]
+	await settle(20)
+	ok(near.kept_up - frames[0] == 20 and far.kept_up - frames[1] == 20, "headless, where nothing is shown, all of them are kept up every frame")
+	DepthPiece.rests_headless = true
+	await settle(3)
+	ok(near._in_view() and not far._in_view(), "of a tree beside the party and one sixty tiles off, the view shows the first", "the view %s" % [DepthPiece._view])
+	frames = [near.kept_up, far.kept_up, Engine.get_process_frames()]
+	await wait(2.0)
+	var passed: int = Engine.get_process_frames() - frames[2]
+	ok(absi(near.kept_up - frames[0] - passed) <= 1, "which is kept up every frame", "%d of %d frames" % [near.kept_up - frames[0], passed])
+	ok(far.kept_up - frames[1] >= 2 and far.kept_up - frames[1] <= 7, "the other about twice a second", "%d times in two seconds, of %d frames" % [far.kept_up - frames[1], passed])
+	# The view comes to it at one jump: from that frame on it is kept up as the rest are, its crown leaning for where the view is.
+	view.global_position = far.global_position
+	await settle(3)
+	frames = [near.kept_up, far.kept_up, Engine.get_process_frames()]
+	await settle(20)
+	passed = Engine.get_process_frames() - int(frames[2])
+	ok(far._in_view() and absi(far.kept_up - int(frames[1]) - passed) <= 1, "as the view comes to it, it is kept up every frame", "%d of %d" % [far.kept_up - int(frames[1]), passed])
+	ok(not near._in_view() and near.kept_up - int(frames[0]) <= 2, "and the one left behind rests", "%d" % [near.kept_up - int(frames[0])])
+	# All that is drawn of one, wherever it is drawn: at rest, leaning and swaying.
+	var reach: Rect2 = far._reach_now()
+	ok(reach.encloses(Rect2(far.global_position + far.drawn_rect().position, far.drawn_rect().size)) and reach.has_point(far.global_position + far.tree_foot())
+		and reach.has_point(far.global_position + far.attach_point() + Vector2.ONE * tile), "what is asked of the view is all of it: its crown, its trunk and its foot")
+	# The town below has no end, so the view always shows some of it.
+	var town: DepthPiece = scene.find_child("TownBelow", true, false)
+	ok(town._in_view(), "the town below, being everywhere, never rests")
+	DepthPiece.rests_headless = false
+	near.queue_free()
+	far.queue_free()
+	view.queue_free()
+	if old_view != null:
+		old_view.make_current()
+	await settle(4)
 
 
 ## Pieces drawn as painted, things that stand on raised ground and cast their own shadows, and a front painted as one (DepthPiece

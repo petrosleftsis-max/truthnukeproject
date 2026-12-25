@@ -69,16 +69,30 @@ static func loop(slot: StringName, volume_db: float = 0.0):
 	if _looping_slot == slot and _looping != null and is_instance_valid(_looping) and _looping.playing:
 		return
 	stop_loop()
-	var sound := stream(slot)
+	var sound := looped(stream(slot))
 	if sound == null:
 		return
+	_looping = _start(sound, volume_db)
+	_looping_slot = slot
+
+
+## `sound` made to go round and round: itself when it already does, else a copy that does, since the same file may be played once
+## somewhere else. A WAV imported with no loop of its own has one from 0 to 0, and only told to loop it plays silence (as Music
+## found out): the whole of it is the loop then. Null for null.
+static func looped(sound: AudioStream) -> AudioStream:
 	if sound is AudioStreamWAV:
-		var wave: AudioStreamWAV = sound
+		if sound.loop_mode != AudioStreamWAV.LOOP_DISABLED and sound.loop_end > sound.loop_begin:
+			return sound
+		var wave: AudioStreamWAV = sound.duplicate()
 		wave.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wave.loop_begin = 0
 		wave.loop_end = int(wave.get_length() * wave.mix_rate)
-	_looping = _start(sound, volume_db)
-	_looping_slot = slot
+		return wave
+	if sound != null and "loop" in sound and not sound.loop:
+		var copy: AudioStream = sound.duplicate()
+		copy.loop = true
+		return copy
+	return sound
 
 
 static func stop_loop():

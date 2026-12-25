@@ -5,6 +5,9 @@
 #   tests/run.sh dot flags       just those two
 #   tests/run.sh scale           a probe works the same way
 #   tests/run.sh --list          what there is to run
+#   MOT_TEST_WINDOW=yes tests/run.sh frametime
+#                                in a window, for a probe that measures or
+#                                compares what is drawn
 #
 # Nothing is run against the project folder itself. Every suite drives the real
 # game - loading scenes, taking turns, writing settings - and doing that in
@@ -69,9 +72,11 @@ export MOT_TEST_LOG_DIR="$LOGS_FOR_GODOT"
 rm -rf "$DST"
 mkdir -p "$DST" "$LOGS"
 # The designer's sounds not wired up yet (docs/sound_plan.md): over 3 GB nothing refers to, to
-# copy and import for every run. Take these out as they come into use.
+# copy and import for every run. Take these out as they come into use. And the games tools/release.sh has packed, in the project's
+# own folder: a gigabyte and a half of them on one computer.
 tar -C "$SRC" --exclude="./.git" --exclude="./export" --exclude="./tests" \
-	--exclude="./audio/ambience" --exclude="./audio/sfx/New folder" -cf - . | tar -C "$DST" -xf -
+	--exclude="./audio/ambience" --exclude="./audio/sfx/New folder" \
+	--no-wildcards-match-slash --exclude="./*.zip" --exclude="./*.tar.gz" -cf - . | tar -C "$DST" -xf -
 
 # The drivers sit at the root of the copy, where an autoload path can reach
 # them. In the real project they live under tests/, which carries a .gdignore
@@ -80,6 +85,8 @@ cp "$HERE/HarnessLog.gd" "$DST/HarnessLog.gd"
 # What the stealth suites share: a map to sneak about on, and the helpers.
 cp "$HERE/StealthHarness.gd" "$DST/StealthHarness.gd"
 cp "$HERE/FieldHarness.gd" "$DST/FieldHarness.gd"
+# A fight played, and played again from its moves alone: `replayed` and `heard`.
+cp "$HERE/ReplayHarness.gd" "$DST/ReplayHarness.gd"
 # What only the suites load (tests/fixtures), at res://test_fixtures/: Erysichthon and his stage as they were before the
 # designer started him over (2026-11-27), kept for the systems he no longer uses - swallowing, eating, parts growing back.
 mkdir -p "$DST/test_fixtures"
@@ -110,8 +117,10 @@ awk -v dir="$USER_DIR" '{print} /^config\/name=/{print "config/use_custom_user_d
 mv "$DST/project.godot.new" "$DST/project.godot"
 
 # The copy carries the real project's .godot, whose class cache can still name
-# a script that has since been renamed. One scan puts it right.
-"$GODOT" --headless --path "$DST" --import >/dev/null 2>&1
+# a script that has since been renamed. One scan puts it right. On a fresh
+# clone it is the first import there has been, which can stop in the middle:
+# the script goes on from there, and says when something was not imported.
+bash "$SRC/tools/import_project.sh" "$DST" || { echo "The copy was not imported, so nothing was run." >&2; exit 1; }
 
 # Nothing stops to ask for a path at level 5 (Campaign.asks_for_paths): most
 # suites walk maps the party reaches past it, and a choice on screen would hold
@@ -128,6 +137,10 @@ SAVES_DIRS=("$HOME/.local/share/$USER_DIR/saves")
 if command -v cygpath >/dev/null 2>&1 && [ -n "${APPDATA:-}" ]; then
 	SAVES_DIRS+=("$(cygpath -u "$APPDATA")/$USER_DIR/saves")
 fi
+
+# Without a window, but for a probe that asks for one: 1920 x 1080, no sound.
+HOW=(--headless)
+[ -n "${MOT_TEST_WINDOW:-}" ] && HOW=(--audio-driver Dummy --resolution 1920x1080 --position 40,40)
 
 overall=0
 echo "===== SUMMARY ====="
@@ -222,7 +235,7 @@ Cyrus: Seen enough.
 			exit 1
 		}
 	fi
-	timeout $budget "$GODOT" --headless --path "$DST" >/dev/null 2>"$LOGS/_err.txt"
+	timeout $budget "$GODOT" "${HOW[@]}" --path "$DST" >/dev/null 2>"$LOGS/_err.txt"
 	code=$?
 	if [ "$d" = "enfinatrial" ]; then
 		cp "$WORK/_classes_before_trial.cfg" "$cache" || exit 1

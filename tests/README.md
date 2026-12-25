@@ -1,6 +1,6 @@
 # The headless harness
 
-205 suites that boot the real game without a window, play something out and
+209 suites that boot the real game without a window, play something out and
 write down what happened.
 
 ```bash
@@ -85,6 +85,13 @@ a headless run passes faster than frames at 60 a second would suggest - walk
 the party by `get_process_delta_time()`, not by a fixed sixtieth, when what is
 being tested is timed.
 
+`FieldHarness.gd` is the bare field a fight is tried on (`upgraded`, `fire`,
+`sealed` and a dozen more): everybody where the test puts them, and a move
+clicked on the board as a player clicks it (`turn_for`, `click_with`).
+`ReplayHarness.gd` extends it for `replayed` and `heard`: a fight played by a
+script of steps, then played again from nothing but its moves and answers, as
+the other machine plays it, and compared after every step.
+
 `net` is two machines: it starts a second headless Godot on the same copy
 (`--net-client`) for the joiner's half, and the two wait on each other with
 `say` / `hear`. It plays a map, a stealth stage and two fights - the second
@@ -110,10 +117,11 @@ Projectiles (`combat/Projectile.gd`) land at once headless, so no suite waits on
 them, and how moves are felt (`combat/MoveFeel.gd`) makes nothing headless;
 `projectile` sets `Projectile.plays_headless` and `MoveFeel.plays_headless` to
 watch both, and checks a fight comes out the same with them on. Headless proves
-only that each is made and goes; a look can only be judged in a window: copy the
-project (without `.godot`), add a driver as an autoload that stages a fight and
-saves `get_viewport().get_texture().get_image()` as PNGs (with `Pad.warps = false`),
-run the copy once with `--headless --import`, then without `--headless`.
+only that each is made and goes; a look can only be judged in a window: write a
+driver that stages a fight and saves `get_viewport().get_texture().get_image()` as
+PNGs (with `Pad.warps = false`), and run it with `MOT_TEST_WINDOW=yes tests/run.sh
+<suite>`. The artist's pictures are in what such a run shows, so no model may be
+shown it (`docs/artist_safety.md`): blank them in a copy first.
 
 ## Suites and probes
 
@@ -131,6 +139,11 @@ a bottle tick for beside the skill that inflicts the same condition - and kept
 because the next question is usually nearby. They are snapshots of an
 investigation, not assertions, and one may well have gone stale against content
 that has since been renamed. They print rather than judge, so read the log.
+
+Two of them need a window, `MOT_TEST_WINDOW=yes`. `frametime` measures what a
+frame costs on the busiest maps and fights (`docs/performance.md`). `treesame`
+judges: it holds a tree as it is drawn now beside the same tree drawn the slow
+way, picture by picture, and has to be clean after any change to how one is drawn.
 
 ## Adding one
 
@@ -155,5 +168,9 @@ tests/run_packed.sh glossary
 The exporter turns every `.tres` into binary, moves it into `.godot/exported/`
 and leaves a `name.tres.remap` in its place, so a folder looks quite different
 from inside a build than it does in the editor. A suite that only ever runs
-against the project folder cannot see that. Needs export presets, which are
-git-ignored - open the project in Godot once first.
+against the project folder cannot see that. It packs by this computer's
+`export_presets.cfg`, or by `tools/export_presets.cfg` where there is none, and
+starts the pack from an empty folder, so a file that was left out is missing.
+
+`tools/check_pack.sh <a .pck>` only starts a pack and says whether it comes up.
+`tools/release.sh` runs it on everything it builds.

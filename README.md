@@ -2300,8 +2300,12 @@ The check's report, with every sound and picture still to make, is
 from `tools/release_presets.cfg` the first time.
 
 `export_presets.cfg` is gitignored - it can hold signing credentials - so
-export settings do not travel with the repo. On a fresh clone, recreate the
-three presets, named exactly as the script asks for them:
+yours does not travel with the repo. A copy with none in it does, as
+`tools/export_presets.cfg`: on a fresh clone `tools/release.sh` and
+`tests/run_packed.sh` take that one, and to export from the editor, copy it to
+the project folder as `export_presets.cfg`. Change a preset's Exclude Filter in
+both, or the script stops and says so. What the presets are, named exactly as
+the script asks for them:
 
 * **Windows Desktop**, with **Embed PCK** off - the script checks for the
   `.pck` beside the `.exe` - and **Application → Icon** set to

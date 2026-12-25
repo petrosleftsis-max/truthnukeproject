@@ -134,10 +134,12 @@ Seen for the first time, it is a secret found (flag `seen:`). The lighthouse len
 - **Sleep, and dream:** where the spot has a Dream Map (the yard's fire). No rest is needed for it (the designer).
 
 ### Sound by place
-`SoundArea` is a rectangle of a map:
-- **Its ambience:** wind, a city's murmur, drips or the dream. It plays quietly and looping while the party is inside, faded in and
-  out (-16 dB, 1.5 s).
-- **Its surface:** stone, wood or grass, which the steps take (`Footsteps`: `step_<surface>`; wet ground still splashes).
+`SoundArea` is a rectangle of a map ([how to use it](sound_by_place.md), more since 2026-12-25):
+- **Its ambience:** wind, a city's murmur, drips, the dream, leaves or water, or a sound of its own. It plays quietly and looping
+  while the party is inside, faded in and out (-16 dB, 1.5 s), and from further off when Heard From Tiles says so.
+- **Its surface:** stone, wood, grass, earth or leaves, which the steps take (`Footsteps`: `step_<surface>`; wet ground still
+  splashes).
+- **Now and then:** single sounds from somewhere in it.
 
 ## 3. The weirdness
 

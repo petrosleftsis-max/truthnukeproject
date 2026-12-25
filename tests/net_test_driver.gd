@@ -1892,6 +1892,9 @@ func hosts_half():
 	log_line("")
 
 	log_line("======== joining a game under way ========")
+	# How long a second Godot takes to start is the computer's affair, over a minute on some. What is timed is how long it takes to
+	# be seated once it is up, which it says by beginning its log.
+	ok(await until(func(): return FileAccess.file_exists(HarnessLog.path_for("net_joiner")), 240.0), "the second Godot is up")
 	ok(await until(func(): return Coop.players.size() == 2, 40.0), "the joiner is seated", "%s" % [Coop.players])
 	if Coop.players.size() == 2:
 		ok(Coop.players[1].peer > 1 and not Coop.is_local(1) and Coop.is_local(0),

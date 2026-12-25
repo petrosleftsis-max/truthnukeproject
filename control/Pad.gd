@@ -215,9 +215,30 @@ func key(actions, otherwise: String = "") -> String:
 	return key_on(using_pad, actions, otherwise)
 
 
+## The names last given, for a pad and for the keyboard: the HUD asks for a
+## dozen of them every frame, and a keyboard's are asked of the system. Asked
+## afresh every second, since a player can change their keyboard's language.
+const NAMES_KEPT_MSEC := 1000
+var _named := {true: {}, false: {}}
+var _named_at := -NAMES_KEPT_MSEC
+var _named_layout := ""
+
+
 ## key(), for the keyboard (`pad` false) or a pad - for a co-op player's own
 ## device, whichever was used last.
 func key_on(pad: bool, actions, otherwise: String = "") -> String:
+	var now := Time.get_ticks_msec()
+	if now - _named_at >= NAMES_KEPT_MSEC or _named_layout != layout:
+		_named = {true: {}, false: {}}
+		_named_at = now
+		_named_layout = layout
+	var given: Dictionary = _named[pad]
+	if not given.has(actions):
+		given[actions] = _asked_afresh(pad, actions)
+	return given[actions] if given[actions] != "" else otherwise
+
+
+func _asked_afresh(pad: bool, actions) -> String:
 	if actions is String or actions is StringName:
 		actions = [actions]
 	for action in actions:
@@ -227,7 +248,7 @@ func key_on(pad: bool, actions, otherwise: String = "") -> String:
 			var named := _name_of(event, pad)
 			if named != "":
 				return named
-	return otherwise
+	return ""
 
 
 ## `text` with what to press after it in brackets - "Back (Esc)", "Back (B)" -

@@ -139,16 +139,20 @@ const RECIPES := {
 	"dream": [[262, 330, 0.5, "sine", 0.07], [330, 392, 0.5, "sine", 0.07], [392, 523, 0.8, "sine", 0.06]],
 	"lethe": [[1200, 300, 0.7, "noise", 0.04], [440, 220, 0.6, "sine", 0.05]],
 	"gate_voice": [[110, 110, 0.35, "square", 0.05], [0, 0, 0.08, "rest", 0.0], [110, 98, 0.45, "square", 0.04]],
-	# Beds of sound for a place (SoundArea), looped: wind, a city's murmur, drips, the dream's hum.
+	# Beds of sound for a place (SoundArea), looped: wind, a city's murmur, drips, the dream's hum, leaves stirring, water running.
 	"ambience_wind": [[500, 380, 1.6, "noise", 0.03], [380, 520, 1.6, "noise", 0.03]],
 	"ambience_city": [[260, 300, 1.2, "noise", 0.025], [700, 640, 0.9, "noise", 0.012], [300, 260, 1.1, "noise", 0.025]],
 	"ambience_drips": [[0, 0, 0.7, "rest", 0.0], [1500, 900, 0.05, "sine", 0.06], [0, 0, 1.1, "rest", 0.0], [1700, 1100, 0.05, "sine", 0.05],
 		[0, 0, 0.6, "rest", 0.0]],
 	"ambience_dream": [[196, 196, 1.5, "sine", 0.03], [247, 247, 1.5, "sine", 0.03]],
+	"ambience_leaves": [[2600, 1900, 1.4, "noise", 0.012], [1900, 2900, 1.1, "noise", 0.016], [2900, 2200, 1.7, "noise", 0.01]],
+	"ambience_water": [[900, 1300, 0.9, "noise", 0.02], [1300, 800, 0.8, "noise", 0.022], [800, 900, 1.0, "noise", 0.02]],
 	# Steps by what is underfoot (SoundArea's surface).
 	"step_stone": [[1400, 600, 0.04, "noise", 0.07], [180, 120, 0.03, "sine", 0.08]],
 	"step_wood": [[320, 180, 0.06, "sine", 0.12], [900, 400, 0.03, "noise", 0.05]],
 	"step_grass": [[3000, 1800, 0.07, "noise", 0.035]],
+	"step_earth": [[115, 70, 0.045, "sine", 0.18], [700, 320, 0.035, "noise", 0.035]],
+	"step_leaves": [[3600, 2300, 0.05, "noise", 0.045], [2600, 1500, 0.06, "noise", 0.03]],
 	# The card game (SoundBank "The card game"): its cards, its blows and Block, statuses, turns, a fight's opening and close, and
 	# the run's rewards, gold, relics, map and rooms. Its fire's crackle and its music have none: silent until filled.
 	"card_drawn": [[3200, 2000, 0.05, "noise", 0.06]],

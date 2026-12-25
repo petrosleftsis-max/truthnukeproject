@@ -24,6 +24,9 @@
 #   tools/release.sh --release                    the release build, packed
 #   tools/release.sh --release --allow-stand-ins  the same (stand-ins no longer
 #                                                 stop it: 2026-11-27)
+#   ... --allow-missing-sounds                    where some of the sounds are
+#                                                 not on this computer: silent
+#                                                 wherever one should play
 #   tools/release.sh [--release] --publish        and push it to its page:
 #                                                 the playtest build to the
 #                                                 private one, the release to
@@ -63,14 +66,16 @@ publish=false
 assume_yes=false
 release=false
 allow_stand_ins=false
+allow_missing_sounds=false
 for arg in "$@"; do
 	case "$arg" in
 		--publish) publish=true ;;
 		--yes|-y) assume_yes=true ;;
 		--release) release=true ;;
 		--allow-stand-ins) allow_stand_ins=true ;;
+		--allow-missing-sounds) allow_missing_sounds=true ;;
 		*) echo "Unknown option: $arg"
-			echo "Usage: tools/release.sh [--release [--allow-stand-ins]] [--publish [--yes]]"
+			echo "Usage: tools/release.sh [--release [--allow-stand-ins]] [--allow-missing-sounds] [--publish [--yes]]"
 			exit 1 ;;
 	esac
 done
@@ -150,6 +155,38 @@ if [ "$release" = true ] && ! grep -q '^name="Windows Desktop Release"' "$ROOT/e
 	echo "Added the release presets to export_presets.cfg, from tools/release_presets.cfg."
 fi
 
+# What a preset leaves out has to be what the project has it leave out. The
+# presets are each computer's own, and an older one puts development files, or
+# the test content, into the build (one here still did on 2026-12-24).
+leaves_out() {
+	tr -d '\r' < "$1" | awk -v name="name=\"$2\"" '
+		/^\[preset\.[0-9]+\]$/ { here = 0 }
+		$0 == name { here = 1 }
+		here && /^exclude_filter=/ { print; exit }'
+}
+for preset in "$WIN_PRESET" "$LINUX_PRESET" "$MAC_PRESET"; do
+	kept="$(leaves_out "$ROOT/tools/export_presets.cfg" "$preset")"
+	if [ "$(leaves_out "$ROOT/export_presets.cfg" "$preset")" != "$kept" ]; then
+		echo "The preset \"$preset\" in this computer's export_presets.cfg does not leave out what the project's does."
+		echo "With the editor closed, give it this line, from tools/export_presets.cfg:"
+		echo "$kept"
+		exit 1
+	fi
+done
+
+# The sounds and some of the music are kept off GitHub, and only their .import
+# files come with a clone. A build made without them starts like any other and is
+# silent wherever one should play, so it is said here.
+missing="$(cd "$ROOT" && find audio/music audio/sfx -name '*.import' -type f | sort | while IFS= read -r import; do
+	[ -e "${import%.import}" ] || printf '%s\n' "${import%.import}"
+done)"
+if [ -n "$missing" ]; then
+	echo "$(printf '%s\n' "$missing" | wc -l) sounds are not on this computer:"
+	printf '%s\n' "$missing" | head -8
+	echo "Put them back first (docs/new_machine.md, \"The sounds\"), or pass --allow-missing-sounds."
+	[ "$allow_missing_sounds" = true ] || exit 1
+fi
+
 # The release check, before a release is built: nothing kept may point at what is
 # left out, and nothing may still show the stand-in picture unless allowed this
 # once. Its report - and the lists of sounds and pictures still to make - goes
@@ -178,7 +215,8 @@ mkdir -p "$ROOT/export/windows" "$ROOT/export/linux" "$ROOT/export/macos" "$ROOT
 # export/tmp, went into the Mac game.
 : > "$ROOT/export/.gdignore"
 [ "$release" = true ] && cp "$CHECK_WORK/logs/release_report.md" "$ROOT/export/release_report.md" 2>/dev/null || true
-"$GODOT" --headless --path "$ROOT" --import >/dev/null 2>&1 || true
+# Whatever is not imported is missing from the game, so nothing is built then.
+bash "$ROOT/tools/import_project.sh" "$ROOT" || exit 1
 
 echo "===== Windows ($WIN_PRESET) ====="
 "$GODOT" --headless --path "$ROOT" --export-release "$WIN_PRESET" \
@@ -210,6 +248,14 @@ if ! unzip -Z1 "$ROOT/export/macos/MessengersOfTruth.zip" | grep -q '\.app/Conte
 	echo "The macOS zip has no .pck in its .app - the export did not produce a game."
 	exit 1
 fi
+
+# Both packs started once, with no window, as a player would start them: one
+# that stops at a black screen, or on a script that will not run, is not packed.
+# (The Mac's is made from the same files by the same list.)
+echo "===== Starting them ====="
+for pack in "$ROOT/export/windows/MessengersOfTruth.pck" "$ROOT/export/linux/MessengersOfTruth.pck"; do
+	bash "$ROOT/tools/check_pack.sh" "$pack" || exit 1
+done
 
 echo "===== Packing ====="
 # Each archive holds one folder, MessengersOfTruth, with the game in it.

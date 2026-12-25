@@ -98,8 +98,28 @@ uniform float masked = 0.0;
 // The far away, hazier: mixed towards `haze`'s colour by its alpha, and a picture softened over `soft` of its own pixels.
 uniform vec4 haze = vec4(0.0);
 uniform float soft = 0.0;
+// A tree's trunk is drawn once, at rest, and bent here as `_bent` says: where its foot and the canopy's hold are in it, how far the
+// view leans it, how far the wind has moved its top, and how far that is turned.
+uniform float bends = 0.0;
+uniform vec2 foot = vec2(0.0);
+uniform vec2 held = vec2(0.0);
+uniform vec2 lean = vec2(0.0);
+uniform vec2 sway = vec2(0.0);
+uniform float turn = 0.0;
 varying vec2 world;
+vec2 turned(vec2 v, float by) {
+	return vec2(v.x * cos(by) - v.y * sin(by), v.x * sin(by) + v.y * cos(by));
+}
 void vertex() {
+	if (bends > 0.5 && foot.y > held.y) {
+		float t = (foot.y - VERTEX.y) / (foot.y - held.y);
+		if (t >= 1.0) {
+			VERTEX = held + lean + sway + turned(VERTEX - held, turn);
+		} else if (t > 0.0) {
+			vec2 axis = mix(foot, held, t);
+			VERTEX = axis + lean * t + sway * t * t + turned(VERTEX - axis, turn * t * t);
+		}
+	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
 void fragment() {
@@ -143,6 +163,18 @@ const FAR_ROOF := Vector2(176.0, 128.0)
 const FAR_HAZE := 0.5
 ## How see-through a piece behind the ground is drawn in the editor, so the map under it can still be worked on.
 const EDITOR_BEHIND_ALPHA := 0.5
+
+
+## The shaders, each made once for every piece: one apiece was built apiece, the first time each tree of a wood was drawn.
+static var _shaders := {}
+
+
+static func _shader_of(code: String) -> Shader:
+	if not _shaders.has(code):
+		var shader := Shader.new()
+		shader.code = code
+		_shaders[code] = shader
+	return _shaders[code]
 
 
 ## What is drawn of it: a child, so it can move against the ground. A tree has three, one for each Part.
@@ -277,6 +309,7 @@ func _set_height(value: float):
 
 
 func _again():
+	_rests = 0.0
 	queue_redraw()
 	if _canvas != null:
 		_canvas.modulate.a = EDITOR_BEHIND_ALPHA if Engine.is_editor_hint() and layer == Layer.BEHIND else 1.0
@@ -400,10 +433,8 @@ func _make_the_shade():
 	_shade = ColorRect.new()
 	_shade.name = "Shade"
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shader := Shader.new()
-	shader.code = SHADE_SHADER
 	var material := ShaderMaterial.new()
-	material.shader = shader
+	material.shader = _shader_of(SHADE_SHADER)
 	material.set_shader_parameter("dapple", _dapple_noise())
 	_shade.material = material
 	_shade.light_mask = 0
@@ -414,7 +445,7 @@ func _make_the_shade():
 
 ## How dark the dappled shade is now (0: none): by the sun, as the figures' shadows are.
 func shade_now() -> float:
-	if kind != Kind.TREE or layer != Layer.IN_FRONT:
+	if kind != Kind.TREE or layer != Layer.IN_FRONT or LightView.leaves_out(LightView.Shows.DAPPLES):
 		return 0.0
 	return SHADE_MOST * clampf(1.0 - LightView.night_now(), 0.0, 1.0) * clampf(CombatantSprite.shadow_strength / 0.35, 0.0, 1.0)
 
@@ -464,7 +495,7 @@ func _sway_the_crown(delta: float):
 	var shake := shaken_now()
 	_sway += _shaken_way * tile * SHAKEN_TILES * shake
 	_sway_turn += SHAKEN_TURN * shake * (1.0 if _shaken_way.x >= 0.0 else -1.0)
-	_redraw_the_tree()
+	_move_the_tree()
 	if strong >= LEAVES_FROM_WIND:
 		_next_leaves -= delta
 		if _next_leaves <= 0.0:
@@ -543,10 +574,8 @@ func _ready():
 	# The lamps under a roof do not light its top.
 	_canvas.light_mask = 0
 	_canvas.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	var shader := Shader.new()
-	shader.code = PIECE_SHADER
 	_material = ShaderMaterial.new()
-	_material.shader = shader
+	_material.shader = _shader_of(PIECE_SHADER)
 	_material.set_shader_parameter("cut_alpha", Depth.CUT_ALPHA)
 	_material.set_shader_parameter("cut_soft", Depth.CUT_SOFT)
 	_canvas.material = _material
@@ -566,6 +595,8 @@ func _ready():
 		z_index = LightView.SKY_Z + 1
 		_material.set_shader_parameter("soft", EDGE_SOFT if picture != null else 0.0)
 	_keep_the_parts()
+	if kind == Kind.TREE:
+		_move_the_tree()
 
 
 ## --- A tree in parts ---
@@ -581,11 +612,17 @@ func _ready():
 ## fight at the ground's own z, or in the fighters' layer just after a raised row's. The placeholder is drawn the same way, so a
 ## map laid out with it sorts as the artist's tree will. A taller tree leans more (Depth.tree_moves). Only to look at; every
 ## number a PROPOSAL.
+##
+## Leaning and swaying are every frame's, and drawing is dear, so neither is drawn again for it (_move_the_tree): the crown's canvas
+## is moved and turned, and the trunk, drawn at rest, is bent by its own shader as _bent says. Its reflection in water, and a tree
+## that is not in parts, are drawn as they stand.
 
 ## How far below the middle of its tile a tree's foot is, in tiles: where its trunk stands, and the line it sorts by.
 const FOOT_BELOW_TILES := 0.2
 ## How many pieces the trunk is cut into between its foot and its top, to bend.
 const TRUNK_SLICES := 12
+## How far from where it is drawn at rest a trunk may be bent to, in tiles: a landmark at the edge of a view far out.
+const TRUNK_LEANS_TILES := 5.0
 ## The placeholder's trunk: how wide each way at its foot, in tiles, and as a share of that at its top.
 const TRUNK_WIDE_TILES := 0.11
 const TRUNK_TOP_SHARE := 0.6
@@ -678,6 +715,16 @@ func _crown_rest() -> Rect2:
 	return Rect2(held - size * 0.5, size)
 
 
+## Where the roots picture lies, from the node.
+func _roots_rest() -> Rect2:
+	var s := _art_scale()
+	var size := _roots_picture().get_size() * s
+	var point := tree_art.roots_point() * s
+	if flip:
+		point.x = size.x - point.x
+	return Rect2(tree_foot() - point, size)
+
+
 ## A point of the trunk picture, in its own pixels, where it is at rest, from the node.
 func _trunk_local(pixel: Vector2) -> Vector2:
 	var from_foot := (pixel - tree_art.trunk_foot_point()) * _art_scale()
@@ -709,15 +756,40 @@ func trunk_sorts_at() -> float:
 
 ## Where a point of the trunk `t` of the way up from its foot (0) to its top (1) is drawn now, from where it is at rest: leaning
 ## with the view in a straight line from the foot, bent with the wind's sway from the foot up, and turned with the crown towards
-## its top. At its top and above, it is where the crown has it: the two are one there.
+## its top. At its top and above, it is where the crown has it: the two are one there. PIECE_SHADER's vertex() does the same.
 func _bent(point: Vector2, t: float) -> Vector2:
+	return _bent_between(point, t, tree_foot(), attach_point())
+
+
+## The same, with the foot and the canopy's hold told, for many points of one trunk.
+func _bent_between(point: Vector2, t: float, foot: Vector2, held: Vector2) -> Vector2:
 	if t <= 0.0:
 		return point
-	var held := attach_point()
 	if t >= 1.0:
 		return held + _offset + _sway + (point - held).rotated(_sway_turn)
-	var axis := tree_foot().lerp(held, t)
+	var axis := foot.lerp(held, t)
 	return axis + _offset * t + _sway * t * t + (point - axis).rotated(_sway_turn * t * t)
+
+
+## Where a tree's crown is drawn from, from the node: the point it is held by, leaning with the view and swaying, turned as it
+## rocks. Mirrored only as painted: the placeholder's light stays on the side it comes from.
+func _crown_from(held: Vector2) -> Transform2D:
+	var facing := _facing() if _canopy_picture() != null else 1.0
+	return Transform2D(_sway_turn, Vector2(facing, 1.0), 0.0, held + _offset + _sway)
+
+
+## A tree's crown and trunk put where the view and the wind have them now, with nothing drawn again but one that is not in parts.
+func _move_the_tree():
+	if not _apart:
+		_canvas.queue_redraw()
+		return
+	var held := attach_point()
+	_canvas.transform = _crown_from(held)
+	_trunk_material.set_shader_parameter("foot", tree_foot())
+	_trunk_material.set_shader_parameter("held", held)
+	_trunk_material.set_shader_parameter("lean", _offset)
+	_trunk_material.set_shader_parameter("sway", _sway)
+	_trunk_material.set_shader_parameter("turn", _sway_turn)
 
 
 ## Whether its trunk and roots are drawn apart from its crown now, and their cutaways (each (x, y, reach) in the world), for a test.
@@ -754,6 +826,7 @@ func _keep_the_parts():
 	var apart := kind == Kind.TREE and layer == Layer.IN_FRONT and _canvas != null
 	if apart != _apart:
 		_apart = apart
+		_canvas.transform = Transform2D.IDENTITY
 		_canvas.queue_redraw()
 	if not apart:
 		for part in [_trunk_canvas, _roots_canvas]:
@@ -766,6 +839,7 @@ func _keep_the_parts():
 		_trunk_material.shader = _material.shader
 		_trunk_material.set_shader_parameter("cut_alpha", Depth.CUT_ALPHA)
 		_trunk_material.set_shader_parameter("cut_soft", Depth.CUT_SOFT)
+		_trunk_material.set_shader_parameter("bends", 1.0)
 		_trunk_canvas.material = _trunk_material
 		_again()
 	if _roots_canvas == null or not is_instance_valid(_roots_canvas):
@@ -1102,9 +1176,78 @@ func cuts_now() -> PackedVector3Array:
 
 ## --- Every frame, in the game ---
 
+## Kept up every frame while the view shows any of it, and otherwise about every RESTS_SECONDS, so that it is as it should be
+## whenever the view comes to it, by walking or at one jump. Every piece used to be kept up and drawn again every frame wherever it
+## was: forty trees, one of them in view, took a frame of Evergrove from 1.8 ms to 14.5 (2026-12-25; docs/performance.md).
+const RESTS_SECONDS := 0.5
+## How far past what is drawn of it the view may come before it is kept up every frame, in tiles: more than it leans, sways and is
+## lifted by, and than the view goes in a frame.
+const KEPT_ROUND_TILES := 1.5
+## Headless there is no view to speak of, and all of them are kept up every frame, unless a suite says otherwise.
+static var rests_headless := false
+static var _headless := DisplayServer.get_name() == "headless"
+## What the view shows, worked out once a frame for all of them.
+static var _view := Rect2()
+static var _view_frame := -1
+static var _view_canvas := RID()
+## All of the world that what is drawn of it may lie on, how long it rests yet, and how long it has been since it was kept up.
+var _reach := Rect2()
+var _rests := 0.0
+var _waited := 0.0
+## How many times it has been kept up, for a suite.
+var kept_up := 0
+
+
 func _process(delta: float):
 	if Engine.is_editor_hint() or _canvas == null:
 		return
+	_waited += delta
+	_rests -= delta
+	if _rests > 0.0 and not _in_view():
+		return
+	_keep_up(_waited)
+	_waited = 0.0
+	if _rests <= 0.0:
+		# Not all of a wood in the same frame.
+		_rests = RESTS_SECONDS * randf_range(0.7, 1.3)
+		_reach = _reach_now()
+
+
+## Whether the view shows any of it, or is about to.
+func _in_view() -> bool:
+	if (_headless and not rests_headless) or (layer == Layer.BEHIND and everywhere):
+		return true
+	var frame := Engine.get_process_frames()
+	if frame != _view_frame or get_canvas() != _view_canvas:
+		_view_frame = frame
+		_view_canvas = get_canvas()
+		var inverse := get_canvas_transform().affine_inverse()
+		_view = Rect2(inverse * Vector2.ZERO, inverse.basis_xform(get_viewport_rect().size)).abs()
+	return _view.intersects(_reach)
+
+
+## All of the world that what is drawn of it may lie on: where it is at rest, the shade and the shadow it throws, and where water
+## near it would show it turned over.
+func _reach_now() -> Rect2:
+	var all := ground_rect()
+	if layer == Layer.IN_FRONT:
+		all = all.merge(drawn_rect())
+		if kind == Kind.TREE:
+			all = all.merge(_trunk_rest())
+			if _roots_picture() != null:
+				all = all.merge(_roots_rest())
+		if _shade != null and _shade.visible:
+			all = all.merge(Rect2(_shade.position, _shade.size))
+		if casts_its_shadow():
+			all = all.grow(drawn_rect().size.y * maxf(CombatantSprite.SHADOW_FAR, CombatantSprite.SUN_SHADOW_MOST))
+		if LightView.showing != null and is_instance_valid(LightView.showing) and not LightView.showing._water_tiles.is_empty():
+			var line := mirror_line()
+			all = all.merge(Rect2(all.position.x, line, all.size.x, maxf(line - all.position.y, 0.0) * LightView.MIRROR_LENGTH))
+	return Rect2(global_position + all.position, all.size).grow(float(Grid.TILE_SIZE) * KEPT_ROUND_TILES)
+
+
+func _keep_up(delta: float):
+	kept_up += 1
 	_move_with_the_view()
 	_keep_the_parts()
 	_darken_with_the_hour()
@@ -1159,7 +1302,9 @@ func _keep_shaking(delta: float):
 	if _shaken_left <= 0.0:
 		return
 	_shaken_left = maxf(_shaken_left - delta, 0.0)
-	_redraw_the_tree()
+	# A tree's shaking is in its sway.
+	if kind != Kind.TREE:
+		_canvas.queue_redraw()
 
 
 func _move_with_the_view():
@@ -1174,19 +1319,22 @@ func _move_with_the_view():
 		raised = DepthView.showing.height_at(standing_tile())
 	if layer == Layer.BEHIND:
 		_mask_by_the_map()
-	var seen := ground_in_world()
-	_material.set_shader_parameter("windowed", 1.0 if layer == Layer.BEHIND and not everywhere else 0.0)
-	_material.set_shader_parameter("window", Vector4(seen.position.x, seen.position.y, seen.size.x, seen.size.y))
+	var windowed := layer == Layer.BEHIND and not everywhere
+	if windowed or _windowed:
+		_windowed = windowed
+		var seen := ground_in_world()
+		_material.set_shader_parameter("windowed", 1.0 if windowed else 0.0)
+		_material.set_shader_parameter("window", Vector4(seen.position.x, seen.position.y, seen.size.x, seen.size.y))
 	if offset.distance_to(_offset) >= 0.25 or not is_equal_approx(raised, _raised):
 		var raised_again := not is_equal_approx(raised, _raised)
 		_offset = offset
 		_raised = raised
 		if kind == Kind.TREE:
-			# Its trunk leans from where it stands to where its crown is drawn, so all of it is drawn again, and its roots lie on
-			# whatever it stands on.
-			_redraw_the_tree()
-			if _roots_canvas != null and is_instance_valid(_roots_canvas):
-				_roots_canvas.queue_redraw()
+			# Its trunk and its roots stand and lie on whatever is there. How far it leans is told with the wind (_move_the_tree).
+			if raised_again:
+				_redraw_the_tree()
+				if _roots_canvas != null and is_instance_valid(_roots_canvas):
+					_roots_canvas.queue_redraw()
 		else:
 			_canvas.position = offset
 			if raised_again:
@@ -1219,6 +1367,7 @@ func _move_with_the_view():
 const VIEW_STEP_CELLS := 4
 
 var _masked := false
+var _windowed := false
 var _cells_drawn := Rect2i()
 var _front_shown := true
 
@@ -1405,30 +1554,32 @@ func _covering(drawn: Rect2, in_front_from: float, things: bool, things_sorted: 
 	for figure in get_tree().get_nodes_in_group(Depth.FIGURES):
 		if cuts.size() >= Depth.MOST_CUTS:
 			return [cuts, shapes]
-		if not is_instance_valid(figure) or not figure.is_inside_tree() or not figure is CombatantSprite or not Depth.same_scene(figure, self):
+		if not is_instance_valid(figure) or not figure.is_inside_tree() or not figure is CombatantSprite:
 			continue
-		if not Depth.opens_a_cutaway(figure.is_visible_in_tree(), figure._shown_alpha):
-			continue
-		var reach: float = Depth.CUT_TILES * tile * maxf(absf(figure.global_scale.x), absf(figure.global_scale.y))
-		var middle := DepthView.body_middle(figure)
 		if figure.global_position.y >= in_front_from:
 			# On its own tile's row or in front of it: drawn over it, nothing to see through.
 			continue
-		if drawn.grow(reach).has_point(middle):
-			cuts.append(Vector3(middle.x, middle.y, reach))
-			shapes.append(DepthView.cut_shape_of(figure, reach))
+		# Where they are before what they are: hardly anybody is under any one tree.
+		var reach: float = Depth.CUT_TILES * tile * maxf(absf(figure.global_scale.x), absf(figure.global_scale.y))
+		var middle := DepthView.body_middle(figure)
+		if not drawn.grow(reach).has_point(middle):
+			continue
+		if not Depth.opens_a_cutaway(figure.is_visible_in_tree(), figure._shown_alpha) or not Depth.same_scene(figure, self):
+			continue
+		cuts.append(Vector3(middle.x, middle.y, reach))
+		shapes.append(DepthView.cut_shape_of(figure, reach))
 	if things:
 		for thing in get_tree().get_nodes_in_group(Depth.THINGS):
 			if cuts.size() >= Depth.MOST_CUTS:
 				return [cuts, shapes]
-			if not is_instance_valid(thing) or not thing is Node2D or not thing.is_inside_tree() or not thing.is_visible_in_tree() or thing.is_in_group(Depth.UPRIGHTS) \
-					or not Depth.same_scene(thing, self):
+			if not is_instance_valid(thing) or not thing is Node2D or not thing.is_inside_tree() or not drawn.has_point(thing.global_position):
 				continue
 			if things_sorted and thing.global_position.y >= in_front_from:
 				continue
-			if drawn.has_point(thing.global_position):
-				cuts.append(Vector3(thing.global_position.x, thing.global_position.y, DepthView.THING_CUT_TILES * tile))
-				shapes.append(Vector2(0.0, DepthView.THING_CUT_TILES * tile))
+			if not thing.is_visible_in_tree() or thing.is_in_group(Depth.UPRIGHTS) or not Depth.same_scene(thing, self):
+				continue
+			cuts.append(Vector3(thing.global_position.x, thing.global_position.y, DepthView.THING_CUT_TILES * tile))
+			shapes.append(Vector2(0.0, DepthView.THING_CUT_TILES * tile))
 	if DepthView.showing != null and is_instance_valid(DepthView.showing):
 		for point in DepthView.showing.more_cuts:
 			if cuts.size() < Depth.MOST_CUTS and drawn.has_point(point):
@@ -1491,10 +1642,18 @@ func _paint_part(canvas: CanvasItem, part: int, base: Transform2D = Transform2D.
 		var all_of_it := part == Part.WHOLE or (part == Part.MAIN and not _apart)
 		if part == Part.ROOTS or all_of_it:
 			_paint_roots(canvas, base)
-		if part == Part.TRUNK or all_of_it:
-			_paint_trunk(canvas, base)
-		if part == Part.MAIN or part == Part.WHOLE:
-			_paint_crown(canvas, base)
+		if part == Part.TRUNK:
+			# At rest, and bent by its shader (_move_the_tree), which may take it well past where it is drawn: not left out for that.
+			_paint_trunk(canvas, base, false)
+			RenderingServer.canvas_item_set_custom_rect(canvas.get_canvas_item(), true, _trunk_rest().grow(float(Grid.TILE_SIZE) * TRUNK_LEANS_TILES))
+		elif all_of_it:
+			_paint_trunk(canvas, base, true)
+		if part == Part.MAIN and _apart:
+			_paint_crown(canvas)
+		elif part == Part.MAIN or part == Part.WHOLE:
+			canvas.draw_set_transform_matrix(base * _crown_from(attach_point()))
+			_paint_crown(canvas)
+			canvas.draw_set_transform_matrix(base)
 		return
 	if part == Part.SHADOW:
 		_paint_shadow(canvas)
@@ -1623,24 +1782,16 @@ func _paint_balcony(canvas: CanvasItem, over: Rect2):
 	canvas.draw_rect(over.grow(-4.0), rail, false, 8.0)
 
 
-## A tree's crown: the canopy picture held to the top of its trunk by its Canopy Attach, or a Picture stretched over Size Tiles, or
-## leaves in clumps; leaning with the view and swaying, and turning a little about the point it is held by as it rocks (for the
-## placeholder, its middle).
-func _paint_crown(canvas: CanvasItem, base: Transform2D):
+## A tree's crown, about the point it is held by: the canopy picture by its Canopy Attach, or a Picture stretched over Size Tiles,
+## or leaves in clumps. Whoever draws it puts that point where it leans and sways to, and turns it as it rocks (_crown_from).
+func _paint_crown(canvas: CanvasItem):
 	var over := _crown_rest()
-	var held := attach_point() + _offset + _sway
-	var painted := tree_art != null and tree_art.canopy != null
-	# Mirrored only as painted: the placeholder's light stays on the side it comes from.
-	var facing := _facing() if painted or picture != null else 1.0
-	canvas.draw_set_transform_matrix(base * Transform2D(_sway_turn, Vector2(facing, 1.0), 0.0, held))
-	if painted:
+	if tree_art != null and tree_art.canopy != null:
 		var s := _art_scale()
 		canvas.draw_texture_rect(tree_art.canopy, Rect2(-tree_art.canopy_point() * s, tree_art.canopy.get_size() * s), false)
-		canvas.draw_set_transform_matrix(base)
 		return
 	if picture != null:
 		canvas.draw_texture_rect(picture, Rect2(-over.size * 0.5, over.size), false)
-		canvas.draw_set_transform_matrix(base)
 		return
 	var crown := Vector2.ZERO
 	var reach := minf(over.size.x, over.size.y) * 0.5
@@ -1654,16 +1805,16 @@ func _paint_crown(canvas: CanvasItem, base: Transform2D):
 		var turn := TAU * float(i) / 6.0 + _chance(i + 80)
 		var at := crown + Vector2(-0.16, -0.22) * reach + Vector2(cos(turn), sin(turn)) * reach * 0.3
 		canvas.draw_circle(at, reach * (0.2 + _chance(i + 100) * 0.1), LEAF.lightened(0.12 + _chance(i + 120) * 0.14))
-	canvas.draw_set_transform_matrix(base)
 
 
 ## A tree's trunk: its picture cut into rows, each row drawn where `_bent` has it (one piece above Trunk Top, moving with the
-## canopy; TRUNK_SLICES pieces between its top and its foot, bending; one below its foot, still); or the placeholder's bark.
-func _paint_trunk(canvas: CanvasItem, base: Transform2D):
+## canopy; TRUNK_SLICES pieces between its top and its foot, bending; one below its foot, still); or the placeholder's bark. Not
+## `bent`: the same pieces at rest, for its shader to bend.
+func _paint_trunk(canvas: CanvasItem, base: Transform2D, bent: bool):
 	canvas.draw_set_transform_matrix(base)
 	var trunk := _trunk_picture()
 	if trunk == null:
-		_paint_bark(canvas)
+		_paint_bark(canvas, bent)
 		return
 	var size := trunk.get_size()
 	var foot := tree_art.trunk_foot_point()
@@ -1674,23 +1825,31 @@ func _paint_trunk(canvas: CanvasItem, base: Transform2D):
 			rows.append(clampf(lerpf(foot.y - span, foot.y, float(i) / float(TRUNK_SLICES)), 0.0, size.y))
 	rows.sort()
 	var white := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
-	for i in range(1, rows.size()):
-		var top := rows[i - 1]
-		var bottom := rows[i]
-		if bottom - top < 0.01:
-			continue
-		var corners: Array[Vector2] = [Vector2(0.0, top), Vector2(size.x, top), Vector2(size.x, bottom), Vector2(0.0, bottom)]
-		var points := PackedVector2Array()
-		var uvs := PackedVector2Array()
-		for corner: Vector2 in corners:
-			var up: float = (foot.y - corner.y) / span if span > 0.0 else 0.0
-			points.append(_bent(_trunk_local(corner), up))
-			uvs.append(corner / size)
-		canvas.draw_primitive(points, white, uvs, trunk)
+	var stands_at := tree_foot()
+	var held := attach_point()
+	var across := Vector2(_facing(), 1.0) * _art_scale()
+	# The west and the east end of the row above.
+	var west_above := Vector2.ZERO
+	var east_above := Vector2.ZERO
+	for i in rows.size():
+		var y := rows[i]
+		var west := stands_at + (Vector2(0.0, y) - foot) * across
+		var east := stands_at + (Vector2(size.x, y) - foot) * across
+		if bent:
+			var up := (foot.y - y) / span if span > 0.0 else 0.0
+			west = _bent_between(west, up, stands_at, held)
+			east = _bent_between(east, up, stands_at, held)
+		if i > 0 and y - rows[i - 1] >= 0.01:
+			var v_above := rows[i - 1] / size.y
+			var v := y / size.y
+			canvas.draw_primitive(PackedVector2Array([west_above, east_above, east, west]), white,
+				PackedVector2Array([Vector2(0.0, v_above), Vector2(1.0, v_above), Vector2(1.0, v), Vector2(0.0, v)]), trunk)
+		west_above = west
+		east_above = east
 
 
 ## The placeholder's trunk: bark narrowing from its foot to its top, bending as a picture's would.
-func _paint_bark(canvas: CanvasItem):
+func _paint_bark(canvas: CanvasItem, bent: bool):
 	var foot := tree_foot()
 	var held := attach_point()
 	var wide := float(Grid.TILE_SIZE) * TRUNK_WIDE_TILES * tree_size
@@ -1701,10 +1860,13 @@ func _paint_bark(canvas: CanvasItem):
 		var high := float(i + 1) / float(TRUNK_SLICES)
 		var low_at := foot.lerp(held, low)
 		var high_at := foot.lerp(held, high)
-		var low_wide := wide * lerpf(1.0, TRUNK_TOP_SHARE, low)
-		var high_wide := wide * lerpf(1.0, TRUNK_TOP_SHARE, high)
-		canvas.draw_primitive(PackedVector2Array([_bent(low_at - Vector2(low_wide, 0.0), low), _bent(low_at + Vector2(low_wide, 0.0), low),
-			_bent(high_at + Vector2(high_wide, 0.0), high), _bent(high_at - Vector2(high_wide, 0.0), high)]), bark, none)
+		var low_wide := Vector2(wide * lerpf(1.0, TRUNK_TOP_SHARE, low), 0.0)
+		var high_wide := Vector2(wide * lerpf(1.0, TRUNK_TOP_SHARE, high), 0.0)
+		var points := PackedVector2Array([low_at - low_wide, low_at + low_wide, high_at + high_wide, high_at - high_wide])
+		if bent:
+			for corner in 4:
+				points[corner] = _bent_between(points[corner], low if corner < 2 else high, foot, held)
+		canvas.draw_primitive(points, bark, none)
 
 
 ## What lies on the ground about a tree's foot: the roots picture, its Roots Foot under the trunk's foot, never moving; or, for the
@@ -1739,7 +1901,9 @@ func _paint_backdrop(canvas: CanvasItem, over: Rect2):
 			var colour: Color = colours[int(_chance(i + 5) * colours.size()) % colours.size()]
 			canvas.draw_rect(Rect2(roof.position, Vector2(roof.size.x, roof.size.y * 0.5)), colour.darkened(0.18))
 			canvas.draw_rect(Rect2(roof.position + Vector2(0.0, roof.size.y * 0.5), Vector2(roof.size.x, roof.size.y * 0.5)), colour)
-			canvas.draw_line(Vector2(roof.position.x, roof.get_center().y), Vector2(roof.end.x, roof.get_center().y), colour.lightened(0.2), 4.0)
+			# Its ridge: a rectangle as the rest are, since the graphics card draws those all together, and a line between them made
+			# two draws of every roof (2803 of the Light stage's 3137; docs/performance.md).
+			canvas.draw_rect(Rect2(roof.position.x, roof.get_center().y - 2.0, roof.size.x, 4.0), colour.lightened(0.2))
 	canvas.draw_rect(over, Color(HAZE, FAR_HAZE))
 
 

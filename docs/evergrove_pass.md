@@ -25,8 +25,8 @@ words of Claude's are PROPOSAL, in `docs/design_status_ledger.csv` and `docs/wor
 | 4 | Sequences and cinematics, the Evergrove arc's tools | section 4 | Done 2026-12-17 |
 | 5 | Erysichthon: technical defects fixed, design concerns reported | section 7 | Done 2026-12-18 |
 | 6 | Reliability: previews against what happens, exploration | section 6 | Working copy, Claude and Codex, 19 December |
-| 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | To do |
-| 8 | Reactions as standard play, the first phase of the reliability brief of 24 December | that brief | Built 2026-12-24 (below, "The reliability brief") |
+| 7 | Sight and sound for Evergrove, performance, stability, the export | sections 5 and 8 | What needs no new art, sound or decision is built 2026-12-25 (below, "Phase 3"). The rest waits on pictures, sounds and the designer |
+| 8 | The reliability brief of 24 December: reactions as standard play (phase 1), then what lasts, interrupted moves, tethers, walls and two machines (phase 2) | that brief | Built 2026-12-24 and 25 (below, "The reliability brief") |
 | - | Tall objects, depth and the artist's specs | section 1 | Done in a separate session: trees in parts (`a209f46`), tall things as painted (`f9f6a77`); its wording is section 20 |
 
 ## What was there (the audit)
@@ -331,9 +331,156 @@ says Alithia's, the game has it as Enfina's); whether anybody's Study counts for
 readied; what a reaction leaves out of a cast. If the party ever has two turns in a round, the free reaction would come back at each of
 them: that is reported in the ledger, and no rule was made for it.
 
+### Phase 2: what lasts, moves in the middle of others, tethers, walls and two machines
+
+**How it was done.** Each system the brief names was read through and then played by a suite, on the code as it was and on the code as it
+is. Where what was meant was already settled, a fault was fixed, and its check failed first. Where it was not, it is under "Left for the
+designer". No number of a skill or an enemy was changed.
+
+**Spells carried between a map, a save and a fight** (suite `carried`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| Caught on a stealth map with the Hound out, two Hounds stood in the fight | One, where it stood and as hurt as it was |
+| Restart Stage, and a save made on a stealth map, took the spells back but not the castings they had cost, nor the free familiar. Fires stayed lit, and a save kept pouches and stacks as they had become | All of it goes back together, as it was on arriving |
+| A spell laid on the map turned up on a fight's other ground, and one laid there turned up on the map. The Hound was missing from such a fight | What is laid on one ground stays on it. What is on somebody goes with them. The Hound comes in beside its caller |
+| A familiar whose caster had fallen stayed, and came again on the next map, holding the party where it stood | It goes with its caster |
+| The Company Unseen cut short (caught, or the map left) left everybody with one player, in the save too | Each is steered by who steered them before |
+| A spell on somebody who does not go on with the party (a bought enemy, an image) lived on after the fight | It ends with the fight |
+| With everybody drowned but the Hound, the map went on with nobody to lead | That counts as everybody lost |
+| A ward, Shrink or Damage Transfer carried into a fight could not be dispelled, and a ward on the Hound was not on it in the next fight | Both work |
+| A guard could catch the party while the screen faded to another place, or during a rest spot's rainbow | Nobody is caught on the way out |
+| Daylight on somebody stayed where they first stood, when the party was rearranged before the first turn | It goes with them |
+
+**One move in the middle of another** (suites `interrupted`, `enemies`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| A reaction, a readied move or the action Keep Fighting gives, coming in the middle of somebody's move, wiped what that move had worked out: its gate, its raised element, the end of its wall | Each move keeps its own |
+| What came onto somebody meanwhile was tied to the interrupted spell's tether, and left with it | A tether holds only what its own spell put on |
+| A tethered spell that came to nothing took every condition of that kind off everybody | Only what it had put on itself |
+| A caster stopped before the spell landed still laid its ground, broke barrels and lit fires | Nothing of it lands |
+| A move readied through a deeper gate counted as its own gate once it went off | It counts as the gate it was paid through |
+| A move with limited uses cost none when readied, and could be readied with none left | Readying counts one, and is refused with none left |
+| After a raised cast, its element stayed on the caster | It ends with the cast |
+| A reaction's question said the blow would be raised, which a reaction never is | It says what will happen |
+| An amplification set for the next spell was used up by a reaction | It waits for the spell |
+| The prompt of a raised spell left out what a passive gives to its new element (Elemental Affinity, Resonance, Blessed in the Light) | It counts them |
+| Damage over time from a move itself, and being bucked off somebody big, were not shared under Damage Transfer | They are, as any harm |
+| The action Keep Fighting gives used up the one Grand Design had given back | They are apart |
+
+**Tethers** (suite `tethercost`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| The aim prompt said Breakthrough would take 9 off a tether, and it took 18. It lands two blows, and the prompt counted one | It says 18 |
+
+**Amplifying, and whose choice it is** (suite `replayed`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| A spell amplified by one player was cast unamplified on the other's machine: the choice was never sent | It goes with the spell. Both machines need this build (protocol 14) |
+| The prompt counted Overcharge for a spell that could not go that deep, or with no casting left to pay for it | It counts what the cast would come to |
+| An All Knowing enemy read what a player was about to amplify, which only that player's machine knows | It does not |
+| A question in the middle of a move went to whoever sat at the machine: what a Steal takes, which condition comes off, Compel's order, which way a Buffeted is driven, the element of a ward, Dispel Magic's gate, the pouch, a ward's offer, the step after a blow | It is asked of the player whose character it is, by name on one screen and on their own machine over a network |
+| With such a question open, the board could still be played | It waits for the answer |
+
+**Who an enemy goes for, and walls** (suite `breach`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| With nobody in reach, an enemy walked up to a Wall of Stone of the party's and stood there with a way round it open. An archer bought by the party shot at kegs | A thing is nobody to go for, as it already was no target to hit |
+| Somebody big never struck a wall to its south or east: it judged its reach from its corner | From the nearest tile it covers |
+
+**Host and joiner** (suites `heard` and `net`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| In a fight, the host's bags, purse, flags and lasting spells reached the joiner before the move that changed them was played there. A bribe was refused or paid twice, a potion went twice, a lever turned twice, Detect Magic was lost a round later | The joiner puts them on only when both stand at the same move |
+| A menu closed on the joiner sent what the fight had spent as if the menu had: 40 gold gone twice | What a fight spends is never the menu's, and what a menu changed before the fight is sent as it begins |
+| A bribe paid on the host, with gold the joiner had not heard of yet, was refused there | A move already made is made there too, and gold never goes below nothing |
+
+**Checks.** The suites on the code as it was: `carried` 42 failures, `interrupted` 39, `breach` 9, `replayed` 10 (the board not held) and
+`heard` 32. All pass now. `replayed` and `heard` play a fight with the players' own controls and then play it again from its moves alone, as
+the other machine does, comparing the two after every step (`tests/ReplayHarness.gd`). A new one, `tethercost`, lets every move in the game
+that does damage go at somebody holding a tether: each takes off what its prompt said, also behind temporary health, with Composure, and
+with an ally bearing half.
+
+**Read, played and found right:** what each kind of harm takes off a tether, Catalyst, the turn order when somebody joins or an initiative
+changes, what comes at a turn's start and end, a lethal blow under each of Enfina's techniques, dismissing and dispelling what a tether
+holds, and a rest wherever it is taken.
+
+**Known limits, left as they are**
+
+- Restart Stage does not take back gold, gear, learned spells, the clock or what has been explored, so gold found on a stealth map can be
+  found twice. The `saves` suite holds it to that.
+- Fly, Quicken, Seeming, lures and flares end when the map is left or a save is loaded.
+- Fire, ice and caltrops do not cross into the fights of the crossroads and the laboratory, whose terrain is a file of its own.
+- What two machines compare each turn is health, tiles, standing and conditions. Gates, uses and tethers are not in it.
+- Effects on guards do not carry into the fight. That is approved and not built (ledger, "Effects on guards carry into a fight").
+
+**Left for the designer** (in the [to-do list](to_do.md), "Shared systems"): Breakthrough's second blow, the three-gate limit of amplifying, two of Enfina's techniques
+once she has fallen, Element Up with readied moves, a stopped Self Destruct, and Erysichthon at walls.
+
+### Phase 3: what a frame costs, starting, exports, and the sight and sound of a place
+
+**What there was to go by.** The whole text of the brief of 16 December is not in the repository. What is left of its sections 5 and 8
+here is row 7 of the table above and the note under "Later batches". The 19 areas of section 5 are not listed anywhere, so what follows
+answers the reliability brief's own list for this phase, and nobody guessed at the 19.
+
+**What a frame costs** ([performance.md](performance.md) has every number and how to measure again)
+
+| What was dear | Before | Now |
+| --- | --- | --- |
+| Trees: every one was worked out and drawn again every frame, wherever it was | Evergrove with 40 trees, one in view: 14.5 ms a frame. With 120: 39.6 | 1.7 and 2.2. Without any it takes 1.4 |
+| The town below, behind the Light stage: each roof was two draws of its own | 3137 draw calls, 14 ms a frame | 339 draw calls, 7.0 ms |
+| The stealth bar asked who leads and what each key is called again and again in one refresh | 0.8 ms of every frame | 0.2, and the stage takes 6.3 ms |
+
+None of it is meant to look any different. For the trees that is checked: the probe `treesame` draws five kinds of tree both ways, each
+at rest and leaning two ways, and finds the same picture every time. A roof's ridge is a rectangle now, of the size its line had.
+
+**Starting, and importing** (suite `startup`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| A copy that was never imported, or only half, or had new scripts come in since, opened on a black window | It says what is missing and what to do about it. Tried on a fresh clone in each of the three states |
+| Godot now and then crashes in the middle of a first import, and what it had not reached was missing without a word | `tools/import_project.sh` starts it again from where it stopped, and names anything still not imported |
+| Every test run copied the old builds lying in the project's folder, 1.6 GB of them | They are left out |
+
+**Exports and what they depend on** (the probe `release`, `tools/check_pack.sh`)
+
+| What was wrong | What happens now |
+| --- | --- |
+| The export settings kept for a new computer had never reached git: the rule for each computer's own file covered them too | They are kept |
+| The playtest build carried 50 files made only for the editor, Truth Studio and the encounter editor among them, and a release 28 | They are left out. The release check fails when one of them, or anything new like them, would be in a release |
+| A computer with older export settings built with them and said nothing | `tools/release.sh` stops, and shows the line to copy |
+| Nobody started a build before it was packed and published | Both packs are started once first, and one that stops at an error is not packed |
+| Without the sounds, which are not on GitHub, a silent game was built and nothing said so | It stops and names what is missing, unless told to go on |
+
+Truth Studio's fault in the release check was settled on 24 December, in the export settings and not in Truth Studio (`544ffbb`).
+
+**The sight and sound of a place** (suites `wander`, `audio`, `atmos`)
+
+- A map can leave out any of what the view adds by itself: clouds' shadows, low mist, leaves, birds and so on, fourteen in all.
+  [What a map shows](what_a_map_shows.md).
+- An area's sound can be heard from outside it, have single sounds now and then, be there only at some hours, and say what steps sound
+  like. [Sound by place](sound_by_place.md).
+- An ordinary sound file in a slot that goes on and on (rain, wind, crickets) was silent. Every one of those slots is still empty, so
+  nobody had heard it. Fixed.
+
+**Known limits**
+
+- All of the frame times are from one computer, with a GeForce GTX 1070. The laptop has not been measured.
+- Nobody has listened to the new sound areas or looked at Evergrove with real trees on it. The tests prove that things are made and
+  play, not that they are right.
+- The import's crash is Godot's own. What causes it was not found: fourteen imports out of sixteen here had none.
+
+**Left for the designer** (in the [to-do list](to_do.md), "Sight, sound and builds"): what Evergrove should leave out, which sounds it should have and where,
+and the text of the brief of 16 December, if anything in its section 5 is still wanted.
+
 ## Later batches
 
-- **7. Sight and sound, performance, stability, export**: the 19 areas of section 5 for Evergrove, visual noise and the artist's
+- **7. Sight and sound, performance, stability, export** (what could be done without new art or decisions: above, "Phase 3"): the 19 areas of section 5 for Evergrove, visual noise and the artist's
   control; frame time on Evergrove; the export and the release check. Found on the way (2026-12-17): the release check fails
   because the Truth Studio editor plugin (`addons/truth_studio/plugin.gd`, since its own commit) names two files a release leaves
   out (`data/quests/try_oil.tres`, `dialogue/quests_stage.dialogue`). Nothing of this pass caused it. Fixed 2026-12-24

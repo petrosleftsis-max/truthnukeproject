@@ -21,6 +21,7 @@ config/icon="res://art/app_icon/icon.png"
 
 [autoload]
 
+StartupCheck="*res://ui/startup_check.gd"
 SkillDatabase="*res://data/databases/skill_database.gd"
 ItemDatabase="*res://data/databases/item_database.gd"
 CombatantDatabase="*res://data/databases/combatant_database.gd"

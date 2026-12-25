@@ -115,7 +115,7 @@ today's Ready does and what slice 1 does. Each happens once.
 |---|---|---|---|
 | The main action | preparing | preparing | preparing |
 | The gate: a spare casting first (Devotion), Cast Through, amplification, the Gate Voice, the "gate" and "spare" metrics | preparing | the gate alone (`spend_slot_for`): no spare casting, no Cast Through, no amplification, no Gate Voice | `_pay_for_cast`, as any cast, at preparing; the gate it was paid through kept and put back as `_casting_gate` when it goes off, so a dispel and an amplified spell see the right depth |
-| Uses per rest, ammunition, an item | preparing | items cannot be readied | preparing (Wind Shot has none; counted moves are tested in stage 2) |
+| Uses per rest, ammunition, an item | preparing | items cannot be readied; uses counted at readying since 25 December | preparing (Wind Shot has none; counted moves are tested in stage 2) |
 | The reaction | going off | `use_up_a_reaction` | `_spend_the_reaction`, so Reads the Form is asked (section 6); once per execution |
 | The casting itself: reactions to a cast (Counters Casters, InstaHack's Cancel Casting, Gate Devour), `comb.casting` | going off, before it lands | never: a readied spell is not seen being cast | `_react_to_casting` as it goes off, the one reaction pass a prepared move sets off in slice 1. Cut short there by InstaHack or Gate Devour [Confirmed, 2026-12-18]: the casting actually paid at preparing comes back, while the main action and the reaction stay spent and Gate Devour still devours the spell (section 7) |
 | Kindling's count (`spells_cast`), the Mimic's `last_player_skill_used`, a bubble's "using" | going off | never | going off, once |

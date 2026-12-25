@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 206 suites and takes a while. Each one boots the real game
+A full run is 209 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -165,6 +165,10 @@ itself (`resource_path` against its own path, `get_script()`, an unqualified sta
 editor has not scanned - its own included - does not compile, and neither does anything preloading it (tried 2026-12-17
 with the class cache emptied of MapChange, Routine, RoutineStep and Inhabitant; TreeArt the same day). The tests cannot
 catch it, since they scan their copy: strike the classes from a copy's `.godot/global_script_class_cache.cfg` and run it.
+**A copy that is not ready says so** (2026-12-25; `startup`): `ui/startup_check.gd`, the first autoload, puts what is missing in the
+window where there was a black one - never imported, an import that stopped, an autoload or the title screen that could not be read -
+and is silent in a built game. It names nothing of the game's, and has to stay first and stay so. To import from a terminal, use
+`tools/import_project.sh`: Godot 4.7.2 now and then crashes in the middle of a first import, and the script goes on from there.
 
 **Never name an unimported file from `ui/blue_theme.tres`.** Godot loads the
 project theme before it imports anything, so on a fresh clone a theme naming
@@ -256,6 +260,21 @@ take it as its turn begins (`_whole_field_move`, the test `_ai_whole_turn_move` 
 `DANGER_WASH`), and the legend gives each a line (`combat_ui.DANGER_EVERYWHERE`; the designer, 2026-12-18: "Feast availability
 receives the translucent red background, while Intuition remains a prediction"). `erysichthon` covers it.
 
+**Who it goes for** when nobody is in reach (`_ai_most_wanted`, `_ai_best_shot`) is asked of `_ai_would_go_for`: a thing on the map, somebody up
+on somebody and an image it knows for one are nobody. Walls of the party's in the way are the Evergrove breach's (`_grove_breach`, from the
+nearest tile a big one covers). `breach` covers both.
+
+**A move in the middle of another** (Combat section of that name; `interrupted`). What a move under way has worked out is kept on the fight in
+`WORKINGS` and on its maker in `THEIR_WORKINGS`. A reaction, a readied move, a prepared Wind Shot and the action Keep Fighting gives start with
+all of it as between moves (`_put_by`) and hand it back (`_take_up_again`). Anything new `_use_skill` keeps on the fight goes on the list, with what
+it is between moves: the suite looks for one left out. What a tethered move put on is told by `_note_what_they_carry` and `_put_on_since`. A
+cast stopped before it lands (`stopped`) lays, breaks and lights nothing.
+
+**Spells carried** (campaign/Evergrove.gd; `carried`, `grovetime`). `goes_on` is who goes on with the party after a fight, and so what can be
+carried. `same_place` is whether a fight is on the map's own ground: what is laid on one ground lies on no other, what is on somebody goes with
+them. `Campaign.CHECKPOINT_KEYS` and `_as_it_was` are what Restart Stage puts back and what a save on a stealth map holds, always the same. A map
+on its way out holds its watch (`StealthWatch.is_going`), and the Company Unseen gives everybody back to their player (`leave_the_company`).
+
 ## Rolls in a fight
 
 Every roll in a fight - to hit, contests, damage and heal ranges, breaking free,
@@ -272,6 +291,13 @@ network what they come to is sent like an answer. `fight_state()` is the fight
 as text - round, whose turn, everybody's side, health, tile, standing and
 conditions - and is what a replay is checked by. `rolls` reads Combat.gd and
 CController.gd for global rolls, and plays one fight twice from one seed.
+
+**A choice made in the middle of a move** names whose it is (`reaction_prompt.pick(..., whose)`, `ask_about(..., whose)`) and goes through
+`Net.decided`, which asks that player's machine, sends the answer and holds the board until it has come. How many gates deeper a spell goes is
+chosen on one machine only and sent with the "skill" move (`Combat.amplified_by`, `settle_amplify`). What a fight's own moves change of Campaign
+is `Net.FIGHT_KEYS`: on a joiner those are the fight's own, never a menu's change, and the host's say of them is put on only when both stand at
+the same move (`_in_step_with`, by `_moves_made`). `tests/ReplayHarness.gd` plays a fight by its controls and again from its moves alone: a new
+choice goes into a script of `replayed`, and what spends anything of Campaign's into `heard`.
 
 ## Projectiles
 
@@ -757,13 +783,17 @@ picture's own), Art Scale, and the piece's Tree Size and Flip (`_validate_proper
 canopy is the crown at `PIECE_Z_FRONT`, held at `attach_point` (`_paint_crown`). The trunk and the roots are canvases of their own (`_keep_the_parts`,
 `trunk_part`, `roots_part`; a placeholder tree too, in the game; in the editor and a reflection the one canvas draws it whole): the trunk sorted by its
 foot (`tree_foot`, `FOOT_BELOW_TILES` under the tile's middle; `trunk_sorts_at`; on a map `Depth.z_at`, in a fight a holder at z 1 in the fighters'
-layer), drawn in `TRUNK_SLICES` by `_bent` (a straight lean, the sway by the square of how far up, turned with the crown towards its top, and above
-Trunk Top one with the canopy), seen through about whoever stands behind its foot (`_see_through_the_trunk`, `_covering`, `trunk_cuts_now`); the roots
+layer), drawn in `TRUNK_SLICES` at rest and bent by its own shader as `_bent` says (a straight lean, the sway by the square of how far up, turned with
+the crown towards its top, and above Trunk Top one with the canopy; `_move_the_tree` tells it, and moves the crown's canvas: neither is drawn again
+for a lean or a sway, and the two sums have to agree, which the probe `treesame` shows in a window), seen through about whoever stands behind its foot
+(`_see_through_the_trunk`, `_covering`, `trunk_cuts_now`); the roots
 at `ROOTS_Z` on a map's floor, just over raised ground it stands on, and at the ground's z in a fight. How high its crown stands is `crown_height`. What
 paints a piece takes the canvas's own transform (`_paint(canvas, base)`, `draw_set_transform_matrix(base * ...)`), so a reflection in water
 (`mirror_line`, the foot's) is not undone by a crown's rocking. A painted picture is drawn `LINEAR_WITH_MIPMAPS` (`_filter_for`) and not repeated.
 DepthPiece reaches TreeArt by its path (`TreeArtScript`, a preload), never its class name: named, a game run before the editor had scanned the new
-class (the Project Manager's Run, a fresh pull) could not read DepthPiece, and every map with a piece on it broke (tried 2026-12-17). A thing
+class (the Project Manager's Run, a fresh pull) could not read DepthPiece, and every map with a piece on it broke (tried 2026-12-17). A piece the
+view shows nothing of is kept up about twice a second (`_in_view`, `_reach_now`, `rests_headless`; `docs/performance.md`), so whatever a piece asks
+of the world each frame goes in `_keep_up`, and what of it may be drawn further off goes in `_reach_now`. A thing
 that stands is drawn at z 1 in a fight's layer (`_stand_in_a_fight`), with the fighters: at 0 it was under every one of them. In the
 editor a piece draws the ground it stands over. Headless it is hidden and does not run. An Arch draws its front only where what stands to its south is lower (`_front_shows`): over a way through
 a wall that runs north to south only its top shows, and the designer took the Light stage's two for doors, so those ways have real `StealthDoor`s
@@ -1265,6 +1295,10 @@ import the real project, or the Project Manager's run keeps the old picture with
 `_wary` and `_fighting` beside it, `_process` eases them by `standing_now()`, `thin`, `swell`; `Combat._turn_the_music`,
 `_last_leader_felled`.
 
+**What a map leaves out** (`docs/what_a_map_shows.md`; `atmos`; 2026-12-25, PROPOSAL). MapSetup's Leaves Out turns off what of the view's own weather
+and life its pictures do not want: `LightView.Shows` and the export's list, the same order, appended only, asked by `LightView.leaves_out` and kept
+in `Campaign.map_leaves_out`. A new effect of the view's own asks it. What a rule goes by (rain, thick fog, the dark, ice) is not on the list.
+
 **The Town Demo, 2026-11-27** (`maps/TownDemo.tscn`, the designer's painting; on the title screen but in the public build; suite
 `towndemo`): an `EntryPoint` at 10,12, a `MapSetup` (the four at level 8, Dusk), `LightSource` street lamps (placed again by the
 designer, 2026-12-03, fourteen of them On The Wall, five told their side), four
@@ -1348,7 +1382,9 @@ puppet keeps every guard and shows what the host's state says; the Light stage's
 `deep`. `Roamer` extends `EncounterInteractable` (`Mood`, `sees_party`, `hold_still`; `use(scene)` on meeting). `RestSpot`
 (`Campaign.rest_spots`; `rest_here`, and from its menu `_rest_from_menu` puts up `RestPanel` with `on_a_map` when `_rest_has_choices`:
 Meditate, Resuscitate; once a day a spot, `rested_today` by the flag `rested_on:`, and no preparing of spells; `travel_to` by `Campaign.travel_to_map(map, RestSpot.ENTRY_PREFIX + id)`, which
-`_start_position` reads; `dream`). `SoundArea` (`surface_at`, read by `Footsteps.step`; its ambience a looped stand-in). `Memento.use`
+`_start_position` reads; `dream`). `SoundArea` (`docs/sound_by_place.md`; `surface_at`, read by `Footsteps.step` before the TileSet's
+own **Surface** layer; a bed heard from outside it by how near, `_near`; `now_and_then`; an `Hours` under it). A looping slot's sound
+goes through `GameSounds.looped`: one imported with no loop of its own is silent with only `loop_mode` turned on. `Memento.use`
 from `OutsideMoves.use` for the appended Uses STOP_TIME, LOOK_BACK and FIND_THE_WAY (SkillDefinition `outside_use` 25-27).
 `ShiftingRoom` (its layouts are its hidden TileMap children; `shift` reads the blocking, climbing, light and depth again) and
 `LoopingCorridor` (`breaks_on_flag`). `ClueBook.shown_text` (`[struck=flag]...[/struck]`) in the Journal; `Campaign.lose_clue` and

@@ -414,6 +414,95 @@ func sound_by_place(scene: ExplorationScene):
 	await settle(2)
 	var yard: SoundArea = node(scene, "Sound1_1")
 	ok(yard.party_inside, "the party is in the yard's bed of wind")
+	# One of a place's own, heard from outside it (2026-12-25; docs/sound_by_place.md): a stream four tiles to the east of them.
+	var here := scene.party_position()
+	var stream := SoundArea.new()
+	stream.name = "Stream"
+	stream.sound = a_sound(0.4)
+	stream.size_tiles = Vector2i(2, 2)
+	stream.heard_from_tiles = 6
+	stream.position = Vector2(Grid.tiles(4.0), 0.0) + scene._tile_map.get_parent().to_local(here)
+	scene._tile_map.get_parent().add_child(stream)
+	await settle(2)
+	ok(not stream.party_inside and stream.wanted_share > 0.3 and stream.wanted_share < 0.7, "a sound heard from six tiles off is half as loud three and a half off",
+		"%.2f" % stream.wanted_share)
+	scene.party.teleport(here + Vector2(Grid.tiles(2.5), 0.0))
+	await settle(2)
+	var nearer := stream.wanted_share
+	scene.party.teleport(stream.global_position)
+	await settle(2)
+	ok(nearer > 0.8 and nearer < 1.0 and stream.party_inside and stream.wanted_share == 1.0, "louder nearer, and all of it inside", "%.2f" % nearer)
+	scene.party.teleport(here - Vector2(Grid.tiles(3.0), 0.0))
+	await settle(2)
+	ok(stream.wanted_share == 0.0, "past its reach, nothing", "%.2f" % stream.wanted_share)
+	scene.party.teleport(here)
+	stream.heard_from_tiles = 0
+	await settle(2)
+	ok(stream.wanted_share == 0.0, "and with none, only inside, as it always was")
+	# An Hours under it: heard at its own hours only, and only then is the ground its Surface.
+	stream.position = scene._tile_map.get_parent().to_local(here)
+	stream.surface = SoundArea.Surface.LEAVES
+	yard.surface = SoundArea.Surface.AS_IT_IS
+	await settle(2)
+	ok(stream.party_inside and SoundArea.surface_at(here) == "leaves", "standing on fallen leaves, their steps sound of them")
+	stream.visible = false
+	await settle(2)
+	ok(not stream.party_inside and SoundArea.surface_at(here) != "leaves", "but not while it is away for the hour")
+	stream.visible = true
+	# Now and then.
+	stream.now_and_then = [a_sound(0.1), a_sound(0.1)] as Array[AudioStream]
+	stream.seconds_between = Vector2(0.05, 0.1)
+	await wait(0.6)
+	ok(stream.heard_now_and_then >= 3, "every so often one of its single sounds is heard", "%d" % stream.heard_now_and_then)
+	var far_off := 0
+	for i in 200:
+		var from_there: Vector2 = stream._somewhere_near(here)
+		far_off += int(not stream.covers_rect().grow(1.0).has_point(from_there))
+	ok(far_off == 0, "always from somewhere in it")
+	stream.queue_free()
+	yard.surface = SoundArea.Surface.GRASS
+	await settle(2)
+	# What the tiles themselves are underfoot, where their TileSet says.
+	var tile_map: TileMap = scene._tile_map
+	var own_tiles: TileSet = tile_map.tile_set
+	var with_layer: TileSet = own_tiles.duplicate(true)
+	tile_map.tile_set = with_layer
+	with_layer.add_custom_data_layer()
+	var layer := with_layer.get_custom_data_layers_count() - 1
+	with_layer.set_custom_data_layer_name(layer, SoundArea.SURFACE_LAYER)
+	with_layer.set_custom_data_layer_type(layer, TYPE_STRING)
+	yard.surface = SoundArea.Surface.AS_IT_IS
+	await settle(2)
+	# The map it asks is the view's, which headless there is none of: one that only knows the map stands in.
+	var had: LightView = LightView.showing
+	var view := LightView.new()
+	view._tile_map = tile_map
+	LightView.showing = view
+	ok(SoundArea.surface_at(here) == "", "a TileSet with a Surface layer and nothing in it says nothing")
+	var painted := tile_map.get_cell_tile_data(0, tile_map.local_to_map(tile_map.to_local(here)))
+	painted.set_custom_data(SoundArea.SURFACE_LAYER, "Earth")
+	ok(SoundArea.surface_at(here) == "earth", "a tile whose Surface says earth is earth underfoot", SoundArea.surface_at(here))
+	painted.set_custom_data(SoundArea.SURFACE_LAYER, "custard")
+	ok(SoundArea.surface_at(here) == "", "and one that says something there are no steps for is as it is")
+	painted.set_custom_data(SoundArea.SURFACE_LAYER, "earth")
+	yard.surface = SoundArea.Surface.GRASS
+	ok(SoundArea.surface_at(here) == "grass", "an area over it has the last word")
+	LightView.showing = had
+	view.free()
+	tile_map.tile_set = own_tiles
+	await settle(2)
+	ok(SoundArea.surface_at(here) == "grass", "the yard as it was")
+
+
+## A plain sound with no loop of its own, as an ordinary WAV is imported.
+func a_sound(seconds: float) -> AudioStreamWAV:
+	var wave := AudioStreamWAV.new()
+	wave.format = AudioStreamWAV.FORMAT_16_BITS
+	wave.mix_rate = 8000
+	var data := PackedByteArray()
+	data.resize(int(seconds * 8000.0) * 2)
+	wave.data = data
+	return wave
 
 
 func talking_things(scene: ExplorationScene):

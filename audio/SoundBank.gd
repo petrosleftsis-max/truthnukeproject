@@ -149,15 +149,20 @@ class_name SoundBank
 @export var dream: AudioStream
 @export var lethe: AudioStream
 @export var gate_voice: AudioStream
-## Beds of sound for a place (SoundArea): wind out in the open, a city's murmur, drips underground, the dream's own. Looped quietly.
+## Beds of sound for a place (SoundArea): wind out in the open, a city's murmur, drips underground, the dream's own, a wood's leaves,
+## water running. Looped quietly.
 @export var ambience_wind: AudioStream
 @export var ambience_city: AudioStream
 @export var ambience_drips: AudioStream
 @export var ambience_dream: AudioStream
-## Steps by what is underfoot (SoundArea's surface): stone, wood, grass. Water's is step_wet.
+@export var ambience_leaves: AudioStream
+@export var ambience_water: AudioStream
+## Steps by what is underfoot (SoundArea's surface, or the tile's own): stone, wood, grass, earth, fallen leaves. Water's is step_wet.
 @export var step_stone: AudioStream
 @export var step_wood: AudioStream
 @export var step_grass: AudioStream
+@export var step_earth: AudioStream
+@export var step_leaves: AudioStream
 
 @export_group("Voices in a fight")
 ## One of each for everybody, pitched for who it is as their voice ticks are (SoundFollows.voice_pitch): an effort with a blow

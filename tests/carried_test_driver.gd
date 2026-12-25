@@ -45,6 +45,7 @@ func run_sections():
 	await only_the_hound_left()
 	await the_company_cut_short()
 	await leaving_as_they_are_seen()
+	await off_by_the_rainbow()
 	DirAccess.remove_absolute(SaveGame.path_of(SLOT))
 
 
@@ -499,6 +500,20 @@ func moved_before_it_starts():
 ## --- Caught on a stealth map ---
 
 
+## Prometheus calls the Hound on the map, beside him, and it walks with them.
+func call_the_hound(m: Dictionary) -> bool:
+	var lead: Vector2i = OutsideMoves.member_tile(m.scene, "prometheus")
+	var called := false
+	for tile in Grove.diamond(lead, 5):
+		called = called or (tile != lead and GroveMap.place(m.scene, "prometheus", "kindled_hound", tile, NOWHERE))
+	ok(called, "the Hound is called on the map", "'%s', at %s" % [OutsideMoves.refusal(m.scene, "prometheus", "kindled_hound"), lead])
+	if called:
+		GroveMap.companion(m.scene)
+		await settle(3)
+		GroveMap.companion(m.scene)
+	return called
+
+
 func caught_with_the_hound():
 	log_line("======== caught with the Hound out ========")
 	var m = await open_map()
@@ -507,17 +522,9 @@ func caught_with_the_hound():
 	await settle()
 	var guard = add_guard(m, "Watch", m.post)
 	var watch = await watch_it(m, m.post + Vector2i.LEFT * 2)
-	var lead: Vector2i = OutsideMoves.member_tile(m.scene, "prometheus")
-	var called := false
-	for tile in Grove.diamond(lead, 5):
-		called = called or (tile != lead and GroveMap.place(m.scene, "prometheus", "kindled_hound", tile, NOWHERE))
-	ok(called, "the Hound is called on the map", "'%s', at %s" % [OutsideMoves.refusal(m.scene, "prometheus", "kindled_hound"), lead])
-	if not called:
+	if not await call_the_hound(m):
 		await close_map(m)
 		return
-	GroveMap.companion(m.scene)
-	await settle(3)
-	GroveMap.companion(m.scene)
 	var stands: Vector2i = OutsideMoves.member_tile(m.scene, "kindled_hound")
 	Campaign.party_state["kindled_hound"].hp = 17
 	GroveMap.companion(m.scene)
@@ -553,6 +560,8 @@ func restarted():
 	Campaign.containers = {"cyrus": {"belt": "simple_belt", "pouch": "", "backpack": "travellers_pack"}}
 	Campaign.stacks = {"cyrus": {1: 2}}
 	Campaign.outside_spent = {"prometheus": [0, 0, 1]}
+	Campaign.set_flag("pulled_before")
+	Campaign.set_inventory("cyrus", ["cure_potion", "small_bomb"])
 	Campaign.map_elements[MAP] = {"fire": {}, "burnt": {}, "ice": {}, "wet": {}, "placed": true}
 	Campaign.save_stealth_checkpoint(MAP, scene.party.position_of_leader())
 	var as_it_was := {}
@@ -560,12 +569,15 @@ func restarted():
 		var value = Campaign.get(key)
 		as_it_was[key] = value.duplicate(true) if value is Dictionary else value
 	var iris: Array = Campaign.gates_left_outside("alithia").duplicate()
-	# A spell paid for, a familiar called for nothing, a pouch put on, a fire lit.
+	ok(as_it_was.flags.get("pulled_before", false) and as_it_was.inventories.cyrus.has("cure_potion"), "a lever pulled and a potion carried, on arriving", str(as_it_was.inventories.cyrus))
+	# A spell paid for, a familiar called for nothing, a pouch put on, a fire lit; another lever, and the potion drunk.
 	ok(OutsideMoves.use(scene, "alithia", "detect_magic") and Campaign.gates_left_outside("alithia") != iris, "Detect Magic is cast, and paid for")
 	Campaign.outside_spent = {"prometheus": [0, 0, 1], "alithia": [0, 0, 1]}
 	Campaign.free_familiar_used = true
 	Campaign.containers = {"cyrus": {"belt": "simple_belt", "pouch": "", "backpack": ""}}
 	Campaign.stacks = {}
+	Campaign.set_flag("pulled_here")
+	Campaign.set_inventory("cyrus", ["", "small_bomb", "medicine"])
 	Campaign.map_elements[MAP].fire[m.post] = {"left": 3, "blown": false}
 	var saved: Dictionary = Campaign.snapshot(MAP, scene.party.position_of_leader())
 	for key in as_it_was:
@@ -656,7 +668,7 @@ func only_the_hound_left():
 
 func the_company_cut_short():
 	log_line("======== the Company Unseen, cut short ========")
-	for how in ["caught", "left"]:
+	for how in ["caught", "left", "over"]:
 		var m = await open_map()
 		Campaign.set_party(["prometheus", "cyrus", "alithia"], 32)
 		Campaign.learned_spells = {"prometheus": BOOK}
@@ -671,6 +683,13 @@ func the_company_cut_short():
 		ok(OutsideMoves.use(m.scene, "prometheus", "company_unseen") and watch.company_on(), "%s: the company is under way" % how)
 		await settle(2)
 		ok(Coop.keys_of(1).is_empty(), "%s: and all of them follow Cyrus's player" % how)
+		var meanwhile: Dictionary = Campaign.snapshot(MAP, m.scene.party.position_of_leader()).controllers
+		ok(meanwhile.get("alithia", 0) == 1 and meanwhile.get("prometheus", 0) == 1, "%s: a save made meanwhile has each with their own player" % how, str(meanwhile))
+		if how == "over":
+			await call_the_hound(m)
+			ok(Campaign.party_order.has("kindled_hound") and Coop.controller_of("kindled_hound") == 0, "over: the Hound called meanwhile is with them, and follows too")
+			watch._company_goes_on(watch.company_left + 1.0)
+			ok(not watch.company_on() and Coop.controller_of("kindled_hound") == 1, "over: and then goes with Prometheus's player", str(Campaign.controllers))
 		if how == "caught":
 			watch._caught_by(guard)
 		await settle(2)
@@ -707,5 +726,42 @@ func leaving_as_they_are_seen():
 	ok(watch.spotted_by == null, "a guard is sure of nobody who is already on the way to another map")
 	ok(Campaign.current_map == "res://maps/stealth_stages/stealth_1.tscn" and not Campaign.return_to_position, "and that map is where they go", str([Campaign.current_map, Campaign.return_to_position]))
 	Campaign.current_encounter = null
+	Campaign.current_map = MAP
+	await close_map(m)
+
+
+## A rest spot whose rainbow takes a while with no window, too.
+class SlowRainbow extends RestSpot:
+	func _rainbow():
+		for i in 20:
+			await get_tree().process_frame
+
+
+func off_by_the_rainbow():
+	log_line("======== seen as the rainbow takes them ========")
+	var m = await open_map()
+	Campaign.set_party(["enfina", "cyrus", "prometheus", "alithia"], 18)
+	await settle()
+	var guard = add_guard(m, "Watch", m.post)
+	var watch = await watch_it(m, m.post + Vector2i.RIGHT * 2)
+	var spot := SlowRainbow.new()
+	place(m, spot, m.post + Vector2i.RIGHT * 2, "Fire")
+	await settle(2)
+	Campaign.rest_spots["far"] = {"map": "res://maps/stealth_stages/stealth_1.tscn", "at": Vector2.ZERO, "name": "Far Fire"}
+	spot.interact(m.scene)
+	ok(spot.is_menu_open(), "the rest spot asks where to")
+	settle_guard(watch, guard)
+	spot.travel_to("far")
+	for i in 10:
+		await get_tree().process_frame
+		watch._process(0.1)
+	ok(not spot.is_menu_open() and not SceneTransition.is_changing(), "the menu is shut, and the rainbow not over")
+	ok(m.scene.is_holding() and watch.spotted_by == null and watch.suspicion.get(guard, 0.0) == 0.0, "and the guard in front of them has not looked up", str(watch.suspicion.get(guard)))
+	SceneTransition._changing = true
+	await settle(20)
+	SceneTransition._changing = false
+	ok(Campaign.current_map == "res://maps/stealth_stages/stealth_1.tscn" and Campaign.target_entry == RestSpot.ENTRY_PREFIX + "far", "and to the other fire they go", str([Campaign.current_map, Campaign.target_entry]))
+	Campaign.current_encounter = null
+	Campaign.target_entry = ""
 	Campaign.current_map = MAP
 	await close_map(m)

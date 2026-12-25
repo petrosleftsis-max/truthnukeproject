@@ -32,7 +32,7 @@ computer, it runs here, not on the other one.
 | The music | `audio/music/*.wav` and their `.wav.import` | 120 MB | Three tracks. Without them fights are quiet, and the `gear` and `editor` suites fail. |
 | The artist's backups | `Messengers of Truth - Art Backups` beside the project folder | 17 MB | Verified, dated copies of `art/`, made by `Save Artist Work.cmd`. Keep the second copy on a separate drive too (`docs/artist_safety.md`). |
 | The artwork audit | `artwork_audit_2026-12-11.zip` beside the project folder | - | `docs/to_do.md` refers to it. |
-| Export settings | `export_presets.cfg` in the project folder | small | Ignored by Git. Copy it, or set the presets up again (README, "Exporting"). The release presets are kept in `tools/release_presets.cfg`. |
+| Export settings | `export_presets.cfg` in the project folder | small | Ignored by Git. No need to copy it: the same presets are kept in `tools/export_presets.cfg`, and `tools/release.sh` takes them from there. |
 | Truth Studio's local data | `.godot/truth_studio.json`, and any `truth_bug_*`, `truth_coverage.json` there | small | Favourites, collections, statuses, review notes, saved setups (`docs/truth_studio.md`). Copy these files only, not the rest of `.godot/`, which the editor rebuilds. |
 | A tileset recovery copy | `.godot/terrain-recovery/terrain_tileset-2026-12-15-farm.tres.bak` | 4 KB | A backup of the farm tileset from 2026-12-15. Copy it if you still want it. |
 | Saves and settings | `%APPDATA%\Godot\app_userdata\Messengers of Truth\` | 12 KB of saves | `saves/`, `settings.cfg` (Options), `glossary_seen.cfg` (what the glossary marks as read) and `dialogue_manager_user_config.json`. Logs and caches are not needed. |
@@ -59,13 +59,13 @@ computer, it runs here, not on the other one.
 1. On a computer that has the project already, look at `git status` there first: commit or set aside anything left from
    before, then `git pull`. Anywhere else, clone it. Check `git log` against GitHub.
 2. Put the audio back (the copied folders, or `tools/place_sfx.ps1` from the sources).
-3. Import once with the editor closed: `godot --headless --path . --import`. Then open the editor and let it finish.
-   On a fresh clone that first import can crash while it does the fonts (one try in three on the laptop, 24 December). Run it
-   again: it went through the second time, and the Evergrove map came up with its tileset and both pictures.
+3. Import once with the editor closed: `tools/import_project.sh`, in Git Bash. Then open the editor and let it finish.
+   Godot itself can crash in the middle of a first import, while it saves the fonts (one try in three on the laptop, two in
+   sixteen on the other computer). The script starts it again until it is done, and says if anything was left out.
+   If you run the game too early, its window now says that this copy is not ready to run, in place of a black screen.
 4. Turn Truth Studio on again (Project Settings, Plugins), and keep `project.godot`'s change out of commits.
-5. Put `export_presets.cfg` in place, or set the presets up again.
+5. To build, copy `tools/export_presets.cfg` to the project folder as `export_presets.cfg`. `tools/release.sh` does it by itself.
 6. Run every suite: `tests/run.sh`. With the music and sounds in place, `gear`, `editor` and Erysichthon's growl check pass
-   too. On the laptop `net` often fails at "the joiner is seated": the second game takes about 45 seconds to start there and the
-   suite allows 40. Given longer, all of it passes (24 December).
+   too. `net` now waits up to four minutes for the second game to start, which took 45 seconds on the laptop.
 7. Copy your saves and settings into the new `%APPDATA%\Godot\app_userdata\Messengers of Truth\` if you want to go on with a
    playthrough.

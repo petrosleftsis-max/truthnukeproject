@@ -1310,6 +1310,8 @@ func fight_begins(combat: Combat):
 	_turn_fresh = true
 	_steering_noted = _plain_controllers(Campaign.controllers)
 	_moves_made = 0
+	# What a menu still open here has changed goes now: from here on the bags are the fight's.
+	send_menu_changes()
 	for key in FIGHT_KEYS:
 		_change_base.erase(key)
 	_history.clear()

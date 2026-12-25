@@ -105,7 +105,8 @@ Frost Round appears twice on purpose: `cyrus_pistol` as he fires and `weak_ice_a
 - **A "sword" sound from the designer:** it goes on what `metallic_scrape` would have been on: Sweep
   Strike, Chain Hook, Disarm. They keep Metal Strike until then.
 - **Not placed, not answered yet:** `frog`, `train_passby`, `funny_boing_1`, `funny_boing_2`.
-- **`audio/ambience/`:** 39 long files, not used. The game has no ambience slot, only music.
+- **`audio/ambience/`:** 39 long files, not used yet. A map's SoundArea can play any of them once it is placed
+  (`docs/sound_by_place.md`, 2026-12-25).
 
 ## What is still on old or stand-in sounds
 

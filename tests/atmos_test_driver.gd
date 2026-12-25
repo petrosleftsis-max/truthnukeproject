@@ -2,7 +2,8 @@ extends "res://StealthHarness.gd"
 ## More to look at (LightView; the designer, 2026-11-13, proposals 21: "I like all the new suggestions you can do them"): what each
 ## wants of the sky - leaves and petals on the wind, birds' shadows, the low mist, far lightning, the night's darker edges - and each
 ## drawn when it should be on the Light stage's yard: its pond, lights mirrored in the wet, glowing after dark, smoke and cloth in the
-## wind, a flock going over, a far flash, the sky's pixels showing for a moment.
+## wind, a flock going over, a far flash, the sky's pixels showing for a moment. And what a map leaves out (MapSetup's Leaves Out):
+## each of them gone from it when it says so, and nothing that is a rule.
 
 const STAGE := "res://maps/stealth_stages/stealth_9.tscn"
 
@@ -17,6 +18,7 @@ func time_limit() -> float:
 
 func run_sections():
 	what_each_wants()
+	what_a_map_leaves_out()
 	await on_the_stage()
 
 
@@ -90,6 +92,63 @@ func what_each_wants():
 	view.free()
 	Campaign.reset()
 	log_line("")
+
+
+## MapSetup's Leaves Out (LightView "What a map leaves out"; 2026-12-25), each asked for by itself.
+func what_a_map_leaves_out():
+	log_line("======== what a map leaves out ========")
+	Campaign.reset()
+	var named: PackedStringArray = PackedStringArray()
+	var setup := MapSetup.new()
+	for property in setup.get_property_list():
+		if property.name == "leaves_out":
+			named = String(property.hint_string).split(",")
+	ok(setup.leaves_out == 0, "a map leaves nothing out unless it says so")
+	setup.free()
+	var out_of_step := []
+	for what in LightView.Shows.size():
+		var first: String = String(LightView.Shows.keys()[what]).get_slice("_", 0).to_lower()
+		if what >= named.size() or not named[what].to_lower().contains(first.trim_suffix("s")):
+			out_of_step.append("%s: %s" % [LightView.Shows.keys()[what], named[what] if what < named.size() else "nothing"])
+	ok(named.size() == LightView.Shows.size() and out_of_step.is_empty(), "the Inspector's list is in the view's own order", ", ".join(out_of_step))
+	var view := LightView.new()
+	var day := {"amount": 1.0, "clouds": 0.0, "wind": 0.6}
+	var night := {"amount": 0.46, "clouds": 0.0, "wind": 0.0}
+	var asked := {}
+	go_to("autumn", 12)
+	asked[LightView.Shows.LEAVES] = func() -> float: return view._leaves_wanted(day).amount
+	shown_and_not(asked)
+	asked.clear()
+	asked[LightView.Shows.BIRDS] = func() -> float: return view._birds_wanted({"amount": 1.0, "clouds": 0.0, "wind": 0.0})
+	shown_and_not(asked)
+	asked.clear()
+	go_to("summer", 23)
+	Campaign.weather_fixed = {"name": "storm", "from_day": Campaign.day_number() + 1, "until_day": Campaign.day_number() + 1}
+	asked[LightView.Shows.LOW_MIST] = func() -> float: return view._ground_mist_wanted(night)
+	asked[LightView.Shows.FIREFLIES] = func() -> float: return view._fireflies_wanted(night)
+	asked[LightView.Shows.FAR_LIGHTNING] = func() -> float: return view._far_lightning_wanted(night)
+	asked[LightView.Shows.DARK_EDGES] = func() -> float: return 1.0 if view._grade_wanted({"amount": 0.46, "saturation": 1.0, "contrast": 1.0}) else 0.0
+	shown_and_not(asked)
+	Campaign.weather_fixed = {}
+	view.free()
+	Campaign.reset()
+	log_line("")
+
+
+## Each of `asked` there with nothing left out, gone with it alone left out, and there again with everything else left out.
+func shown_and_not(asked: Dictionary):
+	var all := (1 << LightView.Shows.size()) - 1
+	for what in asked:
+		var how: Callable = asked[what]
+		Campaign.map_leaves_out = 0
+		var there: float = how.call()
+		Campaign.map_leaves_out = 1 << what
+		var gone: float = how.call()
+		Campaign.map_leaves_out = all & ~(1 << what)
+		var others: float = how.call()
+		ok(there > 0.0 and gone == 0.0 and others == there, "%s: there, gone when a map leaves it out, and there when it leaves out the rest" % \
+			String(LightView.Shows.keys()[what]).to_lower().replace("_", " "), "%.2f, %.2f, %.2f" % [there, gone, others])
+	Campaign.map_leaves_out = 0
 
 
 func on_the_stage():
@@ -231,6 +290,7 @@ func on_the_stage():
 		and view.light.under_the_sky(entry.source.tile) and entry.bloom.modulate.a > 0.05)
 	ok(still_glowing.is_empty(), "and a light out in the sun has no glow", "%d glowing" % still_glowing.size())
 	ok(not view._ground_mist.visible, "and the low mist has gone")
+	await on_a_map_that_leaves_all_out(scene, view)
 	LightView.plays_headless = false
 	LightView.sky_ease_seconds = 2.5
 	for node in get_tree().root.find_children("*", "", true, false):
@@ -241,3 +301,49 @@ func on_the_stage():
 	await settle()
 	Campaign.reset()
 	log_line("")
+
+
+## The same yard, its MapSetup told to leave all of it out: nothing of the view's own, and every weather that is a rule as it was.
+func on_a_map_that_leaves_all_out(scene: ExplorationScene, view: LightView):
+	log_line("-- on a map that leaves all of it out")
+	var setup := scene._map_setup()
+	var tree: DepthPiece = scene.find_child("YardTree", true, false)
+	Campaign.set_weather("overcast", 3)
+	await settle(3)
+	var clouds_there: bool = view._clouds.visible
+	Campaign.set_weather("clear", 3)
+	await settle(3)
+	var shade_there: float = tree.shade_now()
+	setup.leaves_out = (1 << LightView.Shows.size()) - 1
+	Campaign.map_leaves_out = setup.leaves_out
+	Campaign.set_weather("overcast", 3)
+	await settle(3)
+	ok(clouds_there and not view._clouds.visible, "no clouds' shadows, though the sky is overcast")
+	Campaign.set_weather("clear", 3)
+	await settle(3)
+	ok(shade_there > 0.0 and tree.shade_now() == 0.0 and not tree._shade.visible, "no dappled shade under the yard's tree at noon", "%.2f before" % shade_there)
+	Campaign.set_clock(23)
+	await settle(3)
+	ok(float(view._grade.material.get_shader_parameter("vignette")) == 0.0, "at night the view's edges are no darker")
+	ok(not view._ground_mist.visible and not view._reflections.visible, "no low mist, and no lights in the pond")
+	var glowing := view._lights.filter(func(entry): return entry.get("bloom") != null and entry.bloom.modulate.a > 0.0)
+	var moths := view._lights.filter(func(entry): return entry.get("moths") != null and entry.moths.emitting)
+	ok(glowing.is_empty() and moths.is_empty() and not view._lights.is_empty(), "its lights still light, with no glow round them and no moths",
+		"%d lights" % view._lights.size())
+	# What is a rule is there whatever the map says.
+	Campaign.set_weather("rain", 3)
+	await settle(3)
+	ok(view._rain != null and view._rain.emitting, "it still rains")
+	Campaign.set_weather("fog", 3)
+	await settle(3)
+	ok(Light.thick(view._sky_shown) and view._mist.visible, "and a fog thick enough to hide in is still seen", "mist %.2f" % float(view._sky_shown.get("mist", 0.0)))
+	# Opened, a map says it for itself: put to the test by the map being opened again as it is now.
+	Campaign.map_leaves_out = 0
+	scene._begin_light()
+	ok(Campaign.map_leaves_out == setup.leaves_out, "a map's MapSetup says so as it opens")
+	setup.leaves_out = 0
+	scene._begin_light()
+	ok(Campaign.map_leaves_out == 0, "and says nothing where it says nothing")
+	Campaign.set_weather("clear", 3)
+	Campaign.set_clock(12)
+	await settle(3)

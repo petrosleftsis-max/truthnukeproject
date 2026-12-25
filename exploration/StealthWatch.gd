@@ -507,10 +507,13 @@ func _restore(state: Dictionary):
 ## but only out of everybody's sight, the rule combat's Stealth goes by.
 
 
-## Whoever is steering, by combatant key.
+## Whoever is steering, by combatant key: the first of Campaign.party_members(), asked for by itself, since the watch and its bar
+## ask it a dozen times a frame.
 func leader_key() -> String:
-	var members = Campaign.party_members()
-	return members[0].key if not members.is_empty() else ""
+	for key in Campaign.living_party():
+		if CombatantDatabase.combatants.has(key):
+			return key
+	return ""
 
 
 ## The disguises the leader is carrying.

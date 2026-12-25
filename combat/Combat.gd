@@ -9070,6 +9070,8 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 	var raising := raised or would_raise(attacker, skill)
 	if raising and not raised:
 		attacker["element_upgraded_cast"] = true
+	# Each blow of it by itself, for a move of more than one (a tether loses by the blow).
+	var blows := []
 	for effect in skill.all_effects():
 		if effect == null or effect.applies_to_caster:
 			continue
@@ -9077,7 +9079,8 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 			EffectDefinition.EffectType.DAMAGE:
 				result.deals_damage = true
 				var element = Damage.upgraded_form(effect.damage_type) if raising else effect.damage_type
-				result.damage += resisted_damage(target, element, skill_damage(attacker, target, skill, power, element))
+				blows.append(resisted_damage(target, element, skill_damage(attacker, target, skill, power, element)))
+				result.damage += blows.back()
 			EffectDefinition.EffectType.HEAL:
 				if result.wins:
 					# As do_heal works it out, what reaches them too (Withering Touch, Blight: found 2026-12-18, the prompt said a heal
@@ -9109,11 +9112,15 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 			if breaks_things(attacker) and result.deals_damage and (result.damage > 0):
 				result.damage = maxi(result.damage, int(target.get("hp", 0)))
 	if holds_tether(target) and result.deals_damage:
-		var loss := tether_loss(target, Grove.impact(skill)) if result.damage > 0 else 0.0
+		var loss := 0.0
+		var shield: int = target.get("temp_hp", 0)
+		for blow in blows:
+			loss += tether_loss(target, Grove.impact(skill), shield) if blow > 0 else 0.0
+			shield = maxi(shield - blow, 0)
 		result["tether_loss"] = loss
 		if result.damage > 0 and target.get("temp_hp",0) > 0:
 			result["tether_note"] = "Temporary HP"
-		elif result.damage > 0 and loss > 0 and loss < Grove.impact(skill):
+		elif result.damage > 0 and loss > 0 and loss < Grove.impact(skill) * blows.size():
 			result["tether_note"] = "Damage Transfer"
 		elif result.damage <= 0 and resistance_of(target,skill.damage_type) >= 100:
 			result["tether_note"] = "Immune"
@@ -18153,7 +18160,8 @@ func _bribe_refusal(target: Dictionary) -> String:
 	var price: int = target.get("bribe_price", 0)
 	if price <= 0 or target.side != Group.ENEMIES:
 		return "%s cannot be bought" % target.name
-	if Campaign.gold < price:
+	# One made on the other machine was paid there, with gold this one may not have heard of yet (Net, FIGHT_KEYS).
+	if Campaign.gold < price and not Net.playing_a_move():
 		return "%s wants %d gold - the party has %d" % [target.name, price, Campaign.gold]
 	return ""
 
@@ -18165,7 +18173,7 @@ func pay_off(payer: Dictionary, target: Dictionary):
 		update_information.emit(refused + ".\n")
 		return
 	var price: int = target.bribe_price
-	Campaign.spend_gold(price)
+	Campaign.spend_gold(mini(price, Campaign.gold))
 	update_information.emit("[color=yellow]%s[/color] pays [color=red]%s[/color] [color=gold]%d gold[/color] to walk away.\n" % [payer.name, target.name, price])
 	_taken(target, "bought")
 

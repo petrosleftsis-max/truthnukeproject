@@ -9,6 +9,32 @@
 - [ ] To let one effect move the Sealed all the same, tick Moves The Unmovable on that move or condition. Nothing has it yet. Which should?
 - [ ] Review the words in [section 33](wording_2026-12-10.md).
 
+## 25 December · Shared systems (the reliability brief, its second phase)
+
+[What was wrong and what happens now](evergrove_pass.md#phase-2-what-lasts-moves-in-the-middle-of-others-tethers-walls-and-two-machines).
+
+- [x] Built: spells carried between maps, saves and fights, moves in the middle of other moves, whose choice a question is, enemies at walls, and what the joiner hears during a fight.
+- [ ] Breakthrough strikes twice. Its file has a blow of its own on top of the one every damaging move has, and has had since it was made. So its ×0.5 lands twice, ×1.0 in all, and takes 18 off a tether. The aim prompt shows both. The tooltip and the character sheet show one, half of what it does. One blow of ×1.0 (the same damage, 12 off a tether), or one of ×0.5 (half of what it does now)?
+- [ ] Amplifying goes no deeper than the third gate. So Overcharge (level 24) gives nothing to a third gate spell or a deeper one, though it says "for each gate deeper". Should amplifying reach further, or Overcharge say so?
+- [ ] If Enfina falls, the shield Protective Strike gave an ally stays, and so does Make It Count's mark. Should they go with her?
+- [ ] Element Up is not used by a readied move or a reaction. It waits for the next move of a turn. Is that right?
+- [ ] A Self Destruct that is stopped before it goes off still takes its user. Should it?
+- [ ] Erysichthon's Claw and Chomp are not marked as breaking reinforced walls, so he never breaks into a Wall of Stone, only goes round. Should he?
+- [ ] Spells laid on a map stay on that map now, and a fight on other ground starts without them. Is that what you want?
+- [ ] Co-op: play one fight on two machines with this build on both (protocol 14). The tests play two games on one computer, which is not the same.
+
+## 25 December · Sight, sound and builds (the reliability brief, its third phase)
+
+[What was wrong and what happens now](evergrove_pass.md#phase-3-what-a-frame-costs-starting-exports-and-the-sight-and-sound-of-a-place).
+
+- [x] Built: cheaper trees and backdrops, a copy of the project that says why it will not start, builds without the editor's own files, sounds that belong to a place, and maps that can leave out effects.
+- [ ] Which of the view's own effects should Evergrove leave out? [The fourteen](what_a_map_shows.md) are ticks in its MapSetup. All are on now. Low mist and leaves are the ones most likely to clash with painted ones.
+- [ ] What should Evergrove sound like? [How to give a place its sound](sound_by_place.md). By their names, `mystic_forest`, `forest_crickets`, `body_of_water`, `bonfire` and `windy` among your recordings may suit it. I have not heard them.
+- [ ] Listen to a map with a sound of its own. The tests only prove that it plays.
+- [ ] Your brief of 16 December named 19 areas of sight and sound in its section 5. Its text is not in the project. If you still want any of them, send me that section.
+- [ ] Run `MOT_TEST_WINDOW=yes tests/run.sh frametime` on the laptop once, with nothing else open. That says whether Evergrove will run there.
+- [ ] Review the words in [section 34](wording_2026-12-10.md): what the project says when a copy of it is not ready.
+
 ## 24 December · Every move by all of its attribute
 
 [The report](attribute_scaling.md) has the numbers behind each of these.

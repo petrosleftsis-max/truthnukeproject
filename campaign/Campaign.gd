@@ -304,6 +304,8 @@ var map_no_moon := false
 var map_climate: int = Light.Climate.NONE
 ## This map's own sky (MapSetup.sky_tint).
 var map_sky_tint := Color.WHITE
+## What of the view's own weather and life this map goes without (MapSetup.leaves_out, a bit for each of LightView.Shows).
+var map_leaves_out := 0
 ## A sky or a moon a scene has fixed (set_weather, set_moon).
 var weather_fixed := {}
 var moon_fixed := ""
@@ -1394,7 +1396,7 @@ const SAVED := ["evergrove", "party_level", "party_state", "subclasses", "path_c
 	"meditated", "free_familiar_used", "parley", "chapter", "levels_unveiled", "sheets_revealed", "learned_spells", "containers", "stacks",
 	"controllers", "prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due",
 	"spell_presets", "seen_spells",
-	"time_of_day", "map_ambient", "map_no_moon", "map_climate", "calendar_minutes", "map_sky_tint", "weather_fixed", "moon_fixed",
+	"time_of_day", "map_ambient", "map_no_moon", "map_climate", "calendar_minutes", "map_sky_tint", "map_leaves_out", "weather_fixed", "moon_fixed",
 	"exploration", "rest_spots", "lost_clues", "run_blessing", "map_elements", "strewn"]
 
 
@@ -1496,7 +1498,7 @@ func apply(state: Dictionary, keeping: Array = []):
 		enfina_trial.merge(received)
 	var light_before := [time_of_day, map_ambient, map_no_moon, moon_fixed]
 	var clock_before := calendar_minutes
-	var sky_before := [map_sky_tint, weather_fixed, moon_fixed]
+	var sky_before := [map_sky_tint, map_leaves_out, weather_fixed, moon_fixed]
 	# A copy: Array() of an array is that same array, and would change with it.
 	var party_before := party_order.duplicate()
 	var looks_before := party_before.map(func(key): return look_of(key))
@@ -1532,7 +1534,7 @@ func apply(state: Dictionary, keeping: Array = []):
 	# Saved before there was a clock: the first day, at that part of it.
 	if not state.has("calendar_minutes") and state.has("time_of_day") and not keeping.has("time_of_day"):
 		calendar_minutes = Light.HOUR_STARTS[clampi(time_of_day, 0, Light.HOUR_STARTS.size() - 1)]
-	if clock_before != calendar_minutes or sky_before != [map_sky_tint, weather_fixed, moon_fixed]:
+	if clock_before != calendar_minutes or sky_before != [map_sky_tint, map_leaves_out, weather_fixed, moon_fixed]:
 		clock_moved.emit()
 	if light_before != [time_of_day, map_ambient, map_no_moon, moon_fixed]:
 		time_of_day_changed.emit()
@@ -1895,6 +1897,7 @@ func reset():
 	map_climate = Light.Climate.NONE
 	map_no_moon = false
 	map_sky_tint = Color.WHITE
+	map_leaves_out = 0
 	weather_fixed = {}
 	moon_fixed = ""
 	_arena_return = {}

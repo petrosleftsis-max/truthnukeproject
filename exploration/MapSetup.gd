@@ -64,6 +64,12 @@ class_name MapSetup
 @export_enum("None:0", "Hot:1", "Cold:2", "Damp:3") var climate: int = 0
 ## How long each of day, dusk, night and dawn lasts while walking here. Zero: it stays until told.
 @export var seconds_per_time_of_day: float = 0.0
+## What the game puts on a map by itself, by the hour, the season and the weather, and not on this one or in its fights: tick what this
+## place's own pictures have already, or are better without. Rain, snow, sand and a fog thick enough to hide in are rules too, and
+## always show. In the order of LightView.Shows; docs/what_a_map_shows.md says what each is.
+@export_flags("Clouds' Shadows", "Thin Mist", "Low Mist At Night", "Leaves And Petals", "Birds' Shadows", "Insects And Dust", "Fireflies",
+	"Moths", "Glow Round Lights", "Embers And Smoke", "Darker Edges At Night", "Far Lightning", "Reflections Of Lights",
+	"Drops And Leaves Near The View", "Dappled Shade Under Trees") var leaves_out: int = 0
 
 @export_group("Sound")
 ## What plays while the party is here. Named rather than a path - the file's own

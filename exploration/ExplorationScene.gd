@@ -356,6 +356,7 @@ func _begin_light():
 	Campaign.map_climate = setup.climate if setup != null else Light.Climate.NONE
 	CombatantSprite.cold_place = Campaign.map_climate == Light.Climate.COLD
 	Campaign.map_sky_tint = setup.sky_tint if setup != null else Color.WHITE
+	Campaign.map_leaves_out = setup.leaves_out if setup != null else 0
 	if setup != null and setup.time_of_day >= 0 and not Net.follows():
 		Campaign.set_time_of_day(setup.time_of_day)
 	CombatantSprite.forget_the_light()

@@ -8,12 +8,25 @@ extends Node
 ##   (the designer, 2026-11-27: "except for the simple placeholder for the slots that are unfilled") - it stopped a release until then;
 ## - lists, for the artist and the designer, every sound slot still empty (the SoundBank's, and the moves with no sound of their
 ##   own, which play a stand-in) and every picture slot still empty (skills and items with no icon, and pictures the code names
-##   that are not there).
+##   that are not there);
+## - fails on a preset that does not leave out what the project's kept ones do (tools/export_presets.cfg, tools/release_presets.cfg:
+##   export_presets.cfg is each computer's own, and one had fallen behind), and on anything made for working on the game that would
+##   go into a build of either kind (DEVELOPMENT) though the game asks for none of it.
 ## The lists are written beside the log, as release_report.md.
 
 var LOG_PATH := HarnessLog.path_for("release")
 const PRESETS := "res://export_presets.cfg"
 const RELEASE_PRESET := "Windows Desktop Release"
+## Both kinds of build, each a preset for every system it is made for, and where the project keeps what they are to be.
+const KINDS := {
+	"the playtest build": ["Windows Desktop", "Linux", "macOS"],
+	"the release": ["Windows Desktop Release", "Linux Release", "macOS Release"],
+}
+const KEPT_PRESETS := "res://tools/export_presets.cfg"
+const KEPT_RELEASE_PRESETS := "res://tools/release_presets.cfg"
+## Where what is only for working on the game is kept: what builds stages and cards, the encounter editor and its markers, the
+## checks, the Truth Studio plugin. What the game does use of it is told by its name being asked for (_the_game_asks_for).
+const DEVELOPMENT: Array[String] = ["res://tools/", "res://addons/truth_studio/"]
 const STAND_IN_FOLDER := "res://art/placeholders/"
 ## Scripts that name what a release leaves out, and why that is all right.
 const NAMES_ALLOWED := {
@@ -108,6 +121,11 @@ func run_check():
 	ok(broken.is_empty(), "and nothing depends on a file that is not there at all", "%s" % [broken])
 
 	log_line("")
+	log_line("======== the presets ========")
+	_check_presets()
+	_check_development(files)
+
+	log_line("")
 	log_line("======== stand-ins ========")
 	# Allowed since 2026-11-27: the plain stand-in is what the public build shows where a picture slot is still empty.
 	var allowing := true
@@ -120,14 +138,15 @@ func run_check():
 	log_line("  empty sound slots: %d, empty picture slots: %d (release_report.md)" % [sounds.size(), pictures.size()])
 
 
-## The release preset's Exclude Filter, as res:// patterns (a pattern with no folder in it matches its name in any folder).
-func _left_out_patterns() -> Array[String]:
+## A preset's Exclude Filter (the release's own, unless told another), as res:// patterns (a pattern with no folder in it matches
+## its name in any folder).
+func _left_out_patterns(preset: String = RELEASE_PRESET, from: String = PRESETS) -> Array[String]:
 	var found: Array[String] = []
 	var presets := ConfigFile.new()
-	if presets.load(PRESETS) != OK:
+	if presets.load(from) != OK:
 		return found
 	for section in presets.get_sections():
-		if section.ends_with(".options") or presets.get_value(section, "name", "") != RELEASE_PRESET:
+		if section.ends_with(".options") or presets.get_value(section, "name", "") != preset:
 			continue
 		for part in String(presets.get_value(section, "exclude_filter", "")).split(","):
 			var pattern := part.strip_edges()
@@ -136,10 +155,60 @@ func _left_out_patterns() -> Array[String]:
 	return found
 
 
-func _left_out(path: String) -> bool:
-	for pattern in _patterns:
+func _left_out(path: String, patterns: Array[String] = _patterns) -> bool:
+	for pattern in patterns:
 		if path.matchn(pattern):
 			return true
+	return false
+
+
+## Every system's preset leaves out the same, here and in the copies the project keeps.
+func _check_presets():
+	for kind in KINDS:
+		var wanted := _left_out_patterns(KINDS[kind][0], KEPT_PRESETS)
+		ok(not wanted.is_empty(), "%s leaves something out" % kind)
+		for preset in KINDS[kind]:
+			for from in [KEPT_PRESETS, PRESETS] + ([KEPT_RELEASE_PRESETS] if kind == "the release" else []):
+				var here := _left_out_patterns(preset, from)
+				ok(here == wanted, "  \"%s\" in %s leaves out just that" % [preset, from.trim_prefix("res://")],
+					"" if here == wanted else "missing %s, besides %s" % [
+						wanted.filter(func(pattern): return not here.has(pattern)), here.filter(func(pattern): return not wanted.has(pattern))])
+
+
+## Nothing that is only for working on the game goes into either build.
+func _check_development(files: Array[String]):
+	var made_for_work := files.filter(func(path): return DEVELOPMENT.any(func(folder): return path.begins_with(folder)) \
+		and path.get_extension() in ["gd", "tscn", "tres", "scn", "res", "gdshader"])
+	var asked_for := made_for_work.filter(func(path): return _the_game_asks_for(path, files))
+	log_line("  of %d files made for working on the game, the game asks for %s" % [made_for_work.size(), asked_for])
+	for kind in KINDS:
+		var patterns := _left_out_patterns(KINDS[kind][0], KEPT_PRESETS)
+		var going := made_for_work.filter(func(path): return not asked_for.has(path) and not _left_out(path, patterns))
+		ok(going.is_empty(), "nothing made only for working on the game goes into %s" % kind, "%s" % [going])
+		ok(not asked_for.any(func(path): return _left_out(path, patterns)), "  and what the game asks for does")
+
+
+## Whether a script or a scene of the game's own names `path`, or its class.
+func _the_game_asks_for(path: String, files: Array[String]) -> bool:
+	var called := ""
+	if path.get_extension() == "gd":
+		var named := RegEx.create_from_string("(?m)^class_name (\\w+)").search(FileAccess.get_file_as_string(path))
+		called = named.get_string(1) if named != null else ""
+	var by_name := RegEx.create_from_string("\\b%s\\b" % called) if called != "" else null
+	for other in files:
+		if DEVELOPMENT.any(func(folder): return other.begins_with(folder)):
+			continue
+		if other.get_extension() in ["tscn", "tres"]:
+			if FileAccess.get_file_as_string(other).contains(path):
+				return true
+		elif other.get_extension() == "gd":
+			var text := FileAccess.get_file_as_string(other)
+			if text.contains("\"%s\"" % path):
+				return true
+			if by_name != null:
+				for line in text.split("\n"):
+					if by_name.search(line.get_slice("#", 0)) != null:
+						return true
 	return false
 
 
@@ -153,10 +222,13 @@ func _files_in(folder: String) -> Array[String]:
 		if file.begins_with(".") or file.ends_with(".import") or file.ends_with(".uid"):
 			continue
 		# The harness's own: what it puts beside the game, and the conversations it writes for a suite (tests/run.sh).
-		if folder == "res://" and (file.ends_with("_test_driver.gd") or file == "HarnessLog.gd") or file.ends_with("_probe.dialogue"):
+		if folder == "res://" and (file.ends_with("_test_driver.gd") or file.ends_with("Harness.gd") or file == "HarnessLog.gd") \
+				or file.ends_with("_probe.dialogue"):
 			continue
 		found.append(folder.path_join(file))
 	for sub in dir.get_directories():
+		if folder == "res://" and sub == "test_fixtures":
+			continue
 		if not sub.begins_with(".") and sub != "export":
 			found.append_array(_files_in(folder.path_join(sub)))
 	return found

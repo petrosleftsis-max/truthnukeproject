@@ -388,7 +388,7 @@ func _keep_the_bed(slot: StringName):
 	if slot == _bed_slot:
 		return
 	_bed_slot = slot
-	var stream: AudioStream = GameSounds.stream(slot) if slot != &"" else null
+	var stream: AudioStream = GameSounds.looped(GameSounds.stream(slot)) if slot != &"" else null
 	if stream == null:
 		_bed.stop()
 		return
