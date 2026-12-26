@@ -801,8 +801,8 @@ func breakthrough():
 	var charge: SkillDefinition = SkillDatabase.skills.breakthrough
 	ok(combat.refusal_for(enfina, charge, there + Vector2i(2, 1)) != "", "only in a straight line")
 	ok(combat.get_range_tiles(charge, enfina.position, 0, enfina).has(there + Vector2i(4, 0)), "as far as she walks, through what she can smash")
-	ok(charge.uses_stat_contest and is_equal_approx(charge.ability_modifier, 0.5) and is_equal_approx(charge.charge_aside_share, 1.0),
-		"contested, at half the multiplier it had, the whole of it on whoever she beats")
+	ok(charge.uses_stat_contest and is_equal_approx(charge.ability_modifier, 1.0) and is_equal_approx(charge.charge_aside_share, 1.0),
+		"contested, one blow of x1 (the designer, 2026-12-25), the whole of it on whoever she beats", "%s" % charge.ability_modifier)
 	var blows := charge.all_effects().filter(func(effect): return effect.type == EffectDefinition.EffectType.DAMAGE)
 	ok(blows.size() == 1, "one blow, as its tooltip says (the designer, 2026-12-25: \"breakthrough should strike once\")", "%d" % blows.size())
 	weak_at_it(foe)

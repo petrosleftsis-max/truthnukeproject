@@ -39,6 +39,7 @@ func run_sections():
 	await two_tiles_wide()
 	await a_wall_only_believed_in()
 	await things_are_nobody_to_go_for()
+	await erysichthon_breaks_in()
 	await close_fight()
 
 
@@ -238,6 +239,115 @@ func big():
 	him.size = Sizes.Size.LARGE
 	him["span"] = Sizes.span(Sizes.Size.LARGE)
 	put(him, him.position)
+
+
+## Erysichthon strikes several times in a turn, and his Claw and his Chomp can break a Wall of Stone (the designer, 2026-12-25): shut out,
+## all of a turn's blows go into it. Whoever he can strike comes first, and a way round he fits through, a Feast and a tree to eat from.
+func erysichthon_breaks_in():
+	log_line("======== Erysichthon, shut out ========")
+	var barbarian := him
+	fresh(spot(0, 0), spot(16, 2), Smarts.TRAINED, [])
+	him.alive = false
+	him.position = Vector2i(-400, -400)
+	var spawn := SpawnDefinition.new()
+	spawn.combatant_key = "glutton"
+	spawn.level = 18
+	him = combat.create_combatant(CombatantDatabase.combatants.glutton, "glutton", "", spawn)
+	combat.add_combatant(him, 1, spot(5, 1))
+	him.reaction_used = true
+	var said := []
+	combat.update_information.connect(func(line): said.append(line))
+	ok(Combat.footprint(him) == Vector2i(4, 4), "he stands on sixteen tiles", str(Combat.footprint(him)))
+	# Shut out, and all of it whole.
+	var pieces := only_the_wall(range(0, 7))
+	var claw: int = combat.predict_hit(him, pieces[2], SkillDatabase.skills.claw).damage
+	var chomp: int = combat.predict_hit(him, pieces[2], SkillDatabase.skills.chomp).damage
+	ok(claw > 1 and chomp > claw, "at 18 a Claw takes %d off a section of %d, and a Chomp %d" % [claw, WHOLE, chomp], "%d turns to a section, and he needs two of them" % ceili(float(WHOLE) / (claw + chomp)))
+	await his_turn()
+	var hurt := hurt_ones(pieces)
+	ok(hurt.size() == 1 and WHOLE - pieces[hurt[0]].hp == claw + chomp and him.position == spot(5, 1), "a Claw and a Chomp, both into one section, from where he stands",
+		"%s, %s, %s" % [hurt, pieces[hurt[0]].hp if not hurt.is_empty() else -1, him.position - origin])
+	# Read: it is what he does, and nobody has changed anything.
+	pieces = only_the_wall(range(0, 7))
+	combat.read_intent(cyrus, him)
+	var text: String = combat.intent_text(him)
+	ok("Wall of Stone" in text, "read, he means to go at the wall", text)
+	said.clear()
+	await his_turn()
+	hurt = hurt_ones(pieces)
+	ok(hurt.size() == 1 and WHOLE - pieces[hurt[0]].hp == claw + chomp and not said.any(func(line): return "change the future" in line), "and he does", "%s, %s" % [hurt, said.slice(0, 4)])
+	ok(not him.has("intent") and not him.has("reading") and not him.has("acting_foreseen"), "  with the reading spent")
+	# Worn down: a section a blow, and once two side by side are gone he is through, folded to half his width (Combat "Squeezing").
+	pieces = only_the_wall(range(0, 7), {1: 1, 2: 1, 3: 1, 4: 1})
+	await his_turn()
+	ok(standing(pieces) == [0, 3, 4, 5, 6], "worn down, a section goes to each blow", str(standing(pieces)))
+	var before: Vector2i = him.position
+	await his_turn()
+	ok(standing(pieces) == [0, 3, 4, 5, 6] and him.position.x > before.x and Combat.footprint(him).y == 2, "his next turn takes him into the gap, folded to go through it",
+		"%s to %s, %s" % [before - origin, him.position - origin, Combat.footprint(him)])
+	before = him.position
+	await his_turn()
+	ok(standing(pieces) == [0, 3, 4, 5, 6] and him.position.x > before.x, "and out the other side, the sections he did not need left alone",
+		"%s to %s, %s" % [before - origin, him.position - origin, Combat.footprint(him)])
+	# What comes before a wall, however little of it is left.
+	var worn := {0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1}
+	pieces = only_the_wall([4, 5, 6], worn)
+	before = him.position
+	await his_turn()
+	ok(standing(pieces) == [4, 5, 6] and him.position != before, "a way round as wide as he is: he takes it", "%s to %s, %s" % [before - origin, him.position - origin, standing(pieces)])
+	pieces = only_the_wall(range(0, 7), worn)
+	put(cyrus, spot(3, 2))
+	await his_turn()
+	ok(standing(pieces).size() == 7 and cyrus.hp < 900, "Cyrus in his reach: he goes for him", "%d left, %s" % [cyrus.hp, standing(pieces)])
+	pieces = only_the_wall(range(0, 7), worn)
+	var tree: Dictionary = combat.create_combatant(load("res://data/objects/sacred_tree.tres"), "sacred_tree")
+	combat.add_combatant(tree, 1, spot(3, 2))
+	controller.refresh_occupancy()
+	var sap: int = tree.hp
+	await his_turn()
+	ok(standing(pieces).size() == 7 and tree.hp < sap, "a tree to eat from in his reach: he eats", "%d of %d left, %s" % [tree.hp, sap, standing(pieces)])
+	for comb in combat.combatants:
+		if comb.get("combatant_key", "") == "gnawer":
+			comb.alive = false
+			comb.position = Vector2i(-400, -400)
+	# Famished: a Feast is had of everybody, wall or no wall, and past it both of his sets go into the wall.
+	pieces = only_the_wall(range(0, 7))
+	var most: int = combat.get_effective_stat(him, "max_hp")
+	him.hp = roundi(most * 0.55)
+	combat.lose_hp(him, roundi(most * 0.06))
+	ok(him.get("phase_name", "") == "Famished", "Famished", str(him.get("phase_name", "")))
+	await his_turn()
+	ok(hurt_ones(pieces).is_empty() and cyrus.hp < 900, "a Feast comes first", "%s, %d left" % [hurt_ones(pieces), cyrus.hp])
+	put(cyrus, spot(16, 2))
+	him["uses"] = {"feast": 1}
+	await his_turn()
+	hurt = hurt_ones(pieces)
+	ok(hurt.size() == 1 and WHOLE - pieces[hurt[0]].hp == 2 * (claw + chomp), "with that spent and nobody to spring at, both his sets", "%s, %s" % [hurt, pieces[hurt[0]].hp if not hurt.is_empty() else -1])
+	him.alive = false
+	him.position = Vector2i(-400, -400)
+	if is_instance_valid(him.sprite):
+		him.sprite.visible = false
+	him = barbarian
+	log_line("")
+
+
+## Him in front of the wall and Cyrus behind it, both well, and no wall but the one across `rows`.
+func only_the_wall(rows: Array, damaged := {}) -> Dictionary:
+	for comb in combat.combatants:
+		if comb.has("object") and comb.alive:
+			comb.alive = false
+			comb.position = Vector2i(-500, -500)
+			comb.sprite.visible = false
+	for comb in [him, cyrus]:
+		comb.status_effects = []
+	him.hp = combat.get_effective_stat(him, "max_hp")
+	cyrus.hp = 900
+	cyrus.max_hp = 900
+	him.erase("intent")
+	him.erase("reading")
+	put(him, spot(5, 1))
+	put(cyrus, spot(16, 2))
+	return wall_across(rows, damaged)
 
 
 ## A Phantom Wall is nothing to strike at, whoever believes in it, and nobody is stuck in front of it for asking.

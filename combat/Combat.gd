@@ -5355,13 +5355,18 @@ func condition_turns(target: Dictionary, effect: EffectDefinition, ranked: int =
 ## SkillRank): from each rank's level, the figures it sets stand in for the
 ## skill's - each later rank over the one before, a 0 keeping what was.
 
+## Moves with a rank called Titanfall, which is Enfina's alone: her own blow, and the splash of it with her Riposte (the designer,
+## 2026-12-25).
+const TITANFALL_MOVES := ["greatsword_attack", "riposte"]
+
+
 ## `skill`'s ranks `comb` has reached, lowest first.
 static func ranks_reached(comb: Dictionary, skill: SkillDefinition) -> Array:
 	if skill == null or skill.ranks.is_empty():
 		return []
 	var level: int = comb.get("level", 1)
 	var reached: Array = skill.ranks.filter(func(rank): return rank != null and rank.level <= level)
-	if comb.get("combatant_key","") != "enfina" and skill_key_of(skill) == "greatsword_attack":
+	if comb.get("combatant_key","") != "enfina" and skill_key_of(skill) in TITANFALL_MOVES:
 		reached = reached.filter(func(rank): return rank.title != "Titanfall")
 	reached.sort_custom(func(a, b): return a.level < b.level)
 	return reached
@@ -9146,14 +9151,14 @@ static func fells(target: Dictionary, damage: int) -> bool:
 ##   also         the conditions that would land with it
 ##   dropped      what a graze keeps from landing
 ##   prone        what their lying down does to it, for the prompt, or ""
-func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinition) -> Dictionary:
+func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinition, share: float = 1.0) -> Dictionary:
 	var result := {
 		"hit_chance": 100, "contested": skill.uses_stat_contest, "wins": true,
 		"their_stat": 0, "their_stat_name": "", "our_stat": 0, "our_stat_name": "",
 		"damage": 0, "heal": 0, "lethal": false, "deals_damage": false,
 		"also": [], "dropped": [], "prone": "",
 	}
-	var power := 1.0
+	var power := share
 	if skill.uses_stat_contest:
 		result.wins = wins_contest(attacker, target, skill)
 		result.their_stat = stat_of(target, skill.contest_stat)
@@ -9167,7 +9172,7 @@ func predict_hit(attacker: Dictionary, target: Dictionary, skill: SkillDefinitio
 		if trial != null:
 			result.our_stat += trial.contest(attacker, target)
 		if not result.wins:
-			power = 0.5
+			power *= 0.5
 		# A friend lets themselves be taken hold of (Grab on an ally): nothing is weighed, so no numbers are said.
 		if _grabs_a_friend(attacker, target, skill):
 			result.contested = false
@@ -28203,6 +28208,11 @@ func ai_attack_sets(comb: Dictionary):
 		if still_running() and comb.alive and not combat_over and current_combatant == combatants.find(comb):
 			await advance_turn()
 		return
+	# Read by Intuition, it comes straight here: a wall in the way as on any other turn (_ai_mind_takes_over asks for those).
+	if comb.has("reading") and await _grove_breach(comb):
+		if still_running() and comb.alive and not combat_over and current_combatant == combatants.find(comb):
+			await advance_turn()
+		return
 	var gone_for: Array = []
 	var sets: Array = comb.get("attack_sets", [])
 	for i in sets.size():
@@ -28236,7 +28246,8 @@ func _ai_whole_turn_move(comb: Dictionary) -> String:
 ## things. PROPOSAL: everybody else is still held to a read blow with nobody left under it.
 
 ## The read turn of `comb`, as _plan_intent gives one, with "blows": [{key, aim, target, set}] for each blow of their sets.
-func _plan_attack_sets(comb: Dictionary) -> Dictionary:
+## `through_walls` off is for _breach_plan, which asks what else there is to do first.
+func _plan_attack_sets(comb: Dictionary, through_walls: bool = true) -> Dictionary:
 	# As their turn will find them: what they did in the last one is behind them (wasted_on, of a move that takes a whole turn).
 	var acted := [comb.get("skill_used_this_turn", false), comb.get("secondary_used_this_turn", false)]
 	comb.skill_used_this_turn = false
@@ -28246,6 +28257,12 @@ func _plan_attack_sets(comb: Dictionary) -> Dictionary:
 	comb.secondary_used_this_turn = acted[1]
 	if whole != "":
 		return {"skill": whole, "tile": comb.position, "aim": comb.position, "tiles": [], "target": -1}
+	# A wall of the other side's in its way: its blows go into that.
+	var breach := _breach_plan(comb) if through_walls else {}
+	if not breach.is_empty():
+		var at: Vector2i = _combatant_by_id(breach.group[0]).position
+		return {"skill": breach.keys[0], "tile": comb.position, "aim": at, "tiles": [at], "target": breach.group[0],
+			"blows": breach.keys.map(func(key): return {"key": key, "aim": at, "target": breach.group[0], "set": 0})}
 	var stood: Vector2i = comb.position
 	var fold_was = comb.get("fold")
 	var stands := stood
@@ -29092,40 +29109,90 @@ func breach_cost(body: Dictionary, goal: Dictionary, openings: Array) -> float:
 	return float(path.get(body.position,INF)) if result.get("gap",INF) <= 1 else INF
 
 func _grove_breach(body: Dictionary) -> bool:
+	var plan := _breach_plan(body)
+	if plan.is_empty():
+		return false
+	# Read as something else, and now there is a wall to break: the future is changed ("A turn of several blows, read").
+	if body.get("reading", {}).get("blows", [{}])[0].get("target", -1) != plan.group[0]:
+		_reading_undone(body)
+	for key in plan.keys:
+		# The one it set out to break, and with that one gone the next it needs down.
+		var wall := {}
+		for id in plan.group:
+			var piece := _combatant_by_id(id)
+			if piece.get("alive", false) and _wall_blow(body, piece, key) > 0:
+				wall = piece
+				break
+		if wall.is_empty():
+			break
+		if body.has("reading"):
+			body["acting_foreseen"] = {"skill": key, "reader_id": body.reading.get("reader_id", -1)}
+		_ai_shooting_thing = wall.id
+		await use_skill(key, body, wall.position, false)
+		_ai_shooting_thing = -1
+		body.erase("acting_foreseen")
+		if not still_running() or not body.alive:
+			break
+	body.erase("reading")
+	return true
+
+
+## What `key` in `body`'s hands takes off `wall` from where they stand, 0 for nothing or out of reach.
+func _wall_blow(body: Dictionary, wall: Dictionary, key: String) -> int:
+	var move: SkillDefinition = SkillDatabase.skills.get(key)
+	if not qualifies_for_reinforced(body,move) or not _ai_plannable(body,move) or not can_afford_skill(body,move) or not meets_level_for(body,move):
+		return 0
+	# From the nearest of what it covers, not from its corner, or a big one never strikes the wall to its south or east.
+	if not is_effectively_in_range(move,nearest_across(body,wall.position),wall.position,terrain_class(body),body):
+		return 0
+	if move.respects_blocking and not sees_tile(body,wall.position,wall):
+		return 0
+	return predict_hit(body,wall,move).damage
+
+
+## The wall of the other side's `body` would break its way through this turn, as {group: its sections' ids, the one to strike first, keys:
+## the blows it has for it}, or {}: the hardest it knows, and for whoever strikes several times a turn (attack sets: Erysichthon, since
+## the designer's answer of 2026-12-25) every blow of theirs that can hurt one.
+func _breach_plan(body: Dictionary) -> Dictionary:
 	var smarts: int = body.get("ai_smarts",0)
 	if smarts < CombatantDefinition.AiSmarts.TRAINED or body.side == Group.PLAYERS or body.has("object"):
-		return false
-	var walls := combatants.filter(func(c): return is_wall(c) and not c.get("illusion",false) and c.side != body.side)
+		return {}
+	var walls := combatants.filter(func(c): return c.get("alive", false) and is_wall(c) and not c.get("illusion",false) and c.side != body.side)
 	if walls.is_empty():
-		return false
+		return {}
 	var goal := find_nearest_enemy_of(body)
 	if goal.is_empty() or goal.has("object"):
-		return false
-	var keys := _ai_main_keys(body)
+		return {}
 	var budget := movement_budget_of(body)
-	if ai_plan_attack(body,keys,budget).skill != "":
-		return false # never trade away a legal attack on the party for an easy wall
+	var keys := _ai_main_keys(body)
+	var several := []
+	if body.get("ai_function", "") == "ai_attack_sets":
+		for attack_set in body.get("attack_sets", []):
+			several.append_array(_ai_set_keys(body, attack_set))
+		# A move over the whole field, somebody to spring at past the wall, a tree to eat from: each comes before a wall.
+		if _ai_whole_turn_move(body) != "" or _plan_attack_sets(body, false).has("blows"):
+			return {}
+	elif ai_plan_attack(body,keys,budget).skill != "":
+		return {} # never trade away a legal attack on the party for an easy wall
 	var detour := breach_cost(body,goal,[])
 	if detour < INF and smarts < CombatantDefinition.AiSmarts.CUNNING:
-		return false
+		return {}
 	var best := {}
 	var cheapest := detour
 	var stride := maxi(1,budget)
 	for wall in walls:
-		var strikes := {}
-		for key in keys:
-			var move: SkillDefinition = SkillDatabase.skills.get(key)
-			if not qualifies_for_reinforced(body,move) or not _ai_plannable(body,move) or not can_afford_skill(body,move) or not meets_level_for(body,move):
+		# What a turn of its takes off it, and with what.
+		var strikes := {"hurt": 0, "keys": []}
+		for key in (keys if several.is_empty() else several):
+			var hurt := _wall_blow(body, wall, key)
+			if hurt <= 0:
 				continue
-			# From the nearest of what it covers, not from its corner, or a big one never strikes the wall to its south or east.
-			if not is_effectively_in_range(move,nearest_across(body,wall.position),wall.position,terrain_class(body),body):
-				continue
-			if move.respects_blocking and not sees_tile(body,wall.position,wall):
-				continue
-			var hurt: int = predict_hit(body,wall,move).damage
-			if hurt > strikes.get("hurt",0):
-				strikes = {"hurt":hurt,"key":key}
-		if strikes.is_empty():
+			if not several.is_empty():
+				strikes.hurt += hurt
+				strikes.keys.append(key)
+			elif hurt > strikes.hurt:
+				strikes = {"hurt": hurt, "keys": [key]}
+		if strikes.keys.is_empty():
 			continue
 		# A wider footprint may need adjacent sections as well. A wall
 		# beyond the useful opening cannot improve its price.
@@ -29146,10 +29213,5 @@ func _grove_breach(body: Dictionary) -> bool:
 			var cost := breach_cost(body,goal,group) + blows*stride
 			if cost < cheapest:
 				cheapest = cost
-				best = {"wall":wall,"move":strikes.key}
-	if best.is_empty():
-		return false
-	_ai_shooting_thing = best.wall.id
-	await use_skill(best.move,body,best.wall.position,false)
-	_ai_shooting_thing = -1
-	return true
+				best = {"group": group.duplicate(), "keys": strikes.keys}
+	return best

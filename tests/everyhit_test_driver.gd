@@ -37,6 +37,7 @@ func run_sections():
 			return
 		await an_opportunity_attack()
 		await a_riposte_with_tremor()
+		await a_riposte_that_is_titanfall()
 		await only_what_lands()
 		await the_other_side()
 		await overload()
@@ -176,8 +177,8 @@ func an_opportunity_attack():
 	log_line("")
 
 
-## Riposte with Tremor: half the blow on whoever is beside him, a tile's shove for each, and no step after them out of her turn.
-## Riposte is a move of its own, so it has no Titanfall in it.
+## Riposte with Tremor: half the blow on whoever is beside him, a tile's shove for each, and no step after them out of her turn. Titanfall
+## in it is no harder than that (below), and nobody is hurt twice by the two.
 func a_riposte_with_tremor():
 	log_line("======== a Riposte with Tremor ========")
 	fresh()
@@ -196,9 +197,58 @@ func a_riposte_with_tremor():
 	ok(hits_on(him).size() == 1 and hits_on(him)[0].amount == expected, "she answers him once, for what a Riposte always did", "%s, %d expected" % [hits_on(him), expected])
 	ok(hits_on(close).size() == 1, "whoever is beside him takes a share of it, once", str(hits_on(close)))
 	ok(him.position == spot(6, 2) and close.position == spot(7, 2), "and both are shoved a tile", "%s, %s" % [him.position - origin, close.position - origin])
-	ok(hits_on(two_off).is_empty(), "a Riposte spreads no further than that")
+	ok(hits_on(two_off).is_empty(), "nobody four tiles from him")
 	ok(enfina.position == spot(4, 2) and not enfina.has("tremor_struck"), "she takes no step after them: it is not her turn")
 	ok(enfina.reaction_used and not controller.action_locked, "her reaction spent, and the board let go of")
+	log_line("")
+
+
+## Titanfall's splash comes with Riposte too (the designer, 2026-12-25): at 64, whoever is within two tiles of the one she answers takes
+## half of the blow, as with her Greatsword Attack, once each and shoved nowhere. It is hers alone, and burning she leaves the ground
+## burning with it (Burning Titanfall).
+func a_riposte_that_is_titanfall():
+	log_line("======== a Riposte that is Titanfall ========")
+	fresh()
+	var enfina := who("enfina")
+	var him := striker()
+	var close: Dictionary = others()[0]
+	var by: Dictionary = others()[1]
+	var riposte: SkillDefinition = SkillDatabase.skills.riposte
+	answers_with(enfina, [shared_passive("drills"), shared_passive("burning_titanfall")])
+	put(enfina, spot(4, 2))
+	put(him, spot(5, 2))
+	put(close, spot(6, 3))
+	put(by, spot(8, 2))
+	ok(combat.distance_to(close, him.position) == 2 and combat.distance_to(by, him.position) == 3, "one two tiles from him, and one three")
+	var expected: int = combat.predict_hit(enfina, him, riposte).damage
+	var half: int = combat.predict_hit(enfina, close, riposte, 0.5).damage
+	var zones: int = combat.zones.size()
+	await strikes(him, enfina)
+	ok(hits_on(him).size() == 1 and hits_on(him)[0].amount == expected, "she answers him once, for what a Riposte always did", "%s, %d expected" % [hits_on(him), expected])
+	ok(half > 0 and half < expected and hits_on(close).size() == 1 and hits_on(close)[0].amount == half, "whoever is within two tiles of him takes half of it, once",
+		"%s, %d expected" % [hits_on(close), half])
+	ok(hits_on(by).is_empty(), "nobody three tiles from him", str(hits_on(by)))
+	ok(him.position == spot(5, 2) and close.position == spot(6, 3), "and nobody is shoved")
+	ok(combat.zones.size() == zones, "not burning, she leaves the ground as it was")
+	fresh()
+	put(enfina, spot(4, 2))
+	put(him, spot(5, 2))
+	lights(enfina, enfina)
+	answers_with(enfina, [shared_passive("drills"), shared_passive("burning_titanfall")])
+	zones = combat.zones.size()
+	await strikes(him, enfina)
+	ok(hits_on(him).filter(func(hit): return not hit.lingering).size() == 1 and combat.zones.size() == zones + 1 and combat.zones[-1].tiles.has(spot(5, 2)),
+		"burning, she leaves the ground round him burning", "%d zones" % combat.zones.size())
+	fresh()
+	put(him, spot(5, 2))
+	put(close, spot(6, 3))
+	var level: int = enfina.level
+	enfina["level"] = 63
+	ok(combat._splash_caught(enfina, him, riposte).is_empty(), "a level short of it there is no splash")
+	enfina["level"] = level
+	var cyrus := who("cyrus")
+	ok(cyrus.level == 64 and combat._splash_caught(cyrus, him, riposte).is_empty() and combat._splash_caught(him, cyrus, riposte).is_empty(),
+		"nor in Cyrus's hands, nor in an enemy's")
 	log_line("")
 
 

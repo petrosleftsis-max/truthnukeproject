@@ -2,9 +2,18 @@
 
 [ext_resource type="Script" path="res://combat/resources/SkillDefinition.gd" id="2_skill"]
 [ext_resource type="Texture2D" path="res://art/icons/riposte_skill.png" id="4_icon"]
+[ext_resource type="Script" path="res://combat/resources/SkillRank.gd" id="1_rank"]
+
+[sub_resource type="Resource" id="Rank_64"]
+script = ExtResource("1_rank")
+level = 64
+title = "Titanfall"
+splash_radius = 2
+splash_modifier = 0.4
 
 [resource]
 script = ExtResource("2_skill")
+ranks = Array[ExtResource("1_rank")]([SubResource("Rank_64")])
 name = "Riposte"
 description = "A reaction, once a blow from beside her has landed on her: back at them. x0.8."
 required_level = 8

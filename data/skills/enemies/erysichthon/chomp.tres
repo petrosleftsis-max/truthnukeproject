@@ -32,3 +32,4 @@ sound = ExtResource("90_sfx")
 sound_volume_db = -6.0
 can_be_copied = false
 melee = true
+breaks_reinforced_objects = true

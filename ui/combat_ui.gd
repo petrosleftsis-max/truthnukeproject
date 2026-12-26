@@ -4004,15 +4004,13 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 		if not shove.into.is_empty() and shove.bump > 0:
 			slammed[shove.into.get("id", -1)] = slammed.get(shove.into.get("id", -1), 0) + shove.bump
 	for target in targets:
-		var hit = combat.predict_hit(caster, target, skill)
+		# A charge's share of the blow goes in where the blow itself has it (Combat._charge_blow): halved after rounding, the prompt was a
+		# point off what landed (found 2026-12-25).
 		var driven_aside: bool = not charge.is_empty() and charge.aside.any(func(one): return is_same(one, target))
-		if driven_aside:
-			hit.damage = roundi(float(hit.damage) * skill.charge_aside_share)
-			hit.lethal = hit.deals_damage and Combat.fells(target, hit.damage)
+		var hit = combat.predict_hit(caster, target, skill, skill.charge_aside_share if driven_aside else 1.0)
 		# Somebody bigger holds whatever the contest would come to: half the blow.
-		elif not charge.is_empty() and is_same(charge.held, target) and hit.wins:
-			hit.damage = maxi(roundi(float(hit.damage) * 0.5), 1) if hit.damage > 0 else 0
-			hit.lethal = hit.deals_damage and Combat.fells(target, hit.damage)
+		if not driven_aside and not charge.is_empty() and is_same(charge.held, target) and hit.wins:
+			hit = combat.predict_hit(caster, target, skill, 0.5)
 			hit.contested = false
 		var shove := _shove_of(shoves, target)
 		var row := _hit_row(caster, target, skill, hit, not shove.is_empty())
