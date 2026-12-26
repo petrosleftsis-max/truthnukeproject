@@ -1,6 +1,36 @@
 # Your to-do list
 
-Everything built on 24 and 25 December is in one place: [the report](report_2026-12-25.md). Its part 5 has the questions that matter most, and part 6 what to play, in order.
+Everything built on 24 and 25 December is in one place: [the report](report_2026-12-25.md). Its part 5 has the questions that matter most with your answers, and part 6 what to play, in order.
+
+## 25 December, evening · Your answers, built
+
+Everything you answered is in, and part 4 of the report was worked through. What came of it that needs you:
+
+- [x] **Your words for 26 conditions** are in the game, word for word (1 to 24, 28 and 29).
+- [ ] **Where your words and the rule differ.** For each: change the rule, or leave both as they are?
+  - *Windswept and Buffeted* (3, 11) also slow by 3. Your words leave that out. Take the slow off?
+  - *Fear* (7): they cannot approach "the source of its fear". In the game it is their nearest enemy, whoever frightened them. Change the rule to whoever frightened them?
+  - *Hesitating* (18): they stay out of it "until provoked". In the game it also ends by itself after one turn. Make it last until somebody hurts them?
+  - *Prone* (29): melee attacks "have 100% output efficiency against them". The rule is +100%, twice the damage. Without the "+" it reads as no change. Add it?
+  - *Burn* (1) is "strong". The glossary's scale goes Weak, Medium, Strong, Powerful, Extreme, and it calls Burn Powerful on the same page.
+  - *Reeling* (22) names Erysichthon. Only he has it. Another boss with a stagger bar would need other words.
+- [ ] **"Speed" or "movement"?** Six of your texts say speed (1, 2, 4, 9, 10, 23). The numbers beside them, the sheet and the rest of the game say movement. One word for both?
+- [ ] **Typos, left as you typed them:** "Shakened" (7), "distiniguish" (15), no full stop (16), "Erysichton" (22; the game has Erysichthon), "supresses" and "to be casted" (24). Shall I correct them?
+- [ ] **Beckoning Light can be cast in a fight today,** through Hermes, and through Iris on a map. You took it for an Iris spell only (27). Should it be for maps only?
+- [ ] **The conditions that still wait for your words:** 25, 26 and 27 (Disarmed, Forgotten, Off Guard) and Overcharge when you come back to them, then 30 to 67. [The document](wording_conditions_2026-12-25.md) has them all, with the rule beside each.
+- [ ] Review my few new words, 35.33 to 35.37, 36.1 and 36.2 in [the wording document](wording_2026-12-10.md).
+- [ ] **If Enfina falls,** two of her techniques leave something behind. Should it go with her?
+  - *Protective Strike:* she strikes an enemy, and one ally takes half the damage from that enemy's next hit.
+  - *Make It Count:* she picks a Studied enemy, and the party's next contest against them gets +10.
+  - Both last until her next turn. Once she has fallen it never comes, so both wait until they are used.
+- [ ] **Riposte's splash.** Titanfall comes with it now. I gave it ×0.4, half of Riposte's own ×0.8, as Titanfall's ×1.5 is half of its ×3.0. Titanfall's own ×1.5 would hit whoever stands by nearly twice as hard as the one she struck. Keep ×0.4?
+- [ ] **Erysichthon breaks into a Wall of Stone** when it is the only way. At level 18 that takes him about 18 turns, 9 once he is Famished, so he goes round whenever he can. Is that what you want?
+- [ ] **The acid inside Erysichthon** is the one number of his that still does more than before. ×0.50 → ×0.39 would give it back what it did. Yes?
+- [ ] **Effects on a guard go into the fight with him.** So one drawn by Beckoning Light walks to the light for up to four of his turns, where the spell cast in a fight lasts one. Too strong?
+- [ ] **What should these be in a fight?** Nothing now: a guard sent off by Suggestion, a guard ill from Fever Tincture, a guard pulling caltrops out of his foot. I would leave the ill one out of the fight, as one being sick already is, and the caltrops as they are.
+- [ ] **Beckoning Light and Phantom Noise, in any fight:** whoever has Run walks to the light, then Runs back in the same turn. Should being drawn rule out Run that turn?
+- [ ] **Fly, Quicken and Seeming** go on through a door, a save and a fight now, but do nothing in the fight itself. I would leave it so: on a map they are on everybody, in a fight on one ally. Yes?
+- [ ] **Play one map and one fight in co-op on two computers,** with [this checklist](multiplayer_plan.md#to-try-on-two-computers). Both need the same build (protocol 15).
 
 ## Updates, looked at on 25 December
 
@@ -20,20 +50,20 @@ The project is on Godot 4.7.2 and Dialogue Manager 4.3.0.
 
 - [x] Built: Throw for everybody, twice the distance and impact for Enfina, and Prometheus's four winds moving things. Only in those four fights.
 - [ ] Play the one at level 18 first, then 54. Is it clear what can be thrown and why the rest cannot?
-- [ ] Wind Shot sends everything in its area straight away from Prometheus. Or should it scatter outwards from the middle?
-- [ ] A throw goes over walls, into closed rooms too. Keep that?
-- [ ] Nobody can throw anything the game has before Enfina at 9, and Alithia and Prometheus never can. Do you want lighter things on the maps, or is throwing hers and Cyrus's?
-- [ ] The Tar Cauldron does not break, so it can be thrown again and again. Keep that?
+- [x] Your four answers (25 December): Wind Shot sends things straight away from Prometheus, whatever blocks flying stops a throw, lighter things come later, and the Tar Cauldron breaks.
+- [ ] A broken cauldron's tar stays on the ground for 3 rounds, a number of mine. Right?
+- [ ] Hurl at somebody still goes over walls, as it always has. Should what stops a throw stop that too?
 - [ ] My numbers for how hard each thing lands: urn and Meat-Wrapped Keg ×0.5, keg ×0.6, barrel ×0.8, cauldron ×1.0.
-- [ ] The ten smaller questions are at the end of [the document](throwing_trial.md#questions-for-you).
+- [ ] The smaller questions are at the end of [the document](throwing_trial.md#questions-for-you).
 - [ ] Review the words in [section 35](wording_2026-12-10.md).
 - [ ] Then say: keep it for good, change it or take it out.
 
 ## 25 December · Hurl and Grab on allies, Sealed, Buffeted
 
 - [x] Built: Enfina hurls and grabs allies and always succeeds. Nobody moves somebody Sealed. Buffeted moves them five tiles in all eight ways.
-- [ ] Sealed also stops their own blinks, charges and leaps, and they cannot be swallowed. Is that what you meant, or should their own blink take them out?
-- [ ] She can hurl an ally from level 1. It was level 8, a number of mine. Keep 1?
+- [x] Sealed also stops their own blinks, charges and leaps, and they cannot be swallowed (you, 25 December: yes).
+- [x] She can hurl an ally from level 1 (you, 25 December: yes).
+- [x] Clicking somebody Sealed with a move that would move them shows what Sealed means. It says it in your words.
 - [ ] Buffeted now also moves them when the turn is lost to a Stun, and moves a summon. Windswept (blown about 3 tiles) still does neither. Should it?
 - [ ] To let one effect move the Sealed all the same, tick Moves The Unmovable on that move or condition. Nothing has it yet. Which should?
 - [ ] Review the words in [section 33](wording_2026-12-10.md).
@@ -43,25 +73,21 @@ The project is on Godot 4.7.2 and Dialogue Manager 4.3.0.
 [What was wrong and what happens now](evergrove_pass.md#phase-2-what-lasts-moves-in-the-middle-of-others-tethers-walls-and-two-machines).
 
 - [x] Built: spells carried between maps, saves and fights, moves in the middle of other moves, whose choice a question is, enemies at walls, and what the joiner hears during a fight.
-- [x] Breakthrough strikes once (you, 25 December): one blow of ×0.5. It landed two since it was made, so it does half of what you have played, and takes 12 off a tether instead of 18.
-- [ ] Play Breakthrough again. At level 20 with a basic weapon, a Barbarian of the same level takes 11 from it, and 33 from her Greatsword Attack. If that is too little for a charge, ×1.0 gives back what it did.
-- [ ] Amplifying goes no deeper than the third gate. So Overcharge (level 24) gives nothing to a third gate spell or a deeper one, though it says "for each gate deeper". Should amplifying reach further, or Overcharge say so?
-- [ ] If Enfina falls, the shield Protective Strike gave an ally stays, and so does Make It Count's mark. Should they go with her?
+- [x] Breakthrough strikes once, for ×1.0 (you, 25 December). At level 20 with a basic weapon a Barbarian of the same level takes 22 from it, as from the two blows before. It takes 12 off a tether, where the two took 18.
 - [ ] Element Up is not used by a readied move or a reaction. It waits for the next move of a turn. Is that right?
 - [ ] A Self Destruct that is stopped before it goes off still takes its user. Should it?
-- [ ] Erysichthon's Claw and Chomp are not marked as breaking reinforced walls, so he never breaks into a Wall of Stone, only goes round. Should he?
+- [x] Erysichthon's Claw and Chomp break a Wall of Stone (you, 25 December).
 - [ ] Spells laid on a map stay on that map now, and a fight on other ground starts without them. Is that what you want?
-- [ ] Co-op: play one fight on two machines with this build on both (protocol 14). The tests play two games on one computer, which is not the same.
 
 ## 25 December · Sight, sound and builds (the reliability brief, its third phase)
 
 [What was wrong and what happens now](evergrove_pass.md#phase-3-what-a-frame-costs-starting-exports-and-the-sight-and-sound-of-a-place).
 
 - [x] Built: cheaper trees and backdrops, a copy of the project that says why it will not start, builds without the editor's own files, sounds that belong to a place, and maps that can leave out effects.
-- [ ] Which of the view's own effects should Evergrove leave out? [The fourteen](what_a_map_shows.md) are ticks in its MapSetup. All are on now. Low mist and leaves are the ones most likely to clash with painted ones.
+- [ ] Which of the view's own effects should Evergrove leave out? [The fifteen](what_a_map_shows.md) are ticks in its MapSetup. All are on now. Low mist and leaves are the ones most likely to clash with painted ones.
 - [ ] What should Evergrove sound like? [How to give a place its sound](sound_by_place.md). By their names, `mystic_forest`, `forest_crickets`, `body_of_water`, `bonfire` and `windy` among your recordings may suit it. I have not heard them.
 - [ ] Listen to a map with a sound of its own. The tests only prove that it plays.
-- [ ] Your brief of 16 December named 19 areas of sight and sound in its section 5. Its text is not in the project. If you still want any of them, send me that section.
+- [ ] **Send me section 5 of your brief of 16 December,** "Evergrove Demo Technical Development Pass". You still want it (25 December), and its text is not in the project or anywhere on the main PC. It is in the conversation of 16 and 17 December on the laptop, or with you.
 - [ ] Run `MOT_TEST_WINDOW=yes tests/run.sh frametime` on the laptop once, with nothing else open. That says whether Evergrove will run there.
 - [ ] Review the words in [section 34](wording_2026-12-10.md): what the project says when a copy of it is not ready.
 
@@ -70,10 +96,11 @@ The project is on Godot 4.7.2 and Dialogue Manager 4.3.0.
 [The report](attribute_scaling.md) has the numbers behind each of these.
 
 - [x] Your rule and your six tether numbers are in.
-- [ ] **Enemies hit 23 to 39% harder until you decide.** 28 numbers would give them back what they did, your ×0.63, ×0.95 and ×1.90 for Erysichthon among them. Shall they go in?
-- [ ] Where should they be kept? One number on each move, used only by the other side (my pick), or a list on each enemy?
-- [ ] The Mimic uses the party's own moves. Correct only the moves other enemies have too, or give it one number of its own?
-- [ ] The big ones throw a rider off for ×0.50 of their Physical. ×0.40 would keep that as it was. Yes?
+- [x] The 28 numbers are in (you, 25 December), your ×0.63, ×0.95 and ×1.90 for Erysichthon among them. Enemies hit about as hard as before.
+- [x] A move the party has too keeps its own number for them, and has a second one, **Enemy Modifier**, for the other side.
+- [x] The Mimic is corrected too (you): what it copies does 23% less in its hands, unless the move has an Enemy Modifier.
+- [x] The big ones throw a rider off for ×0.40 (you).
+- [ ] Three enemies are still off by more than a few points. [Which, and by how much](attribute_scaling.md#for-you-to-decide).
 - [ ] Flame Edge's Burn and Weird's Dread do 91 a turn at 64 before Defense (66 before), since they have no number of their own. Burner's Burn is ×0.25. Is ×1 what you meant for those two?
 - [ ] Play Prometheus: is a World spell worth its gate now, at 1.7 times a cantrip? His own Wildfire passes the Gate Nade at 22, where it was 34.
 - [ ] Play the Sorcerer and the Imp: their fire also takes only 6 or 10 off a tether now.
@@ -192,8 +219,7 @@ To play:
 
 To decide (nothing was changed for these):
 
-- [ ] Titanfall's splash comes with Enfina's opportunity attacks but not with Riposte, which has no Titanfall rank. Leave it, or
-  should Riposte splash too?
+- [x] Titanfall's splash comes with Riposte too, from level 64 (you, 25 December).
 - [x] Reads the Form is Enfina's, from level 32 (you, 25 December).
 - [ ] Reads the Form counts a creature anybody has studied, not only one she has. Keep it?
 - [ ] Moves with a quick time (Intimidate, Persuade, Deceive, Accusation) have none when readied, and land in full. A readied

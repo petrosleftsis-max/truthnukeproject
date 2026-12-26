@@ -31,6 +31,7 @@ keep the designer's answers as they gave them. What looks wrong is flagged here,
 | [wording_interface_2026-12-05.md](wording_interface_2026-12-05.md) | The interface, from the HUD to the menus | M Claude's (943); 28 unsure |
 | [wording_2026-12-10.md](wording_2026-12-10.md) | Everything since 2026-12-10, a section a round | Claude's but 13 to 17 (Codex's, section 5) and 24.1 (the designer's) |
 | [wording_the_rest_2026-12-18.md](wording_the_rest_2026-12-18.md) | Everything else the player reads: the conversations, the words placed on maps and pictures, what the code writes (the log, refusals, prompts, tooltips, notes), and what no other document lists | 2795 rows: 2122 Claude's, 158 Codex's, 256 unsure, 233 recorded as the designer's, 22 the designer's or approved by them, 4 not committed |
+| [wording_conditions_2026-12-25.md](wording_conditions_2026-12-25.md) | Every condition's definition with the rule beside it, their names, the words that fly up and the lines they share, and Overcharge | 26 definitions the designer's (25 December, below). The rest Claude's, pending review |
 
 ## 1. The designer's own words, confirmed by them (2026-12-18)
 
@@ -254,3 +255,12 @@ Designer’s approved wording from the implementation brief, used verbatim in B.
 |Long Rest, results|The party makes it to yet another day|
 |Duration, inspection|How long a skill persists if its tether remains unharmed. 1 round = 6 seconds|
 |Danger view, existing legend|The area where an attack is possible by an enemy. This does not include consumables.|
+
+## 25 December · Conditions
+
+The designer wrote 26 conditions' definitions in chat on 25 December, each by its number in [the document](wording_conditions_2026-12-25.md): 1 to 24, 28 and 29. They are the designer's own, approved, and in the game since the same day, word for word (`data/conditions/`, held by the suite `cond`). They replace Claude's, which the document keeps beside them. Among those replaced are lines 1.1 to 1.6, 1.8 and 33.1 of [the wording round](wording_2026-12-10.md).
+
+- **The brackets in Compelled** ("[insert caster's option for next turn]") are filled by the game with the order given. The four orders' names, `Come to me`, `Go away`, `Fall prone` and `Do nothing`, are Claude's, pending review.
+- **Saved for later by the designer:** Overcharge ("I might change it"), and 25 to 27, Disarmed, Forgotten and Off Guard. These stay Claude's, pending review, as are 30 to 67.
+- **Flagged, not changed:** "Shakened" (7), "distiniguish" (15), no full stop (16), "Erysichton" (22), "supresses" and "to be casted" (24).
+- **Where the words and the rule say different things** (1, 3, 7, 11, 18, 22, 29), and "speed" beside the game's "movement": asked in the [to-do list](to_do.md).

@@ -1465,6 +1465,8 @@ Yours:
 
 ## E. Conditions
 
+**Since 25 December 2026** 26 of the descriptions below are the designer's own words. [The conditions' document](wording_conditions_2026-12-25.md) has what the game says now.
+
 Each condition's name is in the Name column; its two-letter mark (`tag`), the word that flies up as it lands (`arrival_word`) and its description are rows.
 
 ### E1. Conditions (`data/conditions/`)

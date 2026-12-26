@@ -82,7 +82,10 @@ line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
 full one: `MOT_TEST_WORK=<a folder> MOT_TEST_USER_DIR="MoT harness 2" tests/run.sh
 <suites>` - never `net` in both at once, since its ports are fixed, and never edit
-`tests/run.sh` during a run, since bash reads it as it goes.
+`tests/run.sh` during a run, since bash reads it as it goes. `net` over a line as
+the internet's is: `MOT_TEST_NET_LAG=60,25,2 tests/run.sh net` (ms each way, how much
+more or less, how many in a hundred lost; `tests/NetRelay.gd`) - run it so after any
+change to what crosses the network, since the plain run has no line to speak of.
 
 Godot is found by `tools/find_godot.sh`, which every script that runs it
 shares: `$GODOT` if set, then `godot` on PATH, then the places it has been
@@ -195,6 +198,14 @@ Everything routes through `power_behind(attacker, skill)` in `combat/Combat.gd`:
 - what is **nobody's move** (lightning, a place's own fire) goes by the level of
   whoever it catches, through `Stats.hazard_damage_at`, which kept its 0.7
 
+`ability_modifier` is asked of `modifier_of(comb, skill)`, never read off the move: a rank may
+have its own, and the other side goes by the move's **Enemy Modifier** where it has one
+(`enemy_modifier` on SkillDefinition and SkillRank, 0 for none; the designer, 2026-12-25, the 28
+numbers that give enemies back what they did before every move went by all of its attribute).
+By the side they fight on, and never an item's. A Mimicry's Copies At Share counts for what has
+none. What the move leaves burning or on the ground follows by the same share
+(`dot_strength_of`, `ground_modifier_of`; `scaling`).
+
 From there `Stats.final_damage` is `base x ability_modifier x 40/(40+defence)`,
 rounded, never below 1. Defence gives diminishing returns and can never soak a
 hit to nothing. Deals Damage is the blow: a Damage effect written under Effects
@@ -263,8 +274,8 @@ take it as its turn begins (`_whole_field_move`, the test `_ai_whole_turn_move` 
 receives the translucent red background, while Intuition remains a prediction"). `erysichthon` covers it.
 
 **Who it goes for** when nobody is in reach (`_ai_most_wanted`, `_ai_best_shot`) is asked of `_ai_would_go_for`: a thing on the map, somebody up
-on somebody and an image it knows for one are nobody. Walls of the party's in the way are the Evergrove breach's (`_grove_breach`, from the
-nearest tile a big one covers). `breach` covers both.
+on somebody and an image it knows for one are nobody. Walls of the party's in the way are the Evergrove breach's (`_grove_breach`, `_breach_plan`, from
+the nearest tile a big one covers; whoever has attack sets strikes with all of them, Erysichthon, after anything else he could do). `breach` covers both.
 
 **A move in the middle of another** (Combat section of that name; `interrupted`). What a move under way has worked out is kept on the fight in
 `WORKINGS` and on its maker in `THEIR_WORKINGS`. A reaction, a readied move, a prepared Wind Shot and the action Keep Fighting gives start with
@@ -274,8 +285,13 @@ cast stopped before it lands (`stopped`) lays, breaks and lights nothing.
 
 **Spells carried** (campaign/Evergrove.gd; `carried`, `grovetime`). `goes_on` is who goes on with the party after a fight, and so what can be
 carried. `same_place` is whether a fight is on the map's own ground: what is laid on one ground lies on no other, what is on somebody goes with
-them. `Campaign.CHECKPOINT_KEYS` and `_as_it_was` are what Restart Stage puts back and what a save on a stealth map holds, always the same. A map
+them. `Campaign.CHECKPOINT_KEYS` and `_as_it_was` are what Restart Stage puts back and what a save on a stealth map holds, always the same: anything a
+map can change of the party goes on that list, or is written beside it as left out on purpose (`saves`). A map
 on its way out holds its watch (`StealthWatch.is_going`), and the Company Unseen gives everybody back to their player (`leave_the_company`).
+What a move does on a map for so many seconds is a record of the party's (`Evergrove.lasting`: PARTYS, or LEFT_HERE at a place on a map), never a
+timer or a field of the scene's, which only shows it (`GroveMap.in_step`): so it goes on through a door, a save and a fight, and stops while the game
+is held. What is on a guard is one too, written as somebody is caught (`StealthWatch.now_held`, `what_is_on`; `Evergrove.on_guard`) and put on him as
+he comes into the fight (`guard_comes`).
 
 ## Rolls in a fight
 
@@ -290,8 +306,10 @@ machine, which is what lets a network send only the moves
 Randomness that changes nothing in the fight (the camera's shake, FutureShards)
 can stay global; QuickTime's and Hacking's are the player's to play, and over a
 network what they come to is sent like an answer. `fight_state()` is the fight
-as text - round, whose turn, everybody's side, health, tile, standing and
-conditions - and is what a replay is checked by. `rolls` reads Combat.gd and
+as text - round, whose turn, everybody's side, health, tile, standing,
+conditions, gates, uses and tether, and the zones on the ground - and is what a
+replay is checked by, and what two machines compare each turn: where they differ
+the host's numbers are put on (`Net.numbers_of`, `put_right_by`). `rolls` reads Combat.gd and
 CController.gd for global rolls, and plays one fight twice from one seed.
 
 **A choice made in the middle of a move** names whose it is (`reaction_prompt.pick(..., whose)`, `ask_about(..., whose)`) and goes through
@@ -438,6 +456,9 @@ shoves needs an entry through `_foresee_one`. `shoveaim` covers it.
   asks the caster as it lands, in `_use_skill` and `_land_reaction`, through
   `reaction_prompt.pick`; the status entry carries `order` and `order_by`; `_advance_turn`
   plays that turn by `_obey_order` and ends it, either side, like Confused. Compel.
+- **What a condition says of itself** is shown through `Combat.condition_said(condition, entry)`, never its description alone: the
+  designer's words for Compelled have a place for the order given (`ORDER_HERE`), filled in there. 26 definitions are the designer's own,
+  word for word, typos too (2026-12-25; `docs/wording_conditions_2026-12-25.md`), and `cond` holds them so (`THEIRS`).
 - **Letting go of a tether** (Combat "Letting go of a tether"; `letgo`; the designer, 2026-11-07): a right click on
   what it holds (`tethers_at`; CController, whoever's turn it is, `Coop.tether_under_pointer` letting it past the gate)
   opens `TetherChoice`, which asks if they are sure. Another player's goes to `TetherRequest`, on their machine
@@ -546,9 +567,9 @@ in darkness without `sees_in_darkness`.
 **Enfina** (Combat "Enfina"; `enfina`; the designer's picks of 2026-11-07, section 15). Switches on a passive or a skill, numbers PROPOSAL. She pays, so others don't have to, and she knows
 how you fight. `burn_turns_of`. Blazed Path: `blaze_where_they_walk` from the walk, a zone with "blazed_by", `blazed_for` in `hem_cost`, `blazed_path_bonus` in `set_controlled_combatant`. Flashover and
 Cauterise: `needs_own_burn`, `ends_own_burn` (`_after_own_fire`), `modifier_per_burn_turn` in `modifier_of`, `heal_per_burn_turn`. Share the Fire: a condition's `dot_lands_on_source` (`_who_a_tick_lands_on`).
-Through the Fire: `walks_through_fire`, `immune_while_burning`. Burning Titanfall: `_burning_titanfall`, from `_after_landing`. Drills: a passive's `reactions_granted` (`_reactions_open_to`, read by
+Through the Fire: `walks_through_fire`, `immune_while_burning`. Titanfall is a rank of each move it comes with (`TITANFALL_MOVES`: Greatsword Attack, and Riposte since 2026-12-25), hers alone. Burning Titanfall: `_burning_titanfall`, from `_after_landing`. Drills: a passive's `reactions_granted` (`_reactions_open_to`, read by
 `_react`; off the action bar), Riposte, Step In (`steps_in`, `_stepped_in`, `_take_blows_stepped_into`), `reactions_harder` (a readied move too). Reads the Form: below, "Reactions". Throw a Friend and Anything Is a Weapon:
-`throws_friends`, `throws_things`, `BattleObjectDefinition.can_be_thrown`, in `_grip_refusal`, `throw_destinations`, `_hurl` and `CController.is_valid_skill_target`. Arrest: `needs_nerve_shaken`,
+`throws_friends`, `throws_things`, `BattleObjectDefinition.can_be_thrown`, in `_grip_refusal`, `throw_destinations`, `_hurl` and `CController.is_valid_skill_target` (in the throwing trial things go by `combat/ThingsTrial.gd`, stopped by `stops_a_flier` and the map's walls, nothing else). Arrest: `needs_nerve_shaken`,
 EffectType ARREST. Carries Them: `StealthWatch._carries_at_full_pace`, whoever leads.
 **Through, not around** (`docs/proposals_2026-11-26_enfina.md`, the designer's picks of 2026-11-26; PassiveDefinition group of that
 name; suite `enfina`). Things that break: a tile with the TileSet's **Health** custom data (`maps/tilesets/terrain_tileset.tres`, layer
@@ -571,8 +592,8 @@ pointed at says what it takes (`ground_said`). `Combat.use_skill` sets the walk 
 alight mid-turn by Trailblaze her drawn walk goes through at once (the designer, 2026-12-06; only a step or a new turn did before). Intercept (`intercept_reach`): Step In's `effective_max_range` while burning,
 `_reaction_target` needs `_intercept_tile`, `use_reactive_skill` runs her there (`_intercept_to`), `walk_owed` paid in
 `set_controlled_combatant`. Breakthrough (`SkillDefinition.charges_through`, `_charge_through`, `charge_tiles`, `on_a_straight_line`,
-`_break_guard`, Blazed Path three wide), contested since 2026-12-04 (Uses Stat Contest, Physical, `_charge_wins`, at half the
-multiplier): whoever she beats is driven aside for the whole blow and she goes on; whoever holds stops her on the tile before them and
+`_break_guard`, Blazed Path three wide), one blow of x1.0 (the designer, 2026-12-25), contested since 2026-12-04 (Uses Stat Contest, Physical,
+`_charge_wins`): whoever she beats is driven aside for the whole blow and she goes on; whoever holds stops her on the tile before them and
 is grazed (`held`, `_charge_blow`'s `grazed`), nobody past them touched - and so does somebody bigger, whatever their Physical (the
 designer, 2026-12-10). Somebody beaten with nowhere to be pushed stops her and takes it all (`stopper`). `charge_outcome` is the same walk for the prompt. Weak Points (`sees_weak_points`): `weak_points_shown`, `weak_point_tiles`, `goes_off_tiles`,
 drawn in `_draw_board`; on a map `ExplorationScene._WeakMarks`. Grab: a secondary action; `_grabs_a_friend` wins the contest, is a
@@ -588,7 +609,7 @@ old Erysichthon's in `ai_glutton` before its bite (kept for anybody else; Erysic
 the prompt all ask `meant_for_a_friend`, or a click at one of her own side is refused though the rules allow the move; Throw a Friend is hers from level 1.
 
 **Prometheus's other magic** (Combat of that name; `prometheus`; section 16). Shrink: an effect's `shrinks` on GROW; on a map `OutsideMoves.Use.SHRINK`, `ExplorationScene.shrink_party`, `shrunk`
-(small gaps walkable, `_shrink_on` waiting if it runs out inside one). Transposition: `swaps_places`, `transpose`, `can_transpose`, aimed twice (`CController.is_valid_landing_tile`, `landable_tiles`).
+(a small gap is a way through for them whatever is painted there, and a wall to anybody else: `is_walkable`; `_shrink_on` waiting if it runs out inside one). Transposition: `swaps_places`, `transpose`, `can_transpose`, aimed twice (`CController.is_valid_landing_tile`, `landable_tiles`).
 Grease: a zone with `zone_catches_fire`, `_fire_touches` from `_use_skill` and `lay_zone`; `_zone_strikes` contests a zone that does no damage. Wall of Stone: `data/objects/wall_of_stone.tres`, placed as Phantom Wall is.
 False Life: EffectType OVERHEAL. Withering Touch and Blight: `ConditionDefinition.healing_taken_change`, `healing_taken_share` in `do_heal`.
 
@@ -903,7 +924,7 @@ keeps to its corner and the log narrows at the biggest; conversations and menus 
 (`_won_from_the_dark`, read by `relight`, `_zone_holds`, `zone_tiles`). Daylight aimed at somebody of her side is on their
 weapon (`zone_on_a_weapon`, `follows_id`). Dancing Lights: `zone_lights`, `zone_light_points`, `zone_moved_by` (its own secondary,
 `move_lights`; `movable_zone_of(comb, skill)`), no tether. Flare took Unveil's place on Prometheus and in the book: UNVEIL and a
-`zone_bare` light, and on a map `Use.FLARE`, `ExplorationScene.flare_up`, `Net.flare_there`. Votive Flame's Marked by Flame:
+`zone_bare` light, and on a map `Use.FLARE`, a record of what lasts (`Evergrove.lasting`; one still up as a fight begins on its ground lights it, `_over_the_field`). Votive Flame's Marked by Flame:
 `cannot_hide` (`set_hidden`, `make_invisible`, `_fade_into_the_dark`, `_invisibility_refusal`), `dispellable` (`spell_gate` 0).
 
 **Darkness is cover** (Combat section of that name, `StealthWatch._dark_between`; `light`; the designer, 2026-11-07: "creatures can
@@ -1015,7 +1036,8 @@ anyone's effects, except if the effect specifies so"). `ConditionDefinition.cann
 `held_fast(comb, by, own)` first, or `stays_put`, which also says so, and so does whatever shows beforehand where they would end up. Their own
 blinks, climbs, charges and leaps count too (`own`), but for the Unstoppable. The exception is written on what moves them, Moves The Unmovable on
 a move or a condition. The suite reads Combat.gd for every function that sets a `position`: a new one goes on its list of those that ask, or of
-those that are nobody's effect.
+those that are nobody's effect. Aimed at with what would move them, they are shown in the prompt with the condition's own description
+(`CController.held_fast_at`, `combat_ui.show_held_preview`), the pointer on them and the click refused alike.
 
 **Caltrops** (`data/skills/cyrus/caltrops.tres`; `caltrops`, `aimed`; the designer, 2026-12-11; numbers PROPOSAL; `docs/proposals_2026-12-04_elements.md`). Cyrus's
 secondary action: a ZONE with `zone_only_steps` (nothing at a turn's start), `zone_harm_spares_fliers`, `zone_one_at_a_time` (`lay_zone` takes up the one before) and
@@ -1061,7 +1083,7 @@ fire and wears ice away: ice with a beat left is thin (`THIN_BEATS`; it creaks, 
 (`_gives_way`): deep water (`deep_at`) takes a guard or a body for good (`StealthWatch.goes_under`) and one of the party as a fight would
 (`ExplorationScene.drown` -> `Campaign.fall_outside` -> `party_changed` -> `_leave_the_drowned`, on a joiner as well), the rest staying where they stood
 and the next leading; with nobody left the stage starts over, else the title screen (`_all_lost`; `leaves_when_lost` off for a test). A WaterPatch the
-season thaws goes the same way. Kept in `Campaign.map_elements[map]` (saved; the host's over a network), it goes into a fight on the map's own ground (`Combat._begin_fires`,
+season thaws goes the same way. Kept in `Campaign.map_elements[map]` (saved; the host's over a network), it goes into a fight on the map's own ground, or on a file of its own with that ground in it (`Evergrove.same_place`; `Combat._begin_fires`,
 `lay_fire_of_the_place`: a zone with no skill, `of_the_place`, so ask before reading a zone's skill). `BurningGround` is a fire placed on a map or terrain.
 A guard sees one that does not feed itself (the oddity "fire") and beats it out. `pace_at` is deep snow's 70% (`ExplorationParty.underfoot`); wet prints are
 StealthWatch's (`PRINT_WET_TILES`), and the trail seen is as long and lasts as long (`Footsteps.WET_TILES`, by whose feet they are: `step` and
@@ -1541,7 +1563,8 @@ and `noise_tiles` are heard through `sound` -> `StealthWatch.make_noise`; shown
 only out of a fight (the panel, the sheet's Moves page on a map,
 `noise_fact`). `SkillDefinition.outside_use` (appended enum; Automatic reads
 `use_of` off the effects, a damaging move being Ambush) sets the rest, per
-docs/outside_combat_plan.md's table: Blind / Scare / Confuse put a guard in a
+docs/outside_combat_plan.md's table: Blind / Scare / Confuse are a fight's opening blow since
+2026-12-21 (`use_of` gives AMBUSH for them); the Stopped Clock and Beckoning Light put a guard in a
 `Guard.SPELLBOUND` mood (appended, errands, ABSORBED, `sees_nothing`) via
 `StealthWatch.spellbind`; Read is `learn_route`; Switch Off Magic is
 `Guard.switch_off` (`still`); targets are `StealthWatch.move_target` (the hovered
@@ -1549,7 +1572,10 @@ guard, else the nearest in the move's reach, Manhattan, clear line for one that
 respects blocking). Ambush: `ambush_with` sets `_opener`, `build_fight` writes the
 encounter's "opener" meta and the guard spawn's "opened_on", and Combat "An
 ambush's opening blow" (`opener_due`, `_open_the_ambush`, from `start_first_turn`)
-uses it free before the first turn - but a spell pays its gate there as any
+uses it free before the first turn (the board is laid out again after it,
+`_board_after_the_opening`, and the first turn then opens as any other does when
+something on whoever has it has a say in it: `_has_a_say_in_the_turn`,
+`_first_turn_opens`, `_turn_goes_on`, shared with `_advance_turn`) - but a spell pays its gate there as any
 casting does (`_pay_for_cast`), and with no casting of its gate or deeper left
 for the fight it cannot be struck at all (`OutsideMoves.cannot_open_with`, in
 `refusal`, `StealthWatch.ready_refusal` and `fire_readied`; the designer,
@@ -1572,7 +1598,7 @@ stepped on (`ExplorationScene._watch_traps`, `spring_trap`) is answered by
 `trap_answer` through `QuickTime.run`, else the laser (`_laser`). Run's is None. Blink is
 `ExplorationScene.blink`, Fly `fly` (`is_walkable` by flier blocking while
 `flying()`, down only over open ground), Lure an `OutsideMoves.Decoy` and
-`make_noise`, Hiding Spot `StealthWatch.add_hiding_spot`, Trap an
+`make_noise`, Hiding Spot `StealthWatch.spot_laid` and `spot_fades`, Trap an
 `OutsideMoves.Trap` (`caught_in_trap`). The panel is `ui/outside_moves_panel.gd`, put in the action bar
 by `combat_ui.show_outside_moves`. Its Spells tab is the fight's Spells panel (the
 designer, 2026-10-31): `SpellShelves`, a shelf per gate with a `GateTag` at its
@@ -1641,7 +1667,11 @@ the focus only their pad drives the pointer (`Pad._vector` / `_held`,
 `pointer_device`). `Campaign.living_party()` puts the acting player's characters
 first (`Coop.ordered`), so `Campaign.leader()` is theirs while their press is
 handled - and on a map `ExplorationScene.party` is a property returning their
-group (`_acting_group`). Each player walks their own `ExplorationParty`
+group (`_acting_group`). Only while it is handled: `acting` is nobody's again at the next frame, and both are the
+first player's then. So whatever ends later than the press that began it, or is drawn, asks the group that began it
+(StealthWatch `_busy_with` and `_busy_no_more` for what takes a moment, `_thrower`, `_leader_of`, `_is_mine`), never
+`scene.party`, `leader_key()` or `Campaign.leader()` afresh (2026-12-25). A stealth bar says
+only what its own player is busy with (`busy_is_said_here`). Each player walks their own `ExplorationParty`
 (`groups`; the first player's is the party node, `_main_party`): `player` reads
 their device (`Coop.direction`), `companions` lets `sprite_for` find everybody
 (guards, `build_fight`, conversations), `leash` is `_within_leash`
@@ -1713,7 +1743,7 @@ peer)`) and sends the whole table (`_table`: Coop.players, Campaign.controllers)
 on every `Coop.players_changed`. **Whom each steers** (the designer, 2026-10-30):
 the joiner chooses as it first comes into the host's game, on a map or in a fight
 (`ui/character_choice.gd`, `_offer_the_choice` -> `choose_characters` -> `_chose`;
-the host keeps at least one; `choosing(id)` keeps the share-out offer off them
+the host keeps at least one; the panel follows who is in the party while it is up, `_fill`; `choosing(id)` keeps the share-out offer off them
 meanwhile, and choosing nobody is watching). After that a change is asked of the
 other player and made only if they agree: the pause menu's **Party Management**
 (the Players panel with `management`; `PlayersPanel.open_over` in a fight) turns
@@ -1785,7 +1815,12 @@ doing carries the guard the joiner's pointer is on (`_pointed_here`), and on the
 host `StealthWatch.hovered_guard` is theirs while their press is handled
 (`pointing_afar`, `pointed_guard`). The puppet watch is sent the party's
 listening, who is unseen and what is readied (`net_state` "ears", "unseen",
-"readied"). **Alithia's familiar:** the host's `FamiliarKeeper` decides and sends
+"readied"). **Where a press was made** (Net section of that name; 2026-12-25): a press and the walks
+go by different ways, so either can overtake the other on a slow line, and each press goes with where the
+group stood and which walk it was at (`_stands_here`), is acted out from there and the group put back
+(`_as_they_stood`); what is set down by the host is set down there too (`set_down`), and older walks are
+passed over. What moves the joiner's own group (dash, vault) is done on their machine and told; the bar's
+buttons go as their keys do (`stealth_bar._does`, `BAR_DOES`). **Alithia's familiar:** the host's `FamiliarKeeper` decides and sends
 `net_state` (`_familiar_is`); the joiner's `apply_net_state`s it. Whoever steers
 it walks it on their machine and sees through its eyes there (`steered_here`);
 on the other it is a puppet (`Familiar.puppet`, `puppet_to`; the host takes the
@@ -1860,7 +1895,7 @@ joins comes up on both (`manage_party_there`).
 port packed into base 32 with a check byte, 8 characters for the usual port and 12 with
 another. `Net.join` takes one for an address; the panel has a Copy Code beside each address
 to give. It does not hide the address, and the host must be reachable as for the address.
-`joincode` covers it. `PROTOCOL` is 11.
+`joincode` covers it. `PROTOCOL` goes up by one with any change to what is sent: 15.
 **One player to a machine** (the designer's list of 2026-11-04):
 `Coop.player_here()` is this machine's player over a network, and any device here
 counts as them (`player_of_event`, `pointer_device`, `direction`). On a turn or a
@@ -1918,7 +1953,9 @@ sees and draws the meters, and a guard only eases to `puppet_to`. The host sends
 `StealthWatch.net_state()` `WATCHES_A_SECOND` (each guard by `_id_of`: place,
 facing, mood, knocked out, shown, suspicion; the alert and its floor; doors,
 lamps, what is still lying about) and the joiner's `apply_net_state` puts it
-on. A catch is the host's: its fight goes over with the scene change. **Menus
+on, any part of it: what changes all the time (`WATCHED_OFTEN`) goes every time, the rest as it changes, since all of it at once
+outgrows a packet. Whatever a watch comes to show or make felt goes into `net_state` and is played by `_play_puppet`, or the
+joiner never knows it. On a map nobody watches the scene says its own doors, lamps and walls (`things_state`). A catch is the host's: its fight goes over with the scene change. **Menus
 over a network** (the designer, 2026-10-29): while `Net.with_another()`,
 `MenuPause` pauses nothing and `Coop.menu_held` takes no focus; only this
 machine's own groups stand (`ExplorationParty.in_a_menu`, set by
@@ -1941,8 +1978,8 @@ a sent path). The AI is not sent. A question (`ReactionPrompt._put_up` ->
 through `Net.decided(player, call)`: put up on the decider's machine, the
 answer sent, the other machine waiting for it by number. Every `turn_advanced`
 the joiner sends `hash(fight_state())`; the host compares (`checked_turns`),
-and told apart writes the turn into `parted` and puts the joiner's hp, tile and
-standing right (`_put_right`). A joiner leaving mid-fight hands the turn under
+and told apart writes the turn into `parted` and puts the joiner's health, tile,
+standing, gates, uses and tether right (`_put_right`). A joiner leaving mid-fight hands the turn under
 way to the host's player (`Coop.fight_turn`). **Conversations:** the host runs
 them; each line (`DialogueBalloon.apply_dialogue_line` -> `conversation_line`)
 goes to the joiner's `ConversationMirror` (ui/conversation_mirror.gd), its
@@ -2454,7 +2491,7 @@ creation and after gear). `in_cover` is beside a tile that blocks sight. An
 enemy with one of the party's moves keeps its own learning level for it
 (`CombatantDefinition.skill_levels`, read by `meets_level_for`), so a move moved
 later for the party (Sweep Strike, 54) is not taken off the Barbarian; a passive's
-`needs_no_learning` (Mimicry: what it copies, the designer, 2026-11-19) skips the
+`needs_no_learning` (Mimicry: what it copies, the designer, 2026-11-19; at its `copies_at_share`, 2026-12-25) skips the
 level for the move it copies, `last_player_skill_used`, and nothing else (2026-11-20: handed
 to Enfina in the `passive` suite it was opening every move she had). The
 Sorcerer and the Priest share the party's Burner, Wind Swoon, Crystalise, Gust

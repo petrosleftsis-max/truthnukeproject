@@ -68,11 +68,14 @@ devours anything. Rules: `PassiveDefinition.starving_step` and `starving_most`, 
 
 ## Claw, Chomp and his turn
 
-- **Claw**: one target within 2 tiles, x0.8 (Rending Claws' strength). A reaction too (the designer, 2026-12-05: "make claw
+- **His numbers since 25 December 2026**: every move uses all of its attribute now, so his were lowered to do what they did: Claw x0.63
+  (from x0.8), Chomp x0.95 (from x1.2) and Feast x1.9 (from x2.4). The acid inside him was not, and burns 27% more than it did
+  ([the question](attribute_scaling.md#for-you-to-decide)).
+- **Claw**: one target within 2 tiles, x0.63 (it was Rending Claws' x0.8). A reaction too (the designer, 2026-12-05: "make claw
   reactive"): whoever walks out of its two tiles is clawed as they go (Leaves Reach, as the party's own melee weapons do). It
   comes out of his three reactions a round, the same three Gate Devour uses, so walking away from him spends what would swallow a
   spell. On his own turn it is still one of his blows.
-- **Chomp**: one target within 2 tiles, x1.2 (Ravenous Bite's), and 5 off their main stat for the fight - never below 10 or a
+- **Chomp**: one target within 2 tiles, x0.95 (it was Ravenous Bite's x1.2), and 5 off their main stat for the fight - never below 10 or a
   quarter of what it was, whichever is more.
 - **A turn** (`AttackSet`, `ai_attack_sets`): a Claw and a Chomp, one after the other, at one target (2026-12-05: "Make only one
   claw attack with one set, instead of two"; it was two Claws and a Chomp). From half health a second
@@ -165,7 +168,7 @@ passes over a body still inside.
 
 From the first time he drops to half health (phase **Famished**), once; from a quarter (phase **Insatiable**), every turn, and
 nothing else. It takes his whole turn and is not telegraphed. It hits everybody of the party, anywhere on the field: twice a
-Chomp's damage (x2.4; 2026-12-05: "Halve the modifier of feast"; it was x4.8), 10 off their main stat, 30 off their maximum health
+Chomp's damage (x1.9 now, with Chomp's x0.95; it was x2.4; 2026-12-05: "Halve the modifier of feast"; before that x4.8), 10 off their main stat, 30 off their maximum health
 (only the quarter floor holds it back), and the first item they have ready. He uses it as soon as he has it. Study shows Feast
 only once he has it.
 
@@ -348,6 +351,14 @@ side, but do not stop under him. A blow aimed at a tile he shares with them asks
 them too, and Gnawers frozen round him no longer hold him in (Combat "Over the small ones"; anybody Large or bigger, over Tiny or Small ones of
 its own side two sizes smaller). And whoever closes in goes by the way there is, round walls and water, not by the straight line ("The way
 round"). Both are for every creature, not only him. Suite `erysichthon`, on the recording's own board: he strikes in each of four turns.
+
+## Breaking through a Wall of Stone (2026-12-25)
+
+The designer, asked whether his Claw and Chomp should break one: "Yes". Both are marked Breaks Reinforced Objects. He still goes round
+when he can, and while somebody is in reach, a tree can be eaten from or Feast is ready, the wall waits. With no way in, he strikes the
+section that opens the shortest one, with every blow he has that turn. A section has 400 health. At level 18 a Claw takes 18 off it and a
+Chomp 27, so a section falls in 9 turns. He needs a gap two tiles wide, so a long wall takes him two sections: about 18 turns, or 9 once
+he is Famished and has two sets. Suite `breach`.
 
 ## His last lunge (2026-12-07)
 

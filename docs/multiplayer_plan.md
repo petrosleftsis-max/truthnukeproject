@@ -72,6 +72,33 @@ leans on the one before.
   it will not. Not yet tried against a real router.
 - **Not built:** Steps 4-5 below (they wait on the designer's servers and on
   Steam).
+- **Gone over on 25 December 2026**, for two players at one computer and over a
+  line made slow and lossy on purpose (`MOT_TEST_NET_LAG`, `tests/NetRelay.gd`):
+  [what was wrong and what happens now](evergrove_pass.md#co-op-what-a-second-player-and-a-slow-line-showed).
+  A press goes with where it was made, and the joiner's screen shows and feels
+  what the host's does on a stealth map. Protocol 15: both computers need the
+  same build. Still not tried on two real computers.
+
+### To try on two computers
+
+About half an hour, with the same build on both. The tests play each of these as
+two games on one computer. What they cannot say is how it feels, and what a real
+line does.
+
+1. **Join.** One hosts from the Players panel, the other finds the game or types
+   the address. The joiner picks whom they play.
+2. **Walk about together** on the Light stage. Does the other's group walk
+   smoothly, or in jumps?
+3. **A stealth map, the joiner leading.** Dash past a guard, throw something to
+   turn him round, creep, hide, take one down and drag him off. Does each happen
+   when it is pressed? Do both screens show the same guard looking the same way?
+4. **Both at once.** One changes into a disguise while the other dashes. One reads
+   a notice while the other talks to somebody.
+5. **Get caught, and fight.** A round or two with a reaction of the joiner's and
+   something thrown. The log says so if the two games ever come apart.
+6. **The joiner leaves in the middle of the fight,** and joins again.
+7. **Say what lagged,** and what the two of you were connected by (the same
+   network, the internet, Tailscale).
 
 ## Step 0 - download only (small; done 2026-10-29)
 

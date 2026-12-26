@@ -301,7 +301,7 @@ liked them, so none of their numbers or rules is changed here.
 | Passive | On a reaction |
 | --- | --- |
 | Tremor | Shoves whoever stands beside the one hit. The step afterwards is only for the owner's own turn |
-| Titanfall | Splashes on an opportunity attack made with her greatsword. Not on Riposte, which has no Titanfall rank |
+| Titanfall | Splashes on an opportunity attack made with her greatsword, and on Riposte since 25 December |
 | Measured Eye | Studies, as before: it was always part of every hit |
 | Vitality Devour | Erysichthon's Claw drains 10 of the most health as somebody walks out of its reach |
 | Rampage | Gives an action back only for a felling on the owner's own turn, so never on somebody else's |
@@ -326,7 +326,7 @@ the queue and the question are played as in a fight. `erysichthon` holds the Cla
 reaction, `enfinatrial` and `grovetime` the settled rule. The 34 suites that
 touch reactions, walks and hits passed on this code, and so did the probe `groveready`.
 
-**Left for the designer** (in the [to-do list](to_do.md), "Reactions"): Riposte and Titanfall's splash; whose Reads the Form is (Enfina's:
+**Left for the designer** (in the [to-do list](to_do.md), "Reactions"): Riposte and Titanfall's splash (answered: it splashes); whose Reads the Form is (Enfina's:
 the designer, 25 December; the brief said Alithia's by mistake); whether anybody's Study counts for it; quick times, a charge and secondary actions when
 readied; what a reaction leaves out of a cast. If the party ever has two turns in a round, the free reaction would come back at each of
 them: that is reported in the ledger, and no rule was made for it.
@@ -420,7 +420,7 @@ with an ally bearing half.
 changes, what comes at a turn's start and end, a lethal blow under each of Enfina's techniques, dismissing and dispelling what a tether
 holds, and a rest wherever it is taken.
 
-**Known limits, left as they are**
+**Known limits, left as they were.** Each has been worked on since: [what became of them](#the-limits-one-by-one).
 
 - Restart Stage does not take back gold, gear, learned spells, the clock or what has been explored, so gold found on a stealth map can be
   found twice. The `saves` suite holds it to that.
@@ -430,7 +430,7 @@ holds, and a rest wherever it is taken.
 - Effects on guards do not carry into the fight. That is approved and not built (ledger, "Effects on guards carry into a fight").
 
 **Left for the designer** (in the [to-do list](to_do.md), "Shared systems"): the three-gate limit of amplifying, two of Enfina's techniques
-once she has fallen, Element Up with readied moves, a stopped Self Destruct, and Erysichthon at walls.
+once she has fallen, Element Up with readied moves, a stopped Self Destruct, and Erysichthon at walls (answered: he breaks them).
 
 ### Phase 3: what a frame costs, starting, exports, and the sight and sound of a place
 
@@ -471,7 +471,7 @@ Truth Studio's fault in the release check was settled on 24 December, in the exp
 
 **The sight and sound of a place** (suites `wander`, `audio`, `atmos`)
 
-- A map can leave out any of what the view adds by itself: clouds' shadows, low mist, leaves, birds and so on, fourteen in all.
+- A map can leave out any of what the view adds by itself: clouds' shadows, low mist, leaves, birds and so on, fifteen in all.
   [What a map shows](what_a_map_shows.md).
 - An area's sound can be heard from outside it, have single sounds now and then, be there only at some hours, and say what steps sound
   like. [Sound by place](sound_by_place.md).
@@ -483,10 +483,104 @@ Truth Studio's fault in the release check was settled on 24 December, in the exp
 - All of the frame times are from one computer, with a GeForce GTX 1070. The laptop has not been measured.
 - Nobody has listened to the new sound areas or looked at Evergrove with real trees on it. The tests prove that things are made and
   play, not that they are right.
-- The import's crash is Godot's own. What causes it was not found: fourteen imports out of sixteen here had none.
+- The import's crash is Godot's own. What causes it was not found: fourteen imports out of sixteen here had none. (It was [counted since](#the-limits-one-by-one).)
 
 **Left for the designer** (in the [to-do list](to_do.md), "Sight, sound and builds"): what Evergrove should leave out, which sounds it should have and where,
 and the text of the brief of 16 December, if anything in its section 5 is still wanted.
+
+## The designer's answers, and the limits worked through (25 December 2026)
+
+The designer answered [the report](report_2026-12-25.md) the same day: its questions one by one, and of its limits "Address all of them, let me know if you need my input anywhere".
+
+### The answers
+
+| Asked | Answered | In the game now |
+| --- | --- | --- |
+| The enemies' 28 numbers, the Mimic, a rider thrown off | Yes | On each move, as Enemy Modifier. The Mimic has one number of its own, and a rider is thrown off for ×0.40 ([all of them](attribute_scaling.md)) |
+| Which way Wind Shot sends things | "Straight away from prometheus" | As it was |
+| What stops a throw | "Whatever blocks flying should block a throw, nothing else" | Walls, a wall still standing in the fight and a shut door. It still goes over people, barrels and raised ground |
+| The Tar Cauldron | "When it applies its effect it also breaks" | It does. Its tar stays where it broke for 3 rounds (PROPOSAL) |
+| Breakthrough | "1x" | One blow of ×1.0 |
+| Riposte and Titanfall | Yes | The splash comes with Riposte too, at ×0.4 (PROPOSAL) |
+| Erysichthon and a Wall of Stone | Yes | His Claw and Chomp break it, and he breaks in when no way round is open |
+| Sealed stops their own blinks and charges; Enfina hurls an ally from level 1 | Yes | As they were |
+| A keg that goes off | "it also gets destroyed" | It always was, but only after its blast had landed. That is how two of them could go on setting each other off. Nothing hits one that is going off now, so each explodes once and is gone |
+| Clicking somebody Sealed with a move that would move them | "show a preview showing the sealed's definition" | The prompt says who cannot be moved, and then Sealed as the condition itself describes it |
+
+### The limits, one by one
+
+| The limit | Now |
+| --- | --- |
+| Restart Stage left gold, gear, learned spells, the clock and what was explored as they had become | They go back, with the level and path, the clues, the chapter and the rest spots found. A save made on a stealth map holds the same. The pins on the map, who steers whom and what was prepared on arriving stay |
+| Fly, Quicken, Seeming, lures and flares ended when the map was left or a save was loaded | They go on through a door, a save and a fight, six seconds off for each round. So does cover a spell has made. A flare still up lights the fight on its own ground |
+| Fire, ice and caltrops stayed out of the fights of the crossroads and the laboratory | They go in. Those two fights have a file of their own for their ground, and it is the same ground |
+| Effects on guards stayed on the map | They go into the fight with him ([below](#what-is-on-a-guard)) |
+| Two computers compared health, tiles, standing and conditions | Gates, uses, tethers and what lies on the ground too. Where they differ, the host's numbers are put on |
+| Co-op was tested as two games on one computer | It still is. But the two talk over a line made slow and lossy on purpose now, and what that showed is mended ([below](#co-op-what-a-second-player-and-a-slow-line-showed)) |
+| A first import can crash in the middle | Counted: the game's four fonts alone, imported from nothing, stopped it once in 96 tries. With the importer's threads off it never did in 62, too few to say the threads are it. `tools/import_project.sh` goes on from where it stopped, so nothing is lost, and Godot 4.8 mends the crash with fonts ([111039](https://github.com/godotengine/godot/issues/111039)) |
+| The laptop was not measured | Asked for in the [handoff](handoff_2026-12-19.md). It has to be done there |
+| The brief of 16 December | Its text is not in the project, nor anywhere on this computer. The designer still wants section 5 of it, so it has been asked for |
+| Nobody has played, watched or heard any of this | Looked at in a window, with blank pictures in place of the art, by one player and by two. That showed two faults, both mended (the last two rows for two computers, below). The designer's own playing is still to come, and none of it has been heard |
+
+### Co-op: what a second player and a slow line showed
+
+Two players at one computer (suite `coop`; its new checks fail on the code as it was):
+
+| What was wrong | What happens now |
+| --- | --- |
+| What takes a moment (changing clothes, poisoning a supper, a word with a guard) was over long after the press that began it, and ended as the first player's. When the second player changed, nobody was in the disguise, and their group could not walk on | It ends as whoever began it |
+| A guard grew surer of one player because the other was dashing far away, and no surer of the one who did dash in his view | Each by what they do themselves |
+| The second player changing clothes in a guard's view was not known at once, and could give the first one away | Whoever is seen at it is known, and nobody else |
+| A guard only the second player could see was not drawn | What either of them sees is shown to both |
+| Whoever dragged a body went by the other leader's pace | By their own: Enfina's Carries Them is hers alone |
+| One player's dash made the other wait for theirs | Each player's rests by itself |
+
+Two computers (suite `net`):
+
+| What was wrong | What happens now |
+| --- | --- |
+| A press of the joiner's was judged from where their group was drawn on the host by then. With 60 ms each way, a throw was refused in 9 rounds of 60 | It is judged from where they stood, and what they pointed at, as they pressed |
+| The joiner's dash and vault did nothing | Their own group does them at once, and the host's guards hear and see it |
+| The buttons of the stealth bar (hide, listen, take down, drag, pick a pocket, ambush) and of a disguise only changed the joiner's own copy of the guards | They are done on the host, as their keys are |
+| Hermes Step was undone by the joiner's next step | They are set down there on both machines |
+| With two things in reach, the host chose which one the joiner's key was for | The joiner does |
+| On the joiner's screen, what the guards see was drawn once as the map came up and stood still | It turns with them |
+| The joiner did not see disguises, what guards say, a body dragged or stuffed out of sight, a poisoned supper, the noise of a throw or a lost goal, and did not feel a guard growing sure | They do |
+| A door opened or a wall broken on a map with no guards stayed as it was on the other computer | Both have it |
+| A looping corridor only looped the host's group | Each group |
+| The panel "Choose whom you play" showed who was in the party as it opened, and nobody who joined it after that | It follows the party while it is up |
+| The host's stealth bar said "Changing into…" while the joiner changed clothes | Each bar tells of its own player |
+
+**What stays between the two players:** only one at a time can change clothes, poison something or talk a guard round, and only one body is dragged at a time. Patience is the host's alone. The card at the end of a stage is shown on the host's screen only.
+
+**How it is tested.** `MOT_TEST_NET_LAG=60,25,2 tests/run.sh net` puts `tests/NetRelay.gd` between the two games: 60 ms each way, 25 more or less, 2 packets in a hundred lost. It carries each packet late, drops some and lets one overtake another. Before the mends, sixty rounds of the stealth stage's part over that line had nine with a throw refused. With the mends all sixty are clean, and the whole of `net` passes over that line and over a much worse one (150 ms each way, 80 more or less, 5 in a hundred lost).
+
+### What is on a guard
+
+The rule is the designer's, of 18 December: "Effects on guards carry into a fight."
+
+| What is on him | In a fight that begins while it lasts |
+| --- | --- |
+| Blind, Scare, Confuse and every move that hurts | They begin the fight themselves, as its first blow, paid once. That was so already |
+| Beckoning Light | He is drawn to the same light for what it has left, up to four of his turns |
+| The Stopped Clock | Blind for his first turn |
+| Sickness from an Emetic Powder | He stays out of it, as before |
+| Suggestion, a fever, caltrops in his foot | Nothing. For the designer to say |
+
+A guard who comes in late has lost the rounds before he came. One who never comes is back at it when the party walks in again, those rounds off it. A torch he carried on the map does not come into a fight, and never has: only what his creature gives off by itself is lit there.
+
+### A fight's first turn
+
+Found on the way. After an ambush, whoever had the first turn missed what every other turn begins with (`Combat._advance_turn` was never run for them). A burn did not burn, confusion was not acted out, a Stun of one turn cost two, somebody held where they stood could walk, and an ally nobody steers stood there with the fight waiting for them. It is a turn like any other now (`_first_turn_opens`, `_turn_goes_on`).
+
+### Two older faults, met while testing this
+
+- **Shrink never let anybody through a grate.** The way was opened only where the ground under it could be walked anyway. Now whoever is shrunk gets through, and nobody else.
+- **Under a Seeming the stealth bar stopped with an error in every frame.** It showed nothing new until the disguise ended.
+
+### Left for the designer
+
+All at the top of the [to-do list](to_do.md): what Suggestion, a fever and caltrops should be in a fight, whether up to four turns of being drawn are too many, whether being drawn should rule out Run, whether Fly, Quicken and Seeming should do anything in a fight, the splash's ×0.4, the tar's 3 rounds, the acid inside Erysichthon, and whether his 18 turns at a wall are what was meant.
 
 ## Later batches
 
@@ -498,6 +592,13 @@ and the text of the brief of 16 December, if anything in its section 5 is still 
 
 ## Test runs
 
+- 26 December, with the designer's answers, their words for 26 conditions and the limits worked through: **212 of 212**, 205 side by side
+  over six copies in 27 minutes, the release check with them, then the seven that go by the clock one at a time in 10. Two tests were behind the work and
+  are corrected: `summons` made a Barbarian on nobody's side, so he struck with the party's number, and `enfina` called a function that had
+  come to need whose group is meant. `net` also passes over a line of 60 ms each way with 2 packets in a hundred lost, alone. Beside five
+  other suites one check failed: the second game's program took over 40 seconds to close, with all of its own checks passed.
+  On the code as it was, the new checks fail: `carried` 70, `ambush` 13, and `coop` 24 on the code before the co-op mends.
+  Each commit of this work was also run by itself on the suites it can affect, 92 runs, and passes.
 - 25 December, later: with Breakthrough striking once, **212 of 212 again**: 205 side by side, then the seven that go by the clock one at a
   time. Its new checks failed on the file as it was: `enfina` (60 damage where one blow is 30) and `tooltips` (a line listed twice).
 - 25 December, everything in the working copy together (the reliability brief's three phases, 100% scaling, Hurl and Grab on allies with

@@ -65,6 +65,8 @@ marked PROPOSAL waits for them.
 
 ## 1. What there is now
 
+**As it was on 18 December.** Since 25 December what a move does on a map for so many seconds is one record of the party's (`campaign/Evergrove.gd`, `lasting`), and the map only shows it. So Fly, Quicken, Seeming, lures, flares and made cover go on through a door, a save and a fight, and stop while the game is held, all alike. What is on a guard goes into a fight too (section 2.7). The rest of this section is how it was before.
+
 **Three clocks, none of them shared.**
 
 1. *The calendar* (`Campaign.calendar_minutes`, saved). It moves only when told:
@@ -271,6 +273,8 @@ Whether it outlasts Alithia falling is question 6. Today her conditions go with 
 
 ### 2.7 Effects on guards (2026-12-18)
 
+**Built on 25 December**, in another way than this proposal: [what is on a guard, and what becomes of it](evergrove_pass.md#what-is-on-a-guard). Blind, Scare, Confuse and every move that hurts begin the fight as its first blow, whether or not he could tell where it came from: that is an ambush, as it always was. What begins none is written down with the party's other lasting effects as somebody is caught (`Evergrove.on_guard`), not on his spawn, and is put on him as he comes in. Question 9 went as suggested: late arrivals have lost the rounds before they came. The proposal, as it was:
+
 [PROPOSAL]
 - **Starting the fight**: a harmful effect landing on a guard who can tell where it came from (StealthWatch's awareness: the
   caster seen or heard) starts the fight, as a catch does, with the usual guards joining, and ends the watch. The effect is
@@ -409,7 +413,7 @@ written down for when the world's own time is looked at.
 10. **Saves and loads**: an effect running on a map is saved and loaded with its seconds, and walking to another map keeps
     it.
 11. **Repeated changes**: map to fight to map to fight, and the seconds only ever go down.
-12. **Guards**: a guard blinded on the map, who saw the caster, starts the fight blinded, losing six seconds on each of his
+12. **Guards** (built otherwise, 25 December: section 2.7): a guard blinded on the map, who saw the caster, starts the fight blinded, losing six seconds on each of his
     first turns. Nothing is paid twice, and no opening blow is struck again. One who could not tell starts nothing.
 13. **Two machines**: the joiner sees the host's record. A fight on both machines counts alike (`net`), and one seed played
     twice agrees (`rolls`).
