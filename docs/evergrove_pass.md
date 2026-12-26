@@ -592,6 +592,18 @@ All at the top of the [to-do list](to_do.md): what Suggestion, a fever and caltr
 
 ## Test runs
 
+- 26 December, morning, with Fear going by its source, Buffeted without its slow, "speed" for "movement" and the designer's texts corrected: **213 of 213**.
+  206 ran side by side over six copies in 30 minutes, then the seven that go by the clock one at a time in 11. Two of them, and the release check,
+  passed only when run again:
+  - `release` had found a scratch file of mine in its copy.
+  - `hacking` drew a board where every first step meets a sentinel, about one in 1500. The board can still be solved, by waiting first. The test is
+    corrected: it takes the first step of the way through, which was never caught on 6000 boards.
+  - In `net` the second game was still closing 40 seconds after its last check, all of them passed. It is the PC: now and then it holds up every program
+    that starts or closes. Four copies of the game were let go at the same moments, and `cmd /c exit` was held as long as they were, up to two and a
+    half minutes. Run again four times, `net` passed each time, its second game gone in 0.3 seconds.
+
+  On the code as it was the new checks fail: `afraid` 11 and `buffeted` 1. The change to the rules was also run without the one to the words, on the
+  nine suites it touches. The counter over the actions, the sheet and the glossary were looked at in a window, in a copy with blank pictures.
 - 26 December, with the designer's answers, their words for 26 conditions and the limits worked through: **212 of 212**, 205 side by side
   over six copies in 27 minutes, the release check with them, then the seven that go by the clock one at a time in 10. Two tests were behind the work and
   are corrected: `summons` made a Barbarian on nobody's side, so he struck with the party's number, and `enfina` called a function that had

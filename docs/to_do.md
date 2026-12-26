@@ -2,27 +2,29 @@
 
 Everything built on 24 and 25 December is in one place: [the report](report_2026-12-25.md). Its part 5 has the questions that matter most with your answers, and part 6 what to play, in order.
 
+## 26 December · Your answers of that morning, built
+
+- [x] **If Enfina falls,** Protective Strike's shield and Make It Count's mark stay. They did already.
+- [x] **Windswept** keeps its slow and your words. **Buffeted no longer slows,** for now.
+- [x] **Fear:** they cannot get nearer to whoever frightened them. Until now it was whoever stood nearest. An effect that names somebody else as the source will count that one. None does yet.
+- [x] **Hesitating** ends with its turn or when they are hurt, whichever comes first. It did already.
+- [x] **Your texts, corrected:** Burn says "powerful", Prone says "+100%", the spelling is right in 7, 15, 22 and 24, and 16 has its full stop. Erysichthon is the right spelling: the Greek is [Ἐρυσίχθων](https://www.theoi.com/Heros/Erysikhthon.html).
+- [x] **"Speed"** is the word everywhere for how far somebody can walk. Lines of yours changed with it: Undo's, Go Prone's, the one for landing and taking off, and most likely Cyrus's page and Run. "Movement type" (walking, flying) and undoing a walk keep "movement".
+- [x] **Beckoning Light** for maps only: kept for later.
+- [ ] **Play a fight with Fear in it.** Your rule frees frightened enemies too. They could not get nearer to whoever stood nearest. Now they may walk up to anybody but the one who frightened them, and they look for somebody else to go for. After Enfina's Daunting Roar that can be Alithia.
+- [ ] **Three choices of mine in Fear.** It closes no ground once its source has fallen, while they cannot see them, or when they know it for an illusion. The 20 less accuracy stays. Right?
+- [ ] Review my few new words, 37.1 to 37.6 in [the wording document](wording_2026-12-10.md).
+
 ## 25 December, evening · Your answers, built
 
 Everything you answered is in, and part 4 of the report was worked through. What came of it that needs you:
 
 - [x] **Your words for 26 conditions** are in the game, word for word (1 to 24, 28 and 29).
-- [ ] **Where your words and the rule differ.** For each: change the rule, or leave both as they are?
-  - *Windswept and Buffeted* (3, 11) also slow by 3. Your words leave that out. Take the slow off?
-  - *Fear* (7): they cannot approach "the source of its fear". In the game it is their nearest enemy, whoever frightened them. Change the rule to whoever frightened them?
-  - *Hesitating* (18): they stay out of it "until provoked". In the game it also ends by itself after one turn. Make it last until somebody hurts them?
-  - *Prone* (29): melee attacks "have 100% output efficiency against them". The rule is +100%, twice the damage. Without the "+" it reads as no change. Add it?
-  - *Burn* (1) is "strong". The glossary's scale goes Weak, Medium, Strong, Powerful, Extreme, and it calls Burn Powerful on the same page.
-  - *Reeling* (22) names Erysichthon. Only he has it. Another boss with a stagger bar would need other words.
-- [ ] **"Speed" or "movement"?** Six of your texts say speed (1, 2, 4, 9, 10, 23). The numbers beside them, the sheet and the rest of the game say movement. One word for both?
-- [ ] **Typos, left as you typed them:** "Shakened" (7), "distiniguish" (15), no full stop (16), "Erysichton" (22; the game has Erysichthon), "supresses" and "to be casted" (24). Shall I correct them?
-- [ ] **Beckoning Light can be cast in a fight today,** through Hermes, and through Iris on a map. You took it for an Iris spell only (27). Should it be for maps only?
+- [x] **Where your words and the rule differed,** the typos, "speed" or "movement", and Beckoning Light: answered, above.
+- [ ] **Reeling (22) names Erysichthon.** Only he has it. Another boss with a stagger bar will need words of its own, once there is one.
 - [ ] **The conditions that still wait for your words:** 25, 26 and 27 (Disarmed, Forgotten, Off Guard) and Overcharge when you come back to them, then 30 to 67. [The document](wording_conditions_2026-12-25.md) has them all, with the rule beside each.
 - [ ] Review my few new words, 35.33 to 35.37, 36.1 and 36.2 in [the wording document](wording_2026-12-10.md).
-- [ ] **If Enfina falls,** two of her techniques leave something behind. Should it go with her?
-  - *Protective Strike:* she strikes an enemy, and one ally takes half the damage from that enemy's next hit.
-  - *Make It Count:* she picks a Studied enemy, and the party's next contest against them gets +10.
-  - Both last until her next turn. Once she has fallen it never comes, so both wait until they are used.
+- [x] **If Enfina falls:** answered, above.
 - [ ] **Riposte's splash.** Titanfall comes with it now. I gave it ×0.4, half of Riposte's own ×0.8, as Titanfall's ×1.5 is half of its ×3.0. Titanfall's own ×1.5 would hit whoever stands by nearly twice as hard as the one she struck. Keep ×0.4?
 - [ ] **Erysichthon breaks into a Wall of Stone** when it is the only way. At level 18 that takes him about 18 turns, 9 once he is Famished, so he goes round whenever he can. Is that what you want?
 - [ ] **The acid inside Erysichthon** is the one number of his that still does more than before. ×0.50 → ×0.39 would give it back what it did. Yes?

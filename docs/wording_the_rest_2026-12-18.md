@@ -1,5 +1,8 @@
 # Everything else the player reads, 2026-12-18
 
+**Since 26 December the game says "speed" where a row here says "movement"** for how far somebody can walk. The rows are as they stood
+then; [the register](wording_authorship.md#26-december--speed-and-their-texts-corrected) names the ones that changed.
+
 The third companion to [wording_2026-12-04.md](wording_2026-12-04.md), after
 [wording_everything_2026-12-05.md](wording_everything_2026-12-05.md) (the data) and
 [wording_interface_2026-12-05.md](wording_interface_2026-12-05.md) (the interface). Those two left out what section P of the first

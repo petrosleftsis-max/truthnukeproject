@@ -91,7 +91,7 @@ A path hands something out at 24, 32, 41, 54 and 64. The Illusory Shepherd hands
   - The turn queue shows a face for every turn.
 - **Before the fight:** there is usually a deployment phase, where the party is arranged on its starting tiles.
 - **On their turn,** everybody has:
-  - **movement**: tiles of walking, spent in any amount around their actions. Terrain costs depend on how they get about (ground, flying, mounted).
+  - **movement** (a player reads "speed"): tiles of walking, spent in any amount around their actions. Terrain costs depend on how they get about (ground, flying, mounted).
   - one **main action**: most skills, spells and items.
   - one **secondary action**: lighter moves such as Run, Slip Past, Intuition, Command, Loot, Bribe, Mist Step and Rummage. Passives can let main-action skills be used as secondary ones too.
   - one **reaction**, between their own turns.
@@ -260,7 +260,7 @@ A **condition** is a resource with switches. Durations count down on the holder'
 
 **What the switches do:**
 
-- **Turns and movement:** loses the turn (stun); damage over time of a type and strength; movement up or down; can't move; can't advance on enemies; blown a few tiles each turn.
+- **Turns and movement:** loses the turn (stun); damage over time of a type and strength; movement up or down; can't move; can't get nearer to whoever put it on them (Fear); blown a few tiles each turn.
 - **Actions:** accuracy up or down; no secondary action; no reactions; skill range capped.
 - **Damage taken:** more or less damage taken; mends a share of health each turn; **More From Source** (Exposed: more damage from whoever put it on); **Less From Afar**.
 - **Protection and illusion:** **Evades Next Hit** (Phantom Body); **Miss Chance** (Blurred); **Casts Freely**; **Makes Invisible** (Reflected).

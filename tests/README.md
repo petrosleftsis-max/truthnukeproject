@@ -1,6 +1,6 @@
 # The headless harness
 
-212 suites that boot the real game without a window, play something out and
+213 suites that boot the real game without a window, play something out and
 write down what happened.
 
 ```bash
@@ -108,6 +108,12 @@ changed `net_test_driver.gd` parses first (`--check-only --script` on the copy
 stops at its first autoload name, past the parse). A run killed by hand leaves
 `.run.lock` behind - a folder - in the work directory, and the next run says
 another is going until it is removed.
+
+When the only failure is `the joiner's Godot finished by itself`, time another
+program before looking in the game (`time cmd //c exit`, a few times). On the
+main PC every program is now and then held up as it starts or closes, for
+longer than the 40 seconds this check allows: 147 on 26 December. Then it is
+the PC, and a second run tells.
 
 The plain run has no line to speak of: both games are on one computer, and what
 one says the other has in the same frame. `MOT_TEST_NET_LAG=60,25,2 tests/run.sh

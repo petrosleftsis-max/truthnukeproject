@@ -1,5 +1,8 @@
 # The interface's words, 2026-12-05
 
+**Since 26 December the game says "speed" where a row here says "movement"** for how far somebody can walk. The rows are as they stood
+then; [the register](wording_authorship.md#26-december--speed-and-their-texts-corrected) names the ones that changed.
+
 The interface's words added since (the rebuilt glossary's, the target picker's, the sheet's devoured health) are in
 [wording_2026-12-04.md](wording_2026-12-04.md), sections 10 and 12; the line numbers below are as they were on 2026-12-05.
 

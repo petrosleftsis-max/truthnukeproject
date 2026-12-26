@@ -1,5 +1,8 @@
 # Everything else I wrote, 2026-12-05
 
+**Since 26 December the game says "speed" where a row here says "movement"** for how far somebody can walk. The rows are as they stood
+then; [the register](wording_authorship.md#26-december--speed-and-their-texts-corrected) names the ones that changed.
+
 This is a companion to [wording_2026-12-04.md](wording_2026-12-04.md). That file has the round of 2026-12-04. This one has
 every other text in the game's data that I (Claude) wrote:
 - the descriptions of moves, spells, items, gear, passives, conditions and paths

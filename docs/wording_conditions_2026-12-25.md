@@ -2,13 +2,12 @@
 
 You asked for every condition's words that aren't yours, and for Overcharge's description.
 
-**Where it stands, 25 December, evening:**
-- **26 are yours now, in the game word for word**: 1 to 24, 28 and 29. Each has your words under it. Where they and the rule say
-  different things there is a "To settle" line: 1, 3, 7, 11, 17, 18, 22, 29.
+**Where it stands, 26 December:**
+- **26 are yours, in the game word for word**: 1 to 24, 28 and 29. Each has your words under it, with what you had corrected on
+  26 December. Where they and the rule said different things, a "Settled" line says what you decided: 1, 3, 7, 11, 18, 29.
 - **You come back to these later**: Overcharge, 25, 26 and 27.
 - **Still waiting for your words**: 30 to 67, and the lines about conditions that are no definition.
-- **One word for both?** Yours say "speed" (1, 2, 4, 9, 10, 23); the numbers under them, the sheet and the rest of the game say
-  "movement".
+- **"Speed" is the word everywhere now,** as in yours ("Yes, change it to speed"). A "Before" line keeps the text as it was.
 
 For those that wait, each line is as the game has it now, and mine.
 
@@ -38,21 +37,21 @@ Yours already, so not here: the definitions of Damage Transfer, Calmed and Soake
 ## 1. The eight there from the start
 
 **1. Burn** · Trailblaze, Blazed Path, Burning Shot, Burner, Flame Edge, Flammable Limb, the kegs, Burn Bottle
-- The rule: Fire damage as each of their turns starts, and 2 more movement. They give off light. Put on in the heat, it lasts a turn longer. (Everywhere else the game says "movement", not "speed".)
+- The rule: Fire damage as each of their turns starts, and 2 more speed. They give off light. Put on in the heat, it lasts a turn longer.
 - Before (mine): `A strong DOT that also increases the speed by 2.`
-- Yours, in the game word for word: `Set on fire, the target takes strong Damage Over Time, but their adrenaline is also heightened, allowing their speed to increase by 2.`
-- To settle: "strong": the glossary's own scale (Weak, Medium, Strong, Powerful, Extreme) calls Burn's damage Powerful, and its page says so under your words.
+- Yours, in the game word for word: `Set on fire, the target takes powerful Damage Over Time, but their adrenaline is also heightened, allowing their speed to increase by 2.`
+- Settled: "powerful", as the glossary's own scale has it (26 December; it was "strong").
 
 **2. Frozen** · River Flow, Frozen River, Glacial Tide, Frost Bottle
-- The rule: Water damage as each of their turns starts, 2 less movement, and no secondary action. Put on in the cold it lasts a turn longer, and on somebody Soaked twice as long.
+- The rule: Water damage as each of their turns starts, 2 less speed, and no secondary action. Put on in the cold it lasts a turn longer, and on somebody Soaked twice as long.
 - Before (mine): `Locked in ice. Too stiff for a secondary action and speed is slowed by 2.`
 - Yours, in the game word for word: `Shivering in pure cold, the target cannot take secondary actions and their speed is reduced by 2.`
 
 **3. Windswept** · Gust Blast, Wind Swoon, Gale Bottle
-- The rule: Wind damage as each of their turns starts, 3 less movement, and as each turn starts they are blown up to 3 tiles in a random direction.
+- The rule: Wind damage as each of their turns starts, 3 less speed, and as each turn starts they are blown up to 3 tiles in a random direction.
 - Before (mine): `Battered by wind - slowed by 3, and blown about 3 tiles away at the start of each turn.`
 - Yours, in the game word for word: `Swept by erratic winds, the target is forced to move 3 tiles in a random direction at the start of their turn.`
-- To settle: the game also slows them by 3, which your words leave out. Keep it, or take it off? The same for 11.
+- Settled: it still slows them by 3, and your words leave the player to find that out (26 December).
 
 **4. Crystallised** · Crystalise, Crystal Bottle
 - The rule: Earth damage as each of their turns starts, and they cannot walk. Others can still push, pull or throw them.
@@ -70,11 +69,11 @@ Yours already, so not here: the definitions of Damage Transfer, Calmed and Soake
 - Yours, in the game word for word: `Unable to see afar, the target can only target 1 tile away.`
 
 **7. Fear** · Dread Visage, Terror, Weird, Intimidate, Shield Bash, Daunting Roar, Dread Presence, Terror Bottle
-- The rule: 20 less accuracy, and they cannot step closer to their nearest enemy: they hold their place or back away. (Terror also makes them run as each of their turns starts.)
+- The rule: 20 less accuracy, and they cannot get nearer to whoever frightened them: they hold their place, go round or back away. They may walk up to anybody else. (Terror also makes them run as each of their turns starts.)
 - Before (mine): `Too afraid to advance and can barely aim.`
-- Yours, in the game word for word: `Shakened by dread, the target cannot approach the source of its fear and their accuracy is reduced by 20.`
-- As you typed it: Shakened. Tell me if you want it corrected.
-- To settle: the game keeps them from stepping closer to their nearest enemy, whoever frightened them. Your words say the source of the fear. Change the rule to that?
+- Yours, in the game word for word: `Shaken by dread, the target cannot approach the source of its fear and their accuracy is reduced by 20.`
+- Corrected at your word, 26 December: Shaken (was Shakened).
+- Settled: the rule is what your words say now, the source of the fear (26 December; it was whoever stood nearest). An effect that names somebody else as the source counts that one. None does yet.
 
 **8. Stunned** · Stunning Blow, Shock Bottle, Ecstasy, Sleep, Mesmerise
 - The rule: They lose their turn. Sleep's and Mesmerise's comes off when they are hurt.
@@ -86,20 +85,20 @@ Yours already, so not here: the definitions of Damage Transfer, Calmed and Soake
 The names Ionized, Glaciated, Buffeted, Sealed and Corroded I take as yours, from 10 December. Tell me if they aren't.
 
 **9. Ionized** · Burn, once Element Up has raised the fire to plasma
-- The rule: Plasma damage as each of their turns starts, half as strong again as Burn's, and their movement is doubled. They give off more light than with Burn. Put on in the heat, it lasts a turn longer.
+- The rule: Plasma damage as each of their turns starts, half as strong again as Burn's, and their speed is doubled. They give off more light than with Burn. Put on in the heat, it lasts a turn longer.
 - Before (mine): `Burn, upgraded to plasma: an even stronger DOT, and their movement is doubled.`
 - Yours, in the game word for word: `Pure plasma engulfs the target, dealing extreme DOT but also doubling their speed.`
 
 **10. Glaciated** · Frozen, raised to ice
-- The rule: Ice damage as each of their turns starts, 2 less movement, and no secondary action. Pushed or pulled by any number of tiles, they slide until something stops them, and that hurts them.
+- The rule: Ice damage as each of their turns starts, 2 less speed, and no secondary action. Pushed or pulled by any number of tiles, they slide until something stops them, and that hurts them.
 - Before (mine): `Frozen, upgraded to ice: too stiff for a secondary action and speed is slowed by 2. Pushed or pulled, however little, they slide until something stops them, and take shoving damage from it.`
 - Yours, in the game word for word: `Almost completely frozen, the target cannot take secondary actions and their speed is reduced by 2. The ice on its body has taken so much surface that any pushing or pulling effect makes them travel until collision.`
 
 **11. Buffeted** · Windswept, raised to pressure
-- The rule: Pressure damage as each of their turns starts, 3 less movement, and as each turn starts they are moved 5 tiles, the way whoever put it on them chose. Whatever stops them hurts them.
+- The rule: Pressure damage as each of their turns starts, and then they are moved 5 tiles, the way whoever put it on them chose. Whatever stops them hurts them.
 - Before (mine): `Windswept, upgraded to pressure: slowed by 3, and at the start of each of their turns moved 5 tiles in the direction chosen by whoever inflicted it, taking shoving damage from whatever stops them.`
 - Yours, in the game word for word: `Intense controlled pressure on the target causes them to move 5 tiles or until collision towards a chosen direction every turn.`
-- To settle: it also slows them by 3, as Windswept does (3).
+- Settled: it no longer slows them, for now (26 December; it was by 3, as Windswept does).
 
 **12. Sealed** · Crystallised, raised to metal
 - The rule: Metal damage as each of their turns starts. They cannot move, nobody's effect can move them unless it says so, and everything they use reaches one tile. This is the text the new preview shows when a click on them is refused.
@@ -127,26 +126,26 @@ The names Ionized, Glaciated, Buffeted, Sealed and Corroded I take as yours, fro
 **15. Confused** · Bewilder, for as long as the tether holds
 - The rule: The game plays their turn: they go for whoever is nearest, friend or foe, with whatever hurts, and do nothing else.
 - Before (mine): `Cannot tell friend from foe: goes for whoever is nearest, and does nothing else.`
-- Yours, in the game word for word: `Confusion overtakes the mind, the target cannot distiniguish between ally and foe.`
-- As you typed it: distiniguish. Tell me if you want it corrected.
+- Yours, in the game word for word: `Confusion overtakes the mind, the target cannot distinguish between ally and foe.`
+- Corrected at your word, 26 December: distinguish (was distiniguish).
 
 **16. Deceived** · Deceive
 - The rule: Their next turn goes on attacking the nearest of their own side.
 - Before (mine): `Sure one of their own has sold them out: their next turn goes on the nearest of their own side.`
-- Yours, in the game word for word: `Tricked into temporarily betraying its allies`
-- As you typed it: no full stop. Tell me if you want it corrected.
+- Yours, in the game word for word: `Tricked into temporarily betraying its allies.`
+- Corrected at your word, 26 December: its full stop.
 
 **17. Compelled** · Compel
 - The rule: Their next turn is the order Alithia gave: come to her, go from her, fall prone, or do nothing.
 - Before (mine): `Their next turn is not their own: they do as they were ordered, and nothing else.`
 - Yours, in the game word for word: `Compelled to act in a specific manner: [insert caster's option for next turn]`
-- To settle: the game writes the order where you wrote the brackets, as on its button: `Come to me`, `Go away`, `Fall prone` or `Do nothing`. Before one is given (the spell's tooltip, the glossary) it lists all four.
+- To know: the game writes the order where you wrote the brackets, as on its button: `Come to me`, `Go away`, `Fall prone` or `Do nothing`. Before one is given (the spell's tooltip, the glossary) it lists all four.
 
 **18. Hesitating** · Persuade
 - The rule: They lose their next turn. Being hurt takes it off.
 - Before (mine): `Talked into standing down: they lose their next turn - unless somebody hurts them first.`
 - Yours, in the game word for word: `Persuaded to not partake into the confrontation, they stay out of it until provoked.`
-- To settle: the game takes one turn from them, or none if they are hurt first. Your words say they stay out of it until provoked. Change it to last until somebody hurts them?
+- Settled: it ends with that turn or when they are hurt, whichever comes first, as it did (26 December).
 
 **19. Recanted** · Recant (the Inquisitor's, level 54)
 - The rule: They lose their next turn, the one she had read.
@@ -166,22 +165,22 @@ The names Ionized, Glaciated, Buffeted, Sealed and Corroded I take as yours, fro
 **22. Reeling** · Erysichthon, when his stagger bar is full
 - The rule: He keeps his turn, but every blow on him has +50% Output Efficiency and he cannot react, until the next turn of whoever staggered him. His bar fills again after that.
 - Before (mine): `Staggered, but keeping its turn: every blow on it has +50% Output Efficiency (or as much as its stagger bar says), and it cannot react, until whoever staggered it acts again. Its stagger bar fills again after that.`
-- Yours, in the game word for word: `Why must we hunger? Why must we be left in the whims of nature? Erysichton's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him.`
-- As you typed it: Erysichton (the game has Erysichthon). Tell me if you want it corrected.
-- To settle: it is about Erysichthon by name. He is the only one with Reeling today; another boss with such a stagger bar would need words of its own.
+- Yours, in the game word for word: `Why must we hunger? Why must we be left in the whims of nature? Erysichthon's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him.`
+- Corrected at your word, 26 December: Erysichthon (was Erysichton).
+- To know: it is about Erysichthon by name. He is the only one with Reeling today; another boss with such a stagger bar would need words of its own.
 
 ## 4. Less to act with
 
 **23. Dazed** · Tremor (the Juggernaut's)
-- The rule: For a turn: 2 less movement, no secondary action, no reactions. The main action is theirs.
+- The rule: For a turn: 2 less speed, no secondary action, no reactions. The main action is theirs.
 - Before (mine): `Reeling from the impact: two tiles less to walk, no secondary action and no reactions. They keep their main action.`
 - Yours, in the game word for word: `The target struggles to recover, their speed is reduced by 2 and they're unable to take secondary actions and reactions.`
 
 **24. Silenced** · Standing in Silence
 - The rule: They cast no spells. A Gate Nade can still be thrown.
 - Before (mine): `Standing where no spell can be cast.`
-- Yours, in the game word for word: `Magical silence supresses every sound. Spells require sound to be casted.`
-- As you typed it: supresses; to be casted. Tell me if you want it corrected.
+- Yours, in the game word for word: `Magical silence suppresses every sound. Spells require sound to be cast.`
+- Corrected at your word, 26 December: suppresses (was supresses), to be cast (was to be casted).
 
 **25. Disarmed** · Disarm
 - The rule: Their next weapon attack does 50% less damage. It goes after that attack, or after 2 turns.
@@ -207,10 +206,10 @@ The names Ionized, Glaciated, Buffeted, Sealed and Corroded I take as yours, fro
 - Yours, in the game word for word: `Successfully ambushed, the enemy is caught in shock. Unable to react and use their main action.`
 
 **29. Prone** · Grease, Ecstasy, or lying down by choice
-- The rule: 50% less damage from ranged moves and areas, 100% more from melee. Lying down is free. Getting up takes half their movement, and they cannot walk before that.
+- The rule: 50% less damage from ranged moves and areas, 100% more from melee. Lying down is free. Getting up takes half their speed, and they cannot walk before that.
 - Before (mine): `Lying flat: 50% Damage Mitigation against ranged moves and areas, but melee against them has +100% Output Efficiency. Going down costs nothing; getting up takes half their movement, and until then they do not walk.`
-- Yours, in the game word for word: `Laying low, the target has 50% damage mitigation against ranged attacks, but melee attacks have 100% output efficiency against them.`
-- To settle: melee has +100% against them (twice the damage). Without the +, "100% output efficiency" reads as no change. And getting up takes half their movement, which only the Get Up button says now.
+- Yours, in the game word for word: `Laying low, the target has 50% damage mitigation against ranged attacks, but melee attacks have +100% output efficiency against them.`
+- Settled: the "+" is in (26 December). Getting up takes half their speed, which only the Get Up button says.
 
 ## 5. Held in place, or inside somebody
 
@@ -388,7 +387,7 @@ The names Ionized, Glaciated, Buffeted, Sealed and Corroded I take as yours, fro
 - Yours:
 
 **63. Shared Fire** · Share the Fire
-- The rule: They have 2 more movement, and Enfina takes the fire's damage in their place.
+- The rule: They have 2 more speed, and Enfina takes the fire's damage in their place.
 - Now: `Two tiles further, on a fire somebody else is paying for.`
 - Yours:
 
@@ -511,8 +510,8 @@ glossary page (S27 to S50). Mine as well, and less pressing.
 
 - S1. `<6> <fire> damage a turn (<18> in all)` Yours:
 - S2. `<4>-<5> <fire> damage a turn (<12>-<15> in all)` Yours:
-- S3. `<+2> movement` Yours:
-- S4. `movement x<2>` Yours:
+- S3. `<+2> speed` Yours:
+- S4. `speed x<2>` Yours:
 - S5. `driven <5> tiles <up> as each turn starts` Yours:
 - S6. `pushed or pulled, slides until something stops them` Yours:
 - S7. `<-20>% to hit` Yours:
@@ -538,8 +537,8 @@ glossary page (S27 to S50). Mine as well, and less pressing.
 - S27. `Defaults` Yours:
 - S28. `Lasts <5> of the afflicted's own turns, and is gone as <the last one ends>.` Yours:
 - S29. `<Strong> <Fire> Damage Over Time` Yours:
-- S30. `Movement <+2> tile(s).` Yours:
-- S31. `Movement x<2>.` Yours:
+- S30. `Speed <+2> tile(s).` Yours:
+- S31. `Speed x<2>.` Yours:
 - S32. `Accuracy <-20>.` Yours:
 - S33. `Defense <-25>%, for as long as it lasts.` Yours:
 - S34. `Every skill they use reaches <1> tile(s), however far it normally goes.` Yours:
@@ -554,8 +553,9 @@ glossary page (S27 to S50). Mine as well, and less pressing.
 - S43. `being moved by anyone's effects unless the effect says so` Yours:
 - S44. `secondary actions` Yours:
 - S45. `reacting` Yours:
-- S46. `closing on their nearest enemy` Yours:
+- S46. `approaching the source of their fear` Yours:
 - S47. `using the main action of their next turn, which takes it off` Yours:
 - S48. `Lasts as long as the grip: until they break free with their main action, or whoever holds them lets go, is not beside them, or either of them is teleported, shoved or thrown.` Yours:
 - S49. `Put on by` Yours:
+- S51. `cannot approach <Alithia>` Yours: (on Fear's mark in a fight, with S1 to S26)
 - S50. `These are the defaults, and subject to change: a skill that inflicts this can carry its own duration, and any damage it deals scales with whoever inflicted it.` Yours:

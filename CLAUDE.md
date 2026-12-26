@@ -76,7 +76,7 @@ tests/run.sh dot flags       # just those
 tests/run.sh --list          # what there is
 ```
 
-A full run is 212 suites and takes a while. Each one boots the real game
+A full run is 213 suites and takes a while. Each one boots the real game
 headless, plays something out and writes a result file; the runner prints one
 line per suite and exits non-zero if any of them is unhappy. `tests/README.md`
 has the details, including how to add one. A second harness can run beside a
@@ -458,7 +458,14 @@ shoves needs an entry through `_foresee_one`. `shoveaim` covers it.
   plays that turn by `_obey_order` and ends it, either side, like Confused. Compel.
 - **What a condition says of itself** is shown through `Combat.condition_said(condition, entry)`, never its description alone: the
   designer's words for Compelled have a place for the order given (`ORDER_HERE`), filled in there. 26 definitions are the designer's own,
-  word for word, typos too (2026-12-25; `docs/wording_conditions_2026-12-25.md`), and `cond` holds them so (`THEIRS`).
+  word for word, with the corrections they asked for (2026-12-25 and 26; `docs/wording_conditions_2026-12-25.md`), and `cond` holds them so (`THEIRS`).
+- **Afraid of somebody** (Combat section of that name; `afraid`; the designer, 2026-12-26: "the frightened always avoids the source"). Prevents Approach
+  (Fear's) keeps them from ending a walk nearer to its source than they stand, and from nobody else: whoever put it on them (`source_id` on the entry, so
+  whatever puts Fear on somebody has to give one), or whom a move names instead (`afraid_of`, which none writes yet). `fear_sources`, `fear_source_of`;
+  for a whole walk `fear_limits` once and `nearer_to_any` for each tile, for one tile `fear_allows`. A source that has fallen, that they cannot see, or
+  that they know for an image closes nothing (PROPOSAL). The AI goes for the others (`_ai_not_who_frightens`, `_ai_most_wanted`).
+- **"Speed" is what a player reads** for how far somebody can walk (the designer, 2026-12-26: "change it to speed"); the code, the exports and the
+  files say `movement`. A stat's name goes through `Stats.word_for` before it is shown.
 - **Letting go of a tether** (Combat "Letting go of a tether"; `letgo`; the designer, 2026-11-07): a right click on
   what it holds (`tethers_at`; CController, whoever's turn it is, `Coop.tether_under_pointer` letting it past the gate)
   opens `TetherChoice`, which asks if they are sure. Another player's goes to `TetherRequest`, on their machine
@@ -1023,7 +1030,7 @@ frame and grows it or has it break into floes and dwindle, from where `LightView
 **The upgraded conditions** (Combat section of that name; `upgraded`; the designer, 2026-12-10; numbers PROPOSAL). Damage.Type 9, once Lightning,
 is **Pressure**, Wind's upgraded element, and everything lightning did is Plasma's. Each base condition has a `ConditionDefinition.raised_form`:
 Burn Ionized (`raised_dot`, `movement_factor`), Frozen Glaciated (`slides_when_shoved`: a shove goes on until it meets something, `SLIDE_SHARE` of the blow
-at the least), Windswept Buffeted (`pushed_tiles` 5, the way chosen as it lands by `_choose_way`, or `_ai_way`, kept as "way" on the entry, at each of their
+at the least), Windswept Buffeted (`pushed_tiles` 5 and, since 2026-12-26, no slow of its own, "subject to change"; the way chosen as it lands by `_choose_way`, or `_ai_way`, kept as "way" on the entry, at each of their
 turns' start by `_drive_the_buffeted`; a turn lost to a Stun and a summon's too, `_driven_as_a_turn_starts`, `buffeted`), Crystallised Sealed (`max_range`,
 read by `condition_range_cap`; `cannot_be_moved`, below), Poisoned Corroded (`outranks` for Deeply Corroded).
 A raised cast puts on `raised_condition`. Never both: `_lift_weaker`, `_upgraded_on`, `_renew_upgraded`. Anything that asks for one condition by name has to ask

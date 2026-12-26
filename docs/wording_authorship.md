@@ -262,5 +262,18 @@ The designer wrote 26 conditions' definitions in chat on 25 December, each by it
 
 - **The brackets in Compelled** ("[insert caster's option for next turn]") are filled by the game with the order given. The four orders' names, `Come to me`, `Go away`, `Fall prone` and `Do nothing`, are Claude's, pending review.
 - **Saved for later by the designer:** Overcharge ("I might change it"), and 25 to 27, Disarmed, Forgotten and Off Guard. These stay Claude's, pending review, as are 30 to 67.
-- **Flagged, not changed:** "Shakened" (7), "distiniguish" (15), no full stop (16), "Erysichton" (22), "supresses" and "to be casted" (24).
-- **Where the words and the rule say different things** (1, 3, 7, 11, 18, 22, 29), and "speed" beside the game's "movement": asked in the [to-do list](to_do.md).
+- **Flagged then, and corrected at their word the day after** (below): "Shakened" (7), "distiniguish" (15), no full stop (16), "Erysichton" (22), "supresses" and "to be casted" (24).
+- **Where the words and the rule said different things** (1, 3, 7, 11, 18, 29), and "speed" beside the game's "movement": answered the day after (below).
+
+## 26 December · Speed, and their texts corrected
+
+The designer answered in chat, by number. Everything here is approved and in the game.
+
+- **Their own texts, corrected at their word.** They remain theirs. The spelling ("Yes thank you"): `Shaken` (7, was `Shakened`), `distinguish` (15, was `distiniguish`), `Erysichthon's` (22, was `Erysichton's`; they asked that the right spelling be checked, and [this is it](https://www.theoi.com/Heros/Erysikhthon.html)), `suppresses` and `to be cast` (24, were `supresses` and `to be casted`), and 16's full stop, asked in the same question. The words: `powerful` (1, was `strong`: "Change it to powerful") and `+100%` (29, was `100%`: "Yes thank you").
+- **"Speed" for "movement"** ("Yes, change it to speed"), wherever a player reads how far somebody can walk. Code and data files keep `movement`, and `Stats.word_for` gives the word to show.
+  - **Lines typed by the designer:** M1.5 (Undo), M1.8 (Go Prone), M1.11 and M1.12 (landing and taking off) of [the interface's words](wording_interface_2026-12-05.md).
+  - **Lines that read like theirs:** Cyrus's page (N5.2) and Run (N1.4) of [the second list](wording_everything_2026-12-05.md).
+  - **Everything else is Claude's or Codex's, still pending review:** A1.19, A2.4, D1.3, D2.2, D5.9, D5.11, F1.13, F1.15, F2.2, F3.11 and F4.22 there, M1.9, M1.176, M1.255 and the glossary's two of the interface's, R3.56, R3.668, R3.713, R3.727, R3.755, R3.757, R3.762, R3.765, R3.802, R10.46, R10.97 and R11.162 of [the third list](wording_the_rest_2026-12-18.md), the sheet's `Speed`, the codex's line, two lines about ground that costs double, and Endure's.
+  - **Left as they are:** M1.6, `Can only undo movement until the last time an action was used, or somebody's state changed.` (the walk itself), `Movement type` on the sheet and `having their movement changed` (walking or flying), and the sheet's Movement filter (moves that get somebody about).
+- **New words of Claude's:** section 37 of [the wording document](wording_2026-12-10.md), pending review.
+- **The three lists of 5 and 18 December keep each text as it stood,** so a row there may still say "movement".
