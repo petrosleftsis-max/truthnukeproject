@@ -491,13 +491,13 @@ func describe_effects() -> Array:
 		lines.append("Every skill scales with %s, whatever stat the skill itself names."
 			% Stats.stat_name(scales_every_skill_with))
 	if movement_bonus != 0:
-		lines.append("%+d movement." % movement_bonus)
+		lines.append("%+d speed." % movement_bonus)
 	if defense_bonus != 0:
 		lines.append("%+d Defense." % defense_bonus)
 	if climbs_anywhere:
 		lines.append("Climbs onto high ground from anywhere, and up a wall or pillar to the floor above it.")
 	if squeezes:
-		lines.append("Folds itself a size narrower or shorter, or both, to fit where it is too big, at twice the movement a step.")
+		lines.append("Folds itself a size narrower or shorter, or both, to fit where it is too big, each step costing twice the speed.")
 	for key in range_bonuses:
 		lines.append("%s reaches %+d tiles." % [_named([key]), range_bonuses[key]])
 	if free_item_each_fight != "":
@@ -525,7 +525,7 @@ func describe_effects() -> Array:
 	if heal_self_share > 0.0:
 		lines.append("%d%% of what a heal mends on somebody else comes back to them." % roundi(heal_self_share * 100))
 	if ally_spell_movement != 0:
-		lines.append("A spell on an ally gives them %+d movement for a turn." % ally_spell_movement)
+		lines.append("A spell on an ally gives them %+d speed for a turn." % ally_spell_movement)
 	if empowered_by != null:
 		var empowered := "While %s: +%d%% Output Efficiency" % [empowered_by.display_name, roundi(empowered_damage_bonus * 100)]
 		lines.append(empowered + (", and every hit spreads it." if spreads_it else "."))
@@ -577,11 +577,11 @@ func describe_effects() -> Array:
 	if extra_deepest_castings > 0:
 		lines.append("%d more casting%s through the deepest gate open to them." % [extra_deepest_castings, "" if extra_deepest_castings == 1 else "s"])
 	if movement_in_cover != 0:
-		lines.append("%+d movement on a turn they start in cover." % movement_in_cover)
+		lines.append("%+d speed on a turn they start in cover." % movement_in_cover)
 	if slips_into_cover:
 		lines.append("Stepping into cover sets off nothing.")
 	if hems_in > 0:
-		lines.append("Tiles within %d of them cost the other side twice the movement." % hems_in)
+		lines.append("Tiles within %d of them cost the other side twice the speed." % hems_in)
 	if exposes_within > 0 and exposes_with != null:
 		lines.append("Anybody of the other side ending a turn within %d of them without hurting them is %s." % [exposes_within, exposes_with.display_name.to_lower()])
 	if devours_health > 0:
@@ -603,11 +603,11 @@ func _describe_paths() -> Array:
 		if condition != null:
 			lines.append("Cannot be %s." % condition.display_name.to_lower())
 	if unstoppable:
-		lines.append("Nothing lowers their movement or roots them.")
+		lines.append("Nothing lowers their speed or roots them.")
 	if charge_bonus > 0.0:
 		lines.append("Having walked %d tiles or more in a turn, their next hit has +%d%% Output Efficiency." % [charge_tiles, roundi(charge_bonus * 100)])
 	if felling_refreshes:
-		lines.append("Felling somebody on their turn gives their main action back%s." % ((" and %d more movement" % felling_movement) if felling_movement > 0 else ""))
+		lines.append("Felling somebody on their turn gives their main action back%s." % ((" and %d more speed" % felling_movement) if felling_movement > 0 else ""))
 	if tremor_share > 0.0:
 		lines.append("Their hits also hit everybody beside the target for %d%%, shoving them all a tile%s." % [roundi(tremor_share * 100),
 			(" - into something solid, %s" % tremor_impact_condition.display_name.to_lower()) if tremor_impact_condition != null else ""])
@@ -679,7 +679,7 @@ func _describe_paths() -> Array:
 	if ignores_prone_cover:
 		lines.append("A foe lying prone gets no cover from their ranged moves.")
 	if gets_up_free:
-		lines.append("Getting up from prone takes none of their movement.")
+		lines.append("Getting up from prone takes none of their speed.")
 	# "Through, not around" (Enfina's, 2026-11-26).
 	if breaks_things:
 		lines.append("Any blow of theirs breaks whatever can be broken at once, however much health it has.")

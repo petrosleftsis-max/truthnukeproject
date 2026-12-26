@@ -34,7 +34,7 @@ firebrand = true
 [sub_resource type="Resource" id="Passive_2"]
 script = ExtResource("1_passive")
 name = "Unstoppable"
-description = "Nothing slows her, roots her or holds her: her movement is never less than her own, and nobody can get a grip on her."
+description = "Nothing slows her, roots her or holds her: her speed is never less than her own, and nobody can get a grip on her."
 required_level = 54
 immune_to_conditions = Array[ExtResource("3_condition")]([ExtResource("5_grappled")])
 unstoppable = true
@@ -42,7 +42,7 @@ unstoppable = true
 [sub_resource type="Resource" id="Passive_3"]
 script = ExtResource("1_passive")
 name = "Rampage"
-description = "Felling somebody on her own turn gives her main action back, and three more tiles of movement - one after another, while they keep falling."
+description = "Felling somebody on her own turn gives her main action back, and three more tiles of speed - one after another, while they keep falling."
 required_level = 64
 felling_refreshes = true
 felling_movement = 3

@@ -19,7 +19,7 @@ const ROSTER := {
 	"over": ["Overexertion", "Main", 1, "225% strike. Take 25% more damage until your next turn.", 2.25],
 	"relentless": ["Relentless Assault", "Main", 2, "Three separate 75% strikes. Stop if the target or part is lost.", 0.75],
 	"protect": ["Protective Strike", "Main", 1, "100% strike. Give one ally 50% Damage Mitigation against this enemy’s next hit before your next turn.", 1.0],
-	"endure": ["Endure", "Secondary", 1, "50% Damage Mitigation until your next turn. Give up movement for the rest of this turn.", 0.0],
+	"endure": ["Endure", "Secondary", 1, "50% Damage Mitigation until your next turn. Give up your speed for the rest of this turn.", 0.0],
 	"stand": ["Stand Behind Me", "Main", 2, "50% Damage Mitigation for allies when the line of attack crosses you, until your next turn.", 0.0],
 	"rally": ["Rally", "Secondary", 1, "Take 25% of the next hit to each ally now within 3 tiles, until your next turn.", 0.0],
 	"initiative": ["Take the Initiative", "Secondary", 2, "Move an ally’s next turn to immediately after yours. Their original slot is skipped.", 0.0],

@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1_passive")
 name = "Hemmed In"
-description = "Nobody walks past a champion of the pits for free: every tile within two of them costs the other side twice the movement."
+description = "Nobody walks past a champion of the pits for free: every tile within two of them costs the other side twice the speed."
 hems_in = 2

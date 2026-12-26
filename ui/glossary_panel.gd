@@ -335,7 +335,7 @@ static func _elements_page() -> String:
 	lines.append("")
 	lines.append("[b]Water[/b]")
 	var soaked: ConditionDefinition = Combat.SOAKED
-	lines.append("Wading makes somebody %s, and so does rain. Shallow water costs twice the movement; deep water is not walked into." % _condition_link(soaked))
+	lines.append("Wading makes somebody %s, and so does rain. Shallow water costs twice the speed; deep water is not walked into." % _condition_link(soaked))
 	lines.append("%s: %d%% more damage from %s, and Frozen and Glaciated last twice as long." % [_condition_link(soaked), roundi(soaked.damage_taken_of_change * 100.0),
 		" and ".join(soaked.damage_taken_of.map(func(type): return _element_word(type)))])
 	lines.append("%s on somebody in water reaches everybody else in that water at %d%%, friends as well." % [_element_word(Damage.Type.PLASMA), roundi(Combat.CONDUCTED_SHARE * 100.0)])
@@ -469,9 +469,9 @@ func _page_for_condition(condition: ConditionDefinition):
 	if condition.describe_dot() != "":
 		lines.append("%s." % condition.describe_dot())
 	if condition.movement_change != 0:
-		lines.append("Movement %+d tile(s)." % condition.movement_change)
+		lines.append("Speed %+d tile(s)." % condition.movement_change)
 	if condition.movement_factor != 1.0:
-		lines.append("Movement x%s." % String.num(condition.movement_factor, 2))
+		lines.append("Speed x%s." % String.num(condition.movement_factor, 2))
 	if condition.accuracy_change != 0:
 		lines.append("Accuracy %+d." % condition.accuracy_change)
 	if condition.defense_change != 0.0:

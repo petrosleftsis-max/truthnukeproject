@@ -941,7 +941,7 @@ func _show_stats(entry: Dictionary):
 	_show_health(entry)
 	_show_attributes(entry)
 	if entry.has("movement"):
-		_stat_rows.add_child(_stat_row("Movement", "%d tiles" % entry.movement))
+		_stat_rows.add_child(_stat_row("Speed", "%d tiles" % entry.movement))
 	if entry.has("movement_class"):
 		_stat_rows.add_child(_stat_row("Movement type", _movement_type_of(entry)))
 	_show_castings(entry)

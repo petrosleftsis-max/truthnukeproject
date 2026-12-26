@@ -320,9 +320,9 @@ func describe() -> String:
 	if max_range > 0:
 		parts.append("skill range capped at %d" % max_range)
 	if movement_change != 0:
-		parts.append("%+d movement" % movement_change)
+		parts.append("%+d speed" % movement_change)
 	if movement_factor != 1.0:
-		parts.append("movement x%s" % String.num(movement_factor, 2))
+		parts.append("speed x%s" % String.num(movement_factor, 2))
 	if pushed_tiles > 0:
 		parts.append("moved %d tiles a chosen way as each of their turns starts" % pushed_tiles)
 	if slides_when_shoved:
@@ -332,7 +332,7 @@ func describe() -> String:
 	if defense_change != 0.0:
 		parts.append("%+d%% defense" % roundi(defense_change * 100))
 	if getting_up_share > 0.0:
-		parts.append("getting up takes %d%% of their movement" % roundi(getting_up_share * 100))
+		parts.append("getting up takes %d%% of their speed" % roundi(getting_up_share * 100))
 	elif prevents_movement:
 		parts.append("cannot move or be moved" if cannot_be_moved else "cannot move")
 	elif cannot_be_moved:

@@ -244,9 +244,9 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 			doing.append("%d-%d %s damage a turn (%d-%d in all)" % [
 				low, high, flavour, low * turns, high * turns])
 	if condition.movement_change != 0:
-		doing.append("%+d movement" % condition.movement_change)
+		doing.append("%+d speed" % condition.movement_change)
 	if condition.movement_factor != 1.0:
-		doing.append("movement x%s" % String.num(condition.movement_factor, 2))
+		doing.append("speed x%s" % String.num(condition.movement_factor, 2))
 	if condition.pushed_tiles > 0 and effect.has("way"):
 		doing.append("driven %d tiles %s as each turn starts" % [condition.pushed_tiles, Combat.WAY_LABELS[maxi(Combat.WAYS.find(effect.way), 0)].to_lower()])
 	if condition.slides_when_shoved:
@@ -302,9 +302,9 @@ func _describe_stat_change(comb: Dictionary, effect: Dictionary) -> String:
 	var lines := []
 	if effect.get("op", "add") == "mul":
 		var multiplier = effect.get("multiplier", 1.0)
-		lines.append("%s x%s" % [stat.capitalize(), multiplier])
+		lines.append("%s x%s" % [Stats.word_for(stat).capitalize(), multiplier])
 	else:
-		lines.append("%s %+d" % [stat.capitalize(), effect.get("amount", 0)])
+		lines.append("%s %+d" % [Stats.word_for(stat).capitalize(), effect.get("amount", 0)])
 	if named != "":
 		lines.append("From %s" % named)
 	lines.append(_wears_off(comb, effect))

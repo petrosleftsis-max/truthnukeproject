@@ -311,7 +311,7 @@ func _seat_status():
 ## Only there once they have walked; greyed out, saying why, once something on
 ## the way has made it too late.
 
-const UNDO_TIP := "Walk back to where this turn began - or to just after the last skill, item or reaction - with the movement you had there."
+const UNDO_TIP := "Walk back to where this turn began - or to just after the last skill, item or reaction - with the speed you had there."
 const UNDO_TOO_LATE := "Can only undo movement until the last time an action was used, or somebody's state changed."
 
 var _undo_button: Button = null
@@ -335,8 +335,8 @@ func _build_undo_button():
 ## A button over Ready, and Ctrl: the one acting lies down, for nothing, or gets up,
 ## for half their movement. Undo Move takes either back.
 
-const PRONE_TIP := "It costs no movement to go Prone, but half your total movement to get back up."
-const GET_UP_TIP := "Get up, for %d of your movement, and walk again"
+const PRONE_TIP := "It costs no speed to go Prone, but half your total speed to get back up."
+const GET_UP_TIP := "Get up, for %d of your speed, and walk again"
 
 var _prone_button: Button = null
 
@@ -352,7 +352,7 @@ func _build_prone_button():
 	_prone_button.pressed.connect(_on_prone_pressed)
 
 
-const LAND_TIP := "It costs no movement to start walking or flying."
+const LAND_TIP := "It costs no speed to start walking or flying."
 const TAKE_OFF_TIP := LAND_TIP
 
 var _flight_button: Button = null
@@ -419,8 +419,8 @@ func _refresh_prone():
 ## What the counter says: their movement, and that they are down.
 func _movement_text(comb: Dictionary, value: int) -> String:
 	if combat != null and not comb.is_empty() and combat.is_prone(comb):
-		return "Prone - Move %d" % value
-	return "Move %d" % value
+		return "Prone - Speed %d" % value
+	return "Speed %d" % value
 
 
 ## --- Ready (Combat "Ready") ---
@@ -3276,7 +3276,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 			return "Heal: %d-%d" % [effect.min_amount, effect.max_amount]
 		EffectDefinition.EffectType.STAT_MODIFIER:
 			var sign_str = "+" if effect.modifier_amount >= 0 else ""
-			return "%s%d %s %s" % [sign_str, effect.modifier_amount, effect.stat, _how_long(effect.duration, effect.wears_off_at_start, effect.applies_to_caster)]
+			return "%s%d %s %s" % [sign_str, effect.modifier_amount, Stats.word_for(effect.stat), _how_long(effect.duration, effect.wears_off_at_start, effect.applies_to_caster)]
 		EffectDefinition.EffectType.UPGRADE_ELEMENT:
 			# Named rather than described in the abstract, because "the upgraded
 			# form" means nothing until you know fire becomes plasma.
@@ -3317,7 +3317,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 				scope_str = "buff"
 			elif effect.dispel_scope == EffectDefinition.DispelScope.DEBUFFS_ONLY:
 				scope_str = "debuff"
-			var stat_str = effect.dispel_stat if effect.dispel_stat != "" else "all"
+			var stat_str = Stats.word_for(effect.dispel_stat) if effect.dispel_stat != "" else "all"
 			return "Dispels %s %s effects" % [scope_str, stat_str]
 		EffectDefinition.EffectType.CONDITION:
 			if effect.condition == null:
@@ -3374,7 +3374,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 			# "x2" rather than the "x2.0" a float prints as.
 			var times = effect.stat_multiplier
 			var shown = str(int(times)) if is_equal_approx(times, roundf(times)) else str(times)
-			return "x%s %s %s" % [shown, effect.stat, _how_long(effect.duration, effect.wears_off_at_start, effect.applies_to_caster)]
+			return "x%s %s %s" % [shown, Stats.word_for(effect.stat), _how_long(effect.duration, effect.wears_off_at_start, effect.applies_to_caster)]
 		EffectDefinition.EffectType.HIDE:
 			return "Slips out of sight, if no enemy can see them - until one can"
 		EffectDefinition.EffectType.INVISIBLE:
@@ -3467,7 +3467,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 		EffectDefinition.EffectType.REVEAL:
 			return "Lays their character sheet open to you for the rest of the battle"
 		EffectDefinition.EffectType.REVIVE:
-			return "Brings back a fallen ally with %d%% of their health - everything about them but their movement %d%% lower until a long rest, and lower again each time" % [
+			return "Brings back a fallen ally with %d%% of their health - everything about them but their speed %d%% lower until a long rest, and lower again each time" % [
 				roundi(effect.revive_health * 100.0), roundi(effect.revive_weakening * 100.0)]
 		EffectDefinition.EffectType.SUMMON_DECOY:
 			if effect.image_moves:

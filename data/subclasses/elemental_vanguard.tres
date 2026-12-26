@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="Passive_0"]
 script = ExtResource("1_passive")
 name = "Fleet Blade"
-description = "Light on his feet: two more tiles of movement - and he can Slip Past as a secondary action as well as a main one."
+description = "Light on his feet: two more tiles of speed - and he can Slip Past as a secondary action as well as a main one."
 required_level = 24
 secondary_skills = Array[String](["slip_past"])
 movement_bonus = 2

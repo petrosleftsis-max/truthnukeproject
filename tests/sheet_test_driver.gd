@@ -416,7 +416,7 @@ func run_test():
 	ok(moves_row != null and texts_under(moves_row).has(usual), "the sheet says how they get about",
 		"%s" % [texts_under(moves_row) if moves_row != null else "no row"])
 	order = headings_of(sheet)
-	ok(order.find("Movement type") == order.find("Movement") + 1, "right under how far they go", "%s" % [order])
+	ok(order.find("Speed") >= 0 and order.find("Movement type") == order.find("Speed") + 1, "right under how far they go", "%s" % [order])
 	sheet.close()
 	# What Hover does: lifted off the ground for now, a walker underneath.
 	var was_class = subject.movement_class

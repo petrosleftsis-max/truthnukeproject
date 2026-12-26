@@ -117,6 +117,12 @@ static func stat_key(type: int) -> String:
 	return KEYS[type]
 
 
+## What a player reads for the name a stat has in the code ("movement", "initiative", an attribute's key). How far somebody can walk is
+## their speed (the designer, 2026-12-26: "change it to speed"), and still "movement" in the code and in every file that sets it.
+static func word_for(stat: String) -> String:
+	return "speed" if stat == "movement" else stat
+
+
 ## WeaponBase + Stat, before the skill's own modifier and the target.
 ##
 ## `weapon_base` is per combatant and set on the spawn, so the same character

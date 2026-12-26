@@ -1,16 +1,16 @@
 extends Node
 ## Tests the eight conditions, plus both-sides targeting.
 
-## The designer's own definitions, as they typed them (2026-12-25; docs/wording_conditions_2026-12-25.md): never reworded, not even
-## a typo. Compelled's has the order where they wrote "[insert caster's option for next turn]".
+## The designer's own definitions (2026-12-25; docs/wording_conditions_2026-12-25.md), word for word, with the spelling and the two words
+## they had corrected the day after. Never reworded. Compelled's has the order where they wrote "[insert caster's option for next turn]".
 const THEIRS := {
-	"burn": "Set on fire, the target takes strong Damage Over Time, but their adrenaline is also heightened, allowing their speed to increase by 2.",
+	"burn": "Set on fire, the target takes powerful Damage Over Time, but their adrenaline is also heightened, allowing their speed to increase by 2.",
 	"frozen": "Shivering in pure cold, the target cannot take secondary actions and their speed is reduced by 2.",
 	"windswept": "Swept by erratic winds, the target is forced to move 3 tiles in a random direction at the start of their turn.",
 	"crystallised": "Held tight by earth's embrace. Cannot move using speed.",
 	"poisoned": "Sickened, the target's reflexes are muddled. Unable to use reactions.",
 	"blind": "Unable to see afar, the target can only target 1 tile away.",
-	"fear": "Shakened by dread, the target cannot approach the source of its fear and their accuracy is reduced by 20.",
+	"fear": "Shaken by dread, the target cannot approach the source of its fear and their accuracy is reduced by 20.",
 	"stunned": "Completely taken aback, the target loses its turn.",
 	"ionized": "Pure plasma engulfs the target, dealing extreme DOT but also doubling their speed.",
 	"glaciated": "Almost completely frozen, the target cannot take secondary actions and their speed is reduced by 2. The ice on its body has taken so much surface that any pushing or pulling effect makes them travel until collision.",
@@ -18,18 +18,18 @@ const THEIRS := {
 	"sealed": "Steel overtakes the body, the target is unable to be moved by any means and they can only target 1 tile away.",
 	"corroded": "The target becomes so sickly, their body starts deteriorating. Unable to use reactions and Def is reduced by 25%.",
 	"deeply_corroded": "Their body undergoes necrosis. Unable to use reactions and Def is reduced by 40%.",
-	"confused": "Confusion overtakes the mind, the target cannot distiniguish between ally and foe.",
-	"deceived": "Tricked into temporarily betraying its allies",
+	"confused": "Confusion overtakes the mind, the target cannot distinguish between ally and foe.",
+	"deceived": "Tricked into temporarily betraying its allies.",
 	"compelled": "Compelled to act in a specific manner: <order>",
 	"hesitating": "Persuaded to not partake into the confrontation, they stay out of it until provoked.",
 	"recanted": "She shall decide her future. The foresighted enemy loses its next turn.",
 	"beckoned": "The light lures them onto it.",
 	"distracted": "The illusory sound distracts them.",
-	"reeling": "Why must we hunger? Why must we be left in the whims of nature? Erysichton's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him.",
+	"reeling": "Why must we hunger? Why must we be left in the whims of nature? Erysichthon's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him.",
 	"dazed": "The target struggles to recover, their speed is reduced by 2 and they're unable to take secondary actions and reactions.",
-	"silenced": "Magical silence supresses every sound. Spells require sound to be casted.",
+	"silenced": "Magical silence suppresses every sound. Spells require sound to be cast.",
 	"surprised": "Successfully ambushed, the enemy is caught in shock. Unable to react and use their main action.",
-	"prone": "Laying low, the target has 50% damage mitigation against ranged attacks, but melee attacks have 100% output efficiency against them.",
+	"prone": "Laying low, the target has 50% damage mitigation against ranged attacks, but melee attacks have +100% output efficiency against them.",
 }
 
 var LOG_PATH := HarnessLog.path_for("cond")

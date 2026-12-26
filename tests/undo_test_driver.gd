@@ -117,7 +117,7 @@ func run_test():
 	await press_backspace()
 	ok(walker.position == start_tile, "Backspace puts them back where the turn began", "%s" % walker.position)
 	ok(controller.movement == full, "with all their movement", "%d of %d" % [controller.movement, full])
-	ok(ui.get_node("Actions/Movement").text == "Move %d" % full, "and the counter says so", ui.get_node("Actions/Movement").text)
+	ok(ui.get_node("Actions/Movement").text == "Speed %d" % full, "and the counter says so", ui.get_node("Actions/Movement").text)
 	ok(combat.get_combatant_at(dest).is_empty() and controller._occupied_spaces.has(start_tile)
 		and not controller._occupied_spaces.has(dest), "the tile they walked to is free again, and theirs is taken")
 	ok(not controller.has_walked() and not ui._undo_button.visible, "and there is nothing left to take back")

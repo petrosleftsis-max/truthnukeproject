@@ -24,7 +24,7 @@ heals_leave = ExtResource("4_blurred")
 [sub_resource type="Resource" id="Passive_2"]
 script = ExtResource("1_passive")
 name = "Guiding Phantasm"
-description = "An image goes ahead of whoever she heals, showing them the way: two more tiles of movement until the end of their next turn."
+description = "An image goes ahead of whoever she heals, showing them the way: two more tiles of speed until the end of their next turn."
 required_level = 41
 heals_spur = 2
 

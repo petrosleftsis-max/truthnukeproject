@@ -4019,7 +4019,7 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 			if effect.stat == "movement":
 				resync_live_movement(target, movement_before)
 			var change_word = "weakened" if effect.modifier_amount < 0 else "strengthened"
-			var fallback = "%s %s" % [change_word, effect.stat]
+			var fallback = "%s %s" % [change_word, Stats.word_for(effect.stat)]
 			update_information.emit(describe_condition(attacker, target, effect, skill, mention_skill, fallback))
 			clamp_hp_to_max(target)
 		EffectDefinition.EffectType.STAT_MULTIPLIER:
@@ -4038,7 +4038,7 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 			if effect.stat == "movement":
 				resync_live_movement(target, movement_before)
 			update_information.emit(describe_condition(attacker, target, effect, skill, mention_skill,
-				"%sx %s" % [effect.stat_multiplier, effect.stat]))
+				"%sx %s" % [effect.stat_multiplier, Stats.word_for(effect.stat)]))
 			clamp_hp_to_max(target)
 		EffectDefinition.EffectType.DAMAGE_OVER_TIME:
 			if immune_to(target, Immunity.Kind.LINGERING_WOUNDS):
@@ -4412,7 +4412,7 @@ func get_up_refusal(comb: Dictionary) -> String:
 			if condition.prevents_movement and condition.getting_up_share <= 0.0:
 				return "%s cannot get up while %s" % [comb.get("name", "They"), condition.display_name]
 	if movement_if_up(comb) < get_up_cost(comb):
-		return "Getting up takes %d movement, and %s has %d left" % [get_up_cost(comb), comb.get("name", "they"), movement_if_up(comb)]
+		return "Getting up takes %d speed, and %s has %d left" % [get_up_cost(comb), comb.get("name", "they"), movement_if_up(comb)]
 	return ""
 
 
@@ -5779,8 +5779,8 @@ static func lifted_name(entry: Dictionary) -> String:
 			return "a lingering wound"
 	var amount = entry.get("amount", 0)
 	if entry.get("op", "add") == "multiply":
-		return "%s x%s" % [entry.get("stat", "?"), snappedf(float(amount), 0.01)]
-	return "%s %+d" % [entry.get("stat", "?"), int(amount)]
+		return "%s x%s" % [Stats.word_for(entry.get("stat", "?")), snappedf(float(amount), 0.01)]
+	return "%s %+d" % [Stats.word_for(entry.get("stat", "?")), int(amount)]
 
 
 ## The same, with how long it has left - a button's label.
@@ -22290,7 +22290,7 @@ func water_said(tile: Vector2i) -> Array:
 		return [{"title": "Ice", "hostile": false, "thing": false, "lines": lines}]
 	match water_at(tile):
 		Water.SHALLOW:
-			return [{"title": "Shallow water", "hostile": false, "thing": false, "lines": ["Wading through costs twice the movement",
+			return [{"title": "Shallow water", "hostile": false, "thing": false, "lines": ["Wading through costs twice the speed",
 				"Whoever wades in it is %s" % SOAKED.display_name, "Plasma on anybody in it runs through all of it",
 				"Ice freezes it over"]}]
 		Water.DEEP:
@@ -22977,7 +22977,7 @@ func zone_lines(zone: Dictionary) -> Array:
 	if effect.zone_heals:
 		lines.append("Mends an ally who starts their turn in it")
 	if effect.zone_costly:
-		lines.append("Walking onto it costs twice the movement%s" % (", but not for fliers" if effect.zone_cost_spares_fliers else ""))
+		lines.append("Walking onto it costs twice the speed%s" % (", but not for fliers" if effect.zone_cost_spares_fliers else ""))
 	if effect.zone_catches_fire:
 		lines.append("Flammable")
 	if _zone_burns(zone) and zone.tiles.any(func(tile): return raining_on(tile)):
@@ -23685,7 +23685,7 @@ func dispel_magic(caster: Dictionary, target: Dictionary, skill: SkillDefinition
 		# A zone's goes with the zone, not by itself.
 		if not entry.has("spell_gate") or entry.has("zone_id"):
 			continue
-		var what: String = entry.condition.display_name if entry.get("condition") != null else String(entry.get("stat", "a spell"))
+		var what: String = entry.condition.display_name if entry.get("condition") != null else Stats.word_for(String(entry.get("stat", "a spell")))
 		if entry.spell_gate > gate:
 			too_deep.append(what)
 			continue

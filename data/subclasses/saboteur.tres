@@ -8,7 +8,7 @@
 [sub_resource type="Resource" id="Passive_kip_up"]
 script = ExtResource("1_passive")
 name = "Kip-Up"
-description = "Back on his feet in one move: getting up from prone takes none of his movement."
+description = "Back on his feet in one move: getting up from prone takes none of his speed."
 required_level = 24
 gets_up_free = true
 

@@ -158,7 +158,7 @@ func run_test():
 	ok(names_ok, "every portrait in the party column is named")
 	var big = ui.get_node("Actions/StatusIcon")
 	ok(big.get_node("Layout/Name").text == hero.name, "and the big one says who is acting", big.get_node("Layout/Name").text)
-	ok(ui.get_node("Actions/Movement").text.begins_with("Move "), "the movement counter says what it counts",
+	ok(ui.get_node("Actions/Movement").text.begins_with("Speed "), "the speed counter says what it counts",
 		ui.get_node("Actions/Movement").text)
 	log_line("")
 

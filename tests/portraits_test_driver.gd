@@ -92,7 +92,7 @@ func run_test():
 	await click_portrait(ui, other)
 	ok(ui.is_viewing_other() and ui.shown_combatant() == other, "shows their side of the HUD", other.name)
 	ok(ui.get_node("Actions/StatusIcon/Layout/Icon").texture == other.icon, "their face in the big portrait")
-	ok(ui.get_node("Actions/Movement").text == "Move %d" % combat.get_effective_stat(other, "movement"),
+	ok(ui.get_node("Actions/Movement").text == "Speed %d" % combat.get_effective_stat(other, "movement"),
 		"the movement they would have on their turn", ui.get_node("Actions/Movement").text)
 	ok(shown_names(ui) == names_of(combat.main_skills_of(other)), "their skills on the panel",
 		"%s" % [shown_names(ui)])

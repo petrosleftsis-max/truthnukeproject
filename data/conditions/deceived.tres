@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Deceived"
 tag = "Dc"
-description = "Tricked into temporarily betraying its allies"
+description = "Tricked into temporarily betraying its allies."
 duration = 2
 turns_on_own_side = true
 round_them = 2

@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Reeling"
 tag = "Re"
-description = "Why must we hunger? Why must we be left in the whims of nature? Erysichton's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him."
+description = "Why must we hunger? Why must we be left in the whims of nature? Erysichthon's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him."
 duration = 1
 round_them = 1
 figure_pose = &"stunned"
