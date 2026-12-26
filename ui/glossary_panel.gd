@@ -290,7 +290,7 @@ func _fill_conditions():
 	var looked_for := _search_of("conditions")
 	var entries := []
 	for condition in _conditions:
-		if looked_for != "" and not _matches(looked_for, _condition_name(condition), condition.description):
+		if looked_for != "" and not _matches(looked_for, _condition_name(condition), Combat.condition_said(condition)):
 			continue
 		entries.append([_condition_name(condition), _page_for_condition.bind(condition), _unseen("condition:" + condition.resource_path)])
 	_offer(entries)
@@ -458,7 +458,7 @@ func _page_for_condition(condition: ConditionDefinition):
 	_saw("condition:" + condition.resource_path)
 	var lines := []
 	if condition.description != "":
-		lines.append(_linked(condition.description, "condition:" + condition.resource_path))
+		lines.append(_linked(Combat.condition_said(condition), "condition:" + condition.resource_path))
 		lines.append("")
 	lines.append("[b]Defaults[/b]")
 	lines.append("Lasts %d of the afflicted's own turns, and is gone as %s." % [
@@ -1038,7 +1038,7 @@ func _found_everywhere(looked_for: String) -> Array:
 	for entry in _passives:
 		place.call(entry.name, entry.ranks.back().description, _page_for_passive.bind(entry.name), "passive:" + entry.name, "Passive")
 	for condition in _conditions:
-		place.call(_condition_name(condition), condition.description, _page_for_condition.bind(condition), "condition:" + condition.resource_path, "Condition")
+		place.call(_condition_name(condition), Combat.condition_said(condition), _page_for_condition.bind(condition), "condition:" + condition.resource_path, "Condition")
 	var terms := _terms()
 	for word in terms:
 		place.call(word, terms[word], _page_for_term.bind(word), "term:" + word, "Term")

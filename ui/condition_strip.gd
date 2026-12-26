@@ -225,7 +225,7 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 		return ""
 	var lines := [condition.display_name]
 	if condition.description != "":
-		lines.append(condition.description)
+		lines.append(Combat.condition_said(condition, effect))
 	var doing := []
 	if condition.dot_modifier > 0.0 or condition.dot_max > 0:
 		var turns = _ticks_left(comb, effect)
@@ -273,7 +273,7 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 		doing.append("cannot cast spells")
 	if condition.evades_hits > 0:
 		doing.append("%d images left" % effect.get("images_left", condition.evades_hits))
-	if condition.obeys_order and effect.has("order"):
+	if condition.obeys_order and effect.has("order") and not condition.description.contains(Combat.ORDER_HERE):
 		doing.append("ordered: %s" % Combat.ORDER_LABELS[clampi(effect.order, 0, Combat.ORDER_LABELS.size() - 1)].to_lower())
 	if not doing.is_empty():
 		lines.append(", ".join(doing))

@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Compelled"
 tag = "Cm"
-description = "Their next turn is not their own: they do as they were ordered, and nothing else."
+description = "Compelled to act in a specific manner: <order>"
 duration = 1
 obeys_order = true
 round_them = 7

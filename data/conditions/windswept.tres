@@ -7,7 +7,7 @@
 script = ExtResource("1_cond")
 raised_form = ExtResource("raised")
 display_name = "Windswept"
-description = "Battered by wind - slowed by 3, and blown about 3 tiles away at the start of each turn."
+description = "Swept by erratic winds, the target is forced to move 3 tiles in a random direction at the start of their turn."
 dot_type = 3
 dot_strength = 2
 dot_modifier = 1.0

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Hesitating"
-description = "Talked into standing down: they lose their next turn - unless somebody hurts them first."
+description = "Persuaded to not partake into the confrontation, they stay out of it until provoked."
 duration = 2
 skips_turn = true
 ends_when_hit = true

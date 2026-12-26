@@ -791,6 +791,12 @@ func _preview_hits(tile: Vector2i, subject: int = -1):
 	if hud == null or not hud.has_method("show_hit_preview"):
 		return
 	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
+	# Somebody nothing can move, whom this would have had to: that it cannot, and what keeps them there.
+	var pointed_at := aim_subject_at(tile)
+	var kept := held_fast_at(tile, pointed_at)
+	if not kept.is_empty() and hud.has_method("show_held_preview"):
+		hud.show_held_preview(_selected_skill, kept.who, kept.condition, refusal_at(tile, pointed_at))
+		return
 	if aimed_twice(skill):
 		# A thing to throw: what it takes, how far it would go, and what it would do there (ThingsTrial).
 		var to_throw := thing_thrown(tile)
@@ -3525,6 +3531,24 @@ func refusal_at(tile: Vector2i, comb: Dictionary) -> String:
 	return ""
 
 
+## Whoever the aimed move, let go at `tile` (at `comb`, whoever stands there), would have had to move and cannot, and the condition that
+## keeps them there (Combat "Nobody can move them"): {"who", "condition"}, or {}. Only when that is why the click is refused, so the prompt
+## explains the refusal there is; and never somebody the one aiming cannot see, whom it would give away.
+func held_fast_at(tile: Vector2i, comb: Dictionary) -> Dictionary:
+	if _technique != null or not _skill_selected or combat == null:
+		return {}
+	var refusal := refusal_at(tile, comb)
+	if refusal == "":
+		return {}
+	var skill: SkillDefinition = SkillDatabase.skills[_selected_skill]
+	var caster := aiming_caster()
+	for who in [comb, travelling_combatant() if picking_a_landing_tile() else {}, caster]:
+		for own in [false, true]:
+			if refusal == combat.held_fast_said(who, skill, own) and (is_same(who, caster) or not combat.hidden_from(caster, who)):
+				return {"who": who, "condition": combat.held_fast_by(who, skill, own)}
+	return {}
+
+
 ## --- Aiming at a face ---
 ##
 ## A face in the party column or the turn queue can be clicked instead of the
@@ -3542,6 +3566,10 @@ func aim_click(tile: Vector2i) -> bool:
 		tile = wall_end_at(tile)
 	var comb = aim_subject_at(tile)
 	if _look_only or refusal_at(tile, comb) != "":
+		# Somebody nothing can move: what keeps them there, under the click too, whether or not the pointer has moved (the designer,
+		# 2026-12-25: "When someone tries to click on a sealed creature to move it in any way, show a preview showing the sealed's definition").
+		if not held_fast_at(tile, comb).is_empty():
+			_preview_hits(tile)
 		return false
 	confirm_skill_target(tile)
 	return true
@@ -3571,6 +3599,8 @@ func aim_at_combatant(comb: Dictionary) -> bool:
 	if not player_turn or action_locked or a_menu_is_over_the_map():
 		return false
 	if _look_only or aim_refusal(comb) != "":
+		if comb.get("alive", false) and not held_fast_at(face_aim_tile(comb), comb).is_empty():
+			_preview_hits(face_aim_tile(comb))
 		return false
 	confirm_skill_target(face_aim_tile(comb), comb.get("id", NOBODY_CHOSEN))
 	return true

@@ -6436,7 +6436,7 @@ func _shoved_to(target: Dictionary, direction: Vector2i, max_steps: int) -> Dict
 ## other path - a hazard, say - only needs an entry made the same way (_foresee_one).
 ##
 ## One entry each: {"who", "from", "to", "pulled", "steps", "stays" (why they do not
-## move, or ""), "wall", "into" (who stopped them, or {}), "at" (the tile they ran into),
+## move, or ""), "held_by" (the condition that keeps them there, when that is why, or null), "wall", "into" (who stopped them, or {}), "at" (the tile they ran into),
 ## "damage", "bump" (what the one they ran into takes), "dazes", "drift" (the tiles a
 ## Windswept could blow them to, since which way is anybody's guess)}.
 ##
@@ -6481,7 +6481,9 @@ func foresee_shoves(attacker: Dictionary, skill: SkillDefinition, targets: Array
 						and not immune_to_condition(target, effect.condition):
 					var held := held_fast_by(target, effect.condition)
 					if held != null:
-						_entry_for(target, foreseen)["stays"] = held.display_name
+						var kept := _entry_for(target, foreseen)
+						kept.stays = held.display_name
+						kept.held_by = held
 					else:
 						_entry_for(target, foreseen)["drift"] = drift_landings(target, effect.condition.drift_tiles)
 		# What spreads from them (_splash), even from somebody the blow felled.
@@ -6515,7 +6517,7 @@ func _entry_for(who: Dictionary, foreseen: Array) -> Dictionary:
 	for entry in foreseen:
 		if is_same(entry.who, who):
 			return entry
-	var made := {"who": who, "from": who.position, "to": who.position, "pulled": false, "steps": 0, "stays": "",
+	var made := {"who": who, "from": who.position, "to": who.position, "pulled": false, "steps": 0, "stays": "", "held_by": null,
 		"wall": false, "into": {}, "at": NO_AREA, "damage": 0, "bump": 0, "dazes": "", "drift": [], "slid": false, "over_the_edge": false}
 	foreseen.append(made)
 	return made
@@ -6532,6 +6534,8 @@ func _foresee_one(attacker: Dictionary, who: Dictionary, distance: int, pulling:
 	var stays := shove_refusal(attacker, who, skill)
 	if stays != "":
 		entry.stays = stays
+		var fast := held_fast_by(who, skill)
+		entry.held_by = fast if fast != null and stays == fast.display_name else null
 		return
 	var walk := shove_walk(attacker, who, distance, pulling, skill)
 	var to: Vector2i = walk.to
@@ -10489,9 +10493,21 @@ enum Order { APPROACH, GO_AWAY, FALL_PRONE, NOTHING }
 const ORDER_LABELS := ["Come to me", "Go away", "Fall prone", "Do nothing"]
 ## How the log and the number over them say each, by Order.
 const ORDER_SAID := ["comes towards", "goes away from", "falls prone before", "stands idle before"]
+## Where a condition's own words leave room for the order: the designer's for Compelled (2026-12-25), "Compelled to act in a
+## specific manner: [insert caster's option for next turn]".
+const ORDER_HERE := "<order>"
 
 ## The order the spell landing on somebody now carries.
 var _order_given: int = Order.NOTHING
+
+
+## What `condition` says of itself to a player, ORDER_HERE filled in: with the order on `entry`, or, where none has been given yet
+## (a move's tooltip, the glossary), with every one there is to give.
+static func condition_said(condition: ConditionDefinition, entry: Dictionary = {}) -> String:
+	var order := "%s or %s" % [", ".join(ORDER_LABELS.slice(0, -1)), ORDER_LABELS.back()]
+	if entry.has("order"):
+		order = ORDER_LABELS[clampi(entry.order, 0, ORDER_LABELS.size() - 1)]
+	return condition.describe().replace(ORDER_HERE, order)
 
 
 ## The effect of `skill` that orders somebody about, or null.
@@ -13005,11 +13021,11 @@ func _charge_wins(charger: Dictionary, there: Dictionary, skill: SkillDefinition
 
 ## What `charger`'s charge with `skill` at `aimed` would come to, as it stands, for the aim preview - the same walk as
 ## _charge_through, nobody moved: {"aside": [whoever is driven aside], "stopper": who stops it and takes all of it, "held": who holds
-## against it and is grazed, "ends": the tile it ends on, "smashed": [tiles of what it would break], "strewn": what the Caltrops
+## against it and is grazed, "friend": whoever of their own side stops it, with nowhere to go, "ends": the tile it ends on, "smashed": [tiles of what it would break], "strewn": what the Caltrops
 ## along the way do to them}. Whoever would be stepped
 ## round, or driven aside, is taken as having somewhere to go if there is somewhere now.
 func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i) -> Dictionary:
-	var outcome := {"aside": [], "stopper": {}, "held": {}, "ends": charger.get("position", aimed), "smashed": [], "strewn": 0}
+	var outcome := {"aside": [], "stopper": {}, "held": {}, "friend": {}, "ends": charger.get("position", aimed), "smashed": [], "strewn": 0}
 	var from: Vector2i = charger.get("position", aimed)
 	if not on_a_straight_line(from, aimed) or footprint(charger) != Vector2i.ONE or controller == null:
 		return outcome
@@ -13029,6 +13045,7 @@ func charge_outcome(charger: Dictionary, skill: SkillDefinition, aimed: Vector2i
 				continue
 			if there.get("side", -1) == charger.get("side", -2):
 				if _aside_tile(there, tile, heading, charger, skill).x == -99999:
+					outcome.friend = there
 					blocked = true
 					break
 				continue
@@ -22868,7 +22885,7 @@ func zone_lines(zone: Dictionary) -> Array:
 	if condition != null:
 		lines.append("Standing in it, %s: %s" % [who, condition.display_name])
 		if condition.description != "":
-			lines.append(condition.description)
+			lines.append(condition_said(condition))
 	if effect == null:
 		return lines
 	# What it does to whoever starts a turn in it (and steps onto it, for some): the damage, and what it leaves on them.

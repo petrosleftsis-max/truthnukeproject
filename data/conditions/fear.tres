@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Fear"
-description = "Too afraid to advance and can barely aim."
+description = "Shakened by dread, the target cannot approach the source of its fear and their accuracy is reduced by 20."
 accuracy_change = -20
 prevents_approach = true
 round_them = 4

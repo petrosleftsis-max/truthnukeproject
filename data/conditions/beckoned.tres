@@ -7,7 +7,7 @@
 script = ExtResource("1_cond")
 display_name = "Beckoned"
 tag = "Bk"
-description = "A light beckons: as their next turn starts they walk towards it as far as they can, and arrive off their guard."
+description = "The light lures them onto it."
 duration = 1
 on_arrival = ExtResource("2_arrival")
 round_them = 9

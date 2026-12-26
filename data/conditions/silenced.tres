@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Silenced"
 tag = "Si"
-description = "Standing where no spell can be cast."
+description = "Magical silence supresses every sound. Spells require sound to be casted."
 duration = 1
 prevents_spells = true
 round_them = 6

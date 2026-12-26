@@ -1016,6 +1016,9 @@ func _face_tip(face: Control, comb: Dictionary) -> String:
 	var refusal: String = controller.aim_refusal(comb)
 	if refusal == "":
 		return ""
+	# The prompt beside the pointer says this one, and what keeps them there (show_held_preview): never one window over another.
+	if comb.get("alive", false) and controller.has_method("held_fast_at") and not controller.held_fast_at(controller.face_aim_tile(comb), comb).is_empty():
+		return ""
 	return "%s\n%s" % [comb.name, refusal]
 
 
@@ -3339,7 +3342,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 			# how it compares to other conditions but not what it costs you here.
 			# The number belongs beside it, worked out from whoever is holding
 			# the skill, the same way the skill's own damage line is.
-			var says = effect.condition.describe()
+			var says = Combat.condition_said(effect.condition)
 			var burning = _condition_tick(effect, skill)
 			if burning != "":
 				says += " (%s)" % burning
@@ -3962,7 +3965,11 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	var breakables: Array = combat.breakables_if_aimed(caster, skill, aim) if cannot_get_there == "" and charge.is_empty() else []
 	var smashed: Array = charge.get("smashed", [])
 	var study_prop: bool = Combat.studies_with(skill) and combat.is_breakable_tile(aim) and cannot_get_there == ""
-	if targets.is_empty() and breakables.is_empty() and smashed.is_empty() and charge.get("strewn", 0) <= 0 and not study_prop:
+	# One of their own side whom nothing moves, in a charge's way: it ends before them.
+	var kept_friend: Dictionary = charge.get("friend", {})
+	if combat.held_fast_by(kept_friend, skill) == null:
+		kept_friend = {}
+	if targets.is_empty() and breakables.is_empty() and smashed.is_empty() and charge.get("strewn", 0) <= 0 and not study_prop and kept_friend.is_empty():
 		hide_hit_preview()
 		return
 	for row in _hit_rows.get_children():
@@ -4000,6 +4007,11 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	var told := {}
 	var rows := {}
 	var slammed := {}
+	# The conditions that keep somebody where this would move them from: each said once, below everybody.
+	var keep_them := []
+	for shove in shoves:
+		if shove.get("held_by") != null and not keep_them.has(shove.held_by):
+			keep_them.append(shove.held_by)
 	for shove in shoves:
 		if not shove.into.is_empty() and shove.bump > 0:
 			slammed[shove.into.get("id", -1)] = slammed.get(shove.into.get("id", -1), 0) + shove.bump
@@ -4028,6 +4040,12 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 			_hit_rows.add_child(_hit_label(message, 13, TAB_OFF))
 		if not charge.is_empty():
 			row.add_child(_charge_line(charge, target, caster, driven_aside))
+		# Held against a charge by what keeps them there, or taken hold of and not to be dragged along (Grab).
+		var fast: ConditionDefinition = combat.held_fast_by(target, skill) if not driven_aside and (not charge.is_empty() or Combat.holding_condition(skill) != null) else null
+		if fast != null:
+			row.add_child(_hit_label(combat.held_fast_said(target, skill), 12, HIT_PREVIEW_LOSES))
+			if not keep_them.has(fast):
+				keep_them.append(fast)
 		var collided: int = shove.get("damage", 0) + slammed.get(target.get("id", -1), 0)
 		told[target.get("id", -1)] = int(hit.heal) - int(hit.damage) - collided
 		_show_ghost(target, told[target.get("id", -1)])
@@ -4063,6 +4081,11 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 			_say_of(rows, caster, shove.into, _hit_label("Run into: %d damage" % shove.bump, 12, HIT_PREVIEW_LOSES))
 			told[into] = int(told.get(into, 0)) - shove.bump
 			_show_ghost(shove.into, told[into])
+	if not kept_friend.is_empty():
+		_say_of(rows, caster, kept_friend, _hit_label(combat.held_fast_said(kept_friend, skill), 12, HIT_PREVIEW_LOSES))
+		var keeps: ConditionDefinition = combat.held_fast_by(kept_friend, skill)
+		if not keep_them.has(keeps):
+			keep_them.append(keeps)
 	# Caltrops along a charge's way: what they do to whoever charges.
 	if charge.get("strewn", 0) > 0:
 		_hit_rows.add_child(_hit_label("%s treads on the caltrops: %d damage" % [caster.get("name", "?"), charge.strewn], 12, HIT_PREVIEW_LOSES))
@@ -4088,6 +4111,8 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	for shove in shoves:
 		if shove.has("sets_off"):
 			_say_who_it_goes_off_on(caster, shove.sets_off.hurt, told, rows)
+	for condition in keep_them:
+		_say_what_it_is(condition)
 	# What the weather does to it, each in the weather's own colour (Combat "The weather, said").
 	for note in combat.weather_notes(caster, skill, aim, targets):
 		_hit_rows.add_child(_hit_label(note.text, 12, WEATHER_COLOURS.get(note.weather, HIT_PREVIEW_WINS)))
@@ -4095,6 +4120,49 @@ func show_hit_preview(skill_key: String, aim: Vector2i, cannot_get_there := ""):
 	_show_preview_rows()
 	_hit_preview.reset_size()
 	_place_hit_preview()
+
+
+## The prompt for a move that would have had to move `who`, whom `condition` keeps where they are (CController.held_fast_at): `refusal`, which
+## says so, and what the condition is (the designer, 2026-12-25: "show a preview showing the sealed's definition").
+func show_held_preview(skill_key: String, who: Dictionary, condition: ConditionDefinition, refusal: String):
+	if combat == null or exploration_mode or condition == null or not SkillDatabase.skills.has(skill_key):
+		hide_hit_preview()
+		return
+	if _hit_preview == null:
+		_build_hit_preview()
+	for row in _hit_rows.get_children():
+		_hit_rows.remove_child(row)
+		row.queue_free()
+	_clear_ghosts()
+	_hit_rows.add_child(_hit_label(SkillDatabase.skills[skill_key].name, 13, TAB_OFF))
+	if _looking_only():
+		_hit_rows.add_child(_hit_label("%s's - just looking, can't be used now" % controller.aiming_caster().name, 12, TAB_OFF))
+	_hit_rows.add_child(_hit_label(refusal, 15, HIT_PREVIEW_LOSES))
+	# When it comes off them, as its mark says it.
+	var lasts := ""
+	for effect in who.get("status_effects", []):
+		if effect.get("condition") == condition:
+			var reader := ConditionStrip.new()
+			reader._combat = combat
+			lasts = reader._wears_off(who, effect)
+			reader.free()
+	_say_what_it_is(condition, lasts)
+	_ground_said_at = NOT_SAID
+	_show_preview_rows()
+	_hit_preview.reset_size()
+	_place_hit_preview()
+
+
+## What `condition` is, in the prompt: its name, when it comes off if `lasts` is given, and its definition as written on it.
+func _say_what_it_is(condition: ConditionDefinition, lasts := ""):
+	_hit_rows.add_child(_hit_label(condition.display_name, 13, WEATHER_COLOURS.element))
+	for line in [lasts, Combat.condition_said(condition)]:
+		if line == "":
+			continue
+		var label := _hit_label(line, 12, HIT_PREVIEW_WINS)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = GROUND_PREVIEW_WIDTH
+		_hit_rows.add_child(label)
 
 
 ## What throwing `thing` (a Rotten Fruit, Combat "Thrown to be eaten") at `eater` comes to, beside the pointer: the poison, the

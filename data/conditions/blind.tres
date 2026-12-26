@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Blind"
-description = "Can barely see - every skill reaches only one tile away."
+description = "Unable to see afar, the target can only target 1 tile away."
 max_range = 1
 round_them = 3
 figure_priority = 4

@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Buffeted"
 tag = "Bf"
-description = "Windswept, upgraded to pressure: slowed by 3, and at the start of each of their turns moved 5 tiles in the direction chosen by whoever inflicted it, taking shoving damage from whatever stops them."
+description = "Intense controlled pressure on the target causes them to move 5 tiles or until collision towards a chosen direction every turn."
 duration = 5
 dot_type = 9
 dot_strength = 2

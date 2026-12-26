@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Confused"
-description = "Cannot tell friend from foe: goes for whoever is nearest, and does nothing else."
+description = "Confusion overtakes the mind, the target cannot distiniguish between ally and foe."
 duration = 1
 confuses = true
 round_them = 2

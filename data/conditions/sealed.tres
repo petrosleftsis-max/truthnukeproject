@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Sealed"
 tag = "Sd"
-description = "Crystallised, upgraded to metal: cannot move or be moved, and the range of everything they use drops to 1 tile."
+description = "Steel overtakes the body, the target is unable to be moved by any means and they can only target 1 tile away."
 duration = 5
 dot_type = 10
 dot_strength = 1

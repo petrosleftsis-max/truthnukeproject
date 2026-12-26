@@ -47,6 +47,7 @@ func run_sections():
 	their_own_feet()
 	await unless_it_says_so()
 	await by_hand()
+	await what_keeps_them()
 	await the_ais_turn()
 	the_words()
 	await close_fight()
@@ -531,6 +532,152 @@ func by_hand():
 	ok(went == "" and friend.position == spot(5, 3) and foe.hp <= hp, "let go where he stands, it is still a blow", "%s; %d of %d" % [went, foe.hp, hp])
 
 
+## Aimed at somebody Sealed, whatever would move them says that it cannot and what Sealed is (the designer, 2026-12-25: "When someone tries to
+## click on a sealed creature to move it in any way, show a preview showing the sealed's definition"): pointed at, clicked, or from their face.
+func what_keeps_them():
+	log_line("======== what it is, where a move is aimed ========")
+	var enfina := who("enfina")
+	var mage := who("prometheus")
+	var foe := who("barbarian")
+	var other := who("sorcerer")
+	var friend := who("cyrus")
+	for one in [foe, other]:
+		for stat in one.stats:
+			one.stats[stat] = 1
+	log_line("-- a throw")
+	for one in [friend, foe]:
+		for sealed in [false, true]:
+			bench()
+			turn_for(enfina, spot(5, 3))
+			put(one, spot(6, 3))
+			if sealed:
+				seal(one)
+			aim("hurl")
+			controller._preview_hits(one.position)
+			ok(tells(one) == sealed, "Hurl, pointed at %s %s" % [one.name, "Sealed: that they cannot be moved, and what Sealed is" if sealed else "as ever: no word of it"], prompt_reads())
+			if sealed:
+				ok(prompt_reads().contains("wears off"), "  and when it comes off", prompt_reads())
+				combat.game_ui.hide_hit_preview()
+				ok(not controller.aim_click(one.position) and tells(one), "  a click says it again, with the pointer still where it was", prompt_reads())
+				combat.game_ui.hide_hit_preview()
+				ok(not controller.aim_at_combatant(one) and tells(one), "  and so does a click on their face", prompt_reads())
+				ok(combat.game_ui._face_tip(combat.game_ui, one) == "", "  whose own tooltip leaves it to the prompt", combat.game_ui._face_tip(combat.game_ui, one))
+			controller.cancel_skill_selection(true)
+	log_line("-- a sending, a swap and a blink")
+	bench()
+	turn_for(mage, spot(3, 3))
+	mage.spell_slots[1] = 9
+	mage.spell_slots[2] = 9
+	put(friend, spot(4, 3))
+	put(foe, spot(4, 1))
+	seal(foe)
+	seal(friend)
+	aim("hermes_step")
+	controller._preview_hits(friend.position)
+	ok(tells(friend), "Hermes Step, choosing who goes", prompt_reads())
+	controller.cancel_skill_selection(true)
+	bench()
+	turn_for(mage, spot(3, 3))
+	put(friend, spot(4, 3))
+	put(foe, spot(4, 1))
+	seal(foe)
+	aim("transposition")
+	ok(controller.aim_click(friend.position), "Transposition, one chosen")
+	controller._preview_hits(foe.position)
+	ok(tells(foe), "  and the one to change places with", prompt_reads())
+	controller.cancel_skill_selection(true)
+	bench()
+	turn_for(mage, spot(5, 3))
+	seal(mage)
+	aim("mist_step")
+	controller._preview_hits(spot(6, 3))
+	ok(tells(mage), "a blink of his own", prompt_reads())
+	controller.cancel_skill_selection(true)
+	log_line("-- a blow that would shove")
+	bench()
+	turn_for(mage, spot(3, 3))
+	mage.spell_slots[1] = 9
+	put(foe, spot(8, 3))
+	seal(foe)
+	aim("gust_blast")
+	controller._preview_hits(foe.position)
+	ok(prompt_reads().count("Stays put: Sealed") == 1 and prompt_reads().count(SEALED.description) == 1, "Gust Blast, which hurts them where they stand", prompt_reads())
+	foe.status_effects = []
+	controller._preview_hits(foe.position)
+	ok(not prompt_reads().contains(SEALED.description) and prompt_reads().contains("Shoved"), "  without it, no word of it", prompt_reads())
+	controller.cancel_skill_selection(true)
+	bench()
+	turn_for(enfina, spot(5, 3))
+	put(foe, spot(6, 3))
+	put(other, spot(6, 2))
+	seal(foe)
+	seal(other)
+	aim("sweep_strike")
+	controller._preview_hits(foe.position)
+	ok(prompt_reads().count("Stays put: Sealed") == 2 and prompt_reads().count(SEALED.description) == 1, "Sweep Strike at two of them: each stays put, and what it is once", prompt_reads())
+	other.status_effects = []
+	controller._preview_hits(foe.position)
+	ok(prompt_reads().count("Stays put: Sealed") == 1 and prompt_reads().count("Shoved") == 1 and prompt_reads().count(SEALED.description) == 1, "  one of the two: one stays, one goes", prompt_reads())
+	controller.cancel_skill_selection(true)
+	log_line("-- a charge")
+	for one in [foe, friend]:
+		bench()
+		turn_for(enfina, spot(3, 3))
+		put(one, spot(5, 3))
+		seal(one)
+		aim("breakthrough")
+		controller._preview_hits(spot(8, 3))
+		ok(tells(one), "Breakthrough at %s" % one.name, prompt_reads())
+		one.status_effects = []
+		controller._preview_hits(spot(8, 3))
+		ok(not prompt_reads().contains(SEALED.description), "  without it, no word of it", prompt_reads())
+		controller.cancel_skill_selection(true)
+	log_line("-- a grip, to drag them by")
+	bench()
+	turn_for(enfina, spot(5, 3))
+	put(foe, spot(6, 3))
+	seal(foe)
+	aim("grab", true)
+	controller._preview_hits(foe.position)
+	ok(tells(foe), "Grab, which takes hold of them and drags them nowhere", prompt_reads())
+	controller.cancel_skill_selection(true)
+	log_line("-- nobody is given away")
+	bench()
+	turn_for(enfina, spot(5, 3))
+	put(foe, spot(6, 3))
+	seal(foe)
+	combat.set_hidden(foe, true)
+	ok(combat.hidden_from(enfina, foe), "somebody she cannot see")
+	aim("hurl")
+	controller._preview_hits(foe.position)
+	ok(not prompt_reads().contains("Sealed"), "  is not told of", prompt_reads())
+	controller.cancel_skill_selection(true)
+	combat.set_hidden(foe, false)
+	log_line("-- in the words written on it")
+	bench()
+	turn_for(enfina, spot(5, 3))
+	put(foe, spot(6, 3))
+	seal(foe)
+	var itself: ConditionDefinition = SEALED
+	var kept: String = itself.description
+	itself.description = "Words of the designer's own."
+	aim("hurl")
+	controller._preview_hits(foe.position)
+	ok(prompt_reads().contains("Words of the designer's own.") and not prompt_reads().contains(kept), "whatever they come to be", prompt_reads())
+	itself.description = kept
+	controller.cancel_skill_selection(true)
+
+
+func aim(key: String, secondary := false):
+	controller.set_selected_skill(key, secondary)
+	controller.begin_target_selection()
+
+
+## Whether the prompt says that `one` cannot be moved, and what Sealed is.
+func tells(one: Dictionary) -> bool:
+	return prompt_reads().contains("%s %s" % [one.name, SAID]) and prompt_reads().contains(SEALED.description)
+
+
 ## An enemy that is Sealed plays its turn out, and plans no move that would be refused.
 func the_ais_turn():
 	log_line("======== an enemy, Sealed ========")
@@ -562,7 +709,7 @@ func the_ais_turn():
 
 func the_words():
 	log_line("======== what it says ========")
-	ok(SEALED.description.contains("cannot move or be moved"), "its description", SEALED.description)
+	ok(SEALED.description.contains("unable to be moved by any means"), "its description, the designer's", SEALED.description)
 	var bare: ConditionDefinition = SEALED.duplicate()
 	bare.description = ""
 	ok(bare.describe().to_lower().contains("cannot move or be moved"), "its working line", bare.describe())

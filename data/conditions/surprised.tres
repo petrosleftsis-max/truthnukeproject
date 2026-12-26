@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Caught off guard"
-description = "Ambushed before they knew anybody was there: no reactions until their first turn begins, and that turn's main action is lost. They still move and use their secondary action."
+description = "Successfully ambushed, the enemy is caught in shock. Unable to react and use their main action."
 duration = 1
 wears_off_at_start = true
 prevents_reactions = true

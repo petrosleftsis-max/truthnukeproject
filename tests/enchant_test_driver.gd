@@ -188,6 +188,15 @@ func compel():
 	ok(combat.has_restriction(foe, "obeys_order"), "the one who lost is Compelled")
 	ok(combat._order_on(foe).get("order") == Combat.Order.NOTHING, "under the order she chose")
 	ok(not prompt.is_asking(), "and the question is gone")
+	var mark := ConditionStrip.new()
+	mark._combat = combat
+	var said: String = mark.describe(foe, combat._order_on(foe))
+	mark.free()
+	ok(said.ends_with("Compelled to act in a specific manner: Do nothing") and said.count("othing") == 1, "its mark says which, once",
+		said.replace("\n", " | "))
+	var compel_now: SkillDefinition = SkillDatabase.skills["compel"]
+	var told: String = ui.describe_effect(Combat._ordering_effect(compel_now), compel_now)
+	ok(told.contains("in a specific manner: Come to me, Go away, Fall prone or Do nothing"), "and the spell's own tooltip, all there are to give", told)
 	log_line("")
 
 

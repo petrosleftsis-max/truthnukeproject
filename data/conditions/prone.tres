@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Prone"
-description = "Lying flat: 50% Damage Mitigation against ranged moves and areas, but melee against them has +100% Output Efficiency. Going down costs nothing; getting up takes half their movement, and until then they do not walk."
+description = "Laying low, the target has 50% damage mitigation against ranged attacks, but melee attacks have 100% output efficiency against them."
 duration = 999
 prevents_movement = true
 getting_up_share = 0.5

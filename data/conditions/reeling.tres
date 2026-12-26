@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Reeling"
 tag = "Re"
-description = "Staggered, but keeping its turn: every blow on it has +50% Output Efficiency (or as much as its stagger bar says), and it cannot react, until whoever staggered it acts again. Its stagger bar fills again after that."
+description = "Why must we hunger? Why must we be left in the whims of nature? Erysichton's hunger temporarily weakens him, making him unable to react and also every move has +50% output efficiency against him."
 duration = 1
 round_them = 1
 figure_pose = &"stunned"

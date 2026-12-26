@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Dazed"
-description = "Reeling from the impact: two tiles less to walk, no secondary action and no reactions. They keep their main action."
+description = "The target struggles to recover, their speed is reduced by 2 and they're unable to take secondary actions and reactions."
 duration = 1
 movement_change = -2
 prevents_secondary = true

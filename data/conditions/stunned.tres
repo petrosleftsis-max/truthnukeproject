@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_cond")
 display_name = "Stunned"
-description = "Loses their turn entirely."
+description = "Completely taken aback, the target loses its turn."
 duration = 2
 skips_turn = true
 round_them = 1

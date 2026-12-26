@@ -6,7 +6,7 @@
 script = ExtResource("1_cond")
 display_name = "Recanted"
 tag = "Rc"
-description = "The future that was read of them will not happen: they lose their next turn."
+description = "She shall decide her future. The foresighted enemy loses its next turn."
 duration = 1
 skips_turn = true
 round_them = 9
