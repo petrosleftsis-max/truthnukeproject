@@ -235,13 +235,10 @@ func node_infiltration():
 	var board: InfiltrateBoard = Hacking.board()
 	ok(board is InfiltrateBoard and board.sentinels.size() == 2, "a grid, two sentinels")
 	ok(board.moves == 0 and board.player == board.start, "a fresh board: at the login node, no moves made", "%d moves" % board.moves)
-	# A first step no sentinel catches, so the try is not over before it counts.
-	var first_step: Vector2i = board.links[board.player][0]
-	for step in board.links[board.player]:
-		if not board.caught(board.player, step, 1):
-			first_step = step
-			break
-	board.move_to(first_step)
+	# The first step of a way through, which no sentinel catches, so the try is not over before it counts. On about one board in 1500 every step
+	# along a link meets a sentinel, and the way begins with a wait, which is a move too.
+	var first_way := board._way_through(0)
+	board.move_to(first_way[1] if first_way.size() > 1 else board.player)
 	ok(board.moves == 1, "one move is one move", "%d" % board.moves)
 	# Back to a fresh try for the rest.
 	board.reset_try(RandomNumberGenerator.new())
