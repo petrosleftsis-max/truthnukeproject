@@ -1098,7 +1098,7 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 	var passing: Dictionary = _passing_tiles(mover) if combat != null else {}
 	# Walked straight through, broken or shoved as they come (Combat "Things that break").
 	var bursts: Dictionary = combat.bursts_for(mover) if combat != null else {}
-	var afraid := combat != null and not mover.is_empty() and combat.has_restriction(mover, "prevents_approach")
+	var feared: Array = combat.fear_limits(mover) if combat != null and not mover.is_empty() else []
 	var costs = {start: 0}
 	var frontier = [start]
 	while frontier.size() > 0:
@@ -1122,7 +1122,7 @@ func get_reachable_tiles(start: Vector2i, movement_class: int, movement_budget: 
 				continue
 			if refused.has(neighbor):
 				continue
-			if afraid and not combat.fear_allows(mover, neighbor):
+			if not feared.is_empty() and combat.nearer_to_any(mover, neighbor, feared):
 				continue
 			var new_cost = current_cost + get_tile_cost_for_class(neighbor, movement_class) * (2 if hemmed.has(neighbor) else 1)
 			if new_cost > movement_budget:
@@ -2246,8 +2246,8 @@ func _apply_false_ground(current_comb: Dictionary):
 					_fear_blocked.append(anchor)
 
 
-## Closes off every tile nearer to the current combatant's nearest enemy than
-## the one they're standing on, for as long as Fear holds them.
+## Closes off every tile nearer to whoever frightened the current combatant than
+## the one they're standing on, for as long as Fear holds them (Combat "Afraid of somebody").
 ##
 ## Done on the pathfinding grid rather than by refusing the move afterwards, so
 ## routes simply go around - and, the real point, the blue movement preview
@@ -2259,12 +2259,11 @@ func _apply_false_ground(current_comb: Dictionary):
 ## reduce the distance": backing away raises the bar behind you rather than
 ## letting them return to where they started.
 func _apply_fear_restrictions(current_comb: Dictionary):
-	if combat == null or not combat.has_restriction(current_comb, "prevents_approach"):
+	if combat == null:
 		return
-	var nearest = combat.find_nearest_enemy_of(current_comb)
-	if nearest.is_empty():
+	var limits: Array = combat.fear_limits(current_comb)
+	if limits.is_empty():
 		return
-	var limit = combat.get_position_distance(current_comb.position, nearest.position)
 	var region = _astargrid.region
 	for x in range(region.position.x, region.position.x + region.size.x):
 		for y in range(region.position.y, region.position.y + region.size.y):
@@ -2273,7 +2272,7 @@ func _apply_fear_restrictions(current_comb: Dictionary):
 				# Never close off the tile they're standing on - a solid start
 				# point means no path can be found at all.
 				continue
-			if combat.get_position_distance(tile, nearest.position) >= limit:
+			if not combat.nearer_to_any(current_comb, tile, limits):
 				continue
 			if _astargrid.is_point_solid(tile):
 				continue # already unwalkable for another reason; leave it be
@@ -2787,7 +2786,7 @@ func walk_along(tiles: Array):
 
 ## Whether whoever is acting may end their move on `tile`.
 ##
-## Fear stops them closing on their nearest enemy - they can hold where they
+## Fear stops them closing on whoever frightened them - they can hold where they
 ## are or back away, but not advance. Only the destination is checked, not
 ## every step of the route, so a path that curves in and back out is allowed;
 ## that's a deliberate simplification rather than an oversight.

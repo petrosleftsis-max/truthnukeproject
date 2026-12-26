@@ -122,16 +122,18 @@ func run_test():
 	hero.status_effects.clear()
 	log_line("")
 
-	log_line("======== Fear: -20 accuracy, and no advancing ========")
+	log_line("======== Fear: -20 accuracy, and no approaching its source ========")
 	var accuracy_before = combat.get_effective_stat(hero, "accuracy")
 	afflict(hero, "fear")
+	# Put on them by the nearest of the other side (`afraid` has the rest of the rule).
+	hero.status_effects[-1]["source_id"] = combat.find_nearest_enemy_of(hero).id
 	ok(combat.get_effective_stat(hero, "accuracy") == accuracy_before - 20, "accuracy drops by 20",
 		"%d -> %d" % [accuracy_before, combat.get_effective_stat(hero, "accuracy")])
 	combat.current_combatant = combat.combatants.find(hero)
 	var nearest = combat.find_nearest_enemy_of(hero)
 	var distance_now = combat.get_position_distance(hero.position, nearest.position)
 	var closer = hero.position + (nearest.position - hero.position).sign()
-	ok(not controller.can_move_to(closer), "can't step towards the nearest enemy", "%s -> %s" % [hero.position, closer])
+	ok(not controller.can_move_to(closer), "can't step towards whoever frightened them", "%s -> %s" % [hero.position, closer])
 	var away = hero.position - (nearest.position - hero.position).sign()
 	ok(controller.can_move_to(away), "but can back away", "%s" % away)
 	ok(controller.can_move_to(hero.position), "and can hold position")
@@ -143,14 +145,15 @@ func run_test():
 	# Take one the fear itself closed, so this isn't testing a wall by accident.
 	var fear_tile = controller._fear_blocked[0]
 	ok(combat.get_position_distance(fear_tile, nearest.position) < distance_now,
-		"a closed tile really is nearer the enemy", "%s" % fear_tile)
+		"a closed tile really is nearer that one", "%s" % fear_tile)
 	ok(controller._astargrid.is_point_solid(fear_tile), "it is unwalkable while afraid")
 	ok(not controller._astargrid.is_point_solid(hero.position), "their own tile stays walkable")
 	controller.find_path(fear_tile)
 	ok(controller._path.size() == 0 or controller.tile_map.local_to_map(controller._path[controller._path.size() - 1]) != fear_tile,
 		"no route can be planned onto it", "%d steps" % controller._path.size())
-	var reachable = controller.get_reachable_tiles(hero.position, hero.movement_class, 6)
-	ok(not reachable.has(fear_tile), "and the AI isn't offered it either")
+	var reachable = controller.get_reachable_tiles(hero.position, hero.movement_class, 6, hero)
+	ok(reachable.size() > 1 and not reachable.keys().any(func(tile): return controller._fear_blocked.has(tile)), "and the AI isn't offered any of them either",
+		"%d tiles" % reachable.size())
 
 	# Once the fear passes, the grid must open back up.
 	hero.status_effects.clear()

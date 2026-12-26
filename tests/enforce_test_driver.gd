@@ -243,14 +243,16 @@ func run_test():
 	cure(hero)
 	log_line("")
 
-	log_line("======== Fear: cannot advance ========")
+	log_line("======== Fear: cannot approach its source ========")
 	cure(hero)
 	var accurate = combat.get_effective_stat(hero, "accuracy")
 	afflict(hero, "fear")
 	ok(combat.get_effective_stat(hero, "accuracy") == accurate - 20,
 		"shaken, and less accurate", "%d -> %d" % [accurate, combat.get_effective_stat(hero, "accuracy")])
-	act_as(combat, controller, hero)
 	var nearest = combat.find_nearest_enemy_of(hero)
+	if not nearest.is_empty():
+		hero.status_effects[-1]["source_id"] = nearest.id
+	act_as(combat, controller, hero)
 	if not nearest.is_empty():
 		var closer = hero.position + combat.get_cardinal_direction(hero.position, nearest.position)
 		ok(not controller.can_move_to(closer), "and will not close the distance", "%s" % closer)

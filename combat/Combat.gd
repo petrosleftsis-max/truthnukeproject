@@ -1783,8 +1783,8 @@ func threat_map(side: int = Group.PLAYERS) -> Dictionary:
 			var standing: Array = controller.get_reachable_tiles(enemy.position, enemy.movement_class, movement_budget_of(enemy), enemy).keys()
 			if not standing.has(enemy.position):
 				standing.append(enemy.position)
-			# Frightened, they may hold or back away but not close in, so they
-			# strike only from where Fear would let them stop. Movement lost or
+			# Frightened, they may hold or back away but not close in on whoever
+			# did it, so they strike only from where Fear would let them stop. Movement lost or
 			# gained to a condition is already in movement_budget_of; the drift
 			# Windswept blows them is not, being anybody's guess.
 			if has_restriction(enemy, "prevents_approach"):
@@ -13326,19 +13326,64 @@ func find_nearest_enemy_of(comb: Dictionary) -> Dictionary:
 	return nearest
 
 
-## Whether Fear lets `comb` end a move on `tile`: never closer to their nearest
-## enemy than they stand now. Anybody unafraid may end anywhere.
+## --- Afraid of somebody ---
 ##
-## Here rather than only on the controller, which enforces it for whoever is
-## acting, so the danger view can ask the same of an enemy whose turn is still
-## to come.
+## Whoever has a condition with Prevents Approach (Fear) never gets nearer to the source of it than they stand (the designer,
+## 2026-12-26: "the frightened always avoids the source"); until then it was whichever enemy stood nearest. The source is whoever
+## put it on them, or somebody else where a move says so ("like for example Alithia using a spell that makes a barbarian scared of
+## Enfina"): that one's id goes on the entry as "afraid_of", which no move writes yet. Nobody who has fallen, whom they cannot see,
+## or whom they know for an image is there to keep away from (PROPOSAL); the rest of the condition stays on them. The AI goes for
+## the others meanwhile (_ai_not_who_frightens).
+
+## Everybody `comb` keeps away from.
+func fear_sources(comb: Dictionary) -> Array:
+	var found := []
+	for entry in comb.get("status_effects", []):
+		var source := fear_source_of(comb, entry)
+		if not source.is_empty():
+			found.append(source)
+	return found
+
+
+## Whom `entry`, something on `comb`, keeps them away from: {} when it is no fear, or there is nobody to keep away from.
+func fear_source_of(comb: Dictionary, entry: Dictionary) -> Dictionary:
+	var condition: ConditionDefinition = entry.get("condition") if entry.get("stat", "") == "condition" else null
+	if condition == null or not condition.prevents_approach:
+		return {}
+	var source := _combatant_by_id(int(entry.get("afraid_of", entry.get("source_id", -1))))
+	if source.is_empty() or is_same(source, comb) or not source.get("alive", false) or hidden_from(comb, source) \
+			or (source.get("illusion", false) and not_fooled_by(comb, source)):
+		return {}
+	return source
+
+
+func is_afraid_of(comb: Dictionary, other: Dictionary) -> bool:
+	return fear_sources(comb).any(func(source): return is_same(source, other))
+
+
+## Everybody `comb` keeps away from with how far from each they stand now, [[who, tiles]]: worked out once for a whole walk.
+func fear_limits(comb: Dictionary) -> Array:
+	return fear_sources(comb).map(func(source): return [source, _tiles_between(comb, comb.position, source)])
+
+
+## Whether `comb`, standing at `tile`, would be nearer than any of `limits` (fear_limits) lets them - from the nearest of their tiles
+## to the nearest of the other's, however big either is.
+func nearer_to_any(comb: Dictionary, tile: Vector2i, limits: Array) -> bool:
+	for limit in limits:
+		if _tiles_between(comb, tile, limit[0]) < limit[1]:
+			return true
+	return false
+
+
+func _tiles_between(comb: Dictionary, anchor: Vector2i, other: Dictionary) -> int:
+	var theirs := nearest_tile_of(other, anchor)
+	return get_position_distance(nearest_from(comb, anchor, theirs), theirs)
+
+
+## Whether Fear lets `comb` end a move on `tile`. Here rather than only on the controller, which enforces it for whoever is acting, so
+## the danger view can ask the same of an enemy whose turn is still to come.
 func fear_allows(comb: Dictionary, tile: Vector2i) -> bool:
-	if not has_restriction(comb, "prevents_approach"):
-		return true
-	var nearest = find_nearest_enemy_of(comb)
-	if nearest.is_empty():
-		return true
-	return get_position_distance(tile, nearest.position) >= get_position_distance(comb.position, nearest.position)
+	return not nearer_to_any(comb, tile, fear_limits(comb))
 
 
 ## The living combatant on the opposite side to comb with the lowest current
@@ -14191,6 +14236,7 @@ func approach_with_remaining_movement(comb: Dictionary, target: Dictionary):
 		target = find_nearest_enemy_of(comb)
 	if target.is_empty():
 		return
+	target = _ai_not_who_frightens(comb, target)
 	var goal = target.position
 	var way := _ai_way_to(comb, target)
 	var ward := _ai_ward_of(comb)
@@ -14878,12 +14924,25 @@ func _ai_would_go_for(comb: Dictionary, other: Dictionary) -> bool:
 	return not hidden_from(comb, other) and not (other.get("illusion", false) and not_fooled_by(comb, other))
 
 
+## Who `comb` walks towards when it had `wanted` in mind: the nearest of the others, when that is who frightened it and there is
+## anybody else to go for ("Afraid of somebody").
+func _ai_not_who_frightens(comb: Dictionary, wanted: Dictionary) -> Dictionary:
+	if wanted.is_empty() or not is_afraid_of(comb, wanted):
+		return wanted
+	var nearest := {}
+	for other in combatants:
+		if _ai_would_go_for(comb, other) and not is_afraid_of(comb, other) \
+				and (nearest.is_empty() or get_distance(comb, other) < get_distance(comb, nearest)):
+			nearest = other
+	return nearest if not nearest.is_empty() else wanted
+
+
 ## Who is most worth going after with any of `skill_keys`, reachable or not -
 ## where somebody with nothing in reach should be heading. The nearest opponent
-## when nobody is worth anything.
+## when nobody is worth anything. Whoever frightened it only when there is nobody else.
 func _ai_most_wanted(comb: Dictionary, skill_keys: Array) -> Dictionary:
 	var mark := _ai_mark_in_sight(comb)
-	if not mark.is_empty():
+	if not mark.is_empty() and not is_afraid_of(comb, mark):
 		return mark
 	var best := {}
 	var best_value := 0.0
@@ -14892,13 +14951,13 @@ func _ai_most_wanted(comb: Dictionary, skill_keys: Array) -> Dictionary:
 		if not _ai_plannable(comb, skill):
 			continue
 		for other in combatants:
-			if not _ai_would_go_for(comb, other):
+			if not _ai_would_go_for(comb, other) or is_afraid_of(comb, other):
 				continue
 			var value = ai_target_value(comb, other, skill)
 			if value > best_value:
 				best_value = value
 				best = other
-	return best if not best.is_empty() else find_nearest_enemy_of(comb)
+	return best if not best.is_empty() else _ai_not_who_frightens(comb, find_nearest_enemy_of(comb))
 
 
 ## Default enemy behaviour: get stuck in. Whatever in its kit is worth the most
@@ -15052,7 +15111,7 @@ func _ai_catch_scent(comb: Dictionary):
 ## to close distance instead (repeating on later turns until it can) rather
 ## than wasting its one skill on Self Destruct out of range.
 func ai_hit_and_explode(comb: Dictionary):
-	var target = find_nearest_enemy_of(comb)
+	var target = _ai_not_who_frightens(comb, find_nearest_enemy_of(comb))
 	if target.is_empty():
 		await advance_turn()
 		return
@@ -15324,6 +15383,7 @@ func ai_caster(comb: Dictionary):
 		return
 	# No AoE skill can hit anyone from anywhere reachable - fall back to a
 	# normal approach-and-attack instead of wasting the turn.
+	target = _ai_not_who_frightens(comb, target)
 	await controller.ai_process(target.position)
 	if comb.alive:
 		await use_skill(melee_fallback_for(comb), comb, target.position, false)
@@ -15379,6 +15439,7 @@ func ai_copycat(comb: Dictionary):
 		return
 	# Couldn't reach for the copied skill - fall back to a normal
 	# rush-and-melee approach so the turn isn't wasted.
+	target = _ai_not_who_frightens(comb, target)
 	await controller.ai_process(target.position)
 	if comb.alive:
 		await use_skill(melee_fallback_for(comb), comb, target.position, false)
@@ -29300,7 +29361,7 @@ func _breach_plan(body: Dictionary) -> Dictionary:
 	var walls := combatants.filter(func(c): return c.get("alive", false) and is_wall(c) and not c.get("illusion",false) and c.side != body.side)
 	if walls.is_empty():
 		return {}
-	var goal := find_nearest_enemy_of(body)
+	var goal := _ai_not_who_frightens(body, find_nearest_enemy_of(body))
 	if goal.is_empty() or goal.has("object"):
 		return {}
 	var budget := movement_budget_of(body)

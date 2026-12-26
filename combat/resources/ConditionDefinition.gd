@@ -115,8 +115,10 @@ const DOT_STRENGTH_NAMES := {
 ## Nor can anybody move them: no shove, pull, throw, blink, swap, drag, wind or water, their own moves included, unless what would
 ## move them says so (Moves The Unmovable, on a move or a condition). Sealed (Combat "Nobody can move them"; the designer, 2026-12-25).
 @export var cannot_be_moved: bool = false
-## They can't move to a tile closer to their nearest enemy than the one they
-## are standing on - they may hold position or back away, but not advance.
+## They can't move to a tile closer to the source of it - whoever put it on
+## them - than the one they are standing on. They may hold position, back away
+## or go for anybody else (Combat "Afraid of somebody"; the designer,
+## 2026-12-26; their nearest enemy before that). Fear.
 @export var prevents_approach: bool = false
 ## Their secondary action slot is unavailable.
 @export var prevents_secondary: bool = false
@@ -340,7 +342,7 @@ func describe() -> String:
 	if more_from_melee > 0.0:
 		parts.append("+%d%% Output Efficiency for melee against them" % roundi(more_from_melee * 100))
 	if prevents_approach:
-		parts.append("cannot advance on enemies")
+		parts.append("cannot approach the source of their fear")
 	if prevents_secondary:
 		parts.append("no secondary action")
 	if prevents_reactions:

@@ -203,6 +203,7 @@ breach
 onfriends
 sealed
 buffeted
+afraid
 replayed
 heard
 tethercost

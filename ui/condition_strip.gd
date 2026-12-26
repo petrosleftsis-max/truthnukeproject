@@ -263,6 +263,10 @@ func _describe_condition(comb: Dictionary, effect: Dictionary) -> String:
 		doing.append("cannot move or be moved" if condition.cannot_be_moved else "cannot move")
 	elif condition.cannot_be_moved:
 		doing.append("cannot be moved")
+	# Who frightened them, by name: that is whom they keep away from.
+	var feared: Dictionary = _combat.fear_source_of(comb, effect) if _combat != null else {}
+	if not feared.is_empty():
+		doing.append("cannot approach %s" % feared.name)
 	if condition.prevents_secondary:
 		doing.append("no secondary action")
 	if condition.prevents_reactions:

@@ -13,7 +13,6 @@ dot_strength = 2
 dot_modifier = 1.0
 dot_min = 1
 dot_max = 2
-movement_change = -3
 pushed_tiles = 5
 off_them = 6
 figure_tint = Color(0.75, 0.9, 1, 0.3)

@@ -502,7 +502,7 @@ func _page_for_condition(condition: ConditionDefinition):
 	if condition.prevents_reactions:
 		stops.append("reacting")
 	if condition.prevents_approach:
-		stops.append("closing on their nearest enemy")
+		stops.append("approaching the source of their fear")
 	if condition.takes_the_main_action:
 		stops.append("using the main action of their next turn, which takes it off")
 	if not stops.is_empty():

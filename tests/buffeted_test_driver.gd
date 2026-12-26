@@ -25,6 +25,7 @@ func run_sections():
 	combat.turn_advanced.connect(func(comb): began[comb.id] = comb.position)
 	lay_the_field()
 	ok(condition("buffeted").pushed_tiles == TILES, "it says five tiles", str(condition("buffeted").pushed_tiles))
+	their_speed()
 	await every_way()
 	await every_turn_it_lasts()
 	await turns_lost()
@@ -86,6 +87,21 @@ func until_their_turn(comb: Dictionary) -> Vector2i:
 	while not began.has(comb.id) and Time.get_ticks_msec() < until:
 		await get_tree().process_frame
 	return began.get(comb.id, NOWHERE)
+
+
+## Nothing off how far they walk themselves (the designer, 2026-12-26: "For now have buffeted not cost movement, but it's subject to
+## change"). Windswept, which it is the raised form of, still takes its three.
+func their_speed():
+	var mage := who("prometheus")
+	var him := who("barbarian")
+	clear_field([mage, him])
+	var own: int = combat.get_effective_stat(him, "movement")
+	buffet(mage, him, Vector2i.RIGHT)
+	ok(combat.get_effective_stat(him, "movement") == own, "it leaves them all of their own speed", "%d from %d" % [combat.get_effective_stat(him, "movement"), own])
+	him.status_effects = []
+	combat.put_condition(him, condition("windswept"), 3, mage.name, true, mage.id)
+	ok(combat.get_effective_stat(him, "movement") == own - 3, "as Windswept does not", "%d from %d" % [combat.get_effective_stat(him, "movement"), own])
+	him.status_effects = []
 
 
 func every_way():

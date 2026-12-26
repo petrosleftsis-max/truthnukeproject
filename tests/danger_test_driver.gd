@@ -331,7 +331,7 @@ func run_test():
 	combat.set_hidden(frightened, false)
 	var bold: Dictionary = combat.threat_map().threat
 	frightened.status_effects.append({"stat": "condition", "condition": load("res://data/conditions/fear.tres"),
-		"duration": 1, "source_name": "Test"})
+		"duration": 1, "source_name": "Test", "source_id": combat.find_nearest_enemy_of(frightened).id})
 	var afraid: Dictionary = combat.threat_map().threat
 	var allowed := [frightened.position]
 	for tile in controller.get_reachable_tiles(frightened.position, frightened.movement_class, combat.movement_budget_of(frightened)):
