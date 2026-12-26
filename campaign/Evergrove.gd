@@ -29,12 +29,96 @@ static func begin(key: String, owner: String, seconds: float, combat := false) -
 	var old := find(key, owner)
 	if not old.is_empty():
 		records().erase(old)
+	return _new_record(key, owner, seconds, combat)
+
+static func _new_record(key: String, owner: String, seconds: float, combat := false) -> Dictionary:
 	var run: Dictionary = Campaign.evergrove
 	var item := {"uid": run.next, "skill": key, "owner": owner, "target": owner,
 		"seconds": seconds, "clock": "turn" if combat else "map", "counted": -1}
 	run.next += 1
 	run.effects.append(item)
 	return item
+
+# What a move does on a map for so many seconds with nothing holding it: `does` is one of PARTYS, which is everybody's who walks, or of
+# LEFT_HERE, which lies `at` a place on `scene`'s map. Its time is its record's, so it goes on through a door, a fight and a save, and a
+# map only shows it (GroveMap.in_step). None of them ends with whoever made it, who may fall. Of these a fight counts its rounds against
+# them and nothing more, but for a flare over the ground it is fought on, whose light is up there too: whether being quick, in the air
+# or disguised on a map should be worth anything in a fight is the designer's to say.
+const PARTYS := ["hurry", "fly"]
+const LEFT_HERE := ["flare", "lure", "cover"]
+
+static func lasting(does: String, key: String, owner: String, seconds: float, scene = null, at := Vector2.ZERO) -> Dictionary:
+	var item := _new_record(key, owner, seconds)
+	item["does"] = does
+	item.target = ""
+	if does in LEFT_HERE:
+		item["map"] = Campaign.current_map
+		item["at"] = at
+		item["tile"] = scene._tile_of(at)
+	return item
+
+# --- What is on a guard ---
+# What a move of the party's, or something in his food, is doing to a guard as a fight begins (StealthWatch "What is on a guard as a fight
+# begins"): `does` is "on_guard", `guard` who, by his path on `map`. In a fight he is in, it is put on him and the record goes in the same
+# step; until he comes, and for one who never does, it loses its rounds as any other does.
+static func on_guard(guard: String, map: String, what: Dictionary) -> Dictionary:
+	var item := _new_record(what.move, what.by, what.seconds)
+	for key in ["mood", "at", "to", "tile", "pace"]:
+		item[key] = what[key]
+	item["does"] = "on_guard"
+	item["guard"] = guard
+	item["map"] = map
+	item.target = ""
+	return item
+
+# `body`, a guard of the map's, comes into the fight with what is on him there.
+static func guard_comes(battle, body: Dictionary):
+	for item in records().duplicate():
+		if item.get("does", "") == "on_guard" and item.guard == body.get("map_guard", "") and item.map == Campaign.current_map:
+			records().erase(item)
+			_put_on_guard(battle, body, item)
+
+# Each condition of the move that did it, for as many of his turns as it has rounds left; not cast, contested or paid for again. One that draws
+# him somewhere goes on drawing him there at the start of each of those turns, its light with it, if the fight is on that ground, and is
+# nothing on any other. A thing with no condition of its own goes by what it did to him: the stopped clock had him blind. A move that is
+# never for a fight, and something in his food, have nothing to be there: whether they should is the designer's to say.
+static func _put_on_guard(battle, body: Dictionary, item: Dictionary):
+	var skill: SkillDefinition = OutsideMoves.definition_of(item.skill) if item.skill != "" else null
+	var turns := ceili(remaining(item) / ROUND)
+	if skill == null or skill.never_in_a_fight or turns <= 0:
+		return
+	var by: int = member(battle, item.owner).get("id", -1)
+	var from := Campaign.display_name_of(item.owner)
+	var has_its_own := false
+	for effect in skill.all_effects():
+		if effect == null:
+			continue
+		if effect.type == EffectDefinition.EffectType.CONDITION and effect.condition != null and not effect.applies_to_caster:
+			has_its_own = true
+			if effect.drawn_to_aim and not same_place(battle):
+				continue
+			if not battle.put_condition(body, effect.condition, turns, from, true, by):
+				continue
+			for entry in body.status_effects:
+				if entry.get("condition") != effect.condition:
+					continue
+				if battle.is_spell(skill):
+					entry["spell_gate"] = battle.spell_gate_of(skill)
+				if effect.drawn_to_aim:
+					entry["drawn_to"] = item.tile
+					entry["draws_on"] = true
+		elif effect.type == EffectDefinition.EffectType.ZONE and effect.zone_at_destination and same_place(battle):
+			battle.lay_zone_of_nobodys(skill.name, [item.tile], effect, turns)
+	if not has_its_own and item.mood == Guard.Mood.BLINDED:
+		battle.put_condition(body, load("res://data/conditions/blind.tres"), turns, from, true, by)
+
+# The seconds left of what `does` it, the longest there is, or 0.
+static func left_of(does: String) -> float:
+	var most := 0.0
+	for item in records():
+		if item.get("does", "") == does:
+			most = maxf(most, remaining(item))
+	return most
 
 static func remaining(item: Dictionary) -> float:
 	if item.has("bar"):
@@ -54,12 +138,14 @@ static func spend(item: Dictionary, seconds: float):
 			records().erase(item)
 		return
 	item.seconds = maxf(0.0, item.seconds - seconds)
-	if item.seconds <= 0.0000001:
+	# Cover with a body in it stays when its time is up, until the body is out of it (GroveMap.in_step).
+	if item.seconds <= 0.0000001 and not item.get("kept", false):
 		records().erase(item)
 		if item.skill == "invisibility" and item.clock == "map":
 			var watch = Campaign.stealth_watch
-			if is_instance_valid(watch):
-				watch._unseen.erase(item.target)
+			if is_instance_valid(watch) and watch._unseen.has(item.target):
+				# Seen from now on, which the watch says (_wear_off_invisibility).
+				watch._unseen[item.target] = 0.0
 
 static func advance(seconds: float):
 	if seconds <= 0.0:
@@ -69,17 +155,18 @@ static func advance(seconds: float):
 			spend(item, seconds)
 
 static func map_step(scene, delta: float):
+	var map = load("res://exploration/GroveMap.gd")
 	if Net.follows():
 		# Replicas rebuild geometry from authoritative records, never advance time.
-		load("res://exploration/GroveMap.gd").refresh(scene)
+		map.in_step(scene)
+		map.refresh(scene)
 		return
 	if Coop.talking() or (scene.stealth != null and scene.stealth.spotted_by != null):
 		return
-	scene.elapse_effects(delta)
 	pulse(scene, delta)
 	advance(delta)
 	sync_map(scene)
-	var map = load("res://exploration/GroveMap.gd")
+	map.in_step(scene)
 	map.companion(scene)
 	map.refresh(scene)
 	map.notice(scene,false)
@@ -102,7 +189,8 @@ static func arrive(battle, only := ""):
 	for item in hounds + records().filter(func(item): return item.skill != "kindled_hound"):
 		if only != "" and item.owner != only and item.target != only:
 			continue
-		if item.clock == "map":
+		var comes_in: bool = item.clock == "map"
+		if comes_in:
 			item.clock = "round"
 			item.counted = -1
 		if item.has("bar"):
@@ -117,6 +205,20 @@ static func arrive(battle, only := ""):
 				if body.get("combatant_key") == item.owner and body.get("alive", false) and body.side == 0:
 					body.status_effects.append({"stat":"condition", "condition":load("res://data/conditions/detecting_magic.tres"),
 						"duration":ceili(remaining(item) / ROUND), "source_id":body.id, "source_name":body.name, "shared_uid":item.uid})
+		elif comes_in and item.get("does", "") == "flare" and item.map == Campaign.current_map and same_place(battle):
+			_over_the_field(battle, item)
+	if only == "":
+		for body in battle.combatants.duplicate():
+			if body.has("map_guard"):
+				guard_comes(battle, body)
+
+# A flare still up as a fight starts on the ground it hangs over: the light it would have there, for the rounds it has left.
+static func _over_the_field(battle, item: Dictionary):
+	var skill: SkillDefinition = OutsideMoves.definition_of(item.skill)
+	for effect in skill.all_effects() if skill != null else []:
+		if effect != null and effect.type == EffectDefinition.EffectType.ZONE and effect.zone_light_tiles > 0.0:
+			battle.lay_zone_of_nobodys(skill.name, diamond(item.tile, skill.aoe_radius), effect, ceili(remaining(item) / ROUND))
+			return
 
 static func counted(item: Dictionary, n: int):
 	if item.counted != n:
@@ -268,13 +370,16 @@ static func goes_on(body: Dictionary) -> bool:
 const SAME_GROUND := 0.9
 
 static func same_place(battle) -> bool:
-	if not battle.has_meta("grove_same_place"):
-		battle.set_meta("grove_same_place", _is_same_place(battle))
-	return battle.get_meta("grove_same_place")
+	# Kept with the ground it was asked of: comparing the two reads the map's scene again.
+	var asked: Array = battle.get_meta("grove_same_place", [])
+	if asked.is_empty() or asked[0] != Campaign.map_ground:
+		asked = [Campaign.map_ground, _is_same_place(battle)]
+		battle.set_meta("grove_same_place", asked)
+	return asked[1]
 
 static func _is_same_place(battle) -> bool:
 	var terrain: Node = battle.get_node_or_null("../Terrain")
-	if Campaign.map_ground == "" or terrain == null or battle._on_the_maps_ground(terrain):
+	if Campaign.map_ground == "" or terrain == null or terrain.scene_file_path == Campaign.map_ground:
 		return true
 	if not ResourceLoader.exists(Campaign.map_ground):
 		return false
@@ -528,7 +633,11 @@ static func sync_map(scene):
 	var watch = scene.stealth
 	var walking := Campaign.living_party()
 	for item in records().duplicate():
-		if not walking.has(item.owner):
+		if item.has("does"):
+			# On a tether that is gone from this map, it is gone too.
+			if item.get("tied", false) and (watch == null or not watch.outside_tethers.has(item.owner)):
+				records().erase(item)
+		elif not walking.has(item.owner):
 			records().erase(item)
 	# The Hound, back from a fight, is of the party from `companion` on, a moment after this.
 	if not find("kindled_hound").is_empty():
@@ -547,6 +656,8 @@ static func sync_map(scene):
 				watch.outside_tethers[item.owner] = item
 			elif item.skill == "invisibility":
 				watch._unseen[item.target] = item.seconds
+			elif item.skill == watch.SEEMING:
+				watch._seeming[item.owner] = item.seconds
 		if not watch.outside_tethers.is_empty():
 			watch._show_outside_tethers()
 	var keeper = scene.familiar_keeper

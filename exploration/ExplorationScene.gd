@@ -134,6 +134,9 @@ func _ready():
 	familiar_keeper.name = "FamiliarKeeper"
 	familiar_keeper.scene = self
 	add_child(familiar_keeper)
+	# Whatever was cast with some of its time left is here as the map opens: a made cover before the watch begins, which looks for its
+	# hiding spots and for the one a body was put in.
+	load("res://exploration/GroveMap.gd").in_step(self)
 	begin_stealth()
 	# What the elements do out here: fire, ice, lamps, sensors (MapElements; the designer, 2026-12-10).
 	elements = MapElements.new()
@@ -162,6 +165,8 @@ func _ready():
 	_back_from_the_fight()
 	restore_separated(Campaign.separated_on_arrival)
 	Campaign.separated_on_arrival = {}
+	# Come back over what only a flier crosses, from a fight that ended up there or a save made there: still up, and down as after any flight.
+	_landing = _up_over_something()
 	scouting = preload("res://exploration/scout_tools.gd").new()
 	add_child(scouting)
 	_refresh_party_panel()
@@ -434,37 +439,15 @@ func _hour_changed():
 			stealth.lights_changed()
 
 
-## Works out afresh what is lit. `watch`, a StealthWatch relighting itself as it starts up.
-## A flare over `at` for `seconds` (OutsideMoves Use.FLARE): a light on the map, gone by itself, on both machines.
-func flare_up(at: Vector2, seconds: float):
-	var map = get_node_or_null(MAP_NODE)
-	if map == null:
-		return
-	Net.flare_there(at, seconds)
-	var flare := LightSource.new()
-	flare.bright_tiles = 5.0
-	flare.dim_tiles = 10.0
-	flare.colour = Color(1.0, 0.96, 0.85)
-	flare.flickers = false
-	flare.shows_flame = false
-	map.add_child(flare)
-	flare.global_position = at
-	_relit_for_a_flare()
-	var fade := func():
-		if is_instance_valid(flare):
-			flare.get_parent().remove_child(flare)
-			flare.queue_free()
-			_relit_for_a_flare()
-	effect_deadlines.append({"left":seconds,"end":fade})
-
-
-func _relit_for_a_flare():
+## A flare is up over the map, or has gone out (GroveMap.in_step).
+func relit_for_a_flare():
 	if stealth != null and is_instance_valid(stealth):
 		stealth._relight()
 	else:
 		relight_map()
 
 
+## Works out afresh what is lit. `watch`, a StealthWatch relighting itself as it starts up.
 func relight_map(watch = null):
 	if watch == null and stealth != null and is_instance_valid(stealth):
 		watch = stealth
@@ -612,10 +595,13 @@ func is_walkable(world_position: Vector2) -> bool:
 		return false
 	if tile_opened(tile):
 		return true
+	# A gap for the small is a wall to anybody else, whatever is painted there: a grate stands in a wall (Small gaps).
+	if _small_gaps.has(tile):
+		return shrunk() and not _shut.has(tile)
 	# Raised ground is stood on, on a map; getting up onto it is may_cross's to say: a ladder, or Cyrus alone (the designer, 2026-11-19).
 	if walls.has(tile) and _climbable.has(tile):
 		return not _shut.has(tile)
-	return not walls.has(tile) and not _shut.has(tile) and (shrunk() or not _small_gaps.has(tile))
+	return not walls.has(tile) and not _shut.has(tile)
 
 
 ## --- Climbing and shortcuts ---
@@ -1661,8 +1647,8 @@ func _process(delta):
 			return
 		# Everybody has, by the time this map came to ask. Over a network that is the host's to say.
 		if not Net.follows():
-			Campaign.prepare_due = false
-	_hurry_on(delta)
+			Campaign.all_prepared()
+	_shrink_on(delta)
 	# Deep snow slows whoever walks in it.
 	if elements != null:
 		for group in all_groups():
@@ -1784,16 +1770,19 @@ var spell_choice: Control = null
 ## Whether the player has the HUD hidden (Hide UI).
 var ui_hidden := false
 var _hurry_left := 0.0
-var _hurry_times := 1.0
 const OutsideSpellChoice := preload("res://ui/outside_spell_choice.gd")
+## What a move has left lying on this map for a while, by the id of its record (GroveMap.in_step).
+var left_here := {}
 
 
-## The party walks `times` as fast for `seconds` (Speed - OutsideMoves).
-func hurry(times: float, seconds: float):
-	_hurry_times = times
+## The party hurries for `seconds` more, by its record's count (Speed - OutsideMoves; GroveMap.in_step): every player's group of it.
+func hurry_for(seconds: float):
+	var hurried_until_now := hurried()
 	_hurry_left = seconds
-	if party != null:
-		party.hurry = times
+	for group in all_groups():
+		group.hurry = OutsideMoves.HURRY if hurried() else 1.0
+	if hurried_until_now and not hurried():
+		log_message("The party's hurry wears off.\n")
 
 
 ## Whether the party is hurrying now.
@@ -1804,19 +1793,6 @@ func hurried() -> bool:
 ## Seconds of hurry left.
 func hurry_left() -> float:
 	return _hurry_left
-
-
-func _hurry_on(delta: float):
-	_fly_on(delta)
-	_shrink_on(delta)
-	if _hurry_left <= 0.0:
-		return
-	_hurry_left -= delta
-	if _hurry_left <= 0.0:
-		_hurry_left = 0.0
-		if party != null:
-			party.hurry = 1.0
-		log_message("The party's hurry wears off.\n")
 
 
 ## Hides the HUD but for the conversation and the log, or puts it back: the
@@ -2812,23 +2788,11 @@ var _flying_left := 0.0
 var _landing := false
 
 
-## The party flies for `seconds` (Fly - OutsideMoves): over whatever stops only
-## walkers - a barrel, a cart - and down once the time is up and they are over
-## somewhere they can stand.
 ## --- Shrink, on a map ---
 ##
 ## For so many seconds the party goes through small gaps (OutsideMoves Use.SHRINK). Drawn smaller meanwhile. With its time up in the middle
 ## of a grate, it waits until they are out of it.
 const SHRUNK_SCALE := 0.65
-var effect_deadlines := []
-
-func elapse_effects(seconds: float):
-	for timer in effect_deadlines.duplicate():
-		timer.left -= seconds
-		if timer.left <= 0.0:
-			effect_deadlines.erase(timer)
-			if timer.end.is_valid():
-				timer.end.call()
 
 var grove_signature := []
 var grove_small := []
@@ -2877,30 +2841,41 @@ func _shrink_on(delta: float):
 	_shrunk_left = left
 
 
-func fly(seconds: float):
+## The party flies for `seconds` more, by its record's count (Fly - OutsideMoves; GroveMap.in_step): over whatever stops only
+## walkers - a barrel, a cart - and down once the time is up and they are over
+## somewhere they can stand.
+func fly_for(seconds: float):
+	var up_until_now := flying()
 	_flying_left = seconds
-	_landing = false
-
-
-func flying() -> bool:
-	return _flying_left > 0.0 or _landing
-
-
-func _fly_on(delta: float):
-	if _flying_left <= 0.0 and not _landing:
+	if seconds > 0.0:
+		_landing = false
 		return
-	_flying_left = maxf(_flying_left - delta, 0.0)
-	if _flying_left > 0.0:
+	if not up_until_now:
 		return
 	# Down only onto open ground - judged as a walker.
-	var tile := _tile_map.local_to_map(party_position()) if _tile_map != null else Vector2i.ZERO
-	if _blocking.has(tile):
+	if _up_over_something():
 		if not _landing:
 			log_message("The party will come down once over open ground.\n")
 		_landing = true
 		return
 	_landing = false
 	log_message("The party comes down.\n")
+
+
+func flying() -> bool:
+	return _flying_left > 0.0 or _landing
+
+
+## Whether any player's group is over what a flier crosses and nobody can stand on: not raised ground, a gap for the small, nor ground
+## given over to walking.
+func _up_over_something() -> bool:
+	for group in all_groups():
+		if group.leader == null:
+			continue
+		var tile := _tile_of(group.leader.global_position)
+		if _blocking.has(tile) and not _blocking_fliers.has(tile) and not _climbable.has(tile) and not _small_gaps.has(tile) and not tile_opened(tile):
+			return true
+	return false
 
 
 ## The leader steps up to `tiles` the way they are going - over anything, onto

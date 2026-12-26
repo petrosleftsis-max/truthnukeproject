@@ -251,6 +251,9 @@ func _ready():
 			_opened_on = enemy
 		if spawn.has_meta("struck_first"):
 			_struck_first.append(enemy)
+		# Which of the map's guards this is, for what was on him there (Grove "What is on a guard").
+		if spawn.has_meta("guard"):
+			enemy["map_guard"] = spawn.get_meta("guard")
 		if spawn.has_meta("wall_flag"):
 			enemy["wall_flag"] = spawn.get_meta("wall_flag")
 		if spawn.invisible:
@@ -512,7 +515,8 @@ func opener_due() -> bool:
 	return not _opening_done and encounter != null and encounter.has_meta("opener")
 
 
-## The opening blow, then the first turn.
+## The opening blow, then the first turn. Nobody's turn has begun while it is struck: what it puts on somebody is on them for exactly
+## its turns, whoever's the first turn is, and felled by it there is no turn to hand on ("Felled on their own turn").
 func _open_the_ambush():
 	_opening_done = true
 	var opener: Dictionary = encounter.get_meta("opener")
@@ -526,8 +530,11 @@ func _open_the_ambush():
 	var aimed: bool = opener.has("aim_offset")
 	var offset: Vector2i = opener.get("aim_offset", Vector2i.ZERO)
 	if opener.get("trap", false):
+		_opening_blow = true
 		_spring_the_trap_from_the_map(who, skill, offset)
+		_opening_blow = false
 		_struck_first = []
+		_board_after_the_opening()
 		start_first_turn()
 		return
 	if _opened_on.is_empty() and anywhere and not who.is_empty():
@@ -541,7 +548,6 @@ func _open_the_ambush():
 			(distance_to(who, aim) <= effective_max_range(who, skill) and distance_to(who, aim) >= skill.min_range))
 		if lands:
 			update_information.emit("[color=yellow]%s[/color] opens with %s!\n" % [who.name, skill.name])
-			# Nobody's turn yet: felled by it, there is none to hand on ("Felled on their own turn").
 			_opening_blow = true
 			await use_skill(opener.move, who, aim, false, false, NO_AREA, anywhere or aimed)
 			_opening_blow = false
@@ -552,7 +558,18 @@ func _open_the_ambush():
 			who.secondary_used_this_turn = false
 		else:
 			update_information.emit("[color=yellow]%s[/color]'s %s falls short.\n" % [who.name, skill.name])
+	_board_after_the_opening()
 	start_first_turn()
+
+
+## The board for whoever has the first turn, laid out as the scene came up (_ready), again once the opening blow has landed: how far they
+## can walk with what it has put on them, where it has left them, and their moves all theirs, whoever struck it.
+func _board_after_the_opening():
+	var first: Dictionary = combatants[current_combatant]
+	if not still_running() or not first.get("alive", false):
+		return
+	controller.set_controlled_combatant(first)
+	game_ui.refresh_action_buttons()
 
 
 ## A trap laid on the map has gone off under whoever is marked: it holds them and it bursts, as one
@@ -615,7 +632,17 @@ func start_first_turn():
 		return
 	# Caught off guard: able to react again, and this first turn without its main action ("Caught off guard").
 	_off_guard_passes(first)
+	if _has_a_say_in_the_turn(first):
+		# The board is nobody's until it has opened (turn_advanced).
+		controller.player_turn = false
+		controller.action_locked = true
+		game_ui.lock_action_buttons()
+		_first_turn_opens.call_deferred(first)
+		return
 	_turn_begins_for(first)
+	if not first.alive:
+		advance_turn.call_deferred()
+		return
 	if has_restriction(first, "skips_turn"):
 		# Whoever would open the fight cannot - stunned before it began. Their
 		# turn opens as any other does; advance_turn closes it, which is where
@@ -626,13 +653,60 @@ func start_first_turn():
 		advance_turn.call_deferred()
 		return
 	_glide_to_turn(first)
-	if combatants[current_combatant].side == 1:
+	if ai_plays(first):
 		# An enemy rolled the highest initiative, so the battle opens on their
 		# turn - and nothing has run it. advance_turn() only drives the AI for
 		# whoever it moves *to*, and nothing has called it yet, so without this
 		# the game would sit forever on turn one waiting for a player who isn't
 		# up. Deferred so the scene finishes coming up first.
 		_start_opening_ai_turn.call_deferred()
+
+
+## Whether anything on `comb` has a say in how a turn of theirs goes as it opens: a wound or a burn that ticks, the wind or the pressure
+## that takes them along, something to doubt, an order, confusion or deceit that plays it for them, a terror to run from, a light to follow.
+func _has_a_say_in_the_turn(comb: Dictionary) -> bool:
+	for entry in comb.get("status_effects", []):
+		if entry.get("stat", "") == "dot" or entry.has("flees_from") or entry.has("drawn_to"):
+			return true
+		var condition: ConditionDefinition = entry.get("condition")
+		if condition != null and (condition.dot_max > 0 or condition.dot_modifier > 0.0 or condition.drift_tiles > 0 \
+				or condition.pushed_tiles > 0 or condition.doubt_each_turn > 0 or condition.obeys_order or condition.confuses \
+				or condition.turns_on_own_side):
+			return true
+	return false
+
+
+## A fight's first turn, with something on `comb` that has a say in it - the opening blow put it there, or it came with them from the
+## map (Grove "What is on a guard"). It opens as any later one does (_advance_turn): what burns first, then where the wind or the pressure
+## takes them, and only then is it theirs, or whoever's it is to play.
+func _first_turn_opens(comb: Dictionary):
+	if not still_running() or combat_over:
+		return
+	await start_of_turn_effects(comb, true)
+	if not still_running() or combat_over:
+		return
+	_carried_off_waits = true
+	_turn_begins_for(comb)
+	_carried_off_waits = false
+	await _show_the_carried_off()
+	if not still_running() or combat_over:
+		return
+	# A turn lost has started all the same: moved the way chosen for them ("Buffeted"), as in _advance_turn.
+	var lost := has_restriction(comb, "skips_turn")
+	if comb.alive:
+		_pace_turn(comb)
+		await _driven_as_a_turn_starts(comb, not lost)
+		if not still_running() or combat_over:
+			return
+	controller.action_locked = false
+	if comb.alive and not lost:
+		emit_signal("turn_advanced", comb)
+		emit_signal("update_combatants", combatants)
+		await _turn_goes_on(comb)
+		return
+	if comb.alive:
+		update_information.emit("[color=red]%s[/color] is %s and loses their turn.\n" % [comb.name, _why_turn_lost(comb)])
+	await advance_turn()
 
 
 ## Runs the AI for a battle that opens on an enemy's turn. Mirrors what
@@ -2943,7 +3017,7 @@ func _use_skill(skill_key: String, attacker: Dictionary, impact_position: Vector
 			# Felled by their own move - a bomb at their own feet - or by what it set off: nothing more is theirs to do, so the
 			# turn goes on at once (the designer, 2026-12-05: "when an ally kills themselves in their own turn, end their turn").
 			await advance_turn()
-		elif not can_still_walk(attacker) and not has_action_left(attacker):
+		elif not _opening_blow and not can_still_walk(attacker) and not has_action_left(attacker):
 			# No movement and neither action slot left - nothing more this turn
 			# can do.
 			await advance_turn()
@@ -5021,7 +5095,9 @@ func move_double(comb: Dictionary, tile: Vector2i):
 ## --- Going to look ---
 ##
 ## Phantom Noise (EffectDefinition.drawn_to_aim): as their next turn starts they walk towards where it
-## was aimed, as far as they can, and the rest of the turn is theirs.
+## was aimed, as far as they can, and the rest of the turn is theirs. Once, but for a guard who was following
+## a light on the map as the fight began (`draws_on`, Grove "What is on a guard"): as each turn of his starts, for as
+## long as it is on him.
 
 ## Where `comb` heard what they are off to look at, or NO_AREA.
 func _noise_they_heard(comb: Dictionary) -> Vector2i:
@@ -5037,23 +5113,29 @@ func _go_and_look(comb: Dictionary):
 	var on_arrival: ConditionDefinition = null
 	var by := ""
 	var by_id := -1
+	# Drawn on from the map, turn after turn: there already, there is nowhere to go, and nothing to say of it.
+	var by_it := false
 	for entry in comb.status_effects:
 		if entry.has("drawn_to") and entry.get("condition") != null and entry.condition.on_arrival != null:
 			on_arrival = entry.condition.on_arrival
 			by = entry.get("source_name", "")
 			by_id = entry.get("source_id", -1)
-		entry.erase("drawn_to")
+		if entry.get("draws_on", false):
+			by_it = there in tiles_of(comb)
+		else:
+			entry.erase("drawn_to")
 	var theirs: bool = controller.player_turn
 	controller.player_turn = false
-	update_information.emit("[color=red]%s[/color] turns aside, to see what that was.\n" % comb.name)
-	watch_combatant(comb)
-	if is_prone(comb):
-		get_up(comb)
-	if not has_restriction(comb, "prevents_movement") and controller.movement > 0:
-		var to := find_best_reachable_tile(comb, controller.movement, func(tile): return -float(get_position_distance(tile, there)))
-		if to != comb.position:
-			await controller.ai_move(to)
-	stop_watching()
+	if not by_it:
+		update_information.emit("[color=red]%s[/color] turns aside, to see what that was.\n" % comb.name)
+		watch_combatant(comb)
+		if is_prone(comb):
+			get_up(comb)
+		if not has_restriction(comb, "prevents_movement") and controller.movement > 0:
+			var to := find_best_reachable_tile(comb, controller.movement, func(tile): return -float(get_position_distance(tile, there)))
+			if to != comb.position:
+				await controller.ai_move(to)
+		stop_watching()
 	comb["ran_this_turn"] = true
 	if on_arrival != null and comb.get("alive", false):
 		if put_condition(comb, on_arrival, on_arrival.duration, by, false, by_id):
@@ -5292,9 +5374,10 @@ func stored_duration(target: Dictionary, source) -> int:
 
 
 ## Whether it is `comb`'s turn right now - what lands on them then has the rest
-## of it on top of its turns (turns_stored).
+## of it on top of its turns (turns_stored). Nobody's, while an opening blow is
+## struck: whoever has the first turn has not begun it.
 func on_whoever_acts(comb: Dictionary) -> bool:
-	return not comb.is_empty() and current_combatant >= 0 and current_combatant < combatants.size() \
+	return not comb.is_empty() and not _opening_blow and current_combatant >= 0 and current_combatant < combatants.size() \
 		and comb == combatants[current_combatant]
 
 
@@ -7003,6 +7086,12 @@ func _bring_in_arrivals(mid_round: bool = false, things_only: bool = false):
 		else:
 			add_combatant(arrival, 1, tile)
 		var joined: Dictionary = combatants.back()
+		if spawn.has_meta("guard"):
+			joined["map_guard"] = spawn.get_meta("guard")
+			var laid := zones.size()
+			Grove.guard_comes(self, joined)
+			if zones.size() != laid:
+				sync_zones()
 		if definition is BattleObjectDefinition and definition.arrives_line != "":
 			if not said.has(definition.arrives_line):
 				said[definition.arrives_line] = true
@@ -7406,6 +7495,13 @@ func _advance_turn():
 	emit_signal("turn_advanced", comb)
 	_let_go_as_a_turn_begins()
 	emit_signal("update_combatants", combatants)
+	await _turn_goes_on(comb)
+
+
+## `comb`'s turn, once it has begun, a fight's first too (_first_turn_opens): played for them while an order, confusion or deceit has the
+## say of it. Otherwise what they declared lands, they run or go where something takes them, and the rest is the AI's to play or the
+## player's.
+func _turn_goes_on(comb: Dictionary):
 	if comb.alive and has_restriction(comb, "obeys_order"):
 		# Under orders, whichever side: played for them, and nothing else with it.
 		drop_declared(comb, "compelled")
@@ -10184,7 +10280,7 @@ func _splash(attacker: Dictionary, target: Dictionary, skill: SkillDefinition):
 	if tremor > 0.0:
 		_shove(attacker, target, 1, skill)
 		# In their own turn: what they could step after once the action is done.
-		if on_whoever_acts(attacker):
+		if is_same(get_current_combatant(), attacker):
 			var thrown: Array = attacker.get("tremor_struck", [])
 			if not thrown.has(target.get("id", -1)):
 				thrown.append(target.get("id", -1))
@@ -10234,7 +10330,7 @@ func _splash_caught(attacker: Dictionary, target: Dictionary, skill: SkillDefini
 func tremor_steps(comb: Dictionary) -> Array:
 	var found := []
 	var thrown: Array = comb.get("tremor_struck", []).map(func(id): return combatant_with_id(id)).filter(func(target): return target.get("alive", false))
-	if thrown.is_empty() or not on_whoever_acts(comb) or has_restriction(comb, "prevents_movement") \
+	if thrown.is_empty() or not is_same(get_current_combatant(), comb) or has_restriction(comb, "prevents_movement") \
 			or not active_passives(comb).any(func(passive): return passive.tremor_follow):
 		return found
 	var target: Dictionary = thrown[0]
@@ -22341,19 +22437,22 @@ static func _place_fire() -> EffectDefinition:
 	return _place_fire_effect
 
 
-## Whether this fight is on the ground of the map the party is on: what burns there burns here.
+## Whether this fight is on the ground of the map the party is on: what burns there burns here. By the file it comes from or, since the
+## crossroads' and the laboratory's fights have files of their own, by their tiles being the map's (Evergrove.same_place). That reads the
+## map's scene again, so it is asked only with something of the map's to bring.
 func _on_the_maps_ground(terrain: Node) -> bool:
-	return terrain != null and Campaign.map_ground != "" and terrain.scene_file_path == Campaign.map_ground
+	return terrain != null and Campaign.map_ground != "" and (terrain.scene_file_path == Campaign.map_ground or Grove.same_place(self))
 
 
 ## The fires, the ice and the burnt ground of the map this fight is on (MapElements, Campaign.map_elements), or the terrain's own
 ## BurningGround where no map has been there before. Called from _begin_light, once the water is read.
 func _begin_fires(terrain: Node, tile_map: TileMap):
 	burnt_out = {}
-	_on_our_maps_ground = _on_the_maps_ground(terrain)
-	var kept: Dictionary = Campaign.map_elements.get(Campaign.current_map, {}) if _on_the_maps_ground(terrain) else {}
+	var kept: Dictionary = Campaign.map_elements.get(Campaign.current_map, {})
+	var own: Array = terrain.find_children("*", "BurningGround", true, false) if terrain != null and tile_map != null else []
 	var fires := {}
-	if kept.get("placed", false):
+	var something: bool = not own.is_empty() or ["fire", "burnt", "ice"].any(func(what): return not kept.get(what, {}).is_empty())
+	if kept.get("placed", false) and something and _on_the_maps_ground(terrain):
 		for tile in kept.burnt:
 			burnt_out[tile] = true
 		for tile in kept.ice:
@@ -22363,8 +22462,8 @@ func _begin_fires(terrain: Node, tile_map: TileMap):
 				_patch_deep.erase(tile)
 		for tile in kept.fire:
 			fires[tile] = int(kept.fire[tile].left)
-	elif terrain != null and tile_map != null:
-		for ground in terrain.find_children("*", "BurningGround", true, false):
+	else:
+		for ground in own:
 			for tile in ground.covers(tile_map):
 				fires[tile] = MapElements.FOREVER if ground.feeds_itself else BURNS_ROUNDS
 	lay_fire_of_the_place(fires)
@@ -22375,7 +22474,7 @@ func _begin_fires(terrain: Node, tile_map: TileMap):
 ## What Cyrus strewed on a map (Campaign.strewn, StrewnPatch) is there in a fight on that map's own ground, for three of his turns like
 ## any other; and what still lies there once it is won is there on the map, for him to pick up. Taken up or faded meanwhile, he has
 ## them by him again. PROPOSAL.
-var _on_our_maps_ground := false
+
 ## Looked for already: an ambush comes through start_first_turn twice.
 var _maps_caltrops_seen_to := false
 
@@ -22385,7 +22484,8 @@ func _lay_the_maps_caltrops():
 	if _maps_caltrops_seen_to:
 		return
 	_maps_caltrops_seen_to = true
-	if not _on_our_maps_ground or lying.is_empty() or lying.map != Campaign.current_map or not SkillDatabase.skills.has(lying.move):
+	if lying.is_empty() or lying.map != Campaign.current_map or not SkillDatabase.skills.has(lying.move) \
+			or not _on_the_maps_ground(get_node_or_null("../Terrain")):
 		return
 	var skill: SkillDefinition = SkillDatabase.skills[lying.move]
 	for comb in combatants:
@@ -22401,7 +22501,8 @@ func _lay_the_maps_caltrops():
 
 func _leave_the_caltrops():
 	# An arena stage is on no map, whatever ground it shares with one a run was left on.
-	if not _on_our_maps_ground or Campaign.current_map == "":
+	if Campaign.current_map == "" or (Campaign.strewn.is_empty() and not zones.any(func(zone): return strews(zone.skill))) \
+			or not _on_the_maps_ground(get_node_or_null("../Terrain")):
 		return
 	for comb in combatants:
 		if comb.get("side", -1) != 0 or comb.has("object") or comb.get("illusion", false) or comb.get("combatant_key", "") == "":

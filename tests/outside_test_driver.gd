@@ -285,7 +285,8 @@ func bringing_back_and_hurrying():
 		"Quicken: for its Outside Seconds (%d), through a World casting" % skill("quicken").outside_seconds)
 	ok(scene.hurried() and is_equal_approx(scene.party.hurry, OutsideMoves.HURRY), "  the party hurries, %.1f times as fast" % OutsideMoves.HURRY)
 	ok(OutsideMoves.refusal(scene, "prometheus", "quicken") == "Already hurrying", "  not twice at once")
-	scene._hurry_on(skill("quicken").outside_seconds + 1.0)
+	Combat.Grove.advance(skill("quicken").outside_seconds + 1.0)
+	await settle(2)
 	ok(not scene.hurried() and is_equal_approx(scene.party.hurry, 1.0) and is_equal_approx(scene.party.move_speed, walking), "  then it wears off")
 	ok(m.scene.moves_panel.who() == "prometheus", "the panel follows the lead")
 	await close_map(m)
@@ -679,7 +680,8 @@ func walls_and_moving():
 	if crate != NOWHERE:
 		ok(scene.is_walkable(at(m, crate)), "  over a barrel")
 	ok(OutsideMoves.refusal(scene, "prometheus", "hover") == "Already flying", "  not twice at once")
-	scene._fly_on(1000.0)
+	Combat.Grove.advance(1000.0)
+	await settle(2)
 	ok(not scene.flying() and (crate == NOWHERE or not scene.is_walkable(at(m, crate))), "  and down when the time is up")
 	await close_map(m)
 

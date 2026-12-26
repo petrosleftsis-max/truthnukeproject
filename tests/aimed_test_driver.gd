@@ -345,8 +345,6 @@ func caltrops_through_a_fight():
 	var fight: EncounterDefinition = Campaign.current_encounter
 	ok(fight != null, "he is seen")
 	await close_map(m)
-	# The crossroads is laid over its terrain scene, not round it as the stages are: said to be the same ground here.
-	Campaign.map_ground = TERRAIN
 	var opened: Array = await open_the_fight(fight, ["cyrus"], 14)
 	var combat: Combat = opened[1]
 	var zones := combat.zones.filter(func(zone): return Combat.strews(zone.skill))

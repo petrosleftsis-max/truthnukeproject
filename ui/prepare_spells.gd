@@ -960,7 +960,7 @@ func _finish():
 	_root_own_groups(false)
 	MenuPause.release(self)
 	Coop.let_go(self)
-	Campaign.prepare_due = false
+	Campaign.all_prepared()
 	Net.send_menu_changes()
 	finished.emit()
 	queue_free()

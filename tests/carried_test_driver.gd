@@ -2,7 +2,8 @@ extends "res://StealthHarness.gd"
 ## What is carried between a map, a save and a fight (campaign/Evergrove.gd; the reliability brief of 2026-12-24, Phase 2): every
 ## spell that is carried is cast for real in a fight, taken out of it, written to a save, read back and taken into the next; what
 ## only holds an enemy ends with its fight; what is laid on other ground than the map's; one Hound; Restart Stage; whoever falls or
-## is not there; and a map being left as something else happens on it. Suite `grovetime` has the numbers of each.
+## is not there; a map being left as something else happens on it; what lasts by its seconds alone (Quicken, Fly, Seeming, a
+## flare, a lure, a double, made cover); and what is on a guard as he comes into a fight. Suite `grovetime` has the numbers of each.
 
 const Grove = preload("res://campaign/Evergrove.gd")
 const GroveMap = preload("res://exploration/GroveMap.gd")
@@ -11,6 +12,9 @@ const GroveMap = preload("res://exploration/GroveMap.gd")
 const AMBUSH := "res://data/encounters/encounter_01_ambush.tres"
 ## Fought in the city: other ground than the crossroads.
 const ELSEWHERE := "res://data/encounters/encounter_03_watcher.tres"
+## Fought on laboratory_terrain, the laboratory's own ground under another name.
+const LABORATORY := "res://maps/laboratory_explore.tscn"
+const SAPPERS := "res://data/encounters/encounter_02_sappers.tres"
 const SLOT := "carried_suite"
 const BOOK := ["kindled_hound", "light_void", "shrink", "wall_of_stone", "blight", "company_unseen", "invisibility"]
 
@@ -23,7 +27,7 @@ func suite() -> String:
 
 
 func time_limit() -> float:
-	return 300.0
+	return 420.0
 
 
 func run_sections():
@@ -38,6 +42,7 @@ func run_sections():
 	await somebody_not_of_the_party()
 	await dispelled_after()
 	await other_ground()
+	await what_lies_on_the_same_ground()
 	await moved_before_it_starts()
 	await caught_with_the_hound()
 	await restarted()
@@ -46,6 +51,14 @@ func run_sections():
 	await the_company_cut_short()
 	await leaving_as_they_are_seen()
 	await off_by_the_rainbow()
+	await by_their_seconds()
+	await both_players_hurry()
+	await a_body_in_made_cover()
+	await where_nobody_stands()
+	await a_guard_beckoned()
+	await a_guard_who_comes_late()
+	await what_a_fight_has_no_form_for()
+	await a_guard_who_never_came()
 	DirAccess.remove_absolute(SaveGame.path_of(SLOT))
 
 
@@ -60,12 +73,15 @@ func a_party(keys: Array):
 	Campaign.map_ground = MAP
 
 
-## Into the fight `path` from the crossroads, with the party as it stands.
-func into(path: String):
-	Campaign.current_map = MAP
+## Into the fight `path` from the crossroads, or from `map`, with the party as it stands.
+func into(path: String, map := MAP):
+	Campaign.current_map = map
+	Campaign.map_ground = map
 	Campaign.return_to_position = true
 	var fight: EncounterDefinition = load(path).duplicate(true)
 	fight.boss_reveal = false
+	# Nobody talks it over after: a conversation holds the map's time.
+	fight.victory_dialogue = null
 	Campaign.current_encounter = fight
 	await fight_on()
 
@@ -472,6 +488,59 @@ func other_ground():
 	await close_map(m)
 
 
+## --- The map's fires and caltrops, where the fight's ground is the map's under another name ---
+
+
+## Open floor on the ground of the fight `path`, with open floor all round it, `apart` from the last of them.
+func open_floor(path: String, count: int, apart: int) -> Array:
+	var ground: Node = load(path).terrain_scene.instantiate()
+	var floor_map: TileMap = ground.get_node("TileMap")
+	var found := []
+	for tile in floor_map.get_used_cells(0):
+		if found.size() < count and Grove.diamond(tile, 2).all(func(near): return Depth.kind_at(floor_map, near) == Depth.Kind.FLOOR and Combat.water_on(floor_map, near) == 0) \
+				and found.all(func(other): return absi(other.x - tile.x) + absi(other.y - tile.y) >= apart):
+			found.append(tile)
+	ground.free()
+	return found
+
+
+## The crossroads' and the laboratory's fights have a ground of their own, tile for tile the map's: what burns and lies strewn on the
+## map is there. In the city none of it is.
+func what_lies_on_the_same_ground():
+	log_line("======== the map's fires and caltrops, on the same ground under another name ========")
+	for each in [[MAP, AMBUSH, true], [LABORATORY, SAPPERS, true], [MAP, ELSEWHERE, false]]:
+		var named: String = "%s from %s" % [each[1].get_file().get_basename(), each[0].get_file().get_basename()]
+		var spots := open_floor(each[1] if each[2] else AMBUSH, 3, 6)
+		ok(spots.size() == 3, "%s: three bits of open floor" % named, str(spots))
+		if spots.size() < 3:
+			continue
+		a_party(["cyrus", "prometheus", "alithia", "enfina"])
+		var strewn: Array = [spots[2], spots[2] + Vector2i.RIGHT]
+		Campaign.map_elements[each[0]] = {"fire": {spots[0]: {"left": 3, "blown": 0}}, "burnt": {spots[1]: true}, "ice": {}, "wet": {}, "placed": true}
+		Campaign.strewn = {"map": each[0], "key": "cyrus", "move": "caltrops", "at": spots[2], "tiles": strewn.duplicate()}
+		await into(each[1], each[0])
+		if battle.deployment_active:
+			battle.finish_deployment()
+			await settle(2)
+		var fires: Array = battle.zones.filter(func(zone): return zone.get("of_the_place", false))
+		var lying: Array = battle.zones.filter(func(zone): return Combat.strews(zone.skill))
+		if each[2]:
+			ok(fires.size() == 1 and fires[0].tiles == [spots[0]] and fires[0].until[spots[0]] >= battle.round_number + 2, "%s: what burns on the map burns there" % named, str(fires.map(func(zone): return [zone.tiles, zone.until])))
+			ok(battle.burnt_out.has(spots[1]) and not battle.burnt_out.has(spots[0]), "%s: and what has burnt is burnt" % named, str(battle.burnt_out))
+			ok(lying.size() == 1 and lying[0].tiles == strewn and lying[0].owner_id == who("cyrus").id, "%s: his caltrops lie where he strewed them" % named, str(lying.map(func(zone): return zone.tiles)))
+			# One gone from under somebody meanwhile.
+			lying[0].tiles = [spots[2]]
+		else:
+			ok(fires.is_empty() and battle.burnt_out.is_empty() and lying.is_empty(), "%s: none of it is on another field" % named, "%d, %s, %d" % [fires.size(), battle.burnt_out, lying.size()])
+		await win()
+		ok(Campaign.strewn.get("tiles", []) == ([spots[2]] if each[2] else strewn) and Campaign.strewn.get("map") == each[0],
+			"%s: won, what still lies there lies on the map" % named, str(Campaign.strewn))
+		await away()
+	Campaign.map_elements = {}
+	Campaign.strewn = {}
+	log_line("")
+
+
 ## --- Rearranged before the first turn ---
 
 
@@ -558,16 +627,27 @@ func restarted():
 	await watch_it(m, m.post + Vector2i.LEFT * 2)
 	var scene = m.scene
 	Campaign.containers = {"cyrus": {"belt": "simple_belt", "pouch": "", "backpack": "travellers_pack"}}
-	Campaign.stacks = {"cyrus": {1: 2}}
 	Campaign.outside_spent = {"prometheus": [0, 0, 1]}
 	Campaign.set_flag("pulled_before")
 	Campaign.set_inventory("cyrus", ["cure_potion", "small_bomb"])
+	Campaign.stacks = {"cyrus": {1: 2}}
 	Campaign.map_elements[MAP] = {"fire": {}, "burnt": {}, "ice": {}, "wet": {}, "placed": true}
+	Campaign.gold = 40
+	Campaign.gear = ["fencers_rapier"]
+	Campaign.equipped = {"cyrus": {"weapon": "", "armour": "", "charm": ""}}
+	Campaign.calendar_minutes = 720
+	Campaign.time_of_day = Light.Hour.DAY
+	scene.memory.toggle_pin(m.post)
 	Campaign.save_stealth_checkpoint(MAP, scene.party.position_of_leader())
 	var as_it_was := {}
-	for key in ["gates_spent_outside", "outside_spent", "free_familiar_used", "containers", "stacks", "inventories", "flags", "map_elements"]:
+	for key in ["gates_spent_outside", "outside_spent", "free_familiar_used", "containers", "stacks", "inventories", "flags", "map_elements",
+			"gold", "gear", "equipped", "learned_spells", "party_level", "subclasses", "path_change_open", "gate_recoveries_left", "calendar_minutes",
+			"time_of_day", "weather_fixed", "moon_fixed", "lost_clues", "chapter", "rest_spots", "parley"]:
 		var value = Campaign.get(key)
-		as_it_was[key] = value.duplicate(true) if value is Dictionary else value
+		as_it_was[key] = value.duplicate(true) if value is Dictionary or value is Array else value
+	var seen_then: PackedByteArray = Campaign.exploration[MAP].seen.duplicate()
+	var pins_then: Array = Campaign.exploration[MAP].pins.duplicate()
+	ok(seen_then.count(0) < seen_then.size() and pins_then.size() == 1, "some of the map seen on arriving, and a pin on it", str(pins_then))
 	var iris: Array = Campaign.gates_left_outside("alithia").duplicate()
 	ok(as_it_was.flags.get("pulled_before", false) and as_it_was.inventories.cyrus.has("cure_potion"), "a lever pulled and a potion carried, on arriving", str(as_it_was.inventories.cyrus))
 	# A spell paid for, a familiar called for nothing, a pouch put on, a fire lit; another lever, and the potion drunk.
@@ -579,24 +659,78 @@ func restarted():
 	Campaign.set_flag("pulled_here")
 	Campaign.set_inventory("cyrus", ["", "small_bomb", "medicine"])
 	Campaign.map_elements[MAP].fire[m.post] = {"left": 3, "blown": false}
+	# Gold found, a spell learned, a rapier put on, a level gained, a path taken, a night waited through to rain, a clue lost, and all
+	# of the map walked and pinned.
+	Campaign.give_gold(25)
+	Campaign.learned_spells.prometheus = BOOK + ["element_up"]
+	Campaign.gear.clear()
+	Campaign.equipped.cyrus.weapon = "fencers_rapier"
+	Campaign.party_level = 19
+	Campaign.subclasses["cyrus"] = "skirmisher"
+	Campaign.path_change_open = true
+	Campaign.gate_recoveries_left = 2
+	Campaign.advance_clock(9.0)
+	Campaign.set_weather("rain", 2)
+	Campaign.set_moon("full")
+	Campaign.lost_clues["a_clue_of_the_test"] = true
+	Campaign.chapter = 2
+	Campaign.rest_spots["a_spot_of_the_test"] = {"map": MAP, "at": Vector2.ZERO, "name": "?"}
+	Campaign.parley = {"surprised": true}
+	Campaign.exploration[MAP].seen.fill(255)
+	scene.memory.toggle_pin(m.post + Vector2i(5, 0))
+	var pins_since: Array = Campaign.exploration[MAP].pins.duplicate()
+	for key in as_it_was:
+		ok(not same(Campaign.get(key), as_it_was[key]), "%s has changed since" % key, str(Campaign.get(key)).left(80))
+	ok(pins_since.size() == 2 and Campaign.exploration[MAP].seen != seen_then, "and so have the map seen and its pins", str(pins_since))
 	var saved: Dictionary = Campaign.snapshot(MAP, scene.party.position_of_leader())
 	for key in as_it_was:
 		ok(same(saved.get(key), as_it_was[key]), "a save made here has %s as it was on arriving" % key, "%s, was %s" % [saved.get(key), as_it_was[key]])
 	ok(saved.evergrove.effects.is_empty(), "and no spell cast since")
+	ok(saved.exploration[MAP].seen == seen_then and saved.exploration[MAP].pins == pins_since, "and of the map what they had seen, with the pins put on it since",
+		str(saved.exploration[MAP].pins))
+	ok(Campaign.exploration[MAP].seen != seen_then, "while what they have seen here is as it was a moment ago")
 	# An old checkpoint, from before these were in it, still starts over.
 	var whole: Dictionary = Campaign.stealth_checkpoint.duplicate(true)
 	Campaign.restart_stealth()
 	for key in as_it_was:
 		ok(same(Campaign.get(key), as_it_was[key]), "started over, %s is as it was" % key, "%s, was %s" % [Campaign.get(key), as_it_was[key]])
 	ok(Grove.records().is_empty() and Campaign.gates_left_outside("alithia") == iris, "the spell is gone and its casting is back")
+	ok(Campaign.exploration[MAP].seen == seen_then and Campaign.exploration[MAP].pins == pins_since, "the map is as little seen as it was, and the pins stay",
+		str(Campaign.exploration[MAP].pins))
+	ok(Campaign.stealth_checkpoint.explored == seen_then and Campaign.stealth_checkpoint.gold == 40, "and it can be started over again")
 	await until(func(): return not SceneTransition.is_changing(), 4.0)
-	for key in ["gates_spent_outside", "outside_spent", "free_familiar_used", "elements"]:
+	for key in ["gates_spent_outside", "outside_spent", "free_familiar_used", "elements", "gold", "gear", "calendar_minutes", "explored"]:
 		whole.erase(key)
 	Campaign.stealth_checkpoint = whole
 	Campaign.current_map = MAP
 	Campaign.outside_spent = {"alithia": [0, 0, 1]}
+	Campaign.gold = 70
 	Campaign.restart_stealth()
-	ok(Campaign.outside_spent.has("alithia") and Campaign.party_order.size() == 4, "a checkpoint from an older save, without them, starts over too")
+	ok(Campaign.outside_spent.has("alithia") and Campaign.party_order.size() == 4 and Campaign.gold == 70, "a checkpoint from an older save, without them, starts over too")
+	await until(func(): return not SceneTransition.is_changing(), 4.0)
+	# Come onto the map with their spells still to prepare, they came with what they prepare then, and are not asked again each time.
+	Campaign.set_party(["enfina", "cyrus", "prometheus", "alithia"], 18)
+	Campaign.learned_spells = {"prometheus": BOOK}
+	Campaign.current_map = MAP
+	Campaign.prepared_spells = {}
+	Campaign.locked_spells = {}
+	Campaign.last_prepared = {}
+	Campaign.spells_readied = {}
+	Campaign.prepare_due = true
+	Campaign.save_stealth_checkpoint(MAP, Vector2.ZERO)
+	for key in Campaign.casters_to_prepare():
+		Campaign.set_prepared(key, Campaign.prepare_choices(key).slice(0, 2), [])
+		Campaign.finish_preparing(key)
+	var chosen: Dictionary = Campaign.prepared_spells.duplicate(true)
+	ok(not Campaign.prepare_due and chosen.has("prometheus") and chosen.prometheus.size() == 2, "spells prepared on arriving", str(chosen))
+	Campaign._rest_prepared()
+	for key in Campaign.casters_to_prepare():
+		Campaign.set_prepared(key, Campaign.prepare_choices(key).slice(2, 4), [])
+		Campaign.finish_preparing(key)
+	ok(not same(Campaign.prepared_spells, chosen), "and others after a long rest on the map")
+	Campaign.restart_stealth()
+	ok(same(Campaign.prepared_spells, chosen) and not Campaign.prepare_due and Campaign.preparing_left().is_empty(), "started over, those they prepared on arriving, and nobody is asked",
+		str(Campaign.prepared_spells))
 	await until(func(): return not SceneTransition.is_changing(), 4.0)
 	for node in get_tree().root.get_children():
 		if node is ExplorationScene and node != scene:
@@ -765,3 +899,512 @@ func off_by_the_rainbow():
 	Campaign.target_entry = ""
 	Campaign.current_map = MAP
 	await close_map(m)
+
+
+## --- What lasts by its seconds alone ---
+
+
+## The four of them, with everything on a map that lasts by its seconds.
+func the_quick_and_the_hidden():
+	Campaign.reset()
+	Campaign.set_party(["prometheus", "alithia", "cyrus", "enfina"], 64)
+	Campaign.choose_subclass("alithia", "illusory_shepherd")
+	Campaign.learned_spells = {"prometheus": BOOK + ["quicken", "hover", "flare"]}
+
+
+## The map `path` walked onto with the party and all it carries as they stand, whoever leads at `tile`, watched by `posts` (name -> tile,
+## looking right). Its watch begins with it, as a stealth map's does. Nothing on it passes any time but by Evergrove.advance.
+func come_onto(path: String, tile: Vector2i, posts := {}) -> Dictionary:
+	Campaign.current_map = path
+	Campaign.separated_on_arrival = {"map": path}
+	Campaign.return_to_position = true
+	Campaign.return_position = Grid.tile_to_world(tile)
+	var m := {}
+	var scene: ExplorationScene = load("res://scenes/exploration.tscn").instantiate()
+	scene.leave_for_battle = false
+	var furnish := func():
+		m.map = scene.get_node("Map")
+		m.tile_map = scene._tile_map
+		if m.map.find_children("*", "StealthSetup", true, false).is_empty():
+			var setup := StealthSetup.new()
+			setup.battle_terrain = load(TERRAIN)
+			m.map.add_child(setup)
+		for called in posts:
+			add_guard(m, called, posts[called])
+	scene.tree_entered.connect(furnish, CONNECT_ONE_SHOT)
+	Engine.time_scale = 0.0
+	await settle(1)
+	get_tree().root.add_child(scene)
+	await settle(4)
+	scene.end_blocking_interaction()
+	m.scene = scene
+	m.party = scene.party
+	m.sight = StealthSight.new(m.tile_map)
+	m.watch = scene.stealth
+	if m.watch != null:
+		m.watch.leave_for_battle = false
+	return m
+
+
+## What lies on `m`'s map that a move left there: flares, lures and doubles, hiding spots.
+func left_lying(m: Dictionary) -> Array:
+	var flares: int = m.map.find_children("*", "LightSource", true, false).filter(func(light): return light.bright_tiles == 5.0 and light.dim_tiles == 10.0 and not light.shows_flame).size()
+	var lures: int = m.scene.get_children().filter(func(node): return node is OutsideMoves.Decoy).size()
+	return [flares, lures, m.watch._hiding_spots.filter(func(spot): return is_instance_valid(spot)).size()]
+
+
+## The seconds left of each, by its record.
+func seconds_left() -> Dictionary:
+	var left := {}
+	for item in Grove.records():
+		left["%s, %s" % [item.skill, item.owner]] = snappedf(item.get("seconds", -1.0), 0.01)
+	return left
+
+
+func said_on(m: Dictionary) -> String:
+	return m.scene.game_ui.get_node("Actions/Information/Text").get_parsed_text()
+
+
+func by_their_seconds():
+	log_line("======== Quicken, Hover, Seeming, Flare, a lure, a double and cover, over maps, a save and a fight ========")
+	var m = await open_map()
+	var here: Vector2i = m.post
+	await close_map(m)
+	the_quick_and_the_hidden()
+	m = await come_onto(MAP, here, {"Near": here + Vector2i.RIGHT * 8})
+	var watch: StealthWatch = m.watch
+	var near: Guard = watch.guards[0] if watch.guards.size() == 1 else null
+	ok(near != null and left_lying(m) == [0, 0, 0], "a watched map with nothing on it yet", str(left_lying(m)))
+	Campaign.set_time_of_day(Light.Hour.NIGHT)
+	for each in [["alithia", "phantom_noise"], ["prometheus", "quicken"], ["prometheus", "hover"], ["prometheus", "flare"], ["alithia", "seeming"],
+			["alithia", "mislead"], ["cyrus", "stealth"]]:
+		ok(OutsideMoves.use(m.scene, each[0], each[1]), "%s is cast" % each[1], OutsideMoves.refusal(m.scene, each[0], each[1]))
+	ok(near.mood == Guard.Mood.INVESTIGATING, "the guard near it goes to look", "%d" % near.mood)
+	await settle()
+	ok(m.scene.hurried() and m.scene.flying() and watch.worn_by("enfina") == watch.SEEMING and watch.unseen("alithia") and not watch.unseen("cyrus"),
+		"they hurry, fly and look like the guards, and she is unseen")
+	ok(left_lying(m) == [1, 2, 1], "a flare, a lure and a double, and one place to hide", str(left_lying(m)))
+	var begun := seconds_left()
+	var wanted := {"phantom_noise, alithia": 10.0, "quicken, prometheus": 60.0, "hover, prometheus": 20.0, "flare, prometheus": 20.0,
+		"mislead, alithia": 120.0, "invisibility, alithia": 120.0, "stealth, cyrus": 60.0}
+	for key in ["prometheus", "alithia", "cyrus", "enfina"]:
+		wanted["seeming, %s" % key] = 300.0
+	ok(same_marks(begun, wanted), "each by the seconds of its move", str(begun))
+	var flare_at: Vector2i = NOWHERE
+	for item in Grove.records():
+		if item.skill == "flare":
+			flare_at = item.get("tile", NOWHERE)
+	# The light it gives is the map's to have.
+	ok(flare_at != NOWHERE and m.scene.light.level_at(flare_at) == Light.Level.BRIGHT, "the ground under the flare is bright", str(flare_at))
+	Grove.advance(4.0)
+	await settle()
+	await close_map(m)
+	# Onto another map: what is on them goes along, what lies on the first does not.
+	m = await come_onto(LABORATORY, open_floor(SAPPERS, 1, 1)[0])
+	ok(m.scene.hurried() and m.scene.flying() and is_equal_approx(m.scene.hurry_left(), 56.0), "on another map they hurry and fly on, for what is left of it", "%.2f" % m.scene.hurry_left())
+	ok(m.scene.all_groups().all(func(group): return is_equal_approx(group.hurry, OutsideMoves.HURRY)), "at the pace of it")
+	ok(m.watch.worn_by("cyrus") == m.watch.SEEMING and m.watch.unseen("alithia") and is_equal_approx(m.watch.unseen_left("alithia"), 116.0), "look like the guards, and she is unseen",
+		"%.2f" % m.watch.unseen_left("alithia"))
+	ok(left_lying(m)[0] == 0 and left_lying(m)[1] == 0 and m.watch._hiding_spots.all(func(spot): return not str(spot.name).begins_with("Cover")), "and what lies on the first map is not here", str(left_lying(m)))
+	Grove.advance(4.0)
+	await settle()
+	# Saved, the game closed, read back.
+	var text := var_to_str(Campaign.evergrove)
+	ok(not text.contains("Object(") and not text.contains("Resource("), "all of it is plain data")
+	ok(SaveGame.write(SLOT, Campaign.snapshot("res://maps/church.tscn", Vector2.ZERO), "manual"), "the run is saved")
+	Campaign.evergrove = {}
+	Campaign.evergrove = SaveGame.read(SLOT).get("state", {}).get("evergrove", {})
+	ok(var_to_str(Campaign.evergrove) == text and seconds_left().get("flare, prometheus") == 12.0, "and read back the same", str(seconds_left()))
+	await close_map(m)
+	# Back on the first.
+	m = await come_onto(MAP, here, {"Near": here + Vector2i.RIGHT * 8})
+	ok(left_lying(m) == [1, 2, 1], "back on the first map, all of it still lies there", str(left_lying(m)))
+	ok(m.watch.guards[0].mood == Guard.Mood.PATROLLING, "and nobody hears it a second time", "%d" % m.watch.guards[0].mood)
+	ok(m.watch.leader_hiding(), "and the cover hides them as before")
+	Grove.advance(3.0)
+	await settle()
+	ok(left_lying(m) == [1, 1, 1] and not seconds_left().has("phantom_noise, alithia"), "the lure goes when its ten seconds are up, wherever they went meanwhile", str(left_lying(m)))
+	await close_map(m)
+	# A fight on that ground, then one on another.
+	Engine.time_scale = 1.0
+	var before := seconds_left()
+	ok(before.get("flare, prometheus") == 9.0, "nine seconds of the flare left", str(before))
+	await into(AMBUSH)
+	var up: Array = battle.zones.filter(func(zone): return zone.name == "Flare")
+	ok(up.size() == 1 and flare_at in up[0].tiles and up[0].turns == 2 and up[0].owner_id == -1, "the flare hangs over the fight below it, two rounds more", str(up.map(func(zone): return [zone.centre, zone.turns])))
+	if not up.is_empty() and battle._light_base != Light.Level.BRIGHT:
+		ok(battle.light.level_at(flare_at) == Light.Level.BRIGHT, "and lights it", "%d" % battle.light.level_at(flare_at))
+	else:
+		log_line("  (this fight is bright without it)")
+	ok(who("cyrus").get("movement_class", -1) == 0, "nobody flies for having flown on the map")
+	await win()
+	var after := seconds_left()
+	ok(after.size() == before.size() and after.keys().all(func(key): return is_equal_approx(after[key], before[key] - 6.0)), "a round of it is six seconds of each",
+		"%s, was %s" % [after, before])
+	await away()
+	await into(ELSEWHERE)
+	ok(battle.zones.filter(func(zone): return zone.name == "Flare").is_empty(), "over other ground it does not hang")
+	await win()
+	ok(not seconds_left().has("flare, prometheus") and not seconds_left().has("hover, prometheus"), "and is out by the end of that round", str(seconds_left()))
+	await away()
+	m = await come_onto(MAP, here, {"Near": here + Vector2i.RIGHT * 8})
+	ok(left_lying(m) == [0, 1, 1] and m.scene.hurried() and not m.scene.flying(), "back on the map with what is left", "%s, %s" % [left_lying(m), seconds_left()])
+	# An hour gone by at once: all of it is over, and said to be.
+	Campaign.advance_clock(1.0)
+	await settle()
+	ok(Grove.records().is_empty() and left_lying(m) == [0, 0, 0] and not m.scene.hurried() and m.watch.worn_by("cyrus") == "" and not m.watch.unseen("alithia"),
+		"an hour later nothing of it is left", "%s, %s" % [left_lying(m), seconds_left()])
+	ok(m.scene.all_groups().all(func(group): return is_equal_approx(group.hurry, 1.0)), "and they walk at their own pace")
+	var log_text := said_on(m)
+	for line in ["The party's hurry wears off.", "The illusory cover fades.", "Cyrus looks like themselves again."]:
+		ok(log_text.contains(line), "'%s'" % line)
+	await close_map(m)
+
+
+func same_marks(a: Dictionary, b: Dictionary) -> bool:
+	return a.size() == b.size() and a.keys().all(func(key): return b.has(key) and is_equal_approx(a[key], b[key]))
+
+
+func both_players_hurry():
+	log_line("======== two players, and one Quicken ========")
+	var m = await open_map()
+	var here: Vector2i = m.post
+	await close_map(m)
+	the_quick_and_the_hidden()
+	Coop.join(Coop.KEYBOARD)
+	Coop.join(0)
+	Campaign.controllers = {"alithia": 1, "enfina": 1}
+	Coop.players_changed.emit()
+	m = await come_onto(MAP, here)
+	var groups: Array = m.scene.all_groups()
+	ok(groups.size() == 2, "each walks their own", "%d" % groups.size())
+	ok(OutsideMoves.use(m.scene, "prometheus", "quicken") and OutsideMoves.use(m.scene, "prometheus", "hover"), "one of them casts Quicken and Hover")
+	await settle()
+	ok(groups.all(func(group): return is_equal_approx(group.hurry, OutsideMoves.HURRY)), "everybody hurries", str(groups.map(func(group): return group.hurry)))
+	Grove.advance(61.0)
+	await settle()
+	ok(not m.scene.hurried() and not m.scene.flying() and groups.all(func(group): return is_equal_approx(group.hurry, 1.0)), "and nobody after it", str(groups.map(func(group): return group.hurry)))
+	await close_map(m)
+	Coop.leave(1)
+	Coop.leave(0)
+	Campaign.controllers = {}
+
+
+func a_body_in_made_cover():
+	log_line("======== a body in cover a spell made, and a fight ========")
+	var m = await open_map()
+	var here: Vector2i = m.post
+	var hidden := here + Vector2i.LEFT * 2
+	await close_map(m)
+	the_quick_and_the_hidden()
+	var posts := {"Felled": hidden + Vector2i.RIGHT, "Watch": here + Vector2i.RIGHT * 3}
+	m = await come_onto(MAP, hidden, posts)
+	var watch: StealthWatch = m.watch
+	var felled: Guard = m.map.get_node("Felled")
+	var other: Guard = m.map.get_node("Watch")
+	ok(OutsideMoves.use(m.scene, "cyrus", "stealth"), "cover is made", OutsideMoves.refusal(m.scene, "cyrus", "stealth"))
+	await settle()
+	felled.knock_out()
+	watch._bodies[felled] = false
+	watch._dragging = felled
+	ok(watch.put_down() and watch.is_stashed(felled) and not felled.visible, "and a guard who is down is put in it")
+	await settle()
+	watch._caught_by(other)
+	var fight: EncounterDefinition = Campaign.current_encounter
+	ok(fight != null and fight.spawns.any(func(spawn): return spawn.get_meta("guard", "") == "Watch"), "the other one catches them")
+	await close_map(m)
+	Engine.time_scale = 1.0
+	await fight_on()
+	await win()
+	await away()
+	m = await come_onto(MAP, hidden, posts)
+	watch = m.watch
+	ok(watch.guards.size() == 1, "won: the one who fought is gone, the one who is down is not", str(watch.guards.map(func(guard): return guard.name)))
+	felled = watch.guards[0] if watch.guards.size() == 1 else null
+	ok(felled != null and watch.is_stashed(felled) and not felled.visible and not watch._bodies.has(felled), "and he is where he was put, out of sight")
+	Grove.advance(200.0)
+	await settle()
+	ok(left_lying(m)[2] == 1 and felled != null and watch.is_stashed(felled), "long after its time, the cover stays while he is in it", str(left_lying(m)))
+	if felled != null:
+		watch._woken(felled, felled)
+	await settle()
+	Grove.advance(0.1)
+	await settle()
+	ok(left_lying(m)[2] == 0 and said_on(m).contains("The illusory cover fades."), "and fades once he is brought round out of it", str(left_lying(m)))
+	await close_map(m)
+	Campaign.stealth_state = {}
+
+
+func where_nobody_stands():
+	log_line("======== over a barrel and in a grate, the spell gone ========")
+	# Hovering as the fight began, or as the game was saved, and no longer as the map opens.
+	var m = await open_map()
+	var barrel := NOWHERE
+	for tile in m.scene._blocking:
+		if not m.scene._blocking_fliers.has(tile) and not m.scene._small_gaps.has(tile) and not m.scene._climbable.has(tile) and standable(m, tile + Vector2i.LEFT):
+			barrel = tile
+			break
+	await close_map(m)
+	ok(barrel != NOWHERE, "a barrel with open ground beside it", str(barrel))
+	the_quick_and_the_hidden()
+	m = await come_onto(MAP, barrel)
+	ok(OutsideMoves.member_tile(m.scene, Campaign.leader()) == barrel and standable(m, barrel) and m.scene.flying(), "over a barrel with their flight over, they are still up, and can go")
+	m.party.teleport(at(m, barrel + Vector2i.LEFT))
+	await settle()
+	ok(not m.scene.flying() and not standable(m, barrel), "and come down on open ground")
+	ok(said_on(m).contains("The party comes down."), "which is said")
+	await close_map(m)
+	# In the grate of the familiar's stage, small no longer.
+	const STAGE := "res://maps/stealth_stages/stealth_8.tscn"
+	const GRATE := Vector2i(7, 2)
+	the_quick_and_the_hidden()
+	m = await come_onto(STAGE, GRATE)
+	ok(m.scene.is_small_gap(GRATE) and standable(m, GRATE) and m.scene.grove_small.has(Campaign.leader()), "in a grate with Shrink over, whoever stands in it is small until out of it", str(m.scene.grove_small))
+	var out := NOWHERE
+	for way in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if standable(m, GRATE + way) and not m.scene.is_small_gap(GRATE + way):
+			out = GRATE + way
+	ok(out != NOWHERE, "(open ground beside it)", str(out))
+	if out != NOWHERE:
+		m.party.teleport(at(m, out))
+		for follower in m.party.followers:
+			follower.position = m.party.to_local(at(m, out))
+		await settle()
+		ok(m.scene.grove_small.is_empty() and not standable(m, GRATE), "and out of it, their own size", str(m.scene.grove_small))
+	await close_map(m)
+	Campaign.stealth_state = {}
+
+
+## --- On the guards ---
+##
+## Effects on guards carry into a fight (the designer, 2026-12-18): what of the party's is on one goes in with him, at once or as he comes,
+## for what it has left, and is not cast, contested or paid for again. Whoever never came is at it still.
+
+
+## The crossroads with Alithia, Cyrus and the rest at the left end of a long row, Near three tiles from them and Watch, who is to see
+## them, eight. `held` puts something on Near.
+func with_near(level: int = 18) -> Dictionary:
+	var m = await open_map()
+	var here: Vector2i = long_row(m)
+	await close_map(m)
+	Campaign.reset()
+	Campaign.set_party(["alithia", "cyrus", "enfina", "prometheus"], level)
+	m = await come_onto(MAP, here, {"Near": here + Vector2i.RIGHT * 3, "Watch": here + Vector2i.RIGHT * 8})
+	m.here = here
+	m.near = m.map.get_node("Near")
+	m.seer = m.map.get_node("Watch")
+	return m
+
+
+func on_guards() -> Array:
+	return Grove.records().filter(func(item): return item.get("does", "") == "on_guard")
+
+
+## The fight Watch catches them into, `arrange` told it first, up to whoever `order` says (indices by name) has the first turn.
+func caught_by_watch(m: Dictionary, arrange := Callable()):
+	m.watch._caught_by(m.seer)
+	var fight: EncounterDefinition = Campaign.current_encounter
+	fight.skip_deployment = false
+	if arrange.is_valid():
+		arrange.call(fight)
+	await close_map(m)
+	Engine.time_scale = 1.0
+	await fight_on()
+	battle.reaction_prompt = null
+	for comb in battle.combatants:
+		if comb.has("stats") and not comb.has("object"):
+			comb.max_hp = 9000
+			comb.hp = 9000
+
+
+func guard_called(called: String) -> Dictionary:
+	for comb in battle.combatants:
+		if comb.get("map_guard", "") == called:
+			return comb
+	return {}
+
+
+func entry_of(comb: Dictionary, called: String) -> Dictionary:
+	for entry in comb.get("status_effects", []):
+		if entry.get("condition") != null and entry.condition.display_name == called:
+			return entry
+	return {}
+
+
+## `names` have a turn each, in that order, and it stops on Cyrus.
+func turns(names: Array):
+	battle.turn_queue = names.map(func(called): return battle.combatants.find(who("cyrus") if called == "cyrus" else guard_called(called)))
+	battle.turn = 0
+	battle.current_combatant = battle.turn_queue[0]
+
+
+func till_cyrus() -> bool:
+	return await until(func(): return is_same(battle.get_current_combatant(), who("cyrus")) and battle.controller.player_turn and not battle.controller.action_locked, 20.0)
+
+
+## Whose turn it is ends, and the rest of the order is played.
+func hand_on() -> bool:
+	battle.advance_turn()
+	await settle(2)
+	return await till_cyrus()
+
+
+func a_guard_beckoned():
+	log_line("======== a guard a light is leading off, and the fight begins ========")
+	var m = await with_near()
+	var near: Guard = m.near
+	ok(on_guards().is_empty() and m.watch.what_is_on(near).is_empty(), "nothing on anybody yet")
+	ok(OutsideMoves.use(m.scene, "alithia", "beckoning_light") and near.mood == Guard.Mood.BEWILDERED, "Beckoning Light leads Near off")
+	near._errand_left = 13.0
+	var light: Vector2i = m.watch.tile_of(near.errand_at())
+	var from: Vector2i = m.watch.tile_of(near.global_position)
+	var paid: Array = Campaign.gates_left_outside("alithia")
+	await caught_by_watch(m)
+	ok(on_guards().is_empty(), "what was on him is not left lying about once he is in the fight", str(on_guards()))
+	var body := guard_called("Near")
+	var entry := entry_of(body, "Beckoned")
+	ok(not body.is_empty() and entry.get("duration", 0) == 3 and entry.get("drawn_to", NOWHERE) == light, "in the fight the light still has him: thirteen seconds are three of his turns",
+		str([entry.get("duration"), entry.get("drawn_to"), light]))
+	ok(entry.get("source_id", -1) == who("alithia").id and entry.get("spell_gate", -1) == SkillDatabase.skills.beckoning_light.spell_slot_level, "hers, and a spell Dispel Magic can take off him", str([entry.get("source_id"), entry.get("spell_gate")]))
+	var lit: Array = battle.zones.filter(func(zone): return zone.tiles == [light])
+	ok(lit.size() == 1 and lit[0].turns == 3 and lit[0].owner_id == -1, "and the light is there, as long", str(lit.map(func(zone): return [zone.name, zone.turns])))
+	ok(who("alithia").spell_slots == paid, "nothing is paid for it a second time", str([who("alithia").spell_slots, paid]))
+	ok(entry_of(guard_called("Watch"), "Beckoned").is_empty(), "nobody else has it")
+	ok(body.position == from, "(he starts where he stood)", str([body.position, from]))
+	var said := []
+	# How far he is from it each time it has him off his guard: once he has gone to it, before he does anything of his own.
+	var off := []
+	battle.update_information.connect(func(line):
+		said.append(line)
+		if "Near[/color] is off guard" in line:
+			off.append(battle.get_position_distance(body.position, light)))
+	# With no Run to come straight back by.
+	body.skill_list.erase("run")
+	turns(["Near", "cyrus"])
+	battle.finish_deployment()
+	ok(await till_cyrus(), "(his turn is over)")
+	var aside := func() -> int: return said.filter(func(line): return "Near[/color] turns aside" in line).size()
+	ok(off == [0] and aside.call() == 1, "as the first turn, his, begins he goes after it", str([from, body.position, light, off]))
+	ok(battle.has_restriction(body, "prevents_reactions"), "and is off his guard there")
+	ok(entry_of(body, "Beckoned").get("duration", 0) == 2, "two turns of it left", str(entry_of(body, "Beckoned").get("duration")))
+	for left in [1, 0]:
+		if left == 0:
+			# By it already, the third time.
+			body.position = light
+			battle.place_sprites()
+		ok(await hand_on() and maxi(int(entry_of(body, "Beckoned").get("duration", 0)), 0) == left, "a round on, %d" % left, str([battle.round_number, entry_of(body, "Beckoned").get("duration")]))
+	ok(off == [0, 0, 0], "each of the three began with him by it", str([off, body.position, light]))
+	ok(aside.call() == 2, "  (there already, nothing is said of his going)", str(aside.call()))
+	ok(battle._noise_they_heard(body) == Combat.NO_AREA and entry_of(body, "Beckoned").is_empty(), "and it has nothing more to say to him")
+	await win()
+	await away()
+	Campaign.stealth_state = {}
+
+
+func a_guard_who_comes_late():
+	log_line("======== the same, for one who comes a round later, and on other ground ========")
+	for elsewhere in [false, true]:
+		var m = await with_near()
+		OutsideMoves.use(m.scene, "alithia", "beckoning_light")
+		m.near._errand_left = 13.0
+		var light: Vector2i = m.watch.tile_of(m.near.errand_at())
+		await caught_by_watch(m, func(fight):
+			for spawn in fight.spawns:
+				if spawn.get_meta("guard", "") == "Near":
+					spawn.arrives_on_round = 2
+			if elsewhere:
+				Campaign.map_ground = LABORATORY)
+		ok(guard_called("Near").is_empty() and on_guards().size() == 1 and on_guards()[0].clock == "round", "not there yet, his time goes by with the rounds", str(on_guards()))
+		turns(["cyrus"])
+		battle.finish_deployment()
+		await till_cyrus()
+		battle.advance_turn()
+		await until(func(): return not guard_called("Near").is_empty() and is_same(battle.get_current_combatant(), who("cyrus")), 20.0)
+		var body := guard_called("Near")
+		var entry := entry_of(body, "Beckoned")
+		if elsewhere:
+			ok(not body.is_empty() and entry.is_empty() and not battle.zones.any(func(zone): return zone.tiles == [light]) and on_guards().is_empty(), "on other ground there is no such light, and nothing to be drawn to")
+		else:
+			ok(battle.round_number == 2 and entry.get("duration", 0) == 2 and entry.get("drawn_to", NOWHERE) == light, "in the second round he comes with the seven seconds left: two turns", str([battle.round_number, entry.get("duration"), entry.get("drawn_to")]))
+			ok(battle.zones.any(func(zone): return zone.tiles == [light] and zone.turns == 2) and on_guards().is_empty(), "and its light with him")
+		await win()
+		await away()
+		Campaign.map_ground = MAP
+		Campaign.stealth_state = {}
+
+
+## The stopped clock is no condition of its own: it had them blind. A word in his ear, and something in his food, are nothing in a fight yet.
+func what_a_fight_has_no_form_for():
+	log_line("======== a stopped clock, a suggestion and a fever, in a fight ========")
+	var m = await with_near()
+	Memento.use(m.scene, "cyrus", ItemDatabase.item("stopped_clock"), OutsideMoves.Use.STOP_TIME)
+	ok(m.near.mood == Guard.Mood.BLINDED, "the clock holds Near still, his eyes on nothing")
+	await caught_by_watch(m)
+	var body := guard_called("Near")
+	ok(entry_of(body, "Blind").get("duration", 0) == 1 and entry_of(guard_called("Watch"), "Blind").is_empty(), "in the fight he is Blind for the one turn that is, and Watch, too far off for it, is not", str(entry_of(body, "Blind").get("duration")))
+	turns(["Near", "cyrus"])
+	battle.finish_deployment()
+	ok(await till_cyrus() and entry_of(body, "Blind").is_empty(), "and sees again after it")
+	await win()
+	await away()
+	Campaign.stealth_state = {}
+	for what in ["suggestion", "fever"]:
+		m = await with_near()
+		if what == "suggestion":
+			ok(OutsideMoves.use(m.scene, "alithia", "suggestion") and m.near.mood == Guard.Mood.REPORTING, "a word sends Near off on some errand", OutsideMoves.refusal(m.scene, "alithia", "suggestion"))
+		else:
+			m.watch._poison_takes(m.near, ItemDefinition.Poison.DISEASE)
+			ok(m.near.mood == Guard.Mood.SICK, "Near lies ill")
+		ok(m.watch.what_is_on(m.near).get("seconds", 0.0) == 300.0, "for five minutes", str(m.watch.what_is_on(m.near)))
+		await caught_by_watch(m)
+		body = guard_called("Near")
+		ok(not body.is_empty() and body.status_effects.is_empty() and on_guards().is_empty(), "%s: he is in the fight as anybody is (what it should be there is the designer's to say)" % what, str(body.get("status_effects")))
+		await win()
+		await away()
+		Campaign.stealth_state = {}
+
+
+func a_guard_who_never_came():
+	log_line("======== guards too far off to come, and back on the map ========")
+	var m = await open_map()
+	var here: Vector2i = long_row(m)
+	var far: Vector2i = find_tile(m, func(tile): return gap(tile, here) >= 16.0 and standable(m, tile + Vector2i.RIGHT) and standable(m, tile + Vector2i.RIGHT * 2) and standable(m, tile + Vector2i.RIGHT * 3))
+	await close_map(m)
+	ok(far != NOWHERE, "(ground far from the party)", str(far))
+	Campaign.reset()
+	Campaign.set_party(["alithia", "cyrus", "enfina", "prometheus"], 18)
+	var posts := {"Near": here + Vector2i.RIGHT * 3, "Watch": here + Vector2i.RIGHT * 8, "Ill": far + Vector2i.RIGHT * 3}
+	var nobody_comes := func(map):
+		for setup in map.map.find_children("*", "StealthSetup", true, false):
+			setup.joins_within_tiles = 8.5
+			setup.tiles_per_late_round = 0.0
+	m = await come_onto(MAP, here, posts)
+	nobody_comes.call(m)
+	var near: Guard = m.map.get_node("Near")
+	ok(OutsideMoves.use(m.scene, "alithia", "beckoning_light"), "Near is led off")
+	near.global_position = at(m, far)
+	near._errand_left = 13.0
+	var to: Vector2 = near.errand_at()
+	m.watch._poison_takes(m.map.get_node("Ill"), ItemDefinition.Poison.DISEASE)
+	m.seer = m.map.get_node("Watch")
+	m.here = here
+	await caught_by_watch(m)
+	ok(guard_called("Near").is_empty() and guard_called("Ill").is_empty() and not guard_called("Watch").is_empty(), "neither of them is in the fight")
+	ok(on_guards().size() == 2, "and what is on each is kept", str(on_guards()))
+	var text := var_to_str(Campaign.evergrove)
+	ok(not text.contains("Object(") and not text.contains("Resource("), "as plain data")
+	await win()
+	ok(battle.round_number == 1 and on_guards().all(func(item): return item.clock == "map" and item.seconds in [7.0, 294.0]), "the round it took is off both", str(on_guards().map(func(item): return [item.guard, item.seconds, item.clock])))
+	await away()
+	m = await come_onto(MAP, here, posts)
+	near = m.map.get_node_or_null("Near")
+	var ill: Guard = m.map.get_node_or_null("Ill")
+	ok(near != null and ill != null and m.watch.guards.size() == 2, "back on the map, Watch is gone and they are not", str(m.watch.guards.map(func(guard): return guard.name)))
+	if near != null and ill != null:
+		ok(near.mood == Guard.Mood.BEWILDERED and is_equal_approx(near.errand_left(), 7.0) and near.errand_at() == to and near.global_position.distance_to(at(m, far)) < 1.0, "Near is where he was, still after the light, for seven seconds more", str([near.mood, near.errand_left()]))
+		ok(ill.mood == Guard.Mood.SICK and is_equal_approx(ill.errand_left(), 294.0), "and Ill is as ill as he was", str([ill.mood, ill.errand_left()]))
+		ok(on_guards().is_empty() and m.watch.what_is_on(near).get("move", "") == "beckoning_light" and is_equal_approx(m.watch.what_is_on(near).seconds, 7.0), "and would take it into the next fight", str(m.watch.what_is_on(near)))
+		near.end_errand()
+		ok(m.watch.what_is_on(near).is_empty(), "the light out, there is nothing on him")
+	await close_map(m)
+	Campaign.stealth_state = {}

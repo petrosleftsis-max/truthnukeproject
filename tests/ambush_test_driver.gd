@@ -1,7 +1,7 @@
 extends "res://StealthHarness.gd"
 ## From a stealth map into the fight: springing an ambush (F), guards fighting
 ## with whatever is still in their pockets, and the more on edge the map, the
-## sooner and the more of them come.
+## sooner and the more of them come. And a fight's first turn, which opens as any other does.
 
 
 func suite() -> String:
@@ -16,6 +16,11 @@ func run_sections():
 	await off_guard_ai_keeps_its_ways()
 	await the_barracks_turn_out()
 	await within_a_turn()
+	await the_first_turn_is_like_any()
+
+
+func time_limit() -> float:
+	return 420.0
 
 
 ## Beside a guard who has no idea: F starts the fight, and he - and anybody
@@ -614,3 +619,154 @@ func within_a_turn():
 	ok(rounds.get("Beside") == 1 and rounds.get("Shooter") == 1, "so both are there from the start", "%s" % [rounds])
 	ok(rounds.get("Faraway", 0) > 1, "and the far one comes late, as the map says", "%s" % [rounds])
 	await close_map(m)
+
+
+## --- A fight's first turn ---
+##
+## What the blow that opens a fight puts on somebody is on them for exactly its turns, and has its say as each begins, whoever has the
+## first turn: until 2026-12-25 that one alone had it a turn longer, and nothing of it in the first.
+
+
+## The sappers' fight, opened by `by` with `move` at Marked (nobody, and no blow), who has the first turn unless `order` says who does:
+## it is told the fight and Marked, before any of it, and gives the indices of whoever has a turn. {game, combat, marked, cyrus, "landed":
+## what was put on Marked, [name, turns] each, "said", "took": how often something lingering hurt him, "began": whose turns were}.
+func opened_at_the_first(by: String, move: String, order := Callable()) -> Dictionary:
+	Campaign.reset()
+	Campaign.set_party(["enfina", "cyrus", "prometheus", "alithia"], 64)
+	var encounter: EncounterDefinition = load("res://data/encounters/encounter_02_sappers.tres").duplicate(true)
+	var at_him: SpawnDefinition = null
+	for spawn in encounter.spawns:
+		if spawn.side == 0:
+			# Opened from no map, a fight goes by its tiles' level.
+			spawn.level = 64
+		elif spawn.combatant_key == "barbarian" and at_him == null:
+			at_him = spawn
+	at_him.display_name = "Marked"
+	at_him.set_meta("opened_on", true)
+	if by != "":
+		encounter.set_meta("opener", {"key": by, "move": move, "aim_offset": Vector2i.ZERO})
+	Campaign.current_encounter = encounter
+	var game = load("res://scenes/game.tscn").instantiate()
+	get_tree().root.add_child(game)
+	await settle(6)
+	var combat: Combat = game.get_node("VisualCombat")
+	combat.reaction_prompt = null
+	var seen := {"game": game, "combat": combat, "marked": _named(combat, "Marked"), "cyrus": _keyed(combat, "cyrus"),
+		"landed": [], "said": [], "took": 0, "began": []}
+	for comb in combat.combatants:
+		comb.reaction_used = true
+		if not comb.has("stats") or comb.has("object"):
+			continue
+		comb.max_hp = 9000
+		comb.hp = 9000
+		if comb.side == 1:
+			for stat in comb.stats:
+				comb.stats[stat] = 1
+	combat.update_information.connect(func(line): seen.said.append(line))
+	combat.turn_advanced.connect(func(comb): seen.began.append(comb.name))
+	combat.metric.connect(func(event, data):
+		if event == "condition" and is_same(data.target, seen.marked):
+			seen.landed.append([data.condition.display_name, data.turns])
+		elif event == "damage" and data.get("lingering", false) and is_same(data.target, seen.marked):
+			seen.took += 1)
+	var c: int = combat.combatants.find(seen.cyrus)
+	combat.turn_queue = [combat.combatants.find(seen.marked), c]
+	if order.is_valid():
+		combat.turn_queue = order.call(combat, seen.marked)
+	combat.turn = 0
+	combat.current_combatant = combat.turn_queue[0]
+	combat.controller.set_controlled_combatant(combat.get_current_combatant())
+	combat.finish_deployment()
+	if by != "":
+		await _until(func(): return combat._opening_done and not combat._opening_blow, 20.0)
+	seen.round = await _until(func(): return combat.current_combatant == c and combat.controller.player_turn and not combat.controller.action_locked, 20.0)
+	await settle(2)
+	return seen
+
+
+## How long `comb` has `condition` for still, or -1 without it.
+func _turns_of(comb: Dictionary, called: String) -> int:
+	for entry in comb.status_effects:
+		if entry.get("condition") != null and entry.condition.display_name == called:
+			return entry.duration
+	return -1
+
+
+func _over(seen: Dictionary):
+	seen.game.queue_free()
+	await settle()
+
+
+func the_first_turn_is_like_any():
+	log_line("======== the first turn, after the blow that opens a fight ========")
+	# Blind for five turns: five, and four once his first is over.
+	var seen: Dictionary = await opened_at_the_first("alithia", "flash")
+	ok(seen.round and seen.landed == [["Blind", 5]], "a Flash opens the fight: whoever has the first turn is Blind for five turns, as anybody is", "%s" % [seen.landed])
+	ok(_turns_of(seen.marked, "Blind") == 4, "  and four are left after it", "%d" % _turns_of(seen.marked, "Blind"))
+	ok(not seen.combat._opening_blow and seen.combat.on_whoever_acts(seen.cyrus) and not seen.combat.on_whoever_acts(seen.marked), "  (and turns are somebody's again)")
+	await _over(seen)
+
+	# Confused: that turn is played for him.
+	seen = await opened_at_the_first("alithia", "bewilder")
+	ok(seen.round and seen.landed.size() == 1 and seen.landed[0][0] == "Confused", "Bewilder opens it, held by her tether", "%s" % [seen.landed])
+	ok(seen.said.any(func(line): return "Marked[/color] is confused, and lashes out" in line), "  and his first turn is a confused one")
+	ok(seen.began == ["Marked", "Cyrus"], "  begun once, and then the next", "%s" % [seen.began])
+	await _over(seen)
+
+	# A burn, four turns of it at this level: a tick as each begins.
+	seen = await opened_at_the_first("cyrus", "burning_shot")
+	ok(seen.round and seen.landed == [["Burn", 4]] and seen.took == 1, "Burning Shot opens it: the burn hurts him as his first turn begins", "%s, %d ticks" % [seen.landed, seen.took])
+	ok(_turns_of(seen.marked, "Burn") == 3, "  and three turns are left of four", "%d" % _turns_of(seen.marked, "Burn"))
+	await _over(seen)
+
+	# Stunned for a turn: one turn lost, not two.
+	seen = await opened_at_the_first("enfina", "stunning_blow")
+	var lost := func() -> int: return seen.said.filter(func(line): return "Marked[/color] is" in line and "loses their turn" in line).size()
+	ok(seen.round and seen.landed == [["Stunned", 1]] and lost.call() == 1, "Stunning Blow opens it: his first turn is lost", "%s, %d lost" % [seen.landed, lost.call()])
+	await _their_turn(seen.combat, seen.combat.combatants.find(seen.cyrus), seen.combat.combatants.find(seen.marked))
+	ok(lost.call() == 1 and _turns_of(seen.marked, "Stunned") == -1, "  and his second is his own", "%d lost" % lost.call())
+	await _over(seen)
+
+	# Held where he stands: how far he can walk is worked out again after the blow.
+	var stood := [NOWHERE]
+	seen = await opened_at_the_first("prometheus", "crystalise", func(combat, marked):
+		stood[0] = marked.position
+		combat.turn_advanced.connect(func(comb): if is_same(comb, marked): stood.append(combat.controller.movement))
+		return [combat.combatants.find(marked), combat.combatants.find(_keyed(combat, "cyrus"))])
+	ok(seen.round and seen.landed == [["Crystallised", 5]] and seen.marked.position == stood[0], "Crystalise opens it: he stays where he stands", "%s, %s to %s" % [seen.landed, stood, seen.marked.position])
+	ok(stood.size() == 2 and stood[1] == 0, "  with no walk in his first turn", "%s" % [stood])
+	await _over(seen)
+
+	log_line("======== the first turn, a player's ========")
+	# His own, burning: it hurts him, and then the board is his.
+	var before := [0]
+	seen = await opened_at_the_first("", "", func(combat, marked):
+		var cyrus: Dictionary = _keyed(combat, "cyrus")
+		cyrus.status_effects.append({"stat": "dot", "dot_base": 0.0, "min_amount": 40, "max_amount": 40, "duration": 2, "source_name": "Test"})
+		before[0] = cyrus.hp
+		return [combat.combatants.find(cyrus), combat.combatants.find(marked)])
+	var button: Button = seen.combat.game_ui.get_node("Actions/EndTurnButton")
+	ok(seen.round and seen.cyrus.hp < before[0] and seen.began == ["Cyrus"], "a wound on whoever goes first hurts him before he does anything", "%d from %d, %s" % [seen.cyrus.hp, before[0], seen.began])
+	ok(_any_action_open(seen.combat) and not button.disabled and seen.combat.controller.movement > 0, "  and then the turn is his to play")
+	await _over(seen)
+
+	# The one who struck has the first turn: every action his, and shown as his.
+	seen = await opened_at_the_first("cyrus", "burning_shot", func(combat, marked): return [combat.combatants.find(_keyed(combat, "cyrus")), combat.combatants.find(marked)])
+	ok(seen.round and not seen.cyrus.skill_used_this_turn and _any_action_open(seen.combat), "whoever struck the opening blow has his whole first turn, on the bar too")
+	ok(seen.landed == [["Burn", 4]] and seen.took == 0, "  and what it put on the other waits for the other's own turn", "%s, %d ticks" % [seen.landed, seen.took])
+	await _over(seen)
+
+	# An ally nobody steers.
+	var acted := []
+	seen = await opened_at_the_first("", "", func(combat, marked):
+		combat.switch_sides(marked, 0, "")
+		combat.metric.connect(func(event, data): if event == "action" and is_same(data.get("who"), marked): acted.append(data.skill.name))
+		return [combat.combatants.find(marked), combat.combatants.find(_keyed(combat, "cyrus"))])
+	ok(seen.round and seen.combat.ai_plays(seen.marked) and seen.marked.side == 0, "somebody fighting for the party with nobody to steer him plays the first turn himself", "%s" % [acted])
+	await _over(seen)
+	log_line("")
+
+
+## Whether anything on the action bar can be pressed.
+func _any_action_open(combat: Combat) -> bool:
+	return combat.game_ui.get_node("Actions/ActionsPanel/ActionsGrid").get_children().any(func(action): return action.visible and not action.disabled)

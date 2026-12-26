@@ -203,7 +203,11 @@ func illusions_on_a_map():
 	far.recognises = Guard.Recognises.ANY_DISGUISE
 	ok(watch.gaze_of(far) == watch.Gaze.SEES, "but not one nothing fools")
 	far.recognises = Guard.Recognises.OWN_ROLE
-	watch._wear_off_seeming(1000.0)
+	if watch._bar != null:
+		watch._bar.refresh()
+	ok(watch._bar != null and watch._bar._status.text.begins_with("Disguised as"), "the bar at the top says they are disguised", watch._bar._status.text if watch._bar != null else "")
+	Combat.Grove.advance(1000.0)
+	watch._wear_off_seeming()
 	ok(watch.worn_by("alithia") == "", "and it wears off")
 	# Mislead: Mnemosyne first; unseen, with a double ahead.
 	var mislead: SkillDefinition = SkillDatabase.skills.mislead

@@ -28,6 +28,12 @@ const NOT_SAVED := ["current_encounter", "return_position", "return_to_position"
 	"after_fight"]
 ## Saved, but not as they are kept (Campaign.snapshot names them itself).
 const SAVED_ITS_OWN_WAY := ["party_order", "dungeon", "current_map", "enfina_trial"]
+## Saved, and left as it has come to be when a stealth map is started over: who steers whom, what the player has been shown once and
+## has set in the book, the dream's gift for the run, which stage of the dungeon this is, and what the map says of itself as it opens.
+const STAYS_STARTED_OVER := ["controllers", "levels_unveiled", "sheets_revealed", "spell_presets", "seen_spells", "run_blessing",
+	"dungeon_stage", "map_ambient", "map_no_moon", "map_climate", "map_sky_tint", "map_leaves_out"]
+## What Campaign._as_it_was puts back by itself, beside CHECKPOINT_KEYS.
+const PUT_BACK_ITS_OWN_WAY := ["evergrove", "strewn", "stealth_state", "map_elements", "exploration"]
 
 var _log: FileAccess = null
 var _fail = 0
@@ -114,6 +120,10 @@ func everything_is_saved():
 	var missing := kept.filter(unaccounted_for)
 	ok(missing.is_empty(), "nothing Campaign keeps is left out of a save without saying why - add it to Campaign.SAVED, or to NOT_SAVED here",
 		"%s" % [missing])
+	var goes_back: Array = Campaign.CHECKPOINT_KEYS + PUT_BACK_ITS_OWN_WAY
+	var unsaid := Campaign.SAVED.filter(func(key): return goes_back.has(key) == STAYS_STARTED_OVER.has(key))
+	ok(unsaid.is_empty(), "nor is anything saved left out of Restart Stage without saying why - add it to Campaign.CHECKPOINT_KEYS, or to STAYS_STARTED_OVER here",
+		"%s" % [unsaid])
 	log_line("")
 
 
@@ -313,12 +323,14 @@ func automatic_saves():
 	Campaign.give_gold(5)
 	Campaign.save_stealth_checkpoint(STAGE_MAP, Vector2(64, 64))
 	Campaign.give_gold(50)
+	Campaign.sheets_revealed = ["ranger"]
 	Campaign.set_flag("saves_test_sneaking", true)
 	Campaign.stealth_state[STAGE_MAP] = {"alert": 2}
 	var state := Campaign.snapshot(STAGE_MAP, Vector2(900, 900))
 	ok(state.at == Vector2(64, 64) and not state.flags.has("saves_test_sneaking") and not state.stealth_state.has(STAGE_MAP),
 		"is saved as it stood on walking in - never partway through sneaking", "%s" % state.at)
-	ok(state.gold == 55, "with what the stealth checkpoint does not keep as it is now")
+	ok(state.gold == 5, "nor with the gold come by there, which is still there to be found", "%d" % state.gold)
+	ok(state.sheets_revealed == ["ranger"], "with what the stealth checkpoint does not keep as it is now")
 	Campaign.reset()
 	log_line("")
 

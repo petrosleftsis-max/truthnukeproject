@@ -31,6 +31,7 @@ static func use(scene: Node, key: String, skill: SkillDefinition, kind: int) -> 
 				for guard in watch.guards:
 					if is_instance_valid(guard) and not guard.knocked_out and guard.global_position.distance_to(at) <= Grid.tiles(STOP_TILES):
 						watch.spellbind(guard, Guard.Mood.BLINDED, STOP_SECONDS, key)
+						watch.now_held(guard, skill, key)
 						held += 1
 			var map: Node = scene.get_node_or_null("Map")
 			if map != null:

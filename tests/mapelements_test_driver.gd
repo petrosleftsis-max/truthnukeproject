@@ -472,10 +472,9 @@ func falls_in():
 	elements.lands("prometheus", frost, [spot(5, 2)], spot(5, 2))
 	m.scene.party.teleport(at(m, spot(5, 2)))
 	await settle()
-	m.scene._flying_left = 5.0
+	m.scene.fly_for(5.0)
 	elements.lands("prometheus", blaze, tiles_in(4, 7, 2), spot(5, 2))
 	ok(Campaign.fallen_members().size() == 1, "nobody flying over it falls in")
-	m.scene._flying_left = 0.0
 	m.scene.party.teleport(at(m, spot(2, 2)))
 	await settle()
 	# A guard on it is gone for good; a body too.

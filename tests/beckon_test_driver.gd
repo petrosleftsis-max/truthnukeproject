@@ -190,7 +190,7 @@ func beckoning_on_a_map():
 	var m = await open_map()
 	Campaign.set_party(["alithia"], 14)
 	await settle()
-	var post := open_row(m)
+	var post := long_row(m)
 	var guard := add_guard(m, "Near", post + Vector2i.RIGHT * 3, 180.0)
 	var watch = await watch_it(m, post)
 	var scene = m.scene
@@ -204,21 +204,12 @@ func beckoning_on_a_map():
 	await close_map(m)
 
 
-## A tile with ten open ones in a row to its right, in sight of each other.
-func open_row(m: Dictionary) -> Vector2i:
-	return find_tile(m, func(tile):
-		for step in range(1, 11):
-			if not standable(m, tile + Vector2i.RIGHT * step):
-				return false
-		return m.sight.clear(tile, tile + Vector2i.RIGHT * 5))
-
-
 func the_dart():
 	log_line("======== a dart at a guard's light ========")
 	var m = await open_map()
 	Campaign.set_party(["cyrus"], 14)
 	await settle()
-	var post := open_row(m)
+	var post := long_row(m)
 	var guard := add_guard(m, "Torch", post + Vector2i.RIGHT * 4, 180.0)
 	guard.carries_light_tiles = 4.0
 	var lamp := Lamp.new()

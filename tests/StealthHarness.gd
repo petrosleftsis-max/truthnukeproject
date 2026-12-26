@@ -208,6 +208,15 @@ func find_tile(m: Dictionary, wanted: Callable) -> Vector2i:
 	return NOWHERE
 
 
+## A tile with ten open ones in a row to its right, in sight of each other.
+func long_row(m: Dictionary) -> Vector2i:
+	return find_tile(m, func(tile):
+		for step in range(1, 11):
+			if not standable(m, tile + Vector2i.RIGHT * step):
+				return false
+		return m.sight.clear(tile, tile + Vector2i.RIGHT * 5))
+
+
 ## Somewhere none of `from` has a line to, and well away from all of them -
 ## out of sight, earshot and smell.
 func out_of_sight_of(m: Dictionary, from: Array) -> Vector2i:

@@ -428,6 +428,62 @@ func snapshot(fight: EncounterDefinition) -> Dictionary:
 	return state
 
 
+## --- What is on a guard as a fight begins ---
+##
+## Effects on guards carry into a fight (the designer, 2026-12-18; docs/time_and_durations.md 2.7). Most moves that do anything to a guard
+## begin the fight themselves, as its opening blow, and are on him by that. What begins none - a light that leads him off, the stopped
+## clock, a word in his ear, something in his food - is written down as somebody is caught, a record for each guard it is on
+## (Evergrove "What is on a guard"): it goes on him in the fight, at once or as he comes, for what it has left. A guard who never fought
+## is back at it when the party walks in again, the fight's rounds off it.
+
+## Guard -> the move that holds him, whose it was, and what it had him at, to tell whether he still is.
+var _held_by_a_move := {}
+
+
+## `guard` is at what `by`'s `skill` has just put him to.
+func now_held(guard: Guard, skill: SkillDefinition, by: String):
+	_held_by_a_move[guard] = {"move": Combat.skill_key_of(skill), "by": by, "mood": guard.mood, "to": guard.errand_at()}
+
+
+## What of the party's is on `guard`, as plain data: the mood it has him in and the seconds of it left, the move that did it and by whom
+## ("" for something in his food), where he is, where it takes him and at what pace. {} with nothing on him.
+func what_is_on(guard: Guard) -> Dictionary:
+	if not is_instance_valid(guard) or guard.knocked_out or not guard.on_errand() or not is_finite(guard.errand_left()) or guard.errand_left() <= 0.0:
+		return {}
+	var held: Dictionary = _held_by_a_move.get(guard, {})
+	if not held.is_empty() and (held.mood != guard.mood or held.to != guard.errand_at()):
+		held = {}
+	if held.is_empty() and not guard.mood in [Guard.Mood.RETCHING, Guard.Mood.SICK]:
+		return {}
+	return {"mood": guard.mood, "seconds": guard.errand_left(), "move": held.get("move", ""), "by": held.get("by", ""),
+		"at": guard.global_position, "to": guard.errand_at(), "tile": tile_of(guard.errand_at()), "pace": guard.errand_pace()}
+
+
+func _write_down_what_is_on_them():
+	for guard in guards:
+		var on_him := what_is_on(guard)
+		if not on_him.is_empty():
+			Combat.Grove.on_guard(_id_of(guard), scene.map_path(), on_him)
+
+
+## Whoever never came to the fight, at what was on him again.
+func _back_at_it():
+	for item in Combat.Grove.records().duplicate():
+		if item.get("does", "") != "on_guard" or item.map != scene.map_path():
+			continue
+		Combat.Grove.records().erase(item)
+		for guard in guards:
+			if not is_instance_valid(guard) or guard.knocked_out or _id_of(guard) != item.guard:
+				continue
+			guard.global_position = item.at
+			if item.mood == Guard.Mood.SICK:
+				_lies_ill(guard, item.seconds)
+				continue
+			guard.send_on_errand(item.mood, item.to, item.seconds, Callable(), Callable(), item.pace)
+			if item.skill != "":
+				_held_by_a_move[guard] = {"move": item.skill, "by": item.owner, "mood": guard.mood, "to": guard.errand_at()}
+
+
 ## The doors, lamps and things lying about as they were left - and anything
 ## out of place still there to be noticed.
 func _restore_world(state: Dictionary):
@@ -497,6 +553,9 @@ func _restore(state: Dictionary):
 			_stashed[guard] = spot
 			_bodies.erase(guard)
 			_add_oddity(spot, "spot", DISTURBED_TILES)
+	# The host's to say over a network, whose guards a joiner's follow.
+	if not puppet:
+		_back_at_it()
 
 
 ## --- Disguises and hiding ---
@@ -558,14 +617,17 @@ var _seeming_guise: ItemDefinition = null
 var _seeming := {}
 
 
-func begin_seeming(seconds: int):
+func begin_seeming(seconds: int, by: String = ""):
 	for someone in _party_standing():
+		# The time of each is their record's, wherever they go meanwhile (Evergrove.sync_map).
+		var look := Combat.Grove.begin(SEEMING, someone.key, seconds)
+		look["source"] = by
 		_seeming[someone.key] = float(seconds)
 
 
-func _wear_off_seeming(delta: float):
+func _wear_off_seeming():
 	for key in _seeming.keys():
-		_seeming[key] -= delta
+		_seeming[key] = Combat.Grove.remaining(Combat.Grove.find(SEEMING, key))
 		if _seeming[key] <= 0.0:
 			_seeming.erase(key)
 			if scene.has_method("log_message"):
@@ -584,7 +646,11 @@ func _seeming_look() -> SpriteFrames:
 
 ## `key` is invisible for `seconds`, by no gate of Iris (Mislead paid its own way).
 func slip_unseen(key: String, seconds: int):
-	_unseen[key] = float(seconds)
+	# As any invisibility, in a fight and past a door too. One with longer to go stays as it is.
+	if Combat.Grove.remaining(Combat.Grove.find("invisibility", key)) < seconds:
+		var veil := Combat.Grove.begin("invisibility", key, seconds)
+		veil["source"] = key
+	_unseen[key] = maxf(unseen_left(key), float(seconds))
 
 
 ## Starts putting on `item_key`, if the leader is carrying it and it is a
@@ -713,6 +779,7 @@ func hide_again() -> bool:
 		return false
 	_worn.erase(leader_key())
 	_seeming.erase(leader_key())
+	Combat.Grove.records().erase(Combat.Grove.find(SEEMING, leader_key()))
 	return true
 
 
@@ -1368,23 +1435,15 @@ func _tile_centre_of(tile: Vector2i) -> Vector2:
 	return _tile_map.to_global(_tile_map.map_to_local(tile))
 
 
-## A hiding spot made by a spell (Illusory Cover), for `seconds`: hidden in like
-## any other, gone when the time is up - unless a body is in it.
-func add_hiding_spot(spot: HidingSpot, at: Vector2, seconds: float):
-	_map.add_child(spot)
-	spot.global_position = at
-	_hiding_spots.append(spot)
-	if scene is ExplorationScene:
-		scene.effect_deadlines.append({"left":seconds,"end":_spot_fades.bind(spot)})
-	else:
-		get_tree().create_timer(seconds, false).timeout.connect(_spot_fades.bind(spot))
+## A hiding spot made by a spell (Illusory Cover) is on the map: hidden in like
+## any other, gone when the time is up - unless a body is in it (GroveMap.in_step).
+func spot_laid(spot: HidingSpot):
+	if not _hiding_spots.has(spot):
+		_hiding_spots.append(spot)
 
 
-func _spot_fades(spot: HidingSpot):
-	if not is_instance_valid(spot) or not spot.is_free():
-		return
+func spot_fades(spot: HidingSpot):
 	_hiding_spots.erase(spot)
-	spot.queue_free()
 	if scene != null and scene.has_method("log_message"):
 		scene.log_message("The illusory cover fades.\n")
 
@@ -3206,16 +3265,21 @@ func _poison_takes(guard: Guard, poison: int):
 			_bodies[guard] = false
 			say = "slumps where he stands, out cold"
 		ItemDefinition.Poison.DISEASE:
-			guard.send_on_errand(Guard.Mood.SICK, guard.global_position, DISEASE_SECONDS, Callable(), _recovered.bind(guard))
+			_lies_ill(guard, DISEASE_SECONDS)
 			say = "sways, and sinks down, too ill to stand"
-			var carer = _nearest_carer(guard)
-			if carer != null:
-				_tending[carer] = guard
-				var beside = _tile_map.to_global(_tile_map.map_to_local(
-					_free_tile_near(tile_of(guard.global_position) + Vector2i.RIGHT, {tile_of(guard.global_position): true})))
-				carer.send_on_errand(Guard.Mood.TENDING, beside, INF, Callable(), Callable(), Guard.INVESTIGATE_PACE, guard.global_position)
 	if scene.has_method("log_message") and say != "":
 		scene.log_message("[color=yellow]%s[/color] %s.\n" % [_name_of(guard), say])
+
+
+## `guard` too ill to stand for `seconds`, and whoever is nearest off to see to him.
+func _lies_ill(guard: Guard, seconds: float):
+	guard.send_on_errand(Guard.Mood.SICK, guard.global_position, seconds, Callable(), _recovered.bind(guard))
+	var carer = _nearest_carer(guard)
+	if carer != null:
+		_tending[carer] = guard
+		var beside = _tile_map.to_global(_tile_map.map_to_local(
+			_free_tile_near(tile_of(guard.global_position) + Vector2i.RIGHT, {tile_of(guard.global_position): true})))
+		carer.send_on_errand(Guard.Mood.TENDING, beside, INF, Callable(), Callable(), Guard.INVESTIGATE_PACE, guard.global_position)
 
 
 ## Where `guard` goes to be sick: the nearest RetchSpot, or where he stands.
@@ -5235,7 +5299,7 @@ func _process(delta):
 	_ears_cooldown = maxf(0.0, _ears_cooldown - delta)
 	_ears_left = maxf(0.0, _ears_left - delta)
 	_wear_off_invisibility(delta)
-	_wear_off_seeming(delta)
+	_wear_off_seeming()
 	_fray_outside(delta)
 	_company_goes_on(delta)
 	_keep_the_shifts(delta)
@@ -5815,6 +5879,7 @@ func _caught_by(guard: Guard, ambushed: bool = false):
 		_shout(guard)
 	leave_the_company()
 	var fight = build_fight(ambushed)
+	_write_down_what_is_on_them()
 	# Written down before the scene goes, for walking back in after the fight.
 	Campaign.stealth_state[scene.map_path()] = snapshot(fight)
 	Campaign.begin_battle_from_exploration(fight, scene.map_path(), scene.party_position(), trigger())

@@ -478,6 +478,11 @@ func errand_left() -> float:
 	return _errand_left
 
 
+## How fast it has them go, times their usual speed.
+func errand_pace() -> float:
+	return _errand_pace
+
+
 ## Ends the errand here and now, without its `done`, and back to the beat.
 func end_errand():
 	if not on_errand():

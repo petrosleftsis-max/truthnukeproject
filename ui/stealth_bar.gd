@@ -181,7 +181,8 @@ func refresh():
 	elif watch.unseen():
 		_status.text = "Invisible %s" % clock(watch.unseen_left())
 	elif worn != "":
-		var copied = CombatantDatabase.combatants.get(ItemDatabase.item(worn).disguise_as)
+		# What is worn may be a spell's look, which is no item (StealthWatch "Seeming").
+		var copied = CombatantDatabase.combatants.get(watch._worn_item(worn).disguise_as)
 		_status.text = "Disguised as %s" % (copied.name if copied != null else "somebody else")
 	elif watch.leader_hiding():
 		_status.text = "Hidden"

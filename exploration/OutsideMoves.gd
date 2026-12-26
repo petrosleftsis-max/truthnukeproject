@@ -553,7 +553,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			if paid.is_empty():
 				return false
 			var seconds := skill.outside_seconds if skill.outside_seconds > 0 else HURRY_SECONDS
-			scene.hurry(HURRY, seconds)
+			Combat.Grove.lasting("hurry", move, key, seconds)
 			said = "[color=yellow]%s[/color] uses %s%s: the party hurries on for %d seconds.\n" % [who, skill.name, paid_through(paid), seconds]
 		Use.BLIND, Use.SCARE, Use.CONFUSE, Use.READ, Use.SWITCH_OFF_MAGIC, Use.SUGGEST, Use.BECKON:
 			var paid := pay(key, skill)
@@ -587,7 +587,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			if paid.is_empty():
 				return false
 			var seconds := seconds_of(skill, kind)
-			scene.fly(seconds)
+			Combat.Grove.lasting("fly", move, key, seconds)
 			said = "[color=yellow]%s[/color] uses %s%s: the party rises over low things for %d seconds.\n" % [who, skill.name, paid_through(paid), seconds]
 		Use.SHRINK:
 			var paid := pay(key, skill)
@@ -607,7 +607,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 				way = Vector2.LEFT if party.facing_left() else Vector2.RIGHT
 			var there: Vector2 = watch._ground_toward(at, way, skill.max_range) if watch != null else at
 			var seconds := seconds_of(skill, kind)
-			scene.flare_up(there, seconds)
+			Combat.Grove.lasting("flare", move, key, seconds, scene, there)
 			if watch != null:
 				watch.make_noise(there, skill.noise_tiles, true)
 			said = "[color=yellow]%s[/color] casts %s%s: it hangs over the ground ahead for %d seconds, and everybody hears it.\n" % [who, skill.name, paid_through(paid), seconds]
@@ -621,22 +621,19 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			var paid := pay(key, skill)
 			if paid.is_empty():
 				return false
-			var lure := Decoy.new()
-			lure.left = seconds_of(skill, kind)
-			scene.add_child(lure)
-			if scene is ExplorationScene:
-				scene.effect_deadlines.append({"left":lure.left,"end":lure.queue_free})
-			lure.global_position = there
+			var lure := Combat.Grove.lasting("lure", move, key, seconds_of(skill, kind), scene, there)
 			watch.make_noise(there, skill.lure_tiles if skill.lure_tiles > 0.0 else LURE_TILES, true)
 			if skill.tethered:
-				watch.tie_outside(key, skill, func(): if is_instance_valid(lure): lure.queue_free(), lure)
+				_keep_the_map_in_step(scene)
+				watch.tie_outside(key, skill, Callable(), scene.left_here.get(lure.uid))
+				lure["tied"] = true
 			said = "[color=yellow]%s[/color] uses %s%s: something stirs ahead, and the guards near it go to look.\n" % [who, skill.name, paid_through(paid)]
 		Use.SEEMING:
 			var paid := pay(key, skill)
 			if paid.is_empty():
 				return false
 			var seconds := seconds_of(skill, kind)
-			watch.begin_seeming(seconds)
+			watch.begin_seeming(seconds, key)
 			said = "[color=yellow]%s[/color] casts %s%s: for %d seconds the party looks like the guards here.\n" % [who, skill.name, paid_through(paid), seconds]
 		Use.MISLEAD:
 			var way: Vector2 = party.held_direction()
@@ -647,12 +644,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			if paid.is_empty():
 				return false
 			var seconds := seconds_of(skill, kind)
-			var double := Decoy.new()
-			double.left = seconds
-			scene.add_child(double)
-			if scene is ExplorationScene:
-				scene.effect_deadlines.append({"left":double.left,"end":double.queue_free})
-			double.global_position = there
+			Combat.Grove.lasting("lure", move, key, seconds, scene, there)
 			watch.make_noise(there, LURE_TILES, true)
 			watch.slip_unseen(key, seconds)
 			said = "[color=yellow]%s[/color] casts %s%s: unseen for %d seconds, and a double of them goes on ahead.\n" % [who, skill.name, paid_through(paid), seconds]
@@ -661,7 +653,7 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			if paid.is_empty():
 				return false
 			var seconds := seconds_of(skill, kind)
-			watch.add_hiding_spot(HidingSpot.new(), _tile_centre(watch, at), seconds)
+			Combat.Grove.lasting("cover", move, key, seconds, scene, _tile_centre(watch, at))
 			said = "[color=yellow]%s[/color] uses %s%s: cover, where there was none, for %d seconds.\n" % [who, skill.name, paid_through(paid), seconds]
 		Use.COMPANY:
 			var paid := pay(key, skill)
@@ -670,6 +662,11 @@ static func use(scene: Node, key: String, move: String) -> bool:
 			var seconds := seconds_of(skill, kind)
 			watch.begin_company(seconds)
 			said = "[color=yellow]%s[/color] casts %s%s: for %d seconds everybody but Cyrus is unseen, and follows him.\n" % [who, skill.name, paid_through(paid), seconds]
+	if kind in LASTING:
+		# On the map now, and on the other player's screen.
+		_keep_the_map_in_step(scene)
+		if net != null:
+			net.send_now()
 	if scene.has_method("log_message"):
 		scene.log_message(said)
 	# The portraits down the left read health off the party: drawn again.
@@ -677,6 +674,14 @@ static func use(scene: Node, key: String, move: String) -> bool:
 		scene._refresh_party_panel()
 	sound(scene, key, skill)
 	return true
+
+
+## What lasts on a map by a record of its own (Evergrove "lasting"), which the map shows.
+const LASTING := [Use.SPEED, Use.FLY, Use.FLARE, Use.LURE, Use.MISLEAD, Use.HIDING_SPOT]
+
+
+static func _keep_the_map_in_step(scene: Node):
+	load("res://exploration/GroveMap.gd").in_step(scene)
 
 
 ## --- Aimed on a map ---
@@ -1078,6 +1083,8 @@ static func _do_to(watch, key: String, skill: SkillDefinition, kind: int, target
 			var seconds := seconds_of(skill, kind)
 			watch.still(target, seconds)
 			said = "[color=yellow]%s[/color] casts %s%s: [color=yellow]%s[/color] is still for %d seconds.\n" % [who, skill.name, paid_words, watch._name_of(target), seconds]
+	if kind in [Use.BLIND, Use.SCARE, Use.CONFUSE, Use.BECKON, Use.SUGGEST]:
+		watch.now_held(target, skill, key)
 	# Whoever readied something for when he is hit lets it go now - after.
 	watch.guard_hit(target, key)
 	return said
@@ -1182,19 +1189,12 @@ static func ready_spells(scene: Node) -> Array:
 ## A lure laid on a map (Lure): a shimmer the guards near it come to look at,
 ## gone after its seconds.
 class Decoy extends Node2D:
-	var left := 10.0
-
 	func _ready():
 		z_as_relative = false
 		z_index = ExplorationParty.PARTY_Z_TOP
 
-	func _process(delta):
-		if get_parent() is ExplorationScene:
-			return
-		left -= delta
+	func _process(_delta):
 		queue_redraw()
-		if left <= 0.0:
-			queue_free()
 
 	func _draw():
 		var breath := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * 3.0)

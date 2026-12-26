@@ -387,9 +387,6 @@ func clock_to(minutes: int, walking := false):
 		return
 	if not walking and minutes > calendar_minutes:
 		load("res://campaign/Evergrove.gd").advance((minutes - calendar_minutes) * 60.0)
-		var scene = get_tree().current_scene
-		if scene is ExplorationScene:
-			scene.elapse_effects((minutes - calendar_minutes) * 60.0)
 	calendar_minutes = maxi(minutes, calendar_minutes)
 	clock_moved.emit()
 	var hour: int = Light.hour_at(minute_of_day(), season_shift())
@@ -779,7 +776,16 @@ func set_prepared(key: String, spells: Array, locks: Array):
 func finish_preparing(key: String):
 	spells_readied[key] = true
 	if preparing_left().is_empty():
-		prepare_due = false
+		all_prepared()
+
+
+## Nobody has anything left to prepare. What they had still to choose as they walked onto a stealth map is what they came with:
+## Restart Stage keeps it, rather than asking them again every time.
+func all_prepared():
+	prepare_due = false
+	if stealth_checkpoint.get("prepare_due", false):
+		for key in ["prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due"]:
+			stealth_checkpoint[key] = _copied(get(key))
 
 
 ## A long rest: everything but what is locked is to be chosen again.
@@ -1309,17 +1315,22 @@ var stealth_checkpoint := {}
 # One arrival only. A save holds positions, never the transient route of a call.
 var separated_on_arrival := {}
 
-## What goes back with the map, each of Campaign's own as it was: how everybody is, what they carry and what of it is where, the
-## story's flags, and the castings, the uses until a rest, Meditate and the free familiar spent since. Gold, gear, spells learned and
-## the clock are left as they have come to be. Under these come where the party came in and its order, the spells they held
-## ("evergrove"), what the elements had done to this map ("elements") and Enfina's techniques, which _as_it_was gives.
-const CHECKPOINT_KEYS := ["party_level", "party_state", "inventories", "containers", "stacks", "flags", "cleared_triggers",
-	"gates_spent_outside", "outside_spent", "meditated", "free_familiar_used"]
+## What goes back with the map, each of Campaign's own as it was (the designer, 2026-12-25, of gold and gear being found twice): how
+## everybody is and the path they took, what they carry, wear and have in the purse, the spells learned and prepared, what is spent
+## until a rest, the story's flags, clues and chapter, the clock and any weather a scene has fixed. Under these come where the party
+## came in and its order, the spells they held ("evergrove"), what the elements had done to this map ("elements"), what was seen of it
+## ("explored") and Enfina's techniques, which _as_it_was gives. Who steers whom, the pins and presets and what has been shown them
+## once are the player's own, and stay. `saves` has every key of a save on the one side or the other.
+const CHECKPOINT_KEYS := ["party_level", "party_state", "subclasses", "path_change_open", "inventories", "containers", "stacks", "gear",
+	"equipped", "gold", "learned_spells", "prepared_spells", "locked_spells", "last_prepared", "spells_readied", "prepare_due",
+	"gates_spent_outside", "outside_spent", "meditated", "free_familiar_used", "gate_recoveries_left", "flags", "cleared_triggers",
+	"chapter", "parley", "lost_clues", "rest_spots", "calendar_minutes", "time_of_day", "weather_fixed", "moon_fixed"]
 
 
 func save_stealth_checkpoint(map_path: String, arrived_at: Vector2):
 	stealth_checkpoint = {"map": map_path, "at": arrived_at, "party_order": party_order.duplicate(),
 		"evergrove": evergrove.duplicate(true), "elements": map_elements.get(map_path, {}).duplicate(true),
+		"explored": exploration.get(map_path, {}).get("seen", PackedByteArray()).duplicate(),
 		"enfina_trial": enfina_trial.duplicate(true)}
 	for key in CHECKPOINT_KEYS:
 		stealth_checkpoint[key] = _copied(get(key))
@@ -1341,6 +1352,10 @@ func _as_it_was() -> Dictionary:
 		was.map_elements.erase(back.map)
 		if not back.elements.is_empty():
 			was.map_elements[back.map] = back.elements.duplicate(true)
+	# What they had seen of the map. The pins on it are kept, and so is one whose ground has changed size since (MapMemory.record).
+	if back.has("explored") and exploration.has(back.map) and exploration[back.map].seen.size() == back.explored.size():
+		was["exploration"] = exploration.duplicate(true)
+		was.exploration[back.map]["seen"] = back.explored.duplicate()
 	for key in CHECKPOINT_KEYS + ["enfina_trial"]:
 		if back.has(key):
 			was[key] = _copied(back[key])
@@ -1367,6 +1382,7 @@ func restart_stealth():
 	var was := _as_it_was()
 	for key in was:
 		set(key, was[key])
+	_clock_part = 0.0
 	quests.hush()
 	current_map = back.map
 	current_encounter = null

@@ -92,6 +92,73 @@ static func place(scene, owner: String, key: String, tile: Vector2i, end: Vector
 	Net.send_now()
 	return true
 
+# --- What lasts by its seconds alone ---
+# The time left of the party's hurry and flight, of a flare, of a lure or a double, and of cover where there was none is their record's
+# (Evergrove "lasting"). This keeps the map in step with it, on either machine: put there as it begins and as a map opens with some of it
+# left, without a sound the second time, and taken away as its time is up.
+static func in_step(scene):
+	scene.hurry_for(Grove.left_of("hurry"))
+	scene.fly_for(Grove.left_of("fly"))
+	var here := {}
+	for item in Grove.records():
+		if item.get("does", "") not in Grove.LEFT_HERE:
+			continue
+		if item.map != Campaign.current_map:
+			item.erase("kept")
+			continue
+		if item.clock != "map":
+			continue
+		here[item.uid] = true
+		if not is_instance_valid(scene.left_here.get(item.uid)):
+			lay(scene, item)
+		# The host's to say: a body in it holds the cover there past its time.
+		if item.does == "cover" and not Net.follows():
+			if scene.left_here[item.uid].is_free():
+				item.erase("kept")
+			else:
+				item["kept"] = true
+	for uid in scene.left_here.keys():
+		if not here.has(uid):
+			take_up(scene, uid)
+
+static func lay(scene, item: Dictionary):
+	var node: Node2D = null
+	match item.does:
+		"flare":
+			node = LightSource.new()
+			node.bright_tiles = 5.0
+			node.dim_tiles = 10.0
+			node.colour = Color(1.0, 0.96, 0.85)
+			node.flickers = false
+			node.shows_flame = false
+			scene.get_node(ExplorationScene.MAP_NODE).add_child(node)
+		"lure":
+			node = OutsideMoves.Decoy.new()
+			scene.add_child(node)
+		"cover":
+			node = HidingSpot.new()
+			# The same name each time the map is opened, for a body in it to be put back (StealthWatch._restore).
+			node.name = "Cover%d" % item.uid
+			scene.get_node(ExplorationScene.MAP_NODE).add_child(node)
+			if scene.stealth != null:
+				scene.stealth.spot_laid(node)
+	node.global_position = item.at
+	scene.left_here[item.uid] = node
+	if item.does == "flare":
+		scene.relit_for_a_flare()
+
+static func take_up(scene, uid: int):
+	var node = scene.left_here[uid]
+	scene.left_here.erase(uid)
+	if not is_instance_valid(node):
+		return
+	if node is LightSource:
+		node.get_parent().remove_child(node)
+		scene.relit_for_a_flare()
+	elif node is HidingSpot and scene.stealth != null:
+		scene.stealth.spot_fades(node)
+	node.queue_free()
+
 static func local_items() -> Array:
 	return Grove.records().filter(func(item): return item.has("bar") and item.clock == "map" and (item.target != "" or item.map == Campaign.current_map))
 
@@ -168,7 +235,10 @@ static func refresh(scene):
 			for part in item.parts:
 				walls[part.tile] = part.hp
 				signature.append([part.tile,part.hp])
-	for who in scene.grove_small:
+	# Small until out of the gap they are in. As a map opens, whoever stands in one is: the tether went in a fight meanwhile.
+	var were: Array = scene.grove_small if scene.has_meta("grove_refreshed") else Campaign.living_party()
+	scene.set_meta("grove_refreshed", true)
+	for who in were:
 		if not small.has(who) and scene.is_small_gap(OutsideMoves.member_tile(scene,who)):
 			small.append(who)
 	if scene.grove_small != small:

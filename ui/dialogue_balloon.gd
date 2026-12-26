@@ -374,7 +374,9 @@ func show_choice_note(text: String, waiting: bool) -> void:
 func choose_again(text: String) -> void:
 	show_choice_note(text, false)
 	responses_menu.show()
-	responses_menu.configure_focus()
+	# They are set up already, and setting them up twice is an error: only the first is taken hold of again.
+	if responses_menu.auto_focus_first_item:
+		responses_menu.focus_first_item()
 
 
 func _place_choice_note() -> void:
