@@ -2,11 +2,12 @@
 
 25 December 2026, from the designer's brief of 24 December. Built as a trial: it works only in four fights made for it, and nothing
 of it is saved, carried to a map or in the public build. The requirements, distances and doubling are the designer's. Every number
-marked *mine* is a first guess to be judged by playing.
+marked *mine* is a first guess to be judged by playing. Your answers of 25 December are in it: walls stop a throw now, and the cauldron
+breaks.
 
 [How to try it](#how-to-try-it) · [The rules](#the-rules) · [Who can throw what](#who-can-throw-what) · [What Prometheus can
 move](#what-prometheus-can-move) · [The numbers that are mine](#the-numbers-that-are-mine) · [How I read the brief where it was
-silent](#how-i-read-the-brief-where-it-was-silent) · [Questions](#questions-for-you) · [Where it is](#where-it-is-in-the-project)
+silent](#how-i-read-the-brief-where-it-was-silent) · [What you answered](#what-you-answered) · [Questions](#questions-for-you) · [Where it is](#where-it-is-in-the-project)
 
 ## How to try it
 
@@ -16,7 +17,7 @@ Title screen → **Arena Mode** → the last four cards:
 |---|---|---|
 | Throwing Trial · Level 9 | Enfina can throw a Gale Urn. Prometheus can move one with Gust Blast or Wind Vacuum. | What it is like when almost everything is too heavy, and whether the game says so clearly |
 | Throwing Trial · Level 18 | Enfina throws urns, kegs and barrels, with Anything Is a Weapon. Wind Shot reaches an urn's need, Gust Blast and Wind Vacuum a barrel's. | The main one: kegs beside kegs, barrels of the map, a cauldron too heavy for everybody |
-| Throwing Trial · Level 54 | Enfina throws everything, Cyrus all but the cauldrons. | One enemy stands in a room behind a wall: a throw goes over it |
+| Throwing Trial · Level 54 | Enfina throws everything, Cyrus all but the cauldrons. | One enemy stands in a room behind a wall, and a throw no longer goes over it. Is there still a way to use the kegs on them? |
 | Throwing Trial · Level 64 | As above, at the longest distances: 24 tiles for an urn. | Whether 24 tiles is fun or too much |
 
 They use the ground of two stealth stages, by day, with the party and enemies placed already. Your Evergrove map is untouched.
@@ -33,8 +34,11 @@ thing beside you, then where it goes.
 
 - Distance: 3 × Physical ÷ requirement, rounded down, never under 3 or over 12.
 - Impact: Physical × the thing's own modifier, then whatever changes a Physical blow, then Defense. Nothing of the weapon is in it.
-- It goes over whatever is in the way. It is not rolled, and it lands on a tile, on somebody or on another thing.
-- Then it breaks, and goes off there if it is a thing that does. An iron cauldron stays whole.
+- Whatever blocks flying stops it, and nothing else does (yours, 25 December). So walls, a shut door and a Wall of Stone stop it, and it
+  goes over people, barrels and raised ground. The tiles marked while aiming are the ones it can reach.
+- It is not rolled, and it lands on a tile, on somebody or on another thing. A wall or a door can be thrown at.
+- Then it breaks, and goes off there if it is a thing that does. A cauldron breaks too (yours, 25 December), and its tar stays on the
+  ground where it broke for 3 rounds (*mine*).
 
 **Anything Is a Weapon** (Enfina, 16). Twice the distance, so 6 to 24 tiles, and twice the impact. What goes off is no stronger. Her
 Hurl throws things by these same rules. Hurl at somebody is as it always was.
@@ -126,7 +130,7 @@ A need that is not a whole number is rounded up: Wind Shot asks 38 for a keg.
 
 **What they move, they mostly break.** Zephyr Dart, Wind Shot and Gust Blast do enough to break a keg or a cauldron with the same cast
 that moves it, and an urn too, but for the first few levels at which they can move one. So it goes off where it has come to, and a
-cauldron's sticky ground is gone. A barrel (150 health) lasts two to four casts. Wind Vacuum does so little that what it draws in
+cauldron's tar lies there for 3 rounds. A barrel (150 health) lasts two to four casts. Wind Vacuum does so little that what it draws in
 arrives whole.
 
 ## The numbers that are mine
@@ -139,7 +143,7 @@ arrives whole.
 | Barrel's impact | ×0.8 | Heavy staves and iron hoops, and nothing goes off, so the blow is all there is |
 | Tar Cauldron's impact | ×1.0 | A pot of iron, the heaviest here |
 | Meat-Wrapped Keg's requirement | 25 | A powder keg's. The meat was not on your list |
-| What breaks | All of them but the cauldron | Clay and wood break. Iron does not, so it can be picked up and thrown again, and its sticky ground goes with it |
+| How long a broken cauldron's tar stays | 3 rounds | You said it breaks when it applies its effect. Broken, it had none left, so the tar stays a while: every step within 2 tiles of where it broke costs twice, as it did around the cauldron. It is so however the cauldron breaks, and only in the trial |
 | How hard a thing on Zephyr Dart or Wind Shot runs into something | The whole of the spell's own strength | They shove nobody, so they had no number. It is what Gust Blast has |
 
 To change one: open the thing in `data/objects` and look under **Moved (Trial)** in the Inspector, for Physical To Move, Throw Damage
@@ -162,16 +166,19 @@ Modifier and Survives Impact. The map's barrels are `wooden_barrel`. A move's ow
 - **On a map nothing has changed.** The trial is for fights.
 - **The Rotten Fruit** is thrown by using it, as before, and the trial leaves it alone. Doors, walls and the Sacred Tree are fixed.
 
+## What you answered
+
+On 25 December, in your words:
+
+1. **Wind Shot's direction:** "Straight away from prometheus". It was so already.
+2. **What stops a throw:** "Whatever blocks flying should block a throw, nothing else". Built.
+3. **Who can throw at all:** "This is fine for now, we'll just add items later". Nothing changed.
+4. **The Tar Cauldron:** "When it applies its effect it also breaks". Built, with its tar left where it broke.
+
 ## Questions for you
 
-The first four change most how it plays.
+The numbers go on from the four above.
 
-1. **Wind Shot's direction.** Away from Prometheus, as built, or outwards from the middle of the blast?
-2. **Throws go over everything,** so a keg can go over a wall into a closed room, at anybody the party can see or at an empty tile.
-   Is that what you want, or should a throw need a clear line?
-3. **Who can throw at all.** With what the game has now, nobody can before Enfina at 9, and Alithia and Prometheus never can. Do you
-   want lighter things on the maps (your debris and small crate), or is it meant to be hers and Cyrus's?
-4. **The cauldron stays whole.** Is a pot that can be thrown every turn, 170 before Defense at 64, what you want?
 5. **A thing on Zephyr Dart or Wind Shot** hits as hard as the spell itself. Less?
 6. **Brazier, Demolition Charge and the carrion** cannot be moved. Should any of them, and at what Physical?
 7. **Enemies.** None of them throws things. The Sorcerer has Gust Blast and Wind Shot, so it does move them, by its own Intellect
@@ -184,6 +191,8 @@ The first four change most how it plays.
 13. **A readied or prepared wind** carries the things beside whoever it lands on, but leaves the map's painted barrels, which readied
     moves have never touched.
 14. **One collision each.** A thing that runs into a wall and is then run into by another is hurt by the first only.
+15. **Hurl at somebody** still goes over walls, as it always has, since your brief keeps it as it was. Should what stops a throw stop that too?
+16. **The tar:** 3 rounds. Longer or shorter? And should it be so in every fight, or only here?
 
 ## Where it is in the project
 

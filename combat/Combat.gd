@@ -11775,6 +11775,8 @@ func _broken_up(thing: Dictionary):
 	for tile in stood_on:
 		_strewn_is_destroyed(tile)
 	_metric("thing_broken", {"who": thing, "by": thing.get("broken_by", {})})
+	if things_trial != null:
+		things_trial.spills(thing)
 	_drops_from(thing)
 
 
@@ -11833,7 +11835,9 @@ func set_off(thing: Dictionary, by: Dictionary = {}, backfire: bool = false):
 	if backfire:
 		update_information.emit("[color=red]The %s goes off in [color=yellow]%s[/color]'s hands![/color]\n" % [thing.name, by.get("name", "their")])
 	elif object.set_off_line != "":
-		update_information.emit("[color=orange]%s[/color]\n" % object.set_off_line)
+		# In the throwing trial, what runs out of it stays on the ground, and its own line says so (ThingsTrial.spills).
+		if things_trial == null or not things_trial.runs_out(thing):
+			update_information.emit("[color=orange]%s[/color]\n" % object.set_off_line)
 	elif not by.is_empty():
 		update_information.emit("[color=yellow]%s[/color] sets off the [color=orange]%s[/color].\n" % [by.name, thing.name])
 	if object.stagger > 0.0 and not backfire:
@@ -15995,6 +15999,12 @@ static func is_wall(comb: Dictionary) -> bool:
 	return comb.get("alive", false) and comb.has("object") and comb.object.wall
 
 
+## Whether `comb` stands in a flier's way, who goes over anybody and anything else: a wall still up, or a shut door
+## (CController._passing_tiles). A throw is stopped by the same, and nothing else (ThingsTrial).
+static func stops_a_flier(comb: Dictionary) -> bool:
+	return is_wall(comb) or (comb.get("alive", false) and comb.get("combatant_key", "") == "door")
+
+
 ## Why a move does nothing to a breakable wall (refusal_for, the map's own).
 const WALL_HOLDS := "Only a blow powerful enough can damage this."
 
@@ -18487,14 +18497,14 @@ func _thrown_into(thrown: Dictionary, thrower: Dictionary, tile: Vector2i) -> Ar
 	return struck
 
 
-## The free tile nearest `tile` that `comb` can be put down on, or their own.
-func _nearest_free_tile(comb: Dictionary, tile: Vector2i, within: int = 4) -> Vector2i:
+## The free tile nearest `tile` that `comb` can be put down on, or their own. With `only`, one it says yes to.
+func _nearest_free_tile(comb: Dictionary, tile: Vector2i, within: int = 4, only: Callable = Callable()) -> Vector2i:
 	for ring in range(0, within + 1):
 		for dx in range(-ring, ring + 1):
 			var span := ring - absi(dx)
 			for dy in ([-span, span] if span > 0 else [0]):
 				var candidate := tile + Vector2i(dx, dy)
-				if can_land_on(comb, candidate):
+				if can_land_on(comb, candidate) and (not only.is_valid() or only.call(candidate)):
 					return candidate
 	return comb.position
 
@@ -22409,13 +22419,22 @@ func lay_fire_of_the_place(fires: Dictionary):
 			until[tile] = PLACE_FIRE_FOREVER if int(fires[tile]) == MapElements.FOREVER else round_number + maxi(int(fires[tile]), 1)
 	if until.is_empty():
 		return
-	var effect := _place_fire()
-	zones.append({"id": _next_zone_id, "tiles": until.keys(), "condition": null, "for": 2, "turns": BURNS_ROUNDS, "owner_id": -1, "side": -1,
-		"name": "Fire", "unseen": false, "gate": 0, "skill": null, "effect": effect, "costly": false, "spares_fliers": false,
-		"centre": until.keys()[0], "radius": 0, "follows": false, "moves": false, "colour": effect.zone_colour, "moved_by": "",
-		"false_ground": false, "caught": [], "until": until, "of_the_place": true})
+	var fire := lay_zone_of_nobodys("Fire", until.keys(), _place_fire(), BURNS_ROUNDS)
+	fire["until"] = until
+	fire["of_the_place"] = true
+
+
+## A zone nobody cast, called `called`, for `rounds` (_zones_round_begins): the place's own fire, or what ran out of something that
+## broke (ThingsTrial.spills). It has no skill, and nobody and no side it is of.
+func lay_zone_of_nobodys(called: String, tiles: Array, effect: EffectDefinition, rounds: int) -> Dictionary:
+	var zone := {"id": _next_zone_id, "tiles": tiles, "condition": null, "for": 2, "turns": rounds, "owner_id": -1, "side": -1,
+		"name": called, "unseen": false, "gate": 0, "skill": null, "effect": effect, "costly": effect.zone_costly, "spares_fliers": effect.zone_cost_spares_fliers,
+		"centre": tiles[0], "radius": 0, "follows": false, "moves": false, "colour": effect.zone_colour, "moved_by": "",
+		"false_ground": false, "caught": []}
+	zones.append(zone)
 	_next_zone_id += 1
 	_zones_laid = true
+	return zone
 
 
 ## The fire of the ground itself that `zone` has set going: itself if it is one, else the one it started before, else a new one.

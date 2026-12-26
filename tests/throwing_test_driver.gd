@@ -6,6 +6,8 @@ extends "res://FieldHarness.gd"
 ## What each number should be is worked out here from the brief, never asked of the trial.
 
 const BARREL := Vector2i(5, 2)
+## Deep water (WATER_ATLAS of `water` and `sluice`).
+const WATER := Vector2i(6, 0)
 const THINGS := {"gale_urn": 20, "powder_keg": 25, "bait_keg": 25, "wooden_barrel": 30, "tar_cauldron": 40}
 ## The brief's, for what the game has no object of yet.
 const NOT_YET := {"Small debris": 5, "Small crate": 15, "Large crate": 50, "Small boulder": 65, "Large boulder": 100, "Stone statue": 180,
@@ -39,6 +41,8 @@ func run_sections():
 	await thrown_on_open_ground()
 	await thrown_at_somebody()
 	await thrown_at_a_thing()
+	await what_is_in_the_way()
+	await on_this_side_of_it()
 	await what_her_passive_does()
 	await a_barrel_of_the_map()
 	await the_cauldron()
@@ -118,6 +122,13 @@ func thing(key: String, at: Vector2i) -> Dictionary:
 	var made: Dictionary = combat.create_combatant(load("res://data/objects/%s.tres" % key), key)
 	combat.add_combatant(made, 1, at)
 	return made
+
+
+func paint(at: Vector2i, source: int, atlas: Vector2i, alternative: int):
+	tile_map.set_cell(0, at, source, atlas, alternative)
+	controller.retile(at)
+	combat._breakables_read = false
+	controller.update_points_weight()
 
 
 func barrel(at: Vector2i):
@@ -395,6 +406,120 @@ func thrown_at_a_thing():
 	log_line("")
 
 
+## One thing at a time put half way between her and him, five tiles off with a keg in reach: what blocks flying blocks the throw, and
+## nothing else does (the designer, 2026-12-25: "Whatever blocks flying should block a throw, nothing else").
+func what_is_in_the_way():
+	log_line("======== What is in the way ========")
+	const REFUSED := "A wall or a shut door is in the way of the Powder Keg"
+	var throw := skill_of("throw")
+	var enfina := who("enfina")
+	var foe := who("barbarian")
+	var between := spot(6, 2)
+	for case in [["nothing", false], ["a wall of the map's", true], ["a Cracked Wall", true], ["a Wall of Stone of the party's", true], ["a Wall of Stone of theirs", true],
+			["a shut door", true], ["a wall of theirs that is not there", true], ["a wall of the party's that is not there", false],
+			["a barrel of the map's", false], ["a keg", false], ["somebody", false],
+			["raised ground", false], ["deep water", false]]:
+		clear()
+		turn_for(enfina, spot(3, 2))
+		put(foe, spot(8, 2))
+		var keg := thing("powder_keg", spot(3, 1))
+		# What the refusal calls it is its own name, however it is written.
+		var refused: String = REFUSED.replace("Powder Keg", keg.name)
+		match case[0]:
+			"a wall of the map's":
+				paint(between, tile_map.get_cell_source_id(0, spot(-1, 0)), tile_map.get_cell_atlas_coords(0, spot(-1, 0)), 0)
+			"a Cracked Wall":
+				thing("breakable_wall", between)
+			"a Wall of Stone of the party's":
+				combat.add_combatant(combat.create_combatant(load("res://data/objects/wall_of_stone.tres"), "wall_of_stone"), 0, between)
+			"a Wall of Stone of theirs":
+				thing("wall_of_stone", between)
+			"a shut door":
+				thing("door", between)
+			# Taken for a wall, it stops both; what the party calls up itself, they go through.
+			"a wall of theirs that is not there":
+				thing("phantom_wall", between)
+			"a wall of the party's that is not there":
+				combat.add_combatant(combat.create_combatant(load("res://data/objects/phantom_wall.tres"), "phantom_wall"), 0, between)
+			"a barrel of the map's":
+				barrel(between)
+			"a keg":
+				thing("powder_keg", between)
+			"somebody":
+				put(who("alithia"), between)
+			"raised ground":
+				paint(between, 0, StagePainter.FLOOR_ODD, StagePainter.RAISED_ALTERNATIVE)
+			"deep water":
+				paint(between, 0, WATER, 0)
+		controller.refresh_occupancy()
+		# Whether it is in a flier's way is asked of the flier's own walk, so the two cannot come apart.
+		var flier := who("cyrus")
+		put(flier, spot(5, 2))
+		flier["movement_class"] = 1
+		controller.update_points_weight()
+		var crossed: bool = controller._passing_tiles(flier).has(between) if not controller.is_tile_blocking(between, 0) or not combat.combatants_at(between).is_empty() \
+			else not controller.is_tile_blocking(between, 1)
+		flier["movement_class"] = 0
+		put(flier, spot(16, 5))
+		if case[0] == "nothing":
+			crossed = true
+		var open: Array = trial.destinations(enfina, throw, keg)
+		ok(open.has(foe.position) != case[1], "%s: %s" % [case[0], "stops it" if case[1] else "stops nothing"], str(open.has(foe.position)))
+		ok(crossed != case[1], "  and so it does a flier", str(crossed))
+		var told: String = await click_with("throw", keg.position, false, foe.position)
+		if case[1]:
+			ok(told == refused and keg.alive and not enfina.skill_used_this_turn and foe.hp == 900, "  the board says so, and nothing is spent", told)
+			ok(open.has(spot(8, 1)) and open.has(spot(3, 5)), "  what is not behind it is open as before")
+		else:
+			ok(told == "" and not keg.alive and foe.hp < 900, "  and it is thrown over it", told)
+	# Past a corner, as one walks and sees past it; a throw along a wall; and out of reach comes first.
+	clear()
+	turn_for(enfina, spot(3, 2))
+	var stone := [tile_map.get_cell_source_id(0, spot(-1, 0)), tile_map.get_cell_atlas_coords(0, spot(-1, 0))]
+	var keg := thing("powder_keg", spot(3, 1))
+	paint(spot(4, 2), stone[0], stone[1], 0)
+	paint(spot(3, 3), stone[0], stone[1], 0)
+	var open: Array = trial.destinations(enfina, throw, keg)
+	ok(open.has(spot(4, 3)) and open.has(spot(5, 4)), "between two walls corner to corner it goes, as a step does")
+	ok(not open.has(spot(5, 2)) and not open.has(spot(3, 4)), "and not through either")
+	ok(open.has(spot(4, 1)) and open.has(spot(5, 1)), "beside a wall it goes as far as past none")
+	ok(trial.landing_refusal(enfina, keg, spot(16, 2)) == "Too far to throw the %s" % keg.name, "too far, before what is in the way")
+	ok(trial.landing_refusal(enfina, keg, spot(5, 2)) == REFUSED.replace("Powder Keg", keg.name), "what is in the way, before whether there is room")
+	log_line("")
+
+
+## Thrown at the wall itself, it comes down on the side it was thrown from - what goes off there goes off there - and a wall is not
+## stepped through by her Hurl either.
+func on_this_side_of_it():
+	log_line("======== On this side of it ========")
+	clear()
+	var enfina := who("enfina")
+	var foe := who("barbarian")
+	# Thrown from the east: the free tile looked for first is the one to the west.
+	turn_for(enfina, spot(12, 2))
+	var wall := []
+	for y in FIELD.y - 1:
+		wall.append(thing("wall_of_stone", spot(8, y)))
+	controller.refresh_occupancy()
+	put(foe, spot(6, 2))
+	var keg := thing("powder_keg", spot(12, 1))
+	var comes: Dictionary = trial.outcome(enfina, skill_of("throw"), keg, spot(8, 2))
+	ok(comes.lands == spot(9, 2), "thrown at a wall, it lands before it", str(comes.lands - origin))
+	ok(comes.hurt.all(func(each): return not is_same(each.who, foe)) and comes.struck.size() == 1 and is_same(comes.struck[0].who, wall[2]), "with nobody behind it caught")
+	var told: String = await click_with("throw", keg.position, false, spot(8, 2))
+	ok(told == "" and not keg.alive and keg.position == spot(9, 2) and foe.hp == 900, "and so it does", "%s %s" % [told, keg.position - origin])
+	var foretold: int = int(comes.struck[0].damage)
+	for each in comes.hurt:
+		if is_same(each.who, wall[2]):
+			foretold += int(each.damage)
+	ok(foretold > 0 and wall[2].max_hp - wall[2].hp == foretold, "the wall takes what was foretold of it", "%d, %d foretold" % [wall[2].max_hp - wall[2].hp, foretold])
+	# Her Hurl throws a thing by the same rule; somebody hurled goes where they went before, which is not this trial's to change.
+	keg = thing("powder_keg", spot(12, 1))
+	turn_for(enfina, spot(12, 2))
+	ok(not combat.throw_destinations(enfina, skill_of("hurl"), keg).has(foe.position) and combat.throw_destinations(enfina, skill_of("hurl"), keg).has(spot(8, 3)), "a thing hurled is stopped as well")
+	log_line("")
+
+
 func what_her_passive_does():
 	log_line("======== Anything Is a Weapon ========")
 	clear()
@@ -448,6 +573,13 @@ func a_barrel_of_the_map():
 	log_line("")
 
 
+## The tar of a cauldron that broke, or {}.
+func tar() -> Dictionary:
+	var lying: Array = combat.zones.filter(func(zone): return zone.name == "Tar")
+	return lying[0] if lying.size() == 1 else {}
+
+
+## It breaks as it does what it does (the designer, 2026-12-25), and what it did to the ground round it stays there three rounds.
 func the_cauldron():
 	log_line("======== The Tar Cauldron ========")
 	clear()
@@ -458,14 +590,80 @@ func the_cauldron():
 	turn_for(enfina, spot(3, 2))
 	put(foe, spot(8, 2))
 	var cauldron := thing("tar_cauldron", spot(4, 2))
+	ok(combat.costly_ground().has(spot(4, 4)) and combat.hem_cost(enfina, spot(4, 4)) == 2, "standing, the ground round it is dear")
+	var reads := aimed_at("throw", foe.position, cauldron.position)
+	ok(reads.contains("Breaks where it lands, and its tar stays there for 3 rounds"), "the prompt says what becomes of it", reads)
+	var comes: Dictionary = trial.outcome(enfina, skill_of("throw"), cauldron, foe.position)
+	ok(comes.breaks and comes.tiles.has(foe.position) and not comes.tiles.has(spot(4, 2)), "and the board lights where its tar would lie", "%d tiles" % comes.tiles.size())
 	await click_with("throw", cauldron.position, false, foe.position)
-	ok(cauldron.alive and cauldron.hp == cauldron.max_hp, "it stays whole")
+	ok(not cauldron.alive and fallen.count(cauldron) == 1, "thrown, it breaks where it lands, once", str(fallen.size()))
 	ok(combat.distance_to(foe, cauldron.position) == 1, "beside whoever it hit", str(cauldron.position - origin))
 	ok(900 - foe.hp == after_defense(80.0, defense_of(foe)), "with all of her Physical behind it, twice", str(900 - foe.hp))
-	ok(combat.hem_cost(foe, foe.position) == 2 or combat.costly_ground().has(foe.position), "the ground round it is as dear there as it was here")
-	ok(not combat.costly_ground().has(spot(4, 2)), "and no longer where it stood")
+	var lying := tar()
+	ok(not lying.is_empty() and lying.turns == 3 and said("splits, and its tar stays on the ground for 3 rounds") == 1 and said("runs away") == 0,
+		"its tar stays there for three rounds, and the log says so and nothing else", str(combat.zones.size()))
+	if lying.is_empty():
+		enfina.stats["physical"] = was
+		return
+	var beside: Array = lying.tiles
+	ok(beside.size() == comes.tiles.size() and comes.tiles.all(func(tile): return beside.has(tile)), "over the ground the board lit", "%d and %d" % [beside.size(), comes.tiles.size()])
+	ok(beside.all(func(tile): return combat.get_position_distance(tile, cauldron.position) <= 2 and controller.is_on_map(tile)), "within two tiles of where it broke")
+	ok(combat.hem_cost(foe, foe.position) == 2 and combat.twice_as_dear(foe).has(foe.position), "a step on it costs twice, and the walk's reach counts it as the walk pays it")
+	ok(combat.hem_cost(foe, spot(4, 2)) == 1 and combat.costly_ground().is_empty(), "and no longer where it stood")
+	foe["movement_class"] = 1
+	ok(combat.hem_cost(foe, foe.position) == 1 and not combat.twice_as_dear(foe).has(foe.position), "not for a flier")
+	foe["movement_class"] = 0
+	var ground: Array = combat.ground_said(cauldron.position)
+	ok(ground.any(func(each): return each.title.contains("Tar") and str(each.lines).contains("3 more rounds") and str(each.lines).contains("costs twice")), "the pointer says what lies there", str(ground))
+	# Nothing of it hurts, burns or belongs to anybody.
+	hits_nobody(foe, lying)
+	for round_left in [2, 1]:
+		combat._zones_round_begins()
+		ok(not tar().is_empty() and tar().turns == round_left, "%d to go" % round_left)
+	combat._zones_round_begins()
+	ok(tar().is_empty() and combat.hem_cost(foe, foe.position) == 1, "and then the ground is as it was")
+	# However it breaks, and wherever it had come to: struck down where it stands, and carried off by a wind strong enough and broken there.
+	clear()
+	cauldron = thing("tar_cauldron", spot(8, 2))
+	combat.lose_hp(cauldron, 999)
+	combat.combatant_die(cauldron)
+	await settle(2)
+	ok(not tar().is_empty() and tar().tiles.has(spot(8, 2)) and not tar().tiles.has(spot(11, 2)), "struck down, its tar stays where it stood")
+	clear()
+	var prometheus := who("prometheus")
+	knows(prometheus, "wind_shot")
+	var clever: int = prometheus.stats["intellect"]
+	prometheus.stats["intellect"] = 60
+	turn_for(prometheus, spot(3, 2))
+	cauldron = thing("tar_cauldron", spot(6, 2))
+	var shoves: Array = combat.foresee_shoves(prometheus, skill_of("wind_shot"), combat.targets_if_aimed(prometheus, skill_of("wind_shot"), spot(6, 2)), spot(6, 2))
+	var seen: Array = shoves.filter(func(shove): return is_same(shove.who, cauldron) and shove.has("sets_off"))
+	await combat.use_skill("wind_shot", prometheus, spot(6, 2), false)
+	await settle(2)
+	ok(not cauldron.alive and cauldron.position == spot(9, 2) and not tar().is_empty() and tar().tiles.has(spot(11, 2)) and not tar().tiles.has(spot(6, 2)),
+		"on a wind that breaks it, its tar is where it was carried to", "%s, %d health" % [cauldron.position - origin, cauldron.hp])
+	ok(seen.size() == 1 and not tar().is_empty() and seen[0].sets_off.tiles.size() == tar().tiles.size(), "as the board lit it beforehand", str(seen.size()))
+	prometheus.stats["intellect"] = clever
 	enfina.stats["physical"] = was
+	# In one place the ground is dear once, whatever makes it so.
+	clear()
+	cauldron = thing("tar_cauldron", spot(8, 2))
+	var other := thing("tar_cauldron", spot(9, 2))
+	combat.lose_hp(cauldron, 999)
+	combat.combatant_die(cauldron)
+	await settle(2)
+	ok(combat.hem_cost(foe, spot(8, 3)) == 2 and other.alive, "beside another that still stands, twice and no more")
 	log_line("")
+
+
+## `zone` does nothing to `comb` standing in it but slow them.
+func hits_nobody(comb: Dictionary, zone: Dictionary):
+	var hp: int = comb.hp
+	var on_them: int = comb.status_effects.size()
+	combat._zones_on_their_turn(comb)
+	combat.sync_zones()
+	ok(comb.hp == hp and comb.status_effects.size() == on_them, "it does them no harm, and leaves nothing on them")
+	ok(not combat.is_fire(zone) and combat._combatant_by_id(zone.owner_id).is_empty() and zone.gate == 0, "it is no fire and nobody's magic")
 
 
 func hurl_at_a_thing():

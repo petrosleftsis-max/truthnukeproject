@@ -30,6 +30,8 @@ const TILES := {"Barrel": "res://data/objects/wooden_barrel.tres"}
 ## How hard a thing carried by a wind that shoves nobody lands on what stops it, as a share of the spell's own strength: Gust
 ## Blast's shove has the whole of it, so these have too (PROPOSAL).
 const CARRIED_SHARE := 1.0
+## What ran out of something broken, on the board: a little darker than the ground round it was while it stood (a placeholder).
+const SPILT := Color(0.24, 0.17, 0.08, 0.45)
 
 ## Every word of it a player reads (docs/wording_2026-12-10.md, section 35: all of them waiting for the designer).
 const NOTHING_THERE := "Nothing there to throw"
@@ -39,6 +41,7 @@ const ITS_OWN_WAY := "The %s is thrown by using it"
 const STOOD_ON := "Somebody is standing on the %s"
 const TOO_HEAVY := "The %s takes %d Physical to throw, and %s has %d"
 const TOO_FAR := "Too far to throw the %s"
+const IN_THE_WAY := "A wall or a shut door is in the way of the %s"
 const NO_ROOM := "No room for the %s there"
 const NOT_THERE := "[color=yellow]%s[/color] cannot throw the [color=orange]%s[/color] there.\n"
 const THROWS := "[color=yellow]%s[/color] throws the [color=orange]%s[/color]!\n"
@@ -56,6 +59,7 @@ const HITS := "Whoever it hits takes %d Physical damage, before Defense"
 const DOUBLED := "%s: twice the distance, twice the impact"
 const BREAKS := "Breaks where it lands"
 const BREAKS_AND_GOES_OFF := "Breaks where it lands, and goes off"
+const BREAKS_AND_SPILLS := "Breaks where it lands, and its %s stays there for %d rounds"
 const STAYS_WHOLE := "Stays whole where it lands"
 const GOES_OFF := "As it goes off: %s"
 ## With no move chosen, and on the sheet of a studied one.
@@ -68,6 +72,7 @@ const SHEET_NEEDS := "%d Physical"
 const SHEET_IMPACT := "Impact"
 const SHEET_IMPACT_SAYS := "The thrower's Physical x%s. %s."
 const SHEET_BREAKS := "It breaks"
+const SHEET_SPILLS := "It breaks, and its %s stays there for %d rounds"
 const SHEET_WHOLE := "It stays whole"
 const SHEET_WINDS := "Moved by magic"
 ## In the tooltips of the moves and of the passive.
@@ -80,6 +85,8 @@ const CLOSER := "closer"
 const AS_MUCH := "what"
 const TIMES := "%s times what"
 const PASSIVE_SAYS := "In this trial: whatever you throw goes twice as far, from 6 to 24 tiles, and hits twice as hard. What goes off is no stronger for it."
+## Into the log, as something runs out of what broke, in place of the thing's own Set Off Line.
+const SPILLS := "The [color=orange]%s[/color] splits, and its %s stays on the ground for %d rounds.\n"
 
 var battle: Combat
 ## Tiles whose barrel is somewhere else for as long as a plan is being played out on the positions: floor meanwhile
@@ -214,13 +221,14 @@ func throw_refusal(user: Dictionary, skill: SkillDefinition, thing: Dictionary) 
 	return TOO_HEAVY % [thing.name, need, user.name, physical] if physical < need else ""
 
 
-## Every tile `thrower` could throw `thing` to with `skill`: free ground in reach of where they stand, whatever is in between, or
-## somebody, something or a barrel to throw it at.
+## Every tile `thrower` could throw `thing` to with `skill`: free ground in reach of where they stand that it could get to
+## (_gets_to), or somebody, something or a barrel to throw it at.
 func destinations(thrower: Dictionary, skill: SkillDefinition, thing: Dictionary) -> Array:
 	var found := []
 	if throw_refusal(thrower, skill, thing) != "":
 		return found
-	# Worked out once for them all: up to twelve hundred tiles, asked for with every move of the pointer.
+	# Worked out once for them all: up to twelve hundred tiles.
+	var walls := _walls_to(thrower)
 	var taken := {}
 	for other in battle.combatants:
 		if not other.get("alive", false) or is_same(other, thing) or other.has("riding"):
@@ -236,17 +244,43 @@ func destinations(thrower: Dictionary, skill: SkillDefinition, thing: Dictionary
 			var tile := from + Vector2i(dx, dy)
 			if tile == thing.position or not battle.controller.is_in_bounds(tile):
 				continue
-			if taken.has(tile):
-				if taken[tile]:
-					found.append(tile)
-			elif battle.is_breakable_tile(tile) or not battle.blocks_for(thing, tile):
+			var open: bool = taken[tile] if taken.has(tile) else (battle.is_breakable_tile(tile) or not battle.blocks_for(thing, tile))
+			if open and _gets_to(thrower, tile, walls):
 				found.append(tile)
 	return found
 
 
+## Every tile a wall or a shut door stands on in `thrower`'s way, as keys: things, and not the walls of the map itself. One that is not
+## there is no wall to whoever knows it, and a wall to anybody else, or where they can throw would give it away.
+func _walls_to(thrower: Dictionary) -> Dictionary:
+	var found := {}
+	var no_walls := battle.illusions_to_pass(thrower)
+	for other in battle.combatants:
+		if Combat.stops_a_flier(other):
+			for tile in battle.tiles_of(other):
+				if not no_walls.has(tile):
+					found[tile] = true
+	return found
+
+
+## Whether what `thrower` throws at `tile` gets there: along the straight line to it, whatever blocks flying stops it and nothing else
+## does (the designer, 2026-12-25: "Whatever blocks flying should block a throw, nothing else"). So it goes over anybody, a barrel and
+## raised ground, and not over the map's walls, a wall standing (`walls`, _walls_to) or a shut door - which can be thrown at.
+## Walked from the same end whoever throws, as a line of sight is (Combat.has_line_of_sight).
+func _gets_to(thrower: Dictionary, tile: Vector2i, walls: Dictionary) -> bool:
+	var from := Combat.nearest_tile_of(thrower, tile)
+	var backwards := tile.x < from.x or (tile.x == from.x and tile.y < from.y)
+	for between in battle.get_tiles_between(tile if backwards else from, from if backwards else tile):
+		if walls.has(between) or battle.controller.is_tile_blocking(between, 1):
+			return false
+	return true
+
+
 ## Why `thrower` cannot throw `thing` to `tile`, once it has been picked up.
 func landing_refusal(thrower: Dictionary, thing: Dictionary, tile: Vector2i) -> String:
-	return TOO_FAR % thing.name if battle.get_position_distance(thrower.position, tile) > reach_of(thrower, thing) else NO_ROOM % thing.name
+	if battle.get_position_distance(thrower.position, tile) > reach_of(thrower, thing):
+		return TOO_FAR % thing.name
+	return (NO_ROOM if _gets_to(thrower, tile, _walls_to(thrower)) else IN_THE_WAY) % thing.name
 
 
 ## The blow `thing` is, thrown by `thrower` with `skill`: their Physical times its Throw Damage Modifier, twice that for whoever
@@ -278,9 +312,13 @@ func struck_at(thrower: Dictionary, thing: Dictionary, tile: Vector2i) -> Array:
 	return struck
 
 
-## Where `thing` comes down, thrown at `tile` with `struck` there: on it, or the free tile nearest whoever it hit.
-func comes_down_at(thing: Dictionary, tile: Vector2i, struck: Array) -> Vector2i:
-	return tile if struck.is_empty() else battle._nearest_free_tile(thing, tile)
+## Where `thing` comes down, thrown at `tile` by `thrower` with `struck` there: on it, or the free tile nearest whoever it hit, on
+## this side of any wall.
+func comes_down_at(thrower: Dictionary, thing: Dictionary, tile: Vector2i, struck: Array) -> Vector2i:
+	if struck.is_empty():
+		return tile
+	var walls := _walls_to(thrower)
+	return battle._nearest_free_tile(thing, tile, 4, func(each): return _gets_to(thrower, each, walls))
 
 
 ## What throwing `thing` to `tile` would come to, with nothing thrown, rolled or broken: {"lands": where it comes down, "blow": blow_of's,
@@ -297,7 +335,7 @@ func outcome(thrower: Dictionary, skill: SkillDefinition, thing: Dictionary, til
 	if thing.has("of_tile"):
 		lifted[thing.of_tile] = true
 	var struck := struck_at(thrower, thing, tile)
-	found.lands = comes_down_at(thing, tile, struck)
+	found.lands = comes_down_at(thrower, thing, tile, struck)
 	so_far.moved[thing.id] = [thing, thing.position]
 	thing.position = found.lands
 	for who in struck:
@@ -351,7 +389,8 @@ func throw_lines(thrower: Dictionary, skill: SkillDefinition, thing: Dictionary,
 		var weapon := _what_makes_a_weapon_of_it(thrower)
 		if weapon != "":
 			lines.append({"text": DOUBLED % weapon, "kind": "passive"})
-	lines.append({"text": STAYS_WHOLE if thing.object.survives_impact else (BREAKS_AND_GOES_OFF if _goes_off(thing) else BREAKS), "kind": "breaks"})
+	var breaks := BREAKS_AND_GOES_OFF if _goes_off(thing) else (_said_of_the_spill(BREAKS_AND_SPILLS, thing) if runs_out(thing) else BREAKS)
+	lines.append({"text": STAYS_WHOLE if thing.object.survives_impact else breaks, "kind": "breaks"})
 	return lines
 
 
@@ -400,8 +439,9 @@ func sheet_rows(thing: Dictionary) -> Array:
 		if carries(skill):
 			winds.append([wind_need(skill, thing), skill.name])
 	winds.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var breaks := _said_of_the_spill(SHEET_SPILLS, thing) if runs_out(thing) else SHEET_BREAKS
 	return [[SHEET_THROW, SHEET_NEEDS % need],
-		[SHEET_IMPACT, SHEET_IMPACT_SAYS % [_share(thing.object.throw_damage_modifier), SHEET_WHOLE if thing.object.survives_impact else SHEET_BREAKS]],
+		[SHEET_IMPACT, SHEET_IMPACT_SAYS % [_share(thing.object.throw_damage_modifier), SHEET_WHOLE if thing.object.survives_impact else breaks]],
 		[SHEET_WINDS, ", ".join(winds.map(func(wind): return "%s %d" % [wind[1], wind[0]]))]]
 
 
@@ -428,6 +468,37 @@ static func _share(share: float) -> String:
 ## Whether `thing` breaking where it lands does anything to whoever is round it.
 static func _goes_off(thing: Dictionary) -> bool:
 	return not thing.object.survives_impact and thing.object.blast_radius > 0
+
+
+## --- What runs out of it ---
+
+
+## Whether `thing` leaves something on the ground as it breaks.
+static func runs_out(thing: Dictionary) -> bool:
+	return thing.object.spill_rounds > 0 and thing.object.costly_radius > 0
+
+
+static func _said_of_the_spill(words: String, thing: Dictionary) -> String:
+	return words % [thing.object.spill_name.to_lower(), thing.object.spill_rounds]
+
+
+## `thing` has broken, whatever broke it (Combat._broken_up): the ground it made dear to cross stays so for a while, wherever it had come
+## to, with nothing leaking any more (the designer, 2026-12-25, of the Tar Cauldron: "When it applies its effect it also breaks").
+func spills(thing: Dictionary):
+	if not runs_out(thing):
+		return
+	var ground := battle._tiles_within(thing, thing.object.costly_radius)
+	if ground.is_empty():
+		return
+	var effect := EffectDefinition.new()
+	effect.type = EffectDefinition.EffectType.ZONE
+	effect.zone_costly = true
+	effect.zone_cost_spares_fliers = thing.object.costly_spares_fliers
+	effect.zone_colour = SPILT
+	battle.lay_zone_of_nobodys(thing.object.spill_name, ground, effect, thing.object.spill_rounds)
+	battle.update_information.emit(SPILLS % [thing.name, thing.object.spill_name.to_lower(), thing.object.spill_rounds])
+	battle.controller.update_points_weight()
+	battle.controller.queue_redraw()
 
 
 ## Whoever `thing` could strike or go off on, thrown to one or other of `tiles`.
@@ -459,7 +530,7 @@ func throw_thing(thrower: Dictionary, skill: SkillDefinition, thing: Dictionary,
 	var struck := struck_at(thrower, thing, destination)
 	battle.update_information.emit(THROWS % [thrower.name, thing.name] if struck.is_empty() \
 		else THROWS_AT % [thrower.name, thing.name, ", ".join(struck.map(func(other): return other.name))])
-	var landing := comes_down_at(thing, destination, struck)
+	var landing := comes_down_at(thrower, thing, destination, struck)
 	var from: Vector2i = thing.position
 	if landing != from:
 		var thrown_from: Vector2 = MoveFeel.middle_of(battle, thing)
@@ -837,6 +908,9 @@ func _goes(thing: Dictionary, so_far: Dictionary):
 				# A thing is thrown by no wind but the four that carry things.
 				if not so_far.gone.has(who.id) and not who.has("object"):
 					foresee_shoved(thing, who, object.blast_push, false, Combat._blast_throw(object), null, so_far)
+	if runs_out(thing):
+		for tile in battle._tiles_within(thing, object.costly_radius):
+			so_far.tiles[tile] = true
 	if thing.has("of_tile"):
 		lifted[thing.of_tile] = true
 	_put_away(thing, so_far)
@@ -889,6 +963,7 @@ static func _tell(shove: Dictionary, foreseen: Array):
 	if shove.stays != "":
 		if told.steps == 0:
 			told.stays = shove.stays
+			told.held_by = shove.held_by
 		return
 	for key in ["pulled", "to", "wall", "into", "at", "damage", "bump", "slid", "over_the_edge"]:
 		told[key] = shove[key]

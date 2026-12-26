@@ -125,6 +125,11 @@ func in_turn(these: Array):
 	combat.turn = 0
 
 
+## Whether the tar of a cauldron lies on `tile`.
+func tar_on(tile: Vector2i) -> bool:
+	return combat.zones.any(func(zone): return zone.name == "Tar" and zone.tiles.has(tile))
+
+
 func some_turns():
 	for i in ROUND:
 		await step("turn %d ends" % (i + 1), Callable(), func():
@@ -206,6 +211,7 @@ func at_fifty_four():
 	var him := striker()
 	var far_one := who("sorcerer")
 	var cauldron := thing_on(17, 17)
+	var another := thing_on(30, 12)
 	var urns := [thing_on(17, 12), thing_on(17, 14)]
 	var pair := [thing_on(20, 15), thing_on(21, 15)]
 	await step("Cyrus throws an urn", func():
@@ -215,21 +221,25 @@ func at_fifty_four():
 		put(him, Vector2i(20, 11)), func():
 		await casts("throw", Vector2i(17, 12), false, him.position))
 	ok(not urns[0].alive, "five tiles, at his strength")
-	await step("she throws one over the wall", func():
+	# In the room behind the wall, where the way in lets a throw through, and not where the wall is between them.
+	await step("she throws one through the way in", func():
 		out_of_the_way(Vector2i(14, 11), Vector2i(38, 11))
-		put(far_one, Vector2i(28, 6))
+		put(far_one, Vector2i(25, 4))
 		fresh(enfina, Vector2i(16, 14)), func():
 		await casts("throw", Vector2i(17, 14), false, far_one.position))
-	ok(not urns[1].alive and far_one.hp < 900, "at somebody in the room behind it", str(far_one.hp))
+	ok(not urns[1].alive and far_one.hp < 900, "at somebody in the room behind the wall", str(far_one.hp))
+	ok(combat.things_trial.landing_refusal(enfina, pair[0], Vector2i(17, 8)).begins_with("A wall or a shut door is in the way of"), "and not over it",
+		combat.things_trial.landing_refusal(enfina, pair[0], Vector2i(17, 8)))
 	await step("she throws a cauldron", func():
 		out_of_the_way(Vector2i(14, 11), Vector2i(38, 11))
 		fresh(enfina, Vector2i(18, 17)), func():
 		await casts("throw", Vector2i(17, 17), false, Vector2i(24, 16)))
-	ok(cauldron.alive and cauldron.position == Vector2i(24, 16), "it stays whole where it lands", str(cauldron.position))
-	await step("a Gust Blast carries it on", func():
+	ok(not cauldron.alive and cauldron.position == Vector2i(24, 16) and tar_on(Vector2i(24, 16)), "it breaks where it lands, and its tar stays there", str(cauldron.position))
+	await step("a Gust Blast carries the other off", func():
 		out_of_the_way(Vector2i(14, 11), Vector2i(38, 11))
-		fresh(prometheus, Vector2i(20, 16)), func():
-		await casts("gust_blast", Vector2i(24, 16)))
+		fresh(prometheus, Vector2i(26, 12)), func():
+		await casts("gust_blast", Vector2i(30, 12)))
+	ok(not another.alive and another.position == Vector2i(39, 12) and tar_on(Vector2i(39, 12)), "nine tiles, and there it breaks", str(another.position))
 	await step("a Wind Shot carries two kegs into a wall", func():
 		out_of_the_way(Vector2i(14, 11), Vector2i(38, 11))
 		fresh(prometheus, Vector2i(17, 15)), func():
@@ -250,9 +260,11 @@ func at_sixty_four():
 	await step("the longest throw there is", func():
 		out_of_the_way(Vector2i(14, 11), Vector2i(38, 11))
 		fresh(enfina, Vector2i(16, 14))
-		put(him, Vector2i(40, 14)), func():
+		put(him, Vector2i(36, 18)), func():
 		await casts("throw", Vector2i(17, 14), false, him.position))
-	ok(not urn.alive and him.hp < 900, "twenty-four tiles", str(him.hp))
+	ok(not urn.alive and him.hp < 900, "twenty-four tiles, past the end of the walls in the middle", str(him.hp))
+	ok(combat.things_trial.landing_refusal(enfina, keg, Vector2i(31, 14)).begins_with("A wall or a shut door is in the way of"), "and not over them",
+		combat.things_trial.landing_refusal(enfina, keg, Vector2i(31, 14)))
 	await step("a Zephyr Dart nudges a cauldron along", func():
 		out_of_the_way(Vector2i(14, 11), Vector2i(38, 11))
 		fresh(prometheus, Vector2i(14, 17)), func():

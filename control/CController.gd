@@ -1136,7 +1136,7 @@ func _passing_tiles(mover: Dictionary) -> Dictionary:
 	var passable := combat.tiles_to_pass(mover)
 	if mover.get("movement_class", 0) == 1 and Combat.footprint(mover) == Vector2i.ONE:
 		for tile in _occupied_spaces:
-			if tile != mover.position and not combat.combatants_at(tile).any(func(c): return Combat.is_wall(c) or c.get("combatant_key") == "door"):
+			if tile != mover.position and not combat.combatants_at(tile).any(Combat.stops_a_flier):
 				passable[tile] = true
 	return passable
 

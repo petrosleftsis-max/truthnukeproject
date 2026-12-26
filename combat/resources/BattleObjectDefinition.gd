@@ -103,6 +103,11 @@ class_name BattleObjectDefinition
 @export_range(0.0, 10.0, 0.05, "or_greater") var throw_damage_modifier: float = 0.0
 ## Whole where it lands when it is thrown. Off: it breaks there, and what it does when it breaks happens there.
 @export var survives_impact: bool = false
+## Broken, by a throw or anything else, it leaves the ground within Costly Radius of it as dear to cross as it made it, for this many
+## rounds (Tar Cauldron). 0: the ground is as it was.
+@export_range(0, 20, 1) var spill_rounds: int = 0
+## What a player reads lies there then: "Tar".
+@export var spill_name: String = ""
 
 @export_subgroup("Thrown To Be Eaten")
 ## Used, it is picked up and thrown, all for the one action Use costs, at somebody of the other side who Eats What Is Thrown
