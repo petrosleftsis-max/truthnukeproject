@@ -1159,6 +1159,25 @@ func _nearest_interactable(group: ExplorationParty = null) -> Interactable:
 	return current.get("chosen", best)
 
 
+## What player `id`'s interact key is for right now, by where it is in the scene, for the host (Net) - or "".
+func in_reach_of(id: int) -> String:
+	var group = groups.get(id)
+	var target := _nearest_interactable(group) if group != null and is_instance_valid(group) else null
+	return String(get_path_to(target)) if target != null else ""
+
+
+## That it is for `called` (in_reach_of, on their own machine), so long as it is in their reach here too.
+func choose_in_reach(id: int, called: String):
+	var group = groups.get(id)
+	if group == null or not is_instance_valid(group) or called == "":
+		return
+	_nearest_interactable(group)
+	for spot in _nearby_choice.get(id, {}).get("list", []):
+		if String(get_path_to(spot)) == called:
+			_nearby_choice[id]["chosen"] = spot
+			return
+
+
 ## --- In reach, it shows ---
 ##
 ## What the interact key would use right now is outlined, its prompt beside it (ReachMark; the proposals of 2026-11-16, section 3).
@@ -1659,6 +1678,7 @@ func _process(delta):
 	# here, one sprung there goes dark (Net).
 	if Net.follows():
 		_traps_gone_dark()
+		_broken_there()
 	else:
 		_watch_traps()
 	if _share_out_due():
@@ -2891,8 +2911,12 @@ func blink(tiles: int) -> bool:
 	for step in range(tiles, 0, -1):
 		var there := from + way.normalized() * Grid.tiles(step)
 		if is_walkable(there):
-			party.teleport(there)
+			var through := party
+			through.teleport(there)
 			_on_party_moved(there)
+			# Another machine's player's: there too (Net).
+			if through.puppet:
+				Net.set_down(through.player, there)
 			return true
 	return false
 
@@ -2928,6 +2952,59 @@ func _traps_gone_dark():
 		if is_instance_valid(trap) and trap.armed and Campaign.flag(trap.flag_for(map_path())):
 			trap.armed = false
 			trap.queue_redraw()
+
+
+## On a joiner: a wall or a door the host's map has seen come down since this one came up - its flag set - down here too.
+func _broken_there():
+	for wall in _walls:
+		if is_instance_valid(wall) and not wall.broken and Campaign.flag(wall.flag_for(map_path())):
+			wall.broken = true
+			_wall_is_down(wall)
+	for thing in _stands_on:
+		if thing is StealthDoor and is_instance_valid(thing) and not thing.broken and Campaign.flag(thing.broken_flag_for(map_path())):
+			thing.broken = true
+			_door_is_down(thing)
+
+
+## --- The things of a map nobody watches, over a network ---
+##
+## Doors, lamps and what lies about are the scene's own, not Campaign's. A watched map's watch tells the joiner how they stand
+## (StealthWatch.net_state); on any other the host says so itself (Net._say_how_it_stands), or a door opened on one machine stayed
+## shut on the other.
+
+
+func things_state() -> Dictionary:
+	var state := {}
+	for thing in _interactables:
+		if not is_instance_valid(thing):
+			continue
+		if thing is StealthDoor:
+			state[String(get_path_to(thing))] = thing.is_open
+		elif thing is Lamp:
+			state[String(get_path_to(thing))] = thing.lit
+		elif thing is StealthPickup:
+			state[String(get_path_to(thing))] = thing.taken
+	return {"map": map_path(), "things": state} if not state.is_empty() else {}
+
+
+func apply_things_state(said: Dictionary):
+	var state = said.get("things")
+	if stealth != null or said.get("map") != map_path() or not state is Dictionary:
+		return
+	for thing in _interactables:
+		if not is_instance_valid(thing):
+			continue
+		var how = state.get(String(get_path_to(thing)))
+		if typeof(how) != TYPE_BOOL:
+			continue
+		if thing is StealthDoor and thing.is_open != how:
+			thing.set_open(how)
+			if _tile_map != null:
+				set_tile_shut(_tile_map.local_to_map(_tile_map.to_local(thing.global_position)), not thing.passable())
+		elif thing is Lamp and thing.lit != how:
+			thing.set_lit(how)
+		elif thing is StealthPickup and how and not thing.taken:
+			thing.mark_taken()
 
 
 ## Who of the party could answer a trap going off, and with what - {"key",
@@ -3052,6 +3129,15 @@ func break_wall(wall: BreakableWall):
 		return
 	wall.broken = true
 	Campaign.set_flag(wall.flag_for(map_path()))
+	_wall_is_down(wall)
+	if stealth != null:
+		stealth.make_noise(wall.global_position, WALL_NOISE_TILES, true)
+
+
+## What a wall come down changes on the map, whoever brought it down: a way through, walked and seen.
+func _wall_is_down(wall: BreakableWall):
+	if _tile_map == null:
+		return
 	var tile := _tile_map.local_to_map(_tile_map.to_local(wall.global_position))
 	_wall_comes_down(wall)
 	set_tile_shut(tile, false)
@@ -3059,7 +3145,6 @@ func break_wall(wall: BreakableWall):
 	Actors.refresh_tile(tile)
 	if stealth != null:
 		stealth.wall_broken(tile)
-		stealth.make_noise(wall.global_position, WALL_NOISE_TILES, true)
 
 
 ## Brings `door` down for good (a MapChange's Breaks): open from now on, kept in its flag as one broken in a fight is.
@@ -3068,6 +3153,13 @@ func break_door(door: StealthDoor):
 		return
 	door.broken = true
 	Campaign.set_flag(door.broken_flag_for(map_path()))
+	_door_is_down(door)
+
+
+## What a door broken for good changes on the map, whoever broke it.
+func _door_is_down(door: StealthDoor):
+	if _tile_map == null:
+		return
 	var tile := _tile_map.local_to_map(_tile_map.to_local(door.global_position))
 	if stealth != null and is_instance_valid(stealth):
 		stealth._apply_door(door)

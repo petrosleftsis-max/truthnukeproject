@@ -8,7 +8,11 @@ extends "res://StealthHarness.gd"
 ## whoever began them, and the Players panel. And (the designer, 2026-10-31) a
 ## picture both players' on one screen, each with a pointer; a conversation's
 ## hold let go when its balloon goes; the camera drawn to whoever began one; and
-## Party Management, portraits and all, up for whoever joins the party.
+## Party Management, portraits and all, up for whoever joins the party. And on a
+## guarded map, what a second player begins - a disguise, a poisoned supper, a word
+## with a guard, a body, a dash - theirs from start to end, never the first's. And
+## the choice of whom to play, put up for whoever joins over a network, following
+## the party while it is up.
 
 
 func suite() -> String:
@@ -24,6 +28,9 @@ func run_sections():
 	the_gate()
 	await walking_together()
 	await watched_together()
+	await what_the_second_begins()
+	await who_is_known_at_once()
+	await seen_by_either()
 	await turns_in_a_fight()
 	await held_by_one()
 	await the_panel()
@@ -35,6 +42,7 @@ func run_sections():
 	await the_camera_to_a_talk()
 	await someone_joins()
 	one_player_to_a_machine()
+	whom_the_joiner_plays()
 	await a_puppet_eases()
 	each_their_own_lead()
 	Coop.reset()
@@ -127,6 +135,60 @@ func one_player_to_a_machine():
 	MenuPause.release(theirs)
 	theirs.queue_free()
 	Coop.focus = Coop.ANYONE
+	Coop.reset()
+	log_line("")
+
+
+## Whom the joiner plays (CharacterChoice), while the host plays on: it goes on offering whoever is in the party by then. It used to keep
+## to who there was as it opened, so on a map begun with Cyrus alone it said so whoever had joined since, with only Done to press.
+func whom_the_joiner_plays():
+	log_line("======== whom the joiner plays, as the party changes ========")
+	Coop.reset()
+	Coop.join(Coop.KEYBOARD)
+	Coop.join(2)
+	Coop.players[0].peer = 1
+	Coop.players[1].peer = 5
+	Coop.local_peer = 5
+	Coop.networked = true
+	var party_before: Array = Array(Campaign.party_order).duplicate()
+	var state_before: Dictionary = Campaign.party_state.duplicate(true)
+	Campaign.controllers.clear()
+	Campaign.party_state.clear()
+	Campaign.party_order.assign(["cyrus"])
+	var choice := CharacterChoice.new()
+	var chosen := []
+	choice.chosen.connect(func(keys): chosen.append(keys))
+	add_child(choice)
+	var offered := func(): return choice._row.get_children().map(func(pick): return str(pick.name))
+	ok(offered.call() == ["cyrus"] and choice._buttons.cyrus.disabled and choice._note.text.begins_with("There is only Cyrus"),
+		"one in the party: nobody to choose, and it says so", choice._note.text)
+	Campaign.party_order.append("enfina")
+	Campaign.party_changed.emit()
+	ok(offered.call() == ["cyrus", "enfina"] and not choice._buttons.cyrus.disabled and not choice._buttons.enfina.disabled and choice._note.text == "",
+		"Enfina joins the party meanwhile: both offered", "%s | %s" % [offered.call(), choice._note.text])
+	ok(choice.picked().is_empty(), "  and nobody chosen for them")
+	choice._buttons.enfina.button_pressed = true
+	Campaign.party_order.append("alithia")
+	Campaign.party_changed.emit()
+	ok(offered.call() == ["cyrus", "enfina", "alithia"] and choice.picked() == ["enfina"], "another joins: whom they had pressed is still pressed",
+		"%s of %s" % [choice.picked(), offered.call()])
+	Campaign.party_order.append("prometheus")
+	Campaign.controllers["prometheus"] = 1
+	Campaign.party_changed.emit()
+	ok(choice.picked() == ["enfina", "prometheus"], "one more, the host having handed him over: pressed too", "%s" % [choice.picked()])
+	Campaign.fall_outside(["enfina"])
+	ok(offered.call() == ["cyrus", "alithia", "prometheus"] and choice.picked() == ["prometheus"], "somebody fallen is not offered",
+		"%s of %s" % [choice.picked(), offered.call()])
+	choice._buttons.alithia.button_pressed = true
+	choice._buttons.cyrus.button_pressed = true
+	ok(choice.picked() == ["alithia", "prometheus"] and choice._note.text.contains("keeps"), "the host still keeps one of them", choice._note.text)
+	choice._done_button.pressed.emit()
+	ok(chosen == [["alithia", "prometheus"]], "Done: those two", "%s" % [chosen])
+	Campaign.party_order.assign(party_before)
+	Campaign.party_state = state_before
+	Campaign.controllers.clear()
+	Coop.networked = false
+	Coop.local_peer = 0
 	Coop.reset()
 	log_line("")
 
@@ -386,6 +448,267 @@ func watched_together():
 	var fight := watch.build_fight()
 	var his := fight.spawns.filter(func(each): return each.combatant_key == "cyrus")
 	ok(his.size() == 1 and gap(his[0].position, spot) <= 1.0, "  and a fight starts with him there")
+	await close_map(m)
+	Coop.reset()
+
+
+## Two players on a guarded map, Cyrus the second's: a guard looking left at the post, the first player's group far from him.
+## {m, watch, guard, mine, theirs}, or empty.
+func two_on_a_guarded_map(guard_faces: float = 180.0) -> Dictionary:
+	# One at the table as the map comes up: with two, and a party nobody has shared out yet, it opens on the panel that asks - a
+	# menu, which holds the game.
+	Coop.reset()
+	var m := await open_map()
+	Campaign.add_member("alithia")
+	await settle(2)
+	two_players(["cyrus"])
+	await settle(3)
+	var guard := add_guard(m, "Fooled", m.post, guard_faces)
+	guard.recognises = Guard.Recognises.NO_DISGUISE
+	var away := out_of_sight_of(m, row(m.post))
+	m["guard"] = guard
+	m["far"] = away
+	# Both out of his sight before he begins to look: they come up beside his post.
+	if away != NOWHERE and m.scene.groups.get(1) != null:
+		m.scene.groups[1].teleport(at(m, away))
+	if get_tree().paused or m.scene.is_holding():
+		ok(false, "(nothing holds the game)", "paused %s, held %s" % [get_tree().paused, m.scene.is_holding()])
+	return m
+
+
+## What a player begins on a guarded map and takes a moment over is theirs all through: their own group waits, it comes out of
+## their own bag and onto their own leader, and they walk on after. (Over by the time a frame goes round, nobody's press is
+## being acted out any more: it all ended as the first player's, and the second's group waited for good.)
+func what_the_second_begins():
+	log_line("======== what a second player begins on a guarded map ========")
+	var m := await two_on_a_guarded_map()
+	var scene: ExplorationScene = m.scene
+	var post: Vector2i = m.post
+	var supper := Edible.new()
+	supper.eater = "Fooled"
+	supper.eaten_after_seconds = 600.0
+	place(m, supper, m.far, "Supper")
+	Campaign.give_item("cyrus", "priest_robes")
+	Campaign.give_item("cyrus", "emetic_powder")
+	var watch: StealthWatch = await watch_it(m, m.far)
+	var mine: ExplorationParty = scene._main_party
+	var theirs: ExplorationParty = scene.groups.get(1)
+	var guard: Guard = m.guard
+	if theirs == null or m.far == NOWHERE:
+		ok(false, "(Player 2's group, and somewhere out of his sight)")
+		await close_map(m)
+		return
+	theirs.teleport(at(m, m.far))
+	await settle(2)
+
+	Coop.acting = 1
+	ok(watch.wear("priest_robes"), "Player 2 starts putting robes on")
+	Coop.acting = Coop.ANYONE
+	ok(theirs.rooted and not mine.rooted, "  their group waits for it, and not Player 1's")
+	watch._bar.refresh()
+	ok(watch._bar._status.text.begins_with("Changing into"), "  the one bar on the screen they share says so", watch._bar._status.text)
+	ok(await until(func(): return watch.changing_into() == "", StealthWatch.DISGUISE_SECONDS + 1.0), "  a few seconds later it is done")
+	ok(watch.worn_by("cyrus") == "priest_robes", "  and it is Cyrus who is in them", "%s, caught by %s: %s %s" % [
+		watch._worn, watch.spotted_by, watch.last_seen_key, watch.incidents])
+	ok(not theirs.rooted and not mine.rooted, "  and Player 2 walks on")
+	ok(is_zero_approx(theirs.leader.rotation) and theirs.leader.scale == Vector2.ONE, "  standing straight again",
+		"%s %s" % [theirs.leader.rotation, theirs.leader.scale])
+	theirs.rooted = false
+
+	Coop.acting = 1
+	ok(watch.lace(supper, "emetic_powder"), "Player 2 stirs a powder into a supper",
+		"%s, caught by %s, %s %s" % [watch.lace_refusal(), watch.spotted_by, supper.eaten, supper.poisoned_with])
+	Coop.acting = Coop.ANYONE
+	ok(theirs.rooted and not mine.rooted, "  their group waits, and not Player 1's")
+	ok(await until(func(): return watch.lacing() == "", StealthWatch.LACE_SECONDS + 1.0), "  a few seconds later it is done")
+	ok(supper.poisoned_with == "emetic_powder" and Campaign.count_of("cyrus", "emetic_powder") == 0,
+		"  it is in, and out of Cyrus's bag", "%s, %d left" % [supper.poisoned_with, Campaign.count_of("cyrus", "emetic_powder")])
+	ok(not theirs.rooted and theirs.leader.scale == Vector2.ONE, "  and Player 2 walks on", "%s %s" % [theirs.rooted, theirs.leader.scale])
+	theirs.rooted = false
+
+	# Beside the guard, in the robes he takes at face value.
+	theirs.teleport(at(m, post + Vector2i.RIGHT))
+	await settle(2)
+	watch._worn["cyrus"] = "priest_robes"
+	watch.raise_alert(0.5)
+	# Something in Player 1's reach is not Player 2's to use, and does not stop them talking.
+	supper.queue_free()
+	await settle(2)
+	var sign := ExamineInteractable.new()
+	sign.text = "A notice, nailed up."
+	scene.get_node("Map").add_child(sign)
+	sign.global_position = mine.leader.global_position
+	scene._interactables.append(sign)
+	scene._update_prompt()
+	ok(scene._current_target == sign, "(a notice by Player 1)", "%s" % [scene._current_target])
+	Coop.acting = 1
+	watch._bar._act(key_event(KEY_E))
+	Coop.acting = Coop.ANYONE
+	ok(guard.mood == Guard.Mood.CHATTING and theirs.rooted and not mine.rooted, "Player 2's E beside the guard: a word with him, their group waiting",
+		"mood %s, %s %s" % [guard.mood, theirs.rooted, mine.rooted])
+	ok(await until(func(): return watch.leader_says != "", 1.0) and watch.get("_busy_group") == theirs, "  said over Player 2's leader")
+	ok(await until(func(): return watch.alert_level() == "Calm", StealthWatch.REASSURE_SECONDS + 1.0), "  the map settles")
+	ok(not theirs.rooted, "  and Player 2 walks on")
+	theirs.rooted = false
+	# And the other way about: something in their own reach is what their E is for, whatever Player 1 is beside.
+	guard.reassured = false
+	watch.raise_alert(0.5)
+	sign.global_position = theirs.leader.global_position
+	scene._update_prompt()
+	Coop.acting = 1
+	var talked := watch.talk_on_interact()
+	Coop.acting = Coop.ANYONE
+	ok(not talked and watch._reassuring == null, "with a notice in their own reach, their E is for that")
+	watch._stop_reassuring()
+
+	# The map gone in the middle of it: nobody is left waiting.
+	theirs.teleport(at(m, m.far))
+	watch._worn.erase("cyrus")
+	await settle(2)
+	Coop.acting = 1
+	ok(watch.wear("priest_robes"), "(and starting to change again)")
+	Coop.acting = Coop.ANYONE
+	watch._stop_changing()
+	ok(not theirs.rooted, "stopped half-way, Player 2 walks on")
+	await close_map(m)
+	Coop.reset()
+
+
+## Whoever is at something nobody innocent does is known at once - and nobody else, the first player's leader least of all,
+## walking about in a disguise while it is the second who has his hands full elsewhere. And how fast a guard grows sure of
+## somebody is by whether they dash, not by whether the first player does.
+func who_is_known_at_once():
+	log_line("======== who is known at once ========")
+	var m := await two_on_a_guarded_map(0.0)
+	var scene: ExplorationScene = m.scene
+	var post: Vector2i = m.post
+	Campaign.give_item("cyrus", "priest_robes")
+	var watch: StealthWatch = await watch_it(m, m.far)
+	var mine: ExplorationParty = scene._main_party
+	var theirs: ExplorationParty = scene.groups.get(1)
+	var guard: Guard = m.guard
+	if theirs == null or m.far == NOWHERE:
+		ok(false, "(Player 2's group, and somewhere out of his sight)")
+		await close_map(m)
+		return
+	var firsts: String = Coop.keys_of(0)[0]
+	theirs.teleport(at(m, m.far))
+	mine.teleport(at(m, post + Vector2i.RIGHT * 3))
+	Campaign.give_item(firsts, "priest_robes")
+	for key in Coop.keys_of(0):
+		if key != firsts:
+			mine.sprite_for(key).global_position = at(m, m.far)
+	watch._worn[firsts] = "priest_robes"
+	watch.suspicion[guard] = 0.0
+	Coop.acting = 1
+	var began := watch.wear("priest_robes")
+	Coop.acting = Coop.ANYONE
+	ok(began and watch.sees(guard, tile_at(m, mine.position_of_leader())), "(Player 1's leader robed in his view, Player 2 changing far off)")
+	await settle(10)
+	await wait(0.4)
+	ok(watch.spotted_by == null, "Player 2 changing clothes out of sight gives nobody else away", "%s" % watch.last_seen_key)
+	watch._stop_changing()
+	await close_map(m)
+
+	m = await two_on_a_guarded_map(0.0)
+	scene = m.scene
+	Campaign.give_item("cyrus", "priest_robes")
+	watch = await watch_it(m, m.far)
+	theirs = scene.groups.get(1)
+	guard = m.guard
+	theirs.teleport(at(m, m.post + Vector2i.RIGHT * 3))
+	watch.suspicion[guard] = 0.0
+	Coop.acting = 1
+	watch.wear("priest_robes")
+	Coop.acting = Coop.ANYONE
+	ok(await until(func(): return watch.spotted_by == guard, 2.0) and watch.last_seen_key == "cyrus" and watch.last_cause == "Caught",
+		"in his view, Player 2 is known at once: Cyrus", "%s %s %s, in his view %s, held %s, changing %s by %s" % [watch.spotted_by, watch.last_seen_key, watch.last_cause,
+			watch.sees(guard, tile_at(m, theirs.position_of_leader())), scene.is_holding(), watch.changing_into(), watch.get("_busy_key")])
+	ok(not theirs.rooted, "  and what he was at stops there")
+	await close_map(m)
+
+	# A dash is whoever dashes' own.
+	var slow := await how_sure_of_the_second(false, false)
+	var firsts_dash := await how_sure_of_the_second(true, false)
+	var own_dash := await how_sure_of_the_second(false, true)
+	ok(slow > 0.0 and absf(firsts_dash - slow) < slow * 0.5, "Player 1 dashing, far off, makes nobody surer of Player 2",
+		"%.3f, %.3f with it" % [slow, firsts_dash])
+	ok(own_dash > slow * 2.0, "Player 2 dashing in his view does", "%.3f, %.3f dashing" % [slow, own_dash])
+	Coop.reset()
+
+
+## How sure a guard grows of Player 2 in his view over a few frames, Player 1 far off - either of them dashing.
+func how_sure_of_the_second(first_dashes: bool, second_dashes: bool) -> float:
+	var m := await two_on_a_guarded_map(0.0)
+	var scene: ExplorationScene = m.scene
+	var watch: StealthWatch = await watch_it(m, m.far)
+	var mine: ExplorationParty = scene._main_party
+	var theirs: ExplorationParty = scene.groups.get(1)
+	theirs.teleport(at(m, m.post + Vector2i.RIGHT * 4))
+	# Held as they are, dashing or not: a real one is over in a moment.
+	for group in [mine, theirs]:
+		group.set_process(false)
+	mine.dashing = first_dashes
+	theirs.dashing = second_dashes
+	watch.set_process(false)
+	watch.suspicion[m.guard] = 0.0
+	for i in 6:
+		watch._process(1.0 / 60.0)
+	var sure: float = watch.suspicion[m.guard]
+	mine.dashing = false
+	theirs.dashing = false
+	await close_map(m)
+	return sure
+
+
+## On a map that shows only the guards somebody can see: whichever player's leader sees one. And a body is dragged at the pace of
+## whoever drags it.
+func seen_by_either():
+	log_line("======== guards shown to either player ========")
+	var m := await two_on_a_guarded_map(0.0)
+	var scene: ExplorationScene = m.scene
+	m.setup.guards_seen_only_in_sight = true
+	Campaign.add_member("enfina")
+	await settle(3)
+	var watch: StealthWatch = await watch_it(m, m.far)
+	var mine: ExplorationParty = scene._main_party
+	var theirs: ExplorationParty = scene.groups.get(1)
+	var guard: Guard = m.guard
+	theirs.teleport(at(m, m.far))
+	watch.set_process(false)
+	watch.suspicion[guard] = 0.0
+	watch._update_what_is_shown()
+	ok(not guard.visible, "(out of both players' sight, he is not drawn)")
+	theirs.teleport(at(m, behind(m, m.post)))
+	watch.suspicion[guard] = 0.0
+	watch._update_what_is_shown()
+	ok(guard.visible, "Player 2 has him in view, and Player 1 has not: he is drawn")
+	# Dragged by Cyrus: at a body's pace, though it is Enfina who leads Player 1's group and could carry him at her own.
+	Campaign.lead_within(Coop.keys_of(0), "enfina")
+	await settle(3)
+	mine = scene._main_party
+	theirs = scene.groups.get(1)
+	theirs.teleport(at(m, m.post + Vector2i.RIGHT))
+	guard.knock_out()
+	Coop.acting = 1
+	var picked := watch.drag(guard)
+	Coop.acting = Coop.ANYONE
+	watch._set_pace()
+	ok(picked and Campaign.leader() == "enfina" and is_equal_approx(theirs.pace, StealthWatch.DRAG_PACE), "Cyrus drags a body at a body's pace, Enfina leading Player 1's group",
+		"%s %s %s" % [picked, Campaign.leader(), theirs.pace])
+	watch._let_go()
+	Campaign.controllers["enfina"] = 1
+	Campaign.controllers["cyrus"] = 0
+	Coop.players_changed.emit()
+	await settle(3)
+	theirs = scene.groups.get(1)
+	theirs.teleport(at(m, m.post + Vector2i.RIGHT))
+	Coop.acting = 1
+	picked = watch.drag(guard)
+	Coop.acting = Coop.ANYONE
+	watch._set_pace()
+	ok(picked and is_equal_approx(theirs.pace, 1.0), "and Enfina, Player 2's, at her own", "%s %s" % [picked, theirs.pace])
+	watch._let_go()
 	await close_map(m)
 	Coop.reset()
 

@@ -496,10 +496,13 @@ func carries_them():
 	m.scene.begin_stealth()
 	await settle()
 	var watch = m.scene.stealth
-	Campaign.party_order = ["enfina", "cyrus"]
-	ok(watch._carries_at_full_pace(), "she leads: at her full pace", Campaign.leader())
-	Campaign.party_order = ["cyrus", "enfina"]
-	ok(not watch._carries_at_full_pace(), "he leads: not", Campaign.leader())
+	# As the game does it, so the walking line follows: it is by whoever leads the group.
+	Campaign.set_party(["enfina", "cyrus"], 64)
+	await settle()
+	ok(watch._carries_at_full_pace(m.scene.party), "she leads: at her full pace", Campaign.leader())
+	Campaign.set_leader("cyrus")
+	await settle()
+	ok(not watch._carries_at_full_pace(m.scene.party), "he leads: not", Campaign.leader())
 	close_map(m)
 	await settle()
 	Campaign.reset()

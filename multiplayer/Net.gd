@@ -106,7 +106,7 @@ const DISCOVERY_PORT := 24701
 const BEACON := "MOT-HOST"
 ## What the two machines say to each other. Bumped whenever that changes; a
 ## joiner with another is turned away.
-const PROTOCOL := 14
+const PROTOCOL := 15
 const BEACON_SECONDS := 1.0
 ## How long a game goes unheard before the Join list forgets it.
 const FORGET_SECONDS := 4.0
@@ -137,8 +137,11 @@ const CATCH_UP_SPEED := 8.0
 ## The presses on a map that do something to the world, which on a joiner are
 ## the host's to act on. Throwing (T) and the Outside Spell key (G) are not
 ## among them: their aiming and their choices are the joiner's own, on its own
-## screen, and what they come to is done on the host (do_on_host).
-const HOSTS_PRESSES: Array[StringName] = [&"interact", &"swap_leader", &"dash", &"listen", &"vault",
+## screen, and what they come to is done on the host (do_on_host). Nor are the
+## dash and the vault: they move the joiner's own line, which walks on its own
+## machine - and that it dashed is told (do_on_host, "dash"). Done on the host,
+## as until 2026-12-25, they moved a copy that only goes where it is said to be.
+const HOSTS_PRESSES: Array[StringName] = [&"interact", &"swap_leader", &"listen",
 	&"ambush", &"take_off_disguise", &"next_disguise", &"take_down", &"pick_pocket"]
 ## Presses acted on by both: what they change is the joiner's own line.
 const BOTH_PRESSES: Array[StringName] = [&"stay_here", &"call_party"]
@@ -186,7 +189,16 @@ var _arriving_as_it_stands := false
 var _walk_clock := 0.0
 ## Player id -> [where, facing left, walking, msec] as last said.
 var _walk_said := {}
+## Where a press was made (_as_they_stood): how many walks each player here has had said for them, how many of another machine's
+## player's are heard or passed over by now, and how often each has been set down somewhere by the host (set_down) - by _seat,
+## so that whoever sits down there next starts from nothing.
+var _walks_said := {}
+var _walks_heard := {}
+var _set_downs := {}
 var _watch_clock := 0.0
+## What was last said of a map nobody watches (_say_how_it_stands), and when.
+var _things_said := 0
+var _things_said_at := 0
 ## The fight being played here, and how many turns of it have begun.
 var _fight: Combat = null
 var fight_turn := 0
@@ -520,6 +532,10 @@ func _close():
 	_catch_up_due = {}
 	_known_answers.clear()
 	_picks.clear()
+	_walks_said.clear()
+	_walks_heard.clear()
+	_set_downs.clear()
+	_things_said = 0
 	_close_choice()
 	_close_request()
 	_end_catching_up()
@@ -1517,21 +1533,6 @@ func _time_passes(minutes, seconds):
 		Campaign.play_time_passing(minutes, seconds)
 
 
-## A flare has gone up on the host's map (ExplorationScene.flare_up): on the other machine's too.
-func flare_there(at: Vector2, seconds: float):
-	if is_host() and with_another():
-		_flare_there.rpc(at, seconds)
-
-
-@rpc("authority", "reliable")
-func _flare_there(at, seconds):
-	if not follows() or typeof(at) != TYPE_VECTOR2 or typeof(seconds) != TYPE_FLOAT or seconds <= 0.0 or seconds > 600.0:
-		return
-	var scene = get_tree().current_scene
-	if scene != null and scene.has_method("flare_up"):
-		scene.flare_up(at, seconds)
-
-
 ## The party has shrunk on the host's map, or stopped being: on the joiner's too, whose own feet need to know (ExplorationScene.shrink_party).
 func shrink_there(seconds: float):
 	if is_host() and with_another():
@@ -1753,21 +1754,38 @@ func _check(turn: int):
 	# now are not the fight as it was then.
 	if turn < fight_turn - 1:
 		return
-	var numbers := {}
-	for comb in _fight.combatants:
-		numbers[comb.get("id", -1)] = [comb.get("hp", 0), comb.get("position", Vector2i.ZERO), comb.get("alive", false)]
-	_put_right.rpc(turn, numbers)
+	_put_right.rpc(turn, numbers_of(_fight), _fight_stands_at())
 
 
 @rpc("authority", "reliable")
-func _put_right(turn, numbers):
-	if not follows() or not in_a_shared_fight() or typeof(numbers) != TYPE_DICTIONARY:
+func _put_right(turn, numbers, stands_at):
+	if not follows() or not in_a_shared_fight() or typeof(numbers) != TYPE_DICTIONARY or not is_plain(numbers):
 		return
 	push_warning("Net: this fight parted from the host's at turn %d; put right from it." % turn)
+	put_right_by(_fight, numbers, stands_at is Array and not stands_at.is_empty() and stands_at == _fight_stands_at())
+
+
+## Everybody in `combat` in numbers, by id: health, tile, up or down, the castings left at each gate, what they have spent until a rest
+## (Combat.SPENT_UNTIL_REST) and how much is left of their tether, below 0 with none.
+static func numbers_of(combat: Combat) -> Dictionary:
+	var numbers := {}
+	for comb in combat.combatants:
+		var spent := {}
+		for key in Combat.SPENT_UNTIL_REST:
+			if comb.has(key):
+				spent[key] = comb[key]
+		numbers[comb.get("id", -1)] = [comb.get("hp", 0), comb.get("position", Vector2i.ZERO), comb.get("alive", false),
+			comb.get("spell_slots", []), spent, float(comb.tether.bar) if Combat.holds_tether(comb) else -1.0]
+	return numbers
+
+
+## `combat` put right by those of another machine (numbers_of). What is spent only `in_step`, both fights standing at the same move:
+## a casting the other has made and this one has still to be told of would be paid twice.
+static func put_right_by(combat: Combat, numbers: Dictionary, in_step: bool):
 	for comb_id in numbers:
-		var comb: Dictionary = _fight._combatant_by_id(int(comb_id))
+		var comb: Dictionary = combat._combatant_by_id(int(comb_id))
 		var said = numbers[comb_id]
-		if comb.is_empty() or not said is Array or said.size() < 3 or typeof(said[1]) != TYPE_VECTOR2I:
+		if comb.is_empty() or not said is Array or said.size() < 6 or typeof(said[1]) != TYPE_VECTOR2I or not said[3] is Array or not said[4] is Dictionary:
 			continue
 		comb.hp = int(said[0])
 		comb.alive = bool(said[2])
@@ -1776,9 +1794,23 @@ func _put_right(turn, numbers):
 			comb.position = said[1]
 			var sprite = comb.get("sprite")
 			if sprite != null and is_instance_valid(sprite):
-				sprite.position = _fight.controller.tile_map.map_to_local(said[1])
-			_fight.controller.reposition_combatant(was, said[1])
-	_fight.update_combatants.emit(_fight.combatants)
+				sprite.position = combat.controller.tile_map.map_to_local(said[1])
+			combat.controller.reposition_combatant(was, said[1])
+		if not in_step:
+			continue
+		if comb.has("spell_slots"):
+			comb.spell_slots = said[3].duplicate()
+		for key in Combat.SPENT_UNTIL_REST:
+			if said[4].has(key):
+				comb[key] = said[4][key].duplicate() if said[4][key] is Array or said[4][key] is Dictionary else said[4][key]
+			else:
+				comb.erase(key)
+		if Combat.holds_tether(comb):
+			if float(said[5]) > 0.0:
+				comb.tether.bar = float(said[5])
+			else:
+				combat.snap_tether(comb, "worn through")
+	combat.update_combatants.emit(combat.combatants)
 
 
 ## --- Played afar ---
@@ -3058,8 +3090,49 @@ func _say_how_it_stands(delta: float):
 		return
 	_watch_clock = 1.0 / WATCHES_A_SECOND
 	var scene := _map()
-	if scene != null and scene.stealth != null and not scene.stealth.puppet:
-		_watched.rpc(scene.stealth.net_state())
+	if scene == null:
+		return
+	if scene.stealth != null:
+		if not scene.stealth.puppet:
+			var state: Dictionary = scene.stealth.net_state()
+			var often := {}
+			for part in WATCHED_OFTEN:
+				often[part] = state[part]
+				state.erase(part)
+			_watched.rpc(often)
+			state["map"] = often.map
+			if _is_news(state):
+				_watched.rpc(state)
+		return
+	# Nobody watches: its doors, its lamps and what has been taken.
+	var things := scene.things_state()
+	if not things.is_empty() and _is_news(things):
+		_things_are.rpc(things)
+
+
+## What is said of a watched map every time: who is where, and what they make of it. The rest (StealthWatch.net_state) is said as it
+## changes. All of it at once outgrows a packet on a map with many guards, lamps and doors, and ENet then holds back whatever comes
+## after until every piece has got there.
+const WATCHED_OFTEN: Array[String] = ["map", "alert", "floor", "guards", "ears", "ripples"]
+
+
+## Whether `said` is anything but what was last said of how a map stands - or that was long enough ago to say it again, for one
+## lost on the way.
+func _is_news(said: Dictionary) -> bool:
+	var digest := hash(said)
+	var now := Time.get_ticks_msec()
+	if digest == _things_said and now - _things_said_at < WALK_ANYWAY_SECONDS * 1000.0:
+		return false
+	_things_said = digest
+	_things_said_at = now
+	return true
+
+
+@rpc("authority", "unreliable_ordered")
+func _things_are(state):
+	var scene := _map()
+	if follows() and typeof(state) == TYPE_DICTIONARY and scene != null and not SceneTransition.is_changing():
+		scene.apply_things_state(state)
 
 
 @rpc("authority", "unreliable_ordered")
@@ -3102,8 +3175,85 @@ func _say_where(delta: float):
 		if not last.is_empty() and last.slice(0, 4) == said and now - last[4] < WALK_ANYWAY_SECONDS * 1000.0:
 			continue
 		_walk_said[id] = said + [now]
-		_walked.rpc(id, said[0], said[1], said[2], said[3])
+		var seat := _seat(id)
+		_walks_said[seat] = int(_walks_said.get(seat, 0)) + 1
+		_walked.rpc(id, said[0], said[1], said[2], said[3], _walks_said[seat], int(_set_downs.get(seat, 0)))
 	_say_where_the_familiar_is(scene, now)
+
+
+## Player `id` at the machine they are at: what is counted of their walks is counted by it.
+func _seat(id: int) -> String:
+	return "%d:%d" % [Coop.players[id].peer if id >= 0 and id < Coop.players.size() else -1, id]
+
+
+## --- Where a press was made ---
+##
+## A press on the joiner and the walk it says go by different ways (the one is sent again until it gets there, the other is let go
+## if it is lost), so over a line that is slow or loses things the host may hear of a throw after a walk that came later, or before
+## the steps that led up to it - and judge it from where the player's group is drawn there by then. So each press goes with where
+## the group stood as it was made (_stands_here), and is acted out from there (_as_they_stood; the designer's part 4, 2026-12-25).
+
+
+## Of this machine's player `id`: where their group stands, how many of its walks have been said by now, how often the host has
+## set it down, and which way its keys are held - or [].
+func _stands_here(id: int) -> Array:
+	var scene := _map()
+	var group = scene.groups.get(id) if scene != null else null
+	if group == null or not is_instance_valid(group) or group.leader == null:
+		return []
+	var seat := _seat(id)
+	return [group.position_of_leader(), int(_walks_said.get(seat, 0)), int(_set_downs.get(seat, 0)), group.held_direction()]
+
+
+## `doing`, with player `id`'s group where it stood on their own machine as they did it - then back where it is drawn here, unless
+## what was done has moved it. A `stands` that makes no sense here, or is of before it was set down somewhere, is passed over.
+func _as_they_stood(id: int, stands, doing: Callable):
+	var scene := _map()
+	var group = scene.groups.get(id) if scene != null else null
+	var seat := _seat(id)
+	if group == null or not is_instance_valid(group) or not group.puppet or group.leader == null \
+			or typeof(stands) != TYPE_ARRAY or stands.size() != 4 or typeof(stands[0]) != TYPE_VECTOR2 or typeof(stands[1]) != TYPE_INT \
+			or typeof(stands[2]) != TYPE_INT or typeof(stands[3]) != TYPE_VECTOR2 or not stands[3].is_finite() \
+			or stands[2] != int(_set_downs.get(seat, 0)) or not scene.is_walkable(stands[0]) or Actors.is_moving(group.leader):
+		doing.call()
+		return
+	var drawn: Vector2 = group.position_of_leader()
+	var leader: Node2D = group.leader
+	# Nothing they walked before this press is news any more.
+	if stands[1] >= int(_walks_heard.get(seat, 0)):
+		_walks_heard[seat] = stands[1]
+		group.said_to_be(stands[0])
+	group.stand_in(stands[0])
+	group.held_there = stands[3].limit_length(1.0)
+	doing.call()
+	if not is_instance_valid(group):
+		return
+	group.held_there = Vector2.ZERO
+	if group.leader == leader and is_instance_valid(leader) and leader.position == stands[0] and not Actors.is_moving(leader):
+		group.stand_in(drawn)
+
+
+## The host: player `id`'s group has been set down at `at` by something done here (Blink). It goes there on their own machine too,
+## which is the one that says where it walks - and whatever that said before it heard is passed over (_walked).
+func set_down(id: int, at: Vector2):
+	if not is_host() or id < 0 or id >= Coop.players.size() or Coop.is_local(id):
+		return
+	var seat := _seat(id)
+	_set_downs[seat] = int(_set_downs.get(seat, 0)) + 1
+	_stand_there.rpc_id(Coop.players[id].peer, id, at, _set_downs[seat])
+
+
+@rpc("authority", "reliable")
+func _stand_there(id, at, times):
+	if not follows() or typeof(id) != TYPE_INT or typeof(at) != TYPE_VECTOR2 or typeof(times) != TYPE_INT or not Coop.is_local(id):
+		return
+	_set_downs[_seat(id)] = times
+	var scene := _map()
+	var group = scene.groups.get(id) if scene != null else null
+	if group == null or not is_instance_valid(group) or group.puppet or not at.is_finite():
+		return
+	group.teleport(at)
+	group.moved.emit(at)
 
 
 ## Alithia's familiar (FamiliarKeeper): the host says how it stands whenever
@@ -3170,13 +3320,19 @@ func _scout_order(id, separate):
 			_scout_order.rpc(id, separate)
 
 
+## `count` is how many this makes of theirs, and `set_downs` how often they had been set down by then: one older than a press
+## already acted out (_as_they_stood), or of before the host put them somewhere else, is not where they are.
 @rpc("any_peer", "unreliable_ordered")
-func _walked(id, at, facing_left, walking, creeping):
+func _walked(id, at, facing_left, walking, creeping, count, set_downs):
 	if typeof(id) != TYPE_INT or typeof(at) != TYPE_VECTOR2 or typeof(facing_left) != TYPE_BOOL or typeof(walking) != TYPE_BOOL \
-			or typeof(creeping) != TYPE_BOOL:
+			or typeof(creeping) != TYPE_BOOL or typeof(count) != TYPE_INT or typeof(set_downs) != TYPE_INT:
 		return
 	if not _sent_by_whoever_plays(id):
 		return
+	var seat := _seat(id)
+	if count <= int(_walks_heard.get(seat, 0)) or is_host() and set_downs != int(_set_downs.get(seat, 0)):
+		return
+	_walks_heard[seat] = count
 	var scene := _map()
 	if scene == null or not scene.groups.has(id):
 		return
@@ -3218,14 +3374,18 @@ func forwards(event: InputEvent) -> bool:
 		var pressed := false
 		for action in HOSTS_PRESSES:
 			if Pad.went_down(event, action):
-				_press.rpc_id(1, player, {"kind": "action", "action": String(action), "pointed": _pointed_here()})
+				_press.rpc_id(1, player, {"kind": "action", "action": String(action), "pointed": _pointed_here(), "stands": _stands_here(player)})
 				pressed = true
 		return pressed
 	var data := _press_data(event)
 	if data.is_empty():
 		return false
-	# What its pointer is on here, for whatever the press asks of a pointer there.
+	# What its pointer is on here, for whatever the press asks of a pointer there - and where it was made.
 	data["pointed"] = _pointed_here()
+	data["stands"] = _stands_here(player)
+	# And which of what is in reach it is for, gone through with F3 (or simply nearest) on this screen.
+	if event.is_action_pressed(&"interact"):
+		data["near"] = scene.in_reach_of(player)
 	for action in BOTH_PRESSES:
 		if event.is_action_pressed(action):
 			_press.rpc_id(1, player, data)
@@ -3291,7 +3451,11 @@ func _press(id, data):
 	_pointing[id] = str(data.get("pointed", ""))
 	# Into the scene as any press is, through the gate - never into Input,
 	# which would think this machine's own keys were down.
-	get_viewport().push_input(event)
+	_as_they_stood(id, data.get("stands"), func():
+		var scene := _map()
+		if scene != null and typeof(data.get("near")) == TYPE_STRING:
+			scene.choose_in_reach(id, data.near)
+		get_viewport().push_input(event))
 
 
 ## Whether `event`, sent by the other machine, is a press it may send: what the
@@ -3313,18 +3477,18 @@ func _may_press_from_afar(event: InputEvent) -> bool:
 ## (a button on the moves panel), done on the host too.
 func pressed_here(action: StringName, id: int):
 	if follows() and Coop.is_local(id):
-		_press.rpc_id(1, id, {"kind": "action", "action": String(action)})
+		_press.rpc_id(1, id, {"kind": "action", "action": String(action), "pointed": _pointed_here(), "stands": _stands_here(id)})
 
 
 ## On a joiner: player `key`'s `move`, used on the host (OutsideMoves.use) -
 ## at the guard this machine's pointer is on, if it is on one.
 func use_move(key: String, move: String):
 	if follows():
-		_use_move.rpc_id(1, key, move, _pointed_here())
+		_use_move.rpc_id(1, key, move, _pointed_here(), _stands_here(Coop.controller_of(key)))
 
 
 @rpc("any_peer", "reliable")
-func _use_move(key, move, pointed):
+func _use_move(key, move, pointed, stands):
 	if not is_host() or typeof(key) != TYPE_STRING or typeof(move) != TYPE_STRING or typeof(pointed) != TYPE_STRING:
 		return
 	var id := Coop.controller_of(key)
@@ -3334,7 +3498,7 @@ func _use_move(key, move, pointed):
 	var before := Coop.acting
 	Coop.acting = id
 	_pointing[id] = pointed
-	OutsideMoves.use(scene, key, move)
+	_as_they_stood(id, stands, func(): OutsideMoves.use(scene, key, move))
 	Coop.acting = before
 
 
@@ -3351,7 +3515,10 @@ func _use_move(key, move, pointed):
 ## machine's own.
 
 ## What may be done on the host this way.
-const DONE_AFAR := ["throw", "click", "ready", "invisible", "summon_familiar", "dismiss_familiar", "strike", "grove", "let_go", "quest", "connect"]
+const DONE_AFAR := ["throw", "click", "ready", "invisible", "summon_familiar", "dismiss_familiar", "strike", "grove", "let_go", "quest", "connect",
+	"wear", "dash", "bar"]
+## What a button of the stealth bar may have done on the host's watch (do_on_host, "bar"; StealthBar._does).
+const BAR_DOES := ["hide_again", "listen", "take_down", "drag", "put_down", "pick_pocket", "ambush"]
 
 ## The host: the guard each other machine's player last pointed at, by player.
 var _pointing := {}
@@ -3363,7 +3530,7 @@ func do_on_host(what: String, args: Array):
 	var mine := Coop.local_players()
 	if follows() and not mine.is_empty() and DONE_AFAR.has(what):
 		var id: int = Coop.acting if Coop.acting != Coop.ANYONE and Coop.is_local(Coop.acting) else mine[0]
-		_done_afar.rpc_id(1, id, what, args, _pointed_here())
+		_done_afar.rpc_id(1, id, what, args, _pointed_here(), _stands_here(id))
 
 
 ## The guard this machine's pointer is on, on a watched map, as the host knows
@@ -3395,27 +3562,42 @@ func pointed_guard(watch) -> Guard:
 
 
 @rpc("any_peer", "reliable")
-func _done_afar(id, what, args, pointed):
+func _done_afar(id, what, args, pointed, stands):
 	if not is_host() or typeof(id) != TYPE_INT or typeof(what) != TYPE_STRING or not DONE_AFAR.has(what) \
 			or typeof(args) != TYPE_ARRAY or typeof(pointed) != TYPE_STRING or not is_plain(args):
 		return
 	var scene := _map()
 	if scene == null or not _sent_by_whoever_plays(id):
 		return
-	var watch = scene.stealth if scene.stealth != null and is_instance_valid(scene.stealth) else null
 	var before := Coop.acting
 	Coop.acting = id
 	_pointing[id] = pointed
+	_as_they_stood(id, stands, _do_for.bind(id, what, args, scene))
+	Coop.acting = before
+
+
+## What player `id` did on their own screen, done here as theirs (_done_afar).
+func _do_for(id: int, what: String, args: Array, scene: ExplorationScene):
+	var watch = scene.stealth if scene.stealth != null and is_instance_valid(scene.stealth) else null
 	match what:
 		"throw":
 			if watch != null and args.size() == 2 and typeof(args[0]) == TYPE_STRING and typeof(args[1]) == TYPE_VECTOR2I \
 					and watch.throwables().has(args[0]):
-				watch._aiming = args[0]
-				if not watch.throw_at(args[1]):
-					watch._aiming = ""
+				watch.throw_there(args[0], args[1])
 		"click":
-			if watch != null and args.size() == 2 and typeof(args[0]) == TYPE_BOOL and typeof(args[1]) == TYPE_VECTOR2I:
-				watch.click_at(args[1], args[0])
+			# With whoever was on that tile as they clicked, who may have walked on since.
+			if watch != null and args.size() == 3 and typeof(args[0]) == TYPE_BOOL and typeof(args[1]) == TYPE_VECTOR2I \
+					and typeof(args[2]) == TYPE_STRING:
+				watch.click_at(args[1], args[0], args[2])
+		"wear":
+			if watch != null and args.size() == 1 and typeof(args[0]) == TYPE_STRING:
+				watch.wear(args[0])
+		"dash":
+			if watch != null and args.size() == 1 and typeof(args[0]) == TYPE_VECTOR2 and args[0].is_finite():
+				watch.dashed_there(args[0])
+		"bar":
+			if watch != null and args.size() == 1 and typeof(args[0]) == TYPE_STRING and BAR_DOES.has(args[0]):
+				watch.call(args[0])
 		"ready":
 			if watch != null and args.size() == 5 and typeof(args[0]) == TYPE_STRING and typeof(args[1]) == TYPE_STRING \
 					and typeof(args[2]) == TYPE_INT and typeof(args[3]) == TYPE_VECTOR2I and typeof(args[4]) == TYPE_STRING \
@@ -3457,7 +3639,6 @@ func _done_afar(id, what, args, pointed):
 		"dismiss_familiar":
 			if scene.familiar_keeper != null and scene.familiar_keeper.may_dismiss(id):
 				scene.dismiss_familiar()
-	Coop.acting = before
 
 
 func _on_pinged(player: int, at: Vector2, label: String):

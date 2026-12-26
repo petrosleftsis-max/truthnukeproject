@@ -42,19 +42,28 @@ func _process(_delta: float):
 	var scene := _scene()
 	if scene == null:
 		return
-	var at: Vector2 = scene.party_position() - global_position
+	# Whichever player's group comes to the end of it, in co-op (another machine's loops on its own).
+	for group in scene.all_groups():
+		if is_instance_valid(group) and not group.puppet and _at_the_end(group):
+			loop_back(scene, group)
+
+
+func _at_the_end(group) -> bool:
+	var at: Vector2 = group.position_of_leader() - global_position
 	var along := at.dot(Vector2(way))
 	var across := absf(at.dot(Vector2(-way.y, way.x)))
-	if across > Grid.tiles(width_tiles * 0.5 + 0.5) or along < Grid.tiles(loop_tiles):
-		return
-	loop_back(scene)
+	return across <= Grid.tiles(width_tiles * 0.5 + 0.5) and along >= Grid.tiles(loop_tiles)
 
 
-## Back to the start, the view with them, so nothing seems to have changed.
-func loop_back(scene: Node):
+## Back to the start, the view with them, so nothing seems to have changed - unless it frames another player too, who stays.
+func loop_back(scene: Node, party = null):
 	var back := -Vector2(way) * Grid.tiles(loop_tiles)
-	var party = scene.party
-	party.teleport(scene.party_position() + back)
+	if party == null:
+		party = scene.party
+	party.teleport(party.position_of_leader() + back)
+	if scene.all_groups().size() > 1 and not Coop.networked:
+		loops += 1
+		return
 	var camera = scene.get("camera")
 	if camera != null:
 		camera.position += back

@@ -3,7 +3,8 @@ extends "res://ReplayHarness.gd"
 ## played on a machine that joined, which hears what the host says of Campaign ahead of the fight there and late (ReplayHarness; Net
 ## FIGHT_KEYS). Nothing of it is had twice, and nothing lost.
 ##
-## A new move that changes anything of Campaign's goes into what_it_spends.
+## A new move that changes anything of Campaign's goes into what_it_spends. And what the two machines compare as a turn begins
+## (Combat.fight_state), and one put right by the other (Net.numbers_of, put_right_by).
 
 ## The flag of a wall off the map, broken in the fight (StealthWatch.build_fight).
 const WALL := "broken:a_wall_of_the_test"
@@ -20,6 +21,7 @@ func time_limit() -> float:
 func run_sections():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	await both_ways("what is spent in a fight", 32, with_something_to_spend, what_it_spends, true)
+	await put_right()
 
 
 ## What a fight takes out of the bags and the purse, and the spells that last on past it.
@@ -127,3 +129,83 @@ func what_it_spends():
 	await makes("the host's bribe")
 	await stands()
 	ok(last.get("taken", "") == "bought" and Campaign.gold == 0, "the host's own goes through, and leaves nothing", "%s, %d" % [last.get("taken"), Campaign.gold])
+
+
+## --- Compared, and put right ---
+
+
+## The other machine's numbers for everybody, over the wire as text would be.
+func numbers_there() -> Dictionary:
+	return str_to_var(var_to_str(Net.numbers_of(combat)))
+
+
+## Each thing the two could differ in, changed here as if something had rolled outside the fight: seen in what they compare, and put
+## right from the other's numbers.
+func put_right():
+	log_line("======== two fights that have parted ========")
+	playing_again = false
+	await open_same(32, Callable())
+	await stands()
+	var prometheus := who("prometheus")
+	var alithia := who("alithia")
+	var enfina := who("enfina")
+	var him := striker()
+	var skill: SkillDefinition = SkillDatabase.skills["light_void"]
+	combat.tie_tether(prometheus, "light_void", skill)
+	prometheus.tether.bar = prometheus.tether.max * 0.5
+	enfina["uses"] = {"breakthrough": 1}
+	alithia["spare_spent"] = 1
+	var there := combat.fight_state()
+	var numbers := numbers_there()
+	ok(Net.is_plain(numbers) and numbers.size() == combat.combatants.size(), "everybody in it, in numbers and nothing else", "%d" % numbers.size())
+	var gate := -1
+	for i in range(1, prometheus.spell_slots.size()):
+		if prometheus.spell_slots[i] > 0:
+			gate = i
+	ok(gate > 0, "he has a casting to lose", str(prometheus.spell_slots))
+	var bar: float = prometheus.tether.bar
+	var changes := {
+		"health": func(): him.hp -= 7,
+		"a casting": func(): prometheus.spell_slots[gate] -= 1,
+		"a use until a rest": func(): enfina.uses["breakthrough"] = 2,
+		"a use of something else": func(): enfina.uses["hurl"] = 1,
+		"a use never made there": func(): alithia["uses"] = {"heal": 1},
+		"a spare casting": func(): alithia.erase("spare_spent"),
+		"how much is left of a tether": func(): prometheus.tether.bar = bar * 0.5,
+	}
+	for what in changes:
+		changes[what].call()
+		ok(combat.fight_state() != there, "%s: the two are told apart" % what)
+		Net.put_right_by(combat, numbers, true)
+		ok(combat.fight_state() == there, "  and are the same again", "" if combat.fight_state() == there else first_line_apart(there, combat.fight_state()))
+	# The host a move ahead, a casting it has made is this machine's still to make.
+	prometheus.spell_slots[gate] -= 1
+	him.hp -= 7
+	var health: int = him.hp
+	Net.put_right_by(combat, numbers, false)
+	ok(him.hp == health + 7 and prometheus.spell_slots[gate] == numbers[prometheus.id][3][gate] - 1, "not at the same move, health is put right and what is spent waits",
+		"%d, %s" % [him.hp, prometheus.spell_slots])
+	Net.put_right_by(combat, numbers, true)
+	# A tether that has gone there goes here, and what it held with it.
+	combat.lay_zone(prometheus, skill.all_effects().filter(func(effect): return effect.type == EffectDefinition.EffectType.ZONE)[0], [him.position], skill)
+	combat.zones.back()["tether_of"] = prometheus.tether.id
+	ok(combat.fight_state() != there, "something laid on the ground: told apart")
+	numbers[prometheus.id][5] = -1.0
+	Net.put_right_by(combat, numbers, true)
+	ok(not combat.holds_tether(prometheus) and combat.zones.is_empty(), "a tether gone there is gone here, with what it held", "%d zones" % combat.zones.size())
+	# What another machine sends is never trusted.
+	for wrong in [{}, {him.id: []}, {him.id: [1, 2, 3]}, {him.id: [1, Vector2i.ZERO, true, 5, 6, 7]}, {9999: [1, Vector2i.ZERO, true, [], {}, -1.0]}]:
+		health = him.hp
+		Net.put_right_by(combat, wrong, true)
+		ok(him.hp == health, "numbers that are not numbers change nothing", str(wrong))
+	await close_fight()
+	log_line("")
+
+
+func first_line_apart(there: String, here: String) -> String:
+	var a := there.split("\n")
+	var b := here.split("\n")
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return "%s\n        %s" % [a[i], b[i]]
+	return "%d lines, %d" % [a.size(), b.size()]

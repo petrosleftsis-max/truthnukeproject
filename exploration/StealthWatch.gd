@@ -189,8 +189,14 @@ var _meters: Node2D = null
 ## sneaking in their own clothes.
 var _worn := {}
 var _bar: StealthBar = null
-## Seconds until the dash can be used again.
-var _dash_cooldown := 0.0
+## Seconds until the dash can be used again: each player's own, in co-op (player -> seconds, -1 alone) - and here, whoever is
+## pressing's.
+var _dash_rests := {}
+var _dash_cooldown: float:
+	get:
+		return _dash_rests.get(_player_here(), 0.0)
+	set(value):
+		_dash_rests[_player_here()] = value
 var _vignette: PressureVignette = null
 ## How far the camera is leaning in for being watched, and how much of that is
 ## on it right now - kept apart from whatever zoom the player chose with the
@@ -227,8 +233,11 @@ var _reassuring: Guard = null
 var _noticed_ever := false
 var _ears_left := 0.0
 var _ears_cooldown := 0.0
-## The item being aimed to throw, or "".
+## The group of whoever listened last (listen), for the ring about them.
+var _ears_group: ExplorationParty = null
+## The item being aimed to throw, or "", and the group of whoever is aiming it.
 var _aiming := ""
+var _aim_group: ExplorationParty = null
 ## The last thing thrown, which T picks up again while there is one to throw.
 var _last_thrown := ""
 var _hiding_spots: Array = []
@@ -257,6 +266,12 @@ var _changing_into := ""
 var _change_left := 0.0
 var _shuffle: Tween = null
 var _shuffle_left := false
+## What takes a moment and is under way - &"change" (wear), &"lace" (lace), &"talk" (reassure), or &"" - the group standing
+## still for it, and whoever led it as it began. In co-op it is over long after the press that began it was acted out, when
+## nobody's is (Coop.acting): ended by whoever leads then, it ended as the first player's (the designer's part 4, 2026-12-25).
+var _busy_at := &""
+var _busy_group: ExplorationParty = null
+var _busy_key := ""
 
 
 ## Starts watching. Called by ExplorationScene once the map and the party are
@@ -569,10 +584,63 @@ func _restore(state: Dictionary):
 ## Whoever is steering, by combatant key: the first of Campaign.party_members(), asked for by itself, since the watch and its bar
 ## ask it a dozen times a frame.
 func leader_key() -> String:
-	for key in Campaign.living_party():
+	var living := Campaign.living_party()
+	# On a joiner with nobody pressing, this machine's own player's: the bar and the prompts here are theirs. The first player's
+	# come first in Campaign's list, and the joiner was shown the host's disguises and darts.
+	if puppet and Coop.acting == Coop.ANYONE:
+		var mine := living.filter(func(key): return Coop.controller_of(key) == Coop.player_here())
+		living = mine if not mine.is_empty() else living
+	for key in living:
 		if CombatantDatabase.combatants.has(key):
 			return key
 	return ""
+
+
+## Whether `group` is that of whoever is pressing now - alone, always. What one player is at, dragging a body or changing
+## clothes, keeps them from a dash or a takedown, and not the other.
+func _is_mine(group) -> bool:
+	return group == null or not is_instance_valid(group) or scene == null or group == scene.get("party")
+
+
+## The player whose press is being acted out, or who is first here: -1 alone.
+func _player_here() -> int:
+	var party = scene.get("party") if scene != null else null
+	return party.player if party is ExplorationParty else -1
+
+
+## Whoever leads `group`, by combatant key - or whoever is steering, given none.
+func _leader_of(group) -> String:
+	if group != null and is_instance_valid(group) and group.leader != null and is_instance_valid(group.leader):
+		var key := String(group.leader.get_meta("combatant_key", ""))
+		if key != "":
+			return key
+	return leader_key()
+
+
+## `party` stands still for `what` (_busy_at), begun by whoever leads it.
+func _busy_with(party, what: StringName):
+	_busy_at = what
+	_busy_group = party
+	_busy_key = leader_key()
+	if party != null:
+		party.rooted = true
+
+
+## `what` is over, finished or not: whoever stood still for it walks on.
+func _busy_no_more(what: StringName):
+	if _busy_at != what:
+		return
+	if _busy_group != null and is_instance_valid(_busy_group):
+		_busy_group.rooted = false
+	_busy_at = &""
+	_busy_group = null
+	_busy_key = ""
+
+
+## Whether what takes a moment is for the bar on this screen to say. Over a network each player has a bar of their own: the host's said
+## "Changing into ..." of the other's disguise.
+func busy_is_said_here() -> bool:
+	return not Coop.networked or _busy_group == null or not is_instance_valid(_busy_group) or _busy_group.player == Coop.player_here()
 
 
 ## The disguises the leader is carrying.
@@ -662,8 +730,8 @@ func wear(item_key: String) -> bool:
 	_changing_into = item_key
 	_change_left = DISGUISE_SECONDS
 	var party = scene.get("party")
+	_busy_with(party, &"change")
 	if party != null:
-		party.rooted = true
 		_start_shuffle(party)
 	return true
 
@@ -674,7 +742,7 @@ func wear_refusal() -> String:
 		return "Too late for that"
 	if _changing_into != "":
 		return "Already changing"
-	if _dragging != null:
+	if dragging() != null:
 		return "Not while dragging a body"
 	if _reassuring != null:
 		return "Not while talking"
@@ -683,12 +751,16 @@ func wear_refusal() -> String:
 	return ""
 
 
-## Whether the leader is doing something nobody innocent does - dragging a
-## body, changing into a disguise, or stirring poison into somebody's supper -
-## so that any guard who sees him at it is sure of him on the spot, rather than
-## growing sure.
-func caught_red_handed() -> bool:
-	return _dragging != null or _changing_into != "" or _lacing != null
+## Whether the leader - or `key`, given one - is doing something nobody innocent
+## does - dragging a body, changing into a disguise, or stirring poison into
+## somebody's supper - so that any guard who sees him at it is sure of him on the
+## spot, rather than growing sure. Only whoever is at it: in co-op, not the other
+## player's leader, wherever they are.
+func caught_red_handed(key: String = "") -> bool:
+	var whose := key if key != "" else leader_key()
+	if _dragging != null and whose == _leader_of(_drag_group):
+		return true
+	return (_changing_into != "" or _lacing != null) and whose == _busy_key
 
 
 ## The disguise being put on right now, or "".
@@ -704,7 +776,7 @@ func change_left() -> float:
 ## The disguise is on: drawn as whoever it copies from here.
 func _finish_change():
 	if _changing_into != "":
-		_worn[leader_key()] = _changing_into
+		_worn[_busy_key] = _changing_into
 	_stop_changing()
 	# Seen in it from this very frame, so he is drawn in it from this one too.
 	_dress_the_party()
@@ -714,10 +786,9 @@ func _finish_change():
 func _stop_changing():
 	_changing_into = ""
 	_change_left = 0.0
-	var party = scene.get("party") if scene != null else null
-	if party != null and is_instance_valid(party):
-		party.rooted = false
-		_stop_shuffle(party)
+	if _busy_at == &"change":
+		_stop_shuffle(_busy_group)
+	_busy_no_more(&"change")
 
 
 ## Shuffling about, turning this way and that, while he changes - a stand-in
@@ -749,7 +820,7 @@ func _stop_shuffle(party):
 	if _shuffle != null and _shuffle.is_valid():
 		_shuffle.kill()
 	_shuffle = null
-	var leader = party.leader
+	var leader = party.leader if party != null and is_instance_valid(party) else null
 	if leader != null and is_instance_valid(leader):
 		leader.rotation = 0.0
 		leader.scale = Vector2.ONE
@@ -1869,7 +1940,7 @@ func familiar_refusal() -> String:
 		return "Too late for that"
 	if scene.has_method("is_holding") and scene.is_holding():
 		return "Not now"
-	if _changing_into != "" or _dragging != null or _lacing != null or _reassuring != null:
+	if dragging() != null or (_busy_at != &"" and _is_mine(_busy_group)):
 		return "Not in the middle of something"
 	return FamiliarKeeper.cannot_pay(spell.caster, SkillDatabase.skills[spell.skill])
 
@@ -2019,14 +2090,38 @@ func dash() -> bool:
 	if party == null or not party.dash(party.held_direction(), Grid.tiles(DASH_TILES), DASH_SECONDS):
 		return false
 	_dash_cooldown = DASH_COOLDOWN
+	if puppet:
+		# This machine's player's own line, dashing here: the guards who might hear or see it are the host's (dashed_there).
+		Net.do_on_host("dash", [party._dash_direction])
+		return true
 	# Heard, if not seen: guards near enough turn to the sound.
 	make_noise(party.leader.global_position, DASH_NOISE_TILES * _rain_hearing(party.leader.global_position), false)
 	return true
 
 
+## Another machine's player dashed `way` on their own map (Net): heard here as any dash is, and seen for one while it lasts.
+func dashed_there(way: Vector2):
+	var party = scene.get("party") if scene != null else null
+	if spotted_by != null or party == null or party.leader == null:
+		return
+	party.dash_there(way, Grid.tiles(DASH_TILES), DASH_SECONDS)
+	make_noise(party.leader.global_position, DASH_NOISE_TILES * _rain_hearing(party.leader.global_position), false)
+
+
 ## Seconds until the dash is ready again; zero when it is.
 func dash_cooldown() -> float:
 	return _dash_cooldown
+
+
+func _rest_the_dash(delta: float):
+	for player in _dash_rests:
+		_dash_rests[player] = maxf(0.0, _dash_rests[player] - delta)
+
+
+## Whether whoever walks `key` dashes this moment.
+func _dashes(key: String) -> bool:
+	var group = _group_of(key)
+	return group != null and is_instance_valid(group) and group.dashing
 
 
 ## --- The vault (V) ---
@@ -2083,11 +2178,11 @@ func _free_to_land(tile: Vector2i) -> bool:
 func vault_refusal() -> String:
 	if spotted_by != null:
 		return "Too late for that"
-	if _dragging != null:
+	if dragging() != null:
 		return "Not while dragging a body"
-	if _changing_into != "":
+	if _changing_into != "" and _is_mine(_busy_group):
 		return "Not while changing"
-	if _lacing != null:
+	if _lacing != null and _is_mine(_busy_group):
 		return "Not while poisoning"
 	var party = scene.get("party") if scene != null else null
 	if party != null and (party.dashing or party.vaulting):
@@ -2110,11 +2205,11 @@ func vault() -> bool:
 
 ## Why he could not dash right now, cooldown aside, or "".
 func dash_refusal() -> String:
-	if _dragging != null:
+	if dragging() != null:
 		return "Not while dragging a body"
-	if _changing_into != "":
+	if _changing_into != "" and _is_mine(_busy_group):
 		return "Not while changing"
-	if _lacing != null:
+	if _lacing != null and _is_mine(_busy_group):
 		return "Not while poisoning"
 	return ""
 
@@ -2856,11 +2951,10 @@ func _break_up(chat: Dictionary):
 ## Whether the party can make out what `speaker` says: within earshot, or
 ## twice that listening.
 func _overhears(speaker: Guard, chat: GuardChat) -> bool:
-	var party = scene.get("party")
-	if party == null or party.leader == null:
-		return false
 	var reach = chat.earshot_tiles * (2.0 if _ears_left > 0.0 else 1.0)
-	return party.leader.global_position.distance_to(speaker.global_position) <= Grid.tiles(reach)
+	# In co-op, either player's leader near enough.
+	return _groups().any(func(group): return is_instance_valid(group) and group.leader != null \
+		and group.leader.global_position.distance_to(speaker.global_position) <= Grid.tiles(reach))
 
 
 ## Time to meet, and `missing` is not there: `here` puts the map on edge -
@@ -3113,7 +3207,7 @@ func lace(edible: Edible, item_key: String) -> bool:
 	_lacing = edible
 	_lacing_with = item_key
 	_lace_left = LACE_SECONDS
-	party.rooted = true
+	_busy_with(party, &"lace")
 	_start_fidget(party.leader)
 	return true
 
@@ -3127,7 +3221,7 @@ func lace_refusal() -> String:
 		return "Already at it"
 	if _changing_into != "":
 		return "Not while changing"
-	if _dragging != null:
+	if dragging() != null:
 		return "Not while dragging a body"
 	if _reassuring != null:
 		return "Not while talking"
@@ -3149,10 +3243,12 @@ func lace_left() -> float:
 func _finish_lacing():
 	var edible = _lacing
 	var item_key = _lacing_with
+	# Out of the bag of whoever stirs it in, whoever leads by now.
+	var whose := _busy_key
 	_stop_lacing()
 	if not is_instance_valid(edible) or edible.eaten or _eating.has(edible) or edible.poisoned_with != "":
 		return
-	if not Campaign.take_item(leader_key(), item_key):
+	if not Campaign.take_item(whose, item_key):
 		return
 	edible.poisoned_with = item_key
 	if scene.has_method("log_message"):
@@ -3165,14 +3261,12 @@ func _stop_lacing():
 	_lacing = null
 	_lacing_with = ""
 	_lace_left = 0.0
-	var party = scene.get("party") if scene != null else null
-	if party != null and is_instance_valid(party) and _changing_into == "" and _reassuring == null:
-		party.rooted = false
 	if _fidget != null and _fidget.is_valid():
 		_fidget.kill()
 	_fidget = null
-	if party != null and is_instance_valid(party) and party.leader != null:
-		party.leader.scale = Vector2.ONE
+	if _busy_at == &"lace" and _busy_group != null and is_instance_valid(_busy_group) and _busy_group.leader != null:
+		_busy_group.leader.scale = Vector2.ONE
+	_busy_no_more(&"lace")
 
 
 ## Crouched over it, working: a bob up and down - a stand-in until there is an
@@ -3511,7 +3605,7 @@ func _set_pace():
 		return
 	for group in _groups():
 		if is_instance_valid(group) and not group.puppet:
-			group.pace = (DRAG_PACE if _drags(group) and not _carries_at_full_pace() else 1.0) * (CREEP_PACE if creeping_in(group) else 1.0)
+			group.pace = (DRAG_PACE if _drags(group) and not _carries_at_full_pace(group) else 1.0) * (CREEP_PACE if creeping_in(group) else 1.0)
 
 
 ## Every group walking the map - the party alone outside co-op.
@@ -3522,16 +3616,16 @@ func _groups() -> Array:
 	return [party] if party != null else []
 
 
-## Whether `group` is the one dragging the body: whoever picked it up - or, on a
-## puppet watch, whoever the host says.
-## Whether whoever leads has Carries Them (PassiveDefinition.carries_at_full_pace), at their level.
-func _carries_at_full_pace() -> bool:
-	var definition: CombatantDefinition = CombatantDatabase.combatants.get(Campaign.leader())
+## Whether whoever leads `group` has Carries Them (PassiveDefinition.carries_at_full_pace), at their level.
+func _carries_at_full_pace(group) -> bool:
+	var definition: CombatantDefinition = CombatantDatabase.combatants.get(_leader_of(group))
 	if definition == null:
 		return false
 	return definition.passives.any(func(passive): return passive != null and passive.carries_at_full_pace and Campaign.party_level >= passive.required_level)
 
 
+## Whether `group` is the one dragging the body: whoever picked it up - or, on a
+## puppet watch, whoever the host says.
 func _drags(group) -> bool:
 	if puppet:
 		return _dragged_by >= 0 and group.player == _dragged_by
@@ -3606,6 +3700,7 @@ func begin_throw(item_key: String = "") -> bool:
 	if item_key == "" or not throwables().has(item_key):
 		return false
 	_aiming = item_key
+	_aim_group = scene.get("party")
 	_last_thrown = item_key
 	if Pad.using_pad:
 		# A pad's pointer starts on the likeliest target rather than wherever
@@ -3635,8 +3730,16 @@ func cancel_throw():
 	queue_redraw()
 
 
+## Whether whoever is pressing is aiming a throw - in co-op, not the other player.
 func is_aiming() -> bool:
-	return _aiming != ""
+	return _aiming != "" and _is_mine(_aim_group)
+
+
+## The group a throw would be from: whoever's aim it is - whoever is pressing, or, only being drawn, whoever began it.
+func _thrower():
+	if _aiming != "" and Coop.acting == Coop.ANYONE and _aim_group != null and is_instance_valid(_aim_group):
+		return _aim_group
+	return scene.get("party") if scene != null else null
 
 
 ## For Pad: the pointer stays up while a throw is being aimed, and A throws.
@@ -3683,7 +3786,7 @@ func _first_aim() -> Vector2:
 ## Whether a throw from the leader can land on `tile`: near enough, with a clear
 ## line, on somewhere a thing can land.
 func can_throw_to(tile: Vector2i) -> bool:
-	var party = scene.get("party")
+	var party = _thrower()
 	if party == null or party.leader == null:
 		return false
 	var from = tile_of(party.leader.global_position)
@@ -3708,6 +3811,9 @@ func throw_at(tile: Vector2i) -> bool:
 	var item: ItemDefinition = ItemDatabase.item(item_key) if item_key != "" else null
 	if item == null or not can_throw_to(tile):
 		return false
+	# What the other player is aiming is not in this one's bag.
+	if Campaign.count_of(leader_key(), item_key) == 0:
+		return false
 	# Aimed on a puppet's screen, thrown on the host's map (Net).
 	if puppet:
 		_aiming = ""
@@ -3725,15 +3831,28 @@ func throw_at(tile: Vector2i) -> bool:
 	var party = scene.get("party")
 	var thrown_from: Vector2 = party.leader.global_position if party != null and party.leader != null else Vector2.INF
 	# It flies, and what it does happens where it comes down (A thrown thing flies); with nothing shown, at once.
-	if not _fly(item, tile, _land.bind(item, tile, seen_by, thrown_from)):
-		_land(item, tile, seen_by, thrown_from)
+	if not _fly(item, tile, _land.bind(item, tile, seen_by, thrown_from, leader_key())):
+		_land(item, tile, seen_by, thrown_from, leader_key())
 	return true
+
+
+## A throw another machine's player aimed and let go on their own screen (Net), made here as theirs. What is being aimed here
+## meanwhile goes on.
+func throw_there(item_key: String, tile: Vector2i) -> bool:
+	var own := [_aiming, _aim_group, _last_thrown]
+	_aiming = item_key
+	_aim_group = scene.get("party")
+	var thrown := throw_at(tile)
+	_aiming = own[0]
+	_aim_group = own[1]
+	_last_thrown = own[2]
+	return thrown
 
 
 ## What `item`, thrown at `tile`, does as it comes down there: a dart finds whoever is there, anything else makes its noise and
 ## puts out a lamp beside it - then whoever saw it thrown (`seen_by`, from `thrown_from`) knows. In the order it always had, only
-## after its flight.
-func _land(item: ItemDefinition, tile: Vector2i, seen_by: Array, thrown_from: Vector2):
+## after its flight. `thrower`: whose it is, whoever leads by then.
+func _land(item: ItemDefinition, tile: Vector2i, seen_by: Array, thrown_from: Vector2, thrower: String):
 	if scene == null or not is_inside_tree() or _tile_map == null:
 		return
 	if item.is_poison():
@@ -3742,16 +3861,16 @@ func _land(item: ItemDefinition, tile: Vector2i, seen_by: Array, thrown_from: Ve
 			scene.log_message("The dart finds [color=yellow]%s[/color].\n" % _name_of(target) if target != null
 				else "The dart misses, and is lost.\n")
 		if target != null:
-			_seen_again()
+			_seen_again(thrower)
 			dose(target, item)
-			guard_hit(target, leader_key())
+			guard_hit(target, thrower)
 		_given_away_by_throwing(seen_by, thrown_from)
 		return
 	var at: Vector2 = _tile_map.to_global(_tile_map.map_to_local(tile))
 	make_noise(at, item.distraction_radius, true)
 	# Coming down in water, it is seen to (LightView "Water, the next steps"); on dry ground it clatters and skitters on.
 	if not LightView.land_in_water(at, 0.6):
-		_clatter(item, at)
+		_clatter(item, at, thrown_from)
 	# Landing beside a lamp knocks it out.
 	for lamp in _lamps:
 		if is_instance_valid(lamp) and lamp.lit and Vector2(tile_of(lamp.global_position) - tile).length() <= 1.0:
@@ -3817,12 +3936,12 @@ func _fly(item: ItemDefinition, tile: Vector2i, landed: Callable) -> bool:
 	return true
 
 
-## Something thrown coming down at `at` on dry ground: a clatter, and on a little.
-func _clatter(item: ItemDefinition, at: Vector2):
+## Something thrown from `from` coming down at `at` on dry ground: a clatter, and on a little.
+func _clatter(item: ItemDefinition, at: Vector2, from: Vector2):
 	MapFeel.sound(&"clatter", -8.0, 1.0, at)
 	var party = scene.get("party")
-	if party != null and party is Node2D and party.leader != null:
-		MapFeel.spawn(party, &"skitter", party.to_local(at), {"toward": at - party.leader.global_position, "texture": item.icon})
+	if party != null and party is Node2D and from.is_finite():
+		MapFeel.spawn(party, &"skitter", party.to_local(at), {"toward": at - from, "texture": item.icon})
 		MapFeel.spawn(party, &"dust", party.to_local(at + Vector2(0.0, Grid.tiles(0.1))), {"strength": 0.6})
 
 
@@ -3903,9 +4022,9 @@ func _drag_felt(at: Vector2):
 ## the open, where he is as seen as he is anyway.
 func throw_watchers() -> Array:
 	var watchers := []
-	var party = scene.get("party") if scene != null else null
+	var party = _thrower()
 	# Invisible, there is no arm to see going up.
-	if not leader_hiding() or unseen() or party == null or party.leader == null:
+	if party == null or party.leader == null or not is_hiding_spot(tile_of(party.leader.global_position)) or unseen(_leader_of(party)):
 		return watchers
 	var tile = tile_of(party.leader.global_position)
 	for guard in guards:
@@ -3961,7 +4080,7 @@ func _unhandled_input(event):
 			get_viewport().set_input_as_handled()
 			marking_ready = {}
 		return
-	if _aiming == "":
+	if not is_aiming():
 		# Seeing through the familiar's eyes, nobody is in the party's reach.
 		if not controlling_familiar():
 			_click_on_guard(event)
@@ -3994,6 +4113,7 @@ func listen() -> bool:
 	if spotted_by != null or _ears_cooldown > 0.0 or not hides_guards():
 		return false
 	_ears_left = EARS_SECONDS
+	_ears_group = scene.get("party")
 	# Counted from when it wears off, not from now.
 	_ears_cooldown = EARS_SECONDS + EARS_COOLDOWN
 	return true
@@ -4238,7 +4358,8 @@ func _faded_off(guard: Guard):
 
 ## Whether `guard` is on show to the player: always, unless this map hides
 ## guards out of sight - then only while the leader can see them, they are
-## right beside him, they are growing sure of somebody, or he is listening.
+## right beside him, they are growing sure of somebody, or he is listening. In
+## co-op, either player's leader: what one of them sees, both are shown.
 func guard_shown(guard: Guard) -> bool:
 	if _stashed.has(guard):
 		return false
@@ -4249,14 +4370,19 @@ func guard_shown(guard: Guard) -> bool:
 	var party = scene.get("party")
 	if party == null or party.leader == null:
 		return true
-	var from = tile_of(party.leader.global_position)
 	var to = tile_of(guard.global_position)
 	# Or the familiar can - which is what seeing through its eyes is for.
 	if familiar != null:
 		var eyes := tile_of(familiar.global_position)
 		if Vector2(to - eyes).length() <= REACH_TILES or sight.terrain_clear(eyes, to):
 			return true
-	return Vector2(to - from).length() <= REACH_TILES or sight.terrain_clear(from, to)
+	for group in _groups():
+		if not is_instance_valid(group) or group.leader == null:
+			continue
+		var from = tile_of(group.leader.global_position)
+		if Vector2(to - from).length() <= REACH_TILES or sight.terrain_clear(from, to):
+			return true
+	return false
 
 
 func _update_what_is_shown():
@@ -4303,7 +4429,7 @@ func _click_on_guard(event):
 		return
 	if event.button_index != MOUSE_BUTTON_LEFT and event.button_index != MOUSE_BUTTON_RIGHT:
 		return
-	if spotted_by != null or _lacing != null or (scene.has_method("is_holding") and scene.is_holding()):
+	if spotted_by != null or (_lacing != null and _is_mine(_busy_group)) or (scene.has_method("is_holding") and scene.is_holding()):
 		return
 	var tile = tile_of(_world_at(event.position))
 	# A right click on what a tether holds: that first, before anybody's pockets.
@@ -4314,19 +4440,25 @@ func _click_on_guard(event):
 	# (Net) - whatever it comes to there.
 	if puppet:
 		if Coop.player_of_event(event) != Coop.ANYONE or not Coop.on():
-			Net.do_on_host("click", [event.button_index == MOUSE_BUTTON_RIGHT, tile])
+			var on_it := _guard_on(tile)
+			Net.do_on_host("click", [event.button_index == MOUSE_BUTTON_RIGHT, tile, _id_of(on_it) if on_it != null else ""])
 		return
 	if click_at(tile, event.button_index == MOUSE_BUTTON_RIGHT):
 		get_viewport().set_input_as_handled()
 
 
 ## A click on `tile` - `right`, or left - as _click_on_guard says: true when it
-## did something.
-func click_at(tile: Vector2i, right: bool) -> bool:
+## did something. `called`: who was on it as another machine's player clicked
+## (_id_of), who may have walked a step on since.
+func click_at(tile: Vector2i, right: bool, called: String = "") -> bool:
 	var clicked = _guard_on(tile)
+	if called != "":
+		for guard in guards:
+			if is_instance_valid(guard) and _id_of(guard) == called:
+				clicked = guard
 	if right:
 		return pick_pocket(clicked)
-	if _dragging != null:
+	if dragging() != null:
 		return put_down(tile)
 	if _can_drag(clicked):
 		return drag(clicked)
@@ -4364,7 +4496,7 @@ func _can_drag(guard) -> bool:
 ## Who a left click would knock out right now - `preferred`, if he can be -
 ## or null.
 func takedown_target(preferred = null) -> Guard:
-	if _lacing != null:
+	if _lacing != null and _is_mine(_busy_group):
 		return null
 	if _can_take_down(preferred):
 		return preferred
@@ -4420,7 +4552,7 @@ func take_down(preferred = null) -> bool:
 func prompt() -> Array:
 	if scene == null or spotted_by != null or (scene.has_method("is_holding") and scene.is_holding()):
 		return []
-	if _dragging != null:
+	if dragging() != null:
 		var spot = stash_spot()
 		return [spot if spot != null else _dragging,
 			[[Pad.key(&"take_down", "Left click"), "Hide the body here" if spot != null else "Put the body down", true]]]
@@ -4497,7 +4629,8 @@ func _tough_one_behind() -> Guard:
 ## The body a left click would pick up right now - `preferred`, if it can be -
 ## or null.
 func drag_target(preferred = null) -> Guard:
-	if _dragging != null or _changing_into != "" or _lacing != null:
+	# One body at a time, between the two of them.
+	if _dragging != null or ((_changing_into != "" or _lacing != null) and _is_mine(_busy_group)):
 		return null
 	if _can_drag(preferred):
 		return preferred
@@ -4521,9 +4654,9 @@ func drag(preferred = null) -> bool:
 	return true
 
 
-## The body being dragged, or null.
+## The body being dragged, or null - in co-op, by whoever is pressing: it is theirs to put down.
 func dragging() -> Guard:
-	return _dragging
+	return _dragging if _is_mine(_drag_group) else null
 
 
 ## Where a body would go if put down now: a free hiding spot within reach -
@@ -4554,7 +4687,7 @@ func stash_spot(tile: Vector2i = Vector2i(-99999, -99999)) -> HidingSpot:
 ## the one on `tile`, given one - out of sight of any guard not close by it,
 ## or else on the ground where it is.
 func put_down(tile: Vector2i = Vector2i(-99999, -99999)) -> bool:
-	if _dragging == null:
+	if dragging() == null:
 		return false
 	var body = _dragging
 	var spot = stash_spot(tile)
@@ -4621,7 +4754,7 @@ func _drag_along():
 ## Whose pockets a right click would pick right now - `preferred`'s, if his
 ## can be - or null.
 func pocket_target(preferred = null) -> Guard:
-	if _lacing != null:
+	if _lacing != null and _is_mine(_busy_group):
 		return null
 	if _can_rob(preferred):
 		return preferred
@@ -4835,7 +4968,7 @@ func reassure_refusal(guard = null) -> String:
 		return "Too late for that"
 	if _reassuring != null:
 		return "Already talking"
-	if _dragging != null or _changing_into != "" or _lacing != null:
+	if dragging() != null or _changing_into != "" or _lacing != null:
 		return "Not now"
 	if guard == null:
 		guard = reassure_target()
@@ -4851,7 +4984,9 @@ func reassure_refusal(guard = null) -> String:
 ## E beside a guard the disguise fools, with nothing else there to use: a word
 ## with him. True when it was had.
 func talk_on_interact() -> bool:
-	if scene.get("_current_target") != null:
+	# In co-op, in reach of whoever pressed: `_current_target` is the first player's.
+	var in_reach = scene._nearest_interactable() if Coop.on() and scene.has_method("_nearest_interactable") else scene.get("_current_target")
+	if in_reach != null:
 		return false
 	return reassure()
 
@@ -4874,7 +5009,7 @@ func reassure(preferred = null) -> bool:
 		_small_talk(guard)
 		return true
 	_reassuring = guard
-	party.rooted = true
+	_busy_with(party, &"talk")
 	guard.send_on_errand(Guard.Mood.CHATTING, guard.global_position, REASSURE_SECONDS, Callable(),
 		_reassured.bind(guard), 1.0, party.leader.global_position)
 	return true
@@ -4944,9 +5079,7 @@ func _stop_reassuring():
 		saying.erase(_reassuring)
 	leader_says = ""
 	_reassuring = null
-	var party = scene.get("party") if scene != null else null
-	if party != null and is_instance_valid(party) and _changing_into == "":
-		party.rooted = false
+	_busy_no_more(&"talk")
 
 
 ## A word cut short - he was knocked out, or saw something - settles nothing.
@@ -5115,8 +5248,11 @@ func sees(guard: Guard, tile: Vector2i) -> bool:
 ## sure each guard is, the alert, who is caught. On the joiner the watch is a
 ## puppet: its guards are puppets too (Guard.puppet), and it takes how things
 ## stand from the host (apply_net_state) - each guard's place, facing, mood and
-## suspicion, the alert, the doors, the lamps and what is still lying about -
-## and only draws: the party's disguises, what each guard sees, the meters.
+## suspicion, the alert, the doors, the lamps and what is still lying about,
+## who wears what, what somebody stands still for, the bodies and what is said -
+## and only draws: the party's disguises, what each guard sees, the meters. What
+## its own player does goes to the host (Net.HOSTS_PRESSES, do_on_host) - but for
+## a dash and a vault, which move their own line, here.
 
 var puppet := false
 
@@ -5139,7 +5275,7 @@ func net_state() -> Dictionary:
 			state.pickups.append(_id_of(pickup))
 	# What is the party's as a whole: listening, who is unseen, and what is
 	# readied - for the joiner's screen to show as this one does.
-	state["ears"] = [_ears_left, _ears_cooldown]
+	state["ears"] = [_ears_left, _ears_cooldown, _ears_group.player if _ears_group != null and is_instance_valid(_ears_group) else -1]
 	state["unseen"] = _unseen.duplicate()
 	state["seeming"] = _seeming.duplicate()
 	state["company"] = company_left
@@ -5154,16 +5290,100 @@ func net_state() -> Dictionary:
 	state["readied"] = readied
 	# Whose group drags a body, for the joiner's own group to walk at its pace.
 	state["dragger"] = _drag_group.player if _dragging != null and _drag_group != null and is_instance_valid(_drag_group) else -1
+	state["dragged"] = _id_of(_dragging) if _dragging != null and is_instance_valid(_dragging) else ""
+	# Who wears what; what one of them stands still for, and how much longer; who was noticed last, for what, and whether anybody
+	# ever was; and what is being said.
+	state["worn"] = _worn.duplicate()
+	state["busy"] = _busy_said()
+	state["noticed"] = [last_seen_key, last_cause, maxi(last_seen_until - Time.get_ticks_msec(), 0), _noticed_ever]
+	var lines := {}
+	for guard in saying:
+		if is_instance_valid(guard):
+			lines[_id_of(guard)] = saying[guard]
+	state["saying"] = [lines, leader_says]
+	# Bodies out of sight, and where; suppers eaten, or with something stirred in; noises still ringing; and what the goals under the
+	# bar go by (objective_state).
+	var stashed := {}
+	for guard in _stashed:
+		if is_instance_valid(guard) and is_instance_valid(_stashed[guard]):
+			stashed[_id_of(guard)] = _id_of(_stashed[guard])
+	state["stashed"] = stashed
+	var suppers := {}
+	for edible in _edibles:
+		if is_instance_valid(edible) and (edible.eaten or edible.poisoned_with != ""):
+			suppers[_id_of(edible)] = [edible.eaten, edible.poisoned_with]
+	state["suppers"] = suppers
+	var now := Time.get_ticks_msec() / 1000.0
+	state["ripples"] = _ripples.filter(func(ripple): return now - ripple[1] < RIPPLE_SECONDS).map(func(ripple): return [ripple[0], now - ripple[1], ripple[2]])
+	state["goals"] = [_ever_alarmed, stats.takedowns, stats.sedated, stats.poisoned]
+	state["map"] = scene.map_path()
 	return state
 
 
-## On a puppet: how things stand on the host's map (net_state there).
+## What somebody is standing still for (_busy_at), for the joiner: [what, whose player, who, the disguise or the poison, the supper
+## or the guard, how much longer] - or [] for nothing.
+func _busy_said() -> Array:
+	if _busy_at == &"" or _busy_group == null or not is_instance_valid(_busy_group):
+		return []
+	match _busy_at:
+		&"change":
+			return ["change", _busy_group.player, _busy_key, _changing_into, "", _change_left]
+		&"lace":
+			return ["lace", _busy_group.player, _busy_key, _lacing_with, _id_of(_lacing) if is_instance_valid(_lacing) else "", _lace_left]
+	return ["talk", _busy_group.player, _busy_key, "", _id_of(_reassuring) if is_instance_valid(_reassuring) else "", 0.0]
+
+
+## On a puppet: that (_busy_said on the host), shown and kept to here - whoever it is stands still, this machine's own player too.
+func _busy_there(said):
+	var what := &""
+	var group: ExplorationParty = null
+	if said is Array and said.size() == 6 and typeof(said[0]) == TYPE_STRING and typeof(said[1]) == TYPE_INT and typeof(said[2]) == TYPE_STRING \
+			and typeof(said[3]) == TYPE_STRING and typeof(said[4]) == TYPE_STRING and is_instance_valid(scene.groups.get(said[1])):
+		what = StringName(said[0])
+		group = scene.groups[said[1]]
+	if what != _busy_at or group != _busy_group:
+		match _busy_at:
+			&"change": _stop_changing()
+			&"lace": _stop_lacing()
+			&"talk": _stop_reassuring()
+		if what in [&"change", &"lace", &"talk"] and is_instance_valid(group) and group.leader != null:
+			_busy_at = what
+			_busy_group = group
+			group.rooted = true
+			match what:
+				&"change": _start_shuffle(group)
+				&"lace": _start_fidget(group.leader)
+	if _busy_at == &"" or what != _busy_at:
+		return
+	_busy_key = said[2]
+	match _busy_at:
+		&"change":
+			_changing_into = said[3]
+			_change_left = maxf(float(said[5]), 0.0)
+		&"lace":
+			_lacing_with = said[3]
+			_lace_left = maxf(float(said[5]), 0.0)
+			_lacing = _map.get_node_or_null(NodePath(said[4])) as Edible if said[4] != "" else null
+		&"talk":
+			_reassuring = _guard_called(said[4])
+
+
+## The guard known by `called` (_id_of), or null.
+func _guard_called(called: String) -> Guard:
+	for guard in guards:
+		if called != "" and is_instance_valid(guard) and _id_of(guard) == called:
+			return guard
+	return null
+
+
+## On a puppet: how things stand on the host's map (net_state there) - all of it, or the parts of it that are said this time
+## (Net.WATCHED_OFTEN). A part not in it stands as it did.
 func apply_net_state(state: Dictionary):
-	if not puppet or _map == null:
+	if not puppet or _map == null or state.get("map", scene.map_path()) != scene.map_path():
 		return
 	alert = clampf(float(state.get("alert", alert)), 0.0, 1.0)
 	alert_floor = clampf(float(state.get("floor", alert_floor)), 0.0, 1.0)
-	var theirs = state.get("guards", {})
+	var theirs = state.get("guards")
 	if theirs is Dictionary:
 		for guard in guards:
 			if not is_instance_valid(guard):
@@ -5174,7 +5394,10 @@ func apply_net_state(state: Dictionary):
 				guard.visible = false
 				continue
 			guard.puppet_to(said[0], said[1], clampi(int(said[2]), 0, Guard.Mood.size() - 1), bool(said[3]), bool(said[4]))
-			suspicion[guard] = clampf(float(said[5]), 0.0, 1.0)
+			var sure := clampf(float(said[5]), 0.0, 1.0)
+			if sure > suspicion.get(guard, 0.0):
+				_growing_there_until = Time.get_ticks_msec() + GROWING_HOLDS_MSEC
+			suspicion[guard] = sure
 			if said.size() > 6 and bool(said[6]) != guard.torch_out:
 				guard.torch_out = bool(said[6])
 				_relight()
@@ -5193,30 +5416,37 @@ func apply_net_state(state: Dictionary):
 				relit = true
 	if relit:
 		_relight()
-	var lying = state.get("pickups", [])
+	var lying = state.get("pickups")
 	if lying is Array:
 		for pickup in _pickups:
 			if is_instance_valid(pickup) and pickup.visible and not lying.has(_id_of(pickup)):
 				pickup.visible = false
 	var ears = state.get("ears", [])
-	if ears is Array and ears.size() == 2:
+	if ears is Array and ears.size() == 3:
 		_ears_left = maxf(float(ears[0]), 0.0)
 		_ears_cooldown = maxf(float(ears[1]), 0.0)
-	var company: float = state.get("company", 0.0)
+		_ears_group = scene.groups.get(ears[2])
+	var ringing = state.get("ripples")
+	if ringing is Array:
+		_ripples.clear()
+		for ripple in ringing:
+			if ripple is Array and ripple.size() == 3 and typeof(ripple[0]) == TYPE_VECTOR2:
+				_ripples.append([ripple[0], Time.get_ticks_msec() / 1000.0 - float(ripple[1]), float(ripple[2])])
+	var company: float = state.get("company", company_left)
 	if (company > 0.0) != (company_left > 0.0):
 		_world_version += 1
 		_seen_key.clear()
 	company_left = company
-	var unseen = state.get("unseen", {})
+	var unseen = state.get("unseen")
 	if unseen is Dictionary:
 		_unseen.clear()
 		for key in unseen:
 			if typeof(key) == TYPE_STRING:
 				_unseen[key] = float(unseen[key])
-	detect_magic_left = maxf(float(state.get("detect", 0.0)), 0.0)
+	detect_magic_left = maxf(float(state.get("detect", detect_magic_left)), 0.0)
 	if detect_magic_left > 0.0:
 		_show_the_magic()
-	var tethers = state.get("tethers", {})
+	var tethers = state.get("tethers")
 	if tethers is Dictionary:
 		outside_tethers.clear()
 		for key in tethers:
@@ -5224,13 +5454,13 @@ func apply_net_state(state: Dictionary):
 			if typeof(key) == TYPE_STRING and said is Array and said.size() == 4 and typeof(said[0]) == TYPE_STRING and typeof(said[3]) == TYPE_VECTOR2I:
 				outside_tethers[key] = {"name": said[0], "bar": float(said[1]), "max": float(said[2]), "tile": said[3]}
 		_show_outside_tethers()
-	var seeming = state.get("seeming", {})
+	var seeming = state.get("seeming")
 	if seeming is Dictionary:
 		_seeming.clear()
 		for key in seeming:
 			if typeof(key) == TYPE_STRING:
 				_seeming[key] = float(seeming[key])
-	var readied = state.get("readied", {})
+	var readied = state.get("readied")
 	if readied is Dictionary:
 		var shown := {}
 		for key in readied:
@@ -5245,17 +5475,95 @@ func apply_net_state(state: Dictionary):
 		if var_to_str(shown.keys()) != var_to_str(readied_outside.keys()) or shown.size() != readied_outside.size():
 			queue_redraw()
 		readied_outside = shown
-	var dragger = state.get("dragger", -1)
-	_dragged_by = dragger if typeof(dragger) == TYPE_INT else -1
+	if state.has("dragger"):
+		_dragged_by = state.dragger if typeof(state.dragger) == TYPE_INT else -1
+		_dragging = _guard_called(str(state.get("dragged", "")))
+		_drag_group = scene.groups.get(_dragged_by) if _dragging != null else null
+	_stashed_there(state.get("stashed"))
+	var suppers = state.get("suppers")
+	if suppers is Dictionary:
+		for edible in _edibles:
+			var had = suppers.get(_id_of(edible)) if is_instance_valid(edible) else null
+			if had is Array and had.size() == 2 and typeof(had[0]) == TYPE_BOOL and typeof(had[1]) == TYPE_STRING:
+				edible.poisoned_with = had[1]
+				if had[0] and not edible.eaten:
+					edible.mark_eaten()
+	var goals = state.get("goals")
+	if goals is Array and goals.size() == 4 and range(1, 4).all(func(i): return typeof(goals[i]) == TYPE_INT):
+		_ever_alarmed = bool(goals[0])
+		stats.takedowns = goals[1]
+		stats.sedated = goals[2]
+		stats.poisoned = goals[3]
+	var worn = state.get("worn")
+	if worn is Dictionary:
+		_worn.clear()
+		for key in worn:
+			if typeof(key) == TYPE_STRING and typeof(worn[key]) == TYPE_STRING and ItemDatabase.item(worn[key]) != null:
+				_worn[key] = worn[key]
+	if state.has("busy"):
+		_busy_there(state.busy)
+	var noticed = state.get("noticed")
+	if noticed is Array and noticed.size() == 4 and typeof(noticed[2]) == TYPE_INT:
+		last_seen_key = str(noticed[0])
+		last_cause = str(noticed[1])
+		last_seen_until = Time.get_ticks_msec() + clampi(noticed[2], 0, 10000) if noticed[2] > 0 else 0
+		_noticed_ever = bool(noticed[3])
+	var talk = state.get("saying")
+	if talk is Array and talk.size() == 2 and talk[0] is Dictionary:
+		saying.clear()
+		leader_says = str(talk[1])
+		for called in talk[0]:
+			var line = talk[0][called]
+			var guard := _guard_called(str(called))
+			if guard != null and line is Array and line.size() == 2:
+				saying[guard] = [str(line[0]), bool(line[1])]
 
 
-func _play_puppet():
+## On a puppet: the bodies the host has stuffed out of sight, and where - {guard: hiding spot}, by _id_of. Nobody can hide there, nor
+## drag them off.
+func _stashed_there(said):
+	if not said is Dictionary:
+		return
+	for guard in _stashed.keys():
+		if not is_instance_valid(guard) or not said.has(_id_of(guard)):
+			if is_instance_valid(_stashed[guard]):
+				_stashed[guard].holds_body = null
+			_stashed.erase(guard)
+	for called in said:
+		var guard := _guard_called(str(called))
+		var spot = _map.get_node_or_null(NodePath(str(said[called])))
+		if guard != null and spot is HidingSpot and _stashed.get(guard) != spot:
+			spot.holds_body = guard
+			_stashed[guard] = spot
+
+
+## On a puppet: somebody is being made out for as long as a guard has grown surer of them this short a while ago - longer than the
+## host leaves between one word and the next, one lost on the way among them.
+const GROWING_HOLDS_MSEC := 350
+var _growing_there_until := 0
+
+
+func _play_puppet(delta: float):
 	_dress_the_party()
+	# Its own player's dash is this machine's, and how long a change has left runs on between one word of the host's and the next.
+	_rest_the_dash(delta)
+	_change_left = maxf(_change_left - delta, 0.0)
+	_lace_left = maxf(_lace_left - delta, 0.0)
 	# This machine's own group walks here: at a body's pace, creeping, as here.
 	_set_pace()
 	for guard in guards:
 		if is_instance_valid(guard) and not guard.knocked_out:
 			_refresh_seen(guard)
+	# And it is felt here as there: the start as a look falls on somebody, the edges of the screen, the heart; a hiding spot stirring.
+	_stir_hiding_spots(_party_standing())
+	var watched := Time.get_ticks_msec() < _growing_there_until
+	if watched and not _was_watched:
+		_startle()
+	_was_watched = watched
+	_feel_watched(delta, watched)
+	# What they see, as they turn, the noises spreading and an aim following the pointer. (Drawn once, as the map came up, it stayed
+	# on this screen as it was then, until 2026-12-25.)
+	queue_redraw()
 	_meters.queue_redraw()
 
 
@@ -5273,7 +5581,7 @@ func _process(delta):
 	if scene == null:
 		return
 	if puppet:
-		_play_puppet()
+		_play_puppet(delta)
 		return
 	_dress_the_party()
 	_age_prints()
@@ -5295,7 +5603,7 @@ func _process(delta):
 	if holding:
 		return
 	stats.seconds += delta
-	_dash_cooldown = maxf(0.0, _dash_cooldown - delta)
+	_rest_the_dash(delta)
 	_ears_cooldown = maxf(0.0, _ears_cooldown - delta)
 	_ears_left = maxf(0.0, _ears_left - delta)
 	_wear_off_invisibility(delta)
@@ -5319,8 +5627,6 @@ func _process(delta):
 	_set_pace()
 	_listen_to_feet(delta)
 	_apply_alert()
-	var party = scene.get("party")
-	var dashing: bool = party != null and party.dashing
 	var standing := _party_standing()
 	# Into a hiding spot or out of one, it stirs (Stealth, felt).
 	_stir_hiding_spots(standing)
@@ -5348,7 +5654,7 @@ func _process(delta):
 			_near.erase("%d:%s" % [guard.get_instance_id(), someone.key])
 			# Seen dragging a body, changing clothes or poisoning a supper, there
 			# is no doubt at all who he is - whatever he has on.
-			if someone.key == leader_key() and caught_red_handed():
+			if caught_red_handed(someone.key):
 				caught_at_it = true
 				noticed_key = someone.key
 				reason = "Caught"
@@ -5358,7 +5664,7 @@ func _process(delta):
 			var worn = worn_by(someone.key)
 			if worn != "" and not guard.sees_through(_worn_item(worn)):
 				continue
-			var this_rate = fill_rate(Vector2(someone.tile - from).length(), dashing) * (1.0 + ALERT_FILL * alert)
+			var this_rate = fill_rate(Vector2(someone.tile - from).length(), _dashes(someone.key)) * (1.0 + ALERT_FILL * alert)
 			if worn != "":
 				this_rate *= DISGUISE_EXPOSED
 			if this_rate > rate:
@@ -5521,9 +5827,10 @@ func _exit_tree():
 	_let_go()
 	_stop_reassuring()
 	_stop_lacing()
-	var party = scene.get("party") if scene != null else null
-	if party != null and is_instance_valid(party):
-		party.pace = 1.0
+	if scene != null and is_instance_valid(scene):
+		for group in _groups():
+			if is_instance_valid(group):
+				group.pace = 1.0
 
 
 ## Stand-ins until there are real sounds: a heartbeat's two low thumps, and a
@@ -5570,7 +5877,8 @@ static func _synth(seconds: float, wave: Callable) -> AudioStreamWAV:
 ## first falls on him, not every frame it stays there.
 func _startle():
 	_startled_at = Time.get_ticks_msec() / 1000.0
-	var party = scene.get("party")
+	# Whoever leads the group of the one who was seen.
+	var party = _group_of(last_seen_key)
 	var leader: Node2D = party.leader if party != null else null
 	if leader == null:
 		return
@@ -5980,11 +6288,11 @@ func ambush_target(preferred = null) -> Guard:
 func ambush_refusal() -> String:
 	if spotted_by != null:
 		return "Too late for that"
-	if _dragging != null:
+	if dragging() != null:
 		return "Not while dragging a body"
-	if _changing_into != "":
+	if _changing_into != "" and _is_mine(_busy_group):
 		return "Not while changing"
-	if _lacing != null:
+	if _lacing != null and _is_mine(_busy_group):
 		return "Not while poisoning"
 	return ""
 
@@ -6376,13 +6684,16 @@ func _draw():
 	_ripples = fresh
 	var party = scene.get("party") if scene != null else null
 	var leader: Node2D = party.leader if party != null else null
-	# Listening: a slow ring about him, for as long as it lasts.
-	if leader != null and _ears_left > 0.0:
+	# Listening: a slow ring about whoever listens, for as long as it lasts.
+	var listener: Node2D = _ears_group.leader if _ears_group != null and is_instance_valid(_ears_group) else leader
+	if listener != null and _ears_left > 0.0:
 		var pulse = fmod(now, 1.0)
-		draw_arc(to_local(leader.global_position), Grid.tiles(1.0 + 3.0 * pulse), 0.0, TAU, 48,
+		draw_arc(to_local(listener.global_position), Grid.tiles(1.0 + 3.0 * pulse), 0.0, TAU, 48,
 			Color(0.55, 0.85, 1.0, 0.5 * (1.0 - pulse)), 6.0)
 	# Aiming a throw: where it would land, and how far the noise would carry -
 	# green where it can land, red where it cannot.
+	var thrower = _thrower()
+	leader = thrower.leader if thrower != null else leader
 	if _aiming != "" and leader != null:
 		var target = tile_of(_pointer_world())
 		var at = to_local(_tile_map.to_global(_tile_map.map_to_local(target)))
@@ -6452,13 +6763,13 @@ class _Meters extends Node2D:
 			_mark(to_local(guard.global_position) + Vector2(0, -Grid.tiles(1.05)), sure, "!" if caught else "?", colour, grow)
 		# What he is saying, when he is having a word with somebody.
 		if watch.leader_says != "":
-			var talker = watch.scene.get("party") if watch.scene != null else null
-			if talker != null and talker.leader != null:
+			var talker = watch._busy_group
+			if talker != null and is_instance_valid(talker) and talker.leader != null:
 				_bubble(to_local(talker.leader.global_position) + Vector2(0, -Grid.tiles(1.5)), watch.leader_says)
 		# Cyrus, the moment a guard's view falls on him: a "!" on a dark disc,
 		# rising a little - solid for most of its moment, fading at the end.
 		if watch.startled():
-			var party = watch.scene.get("party") if watch.scene != null else null
+			var party = watch._group_of(watch.last_seen_key) if watch.scene != null else null
 			var leader: Node2D = party.leader if party != null else null
 			if leader != null:
 				var age = (now - watch._startled_at) / StealthWatch.STARTLE_SECONDS
@@ -6718,7 +7029,7 @@ func evidence_key() -> String:
 ## Whose pockets evidence could be slipped into right now - `preferred`, if
 ## his - or null.
 func plant_target(preferred = null) -> Guard:
-	if _lacing != null or evidence_key() == "":
+	if (_lacing != null and _is_mine(_busy_group)) or evidence_key() == "":
 		return null
 	if _can_plant(preferred):
 		return preferred

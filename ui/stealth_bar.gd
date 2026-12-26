@@ -164,7 +164,8 @@ func refresh():
 	if wanted != _built_for:
 		_built_for = wanted
 		_rebuild(carried)
-	var changing: String = watch.changing_into()
+	var said_here: bool = watch.busy_is_said_here()
+	var changing: String = watch.changing_into() if said_here else ""
 	var cannot_wear: String = watch.wear_refusal()
 	for i in _buttons.size():
 		_buttons[i].set_pressed_no_signal(carried[i] == worn or carried[i] == changing)
@@ -176,7 +177,7 @@ func refresh():
 	# How he is doing.
 	if changing != "":
 		_status.text = "Changing into %s %.1fs" % [ItemDatabase.item(changing).name, watch.change_left()]
-	elif watch.lacing() != "":
+	elif said_here and watch.lacing() != "":
 		_status.text = "Stirring in %s %.1fs" % [ItemDatabase.item(watch.lacing()).name, watch.lace_left()]
 	elif watch.unseen():
 		_status.text = "Invisible %s" % clock(watch.unseen_left())
@@ -422,9 +423,19 @@ func _preview(item_key: String):
 		watch.preview_disguise = item_key
 
 
+## What a button here does: `what` of the watch - on a joiner, of the host's, as this machine's player (Net.BAR_DOES), as the key for
+## it is. Clicked, it was done to this machine's copy of the guards, and nowhere else (until 2026-12-25).
+func _does(what: String):
+	if watch == null:
+		return
+	if watch.puppet:
+		Net.do_on_host("bar", [what])
+	else:
+		watch.call(what)
+
+
 func _on_hide_pressed():
-	if watch != null:
-		watch.hide_again()
+	_does("hide_again")
 
 
 func _on_vault_pressed():
@@ -461,36 +472,32 @@ func _on_throw_pressed():
 
 
 func _on_ears_pressed():
-	if watch != null:
-		watch.listen()
+	_does("listen")
 
 
 func _on_takedown_pressed():
-	if watch != null:
-		watch.take_down()
+	_does("take_down")
 
 
 func _on_drag_pressed():
-	if watch == null:
-		return
-	if watch.dragging() != null:
-		watch.put_down()
-	else:
-		watch.drag()
+	if watch != null:
+		_does("put_down" if watch.dragging() != null else "drag")
 
 
 func _on_pocket_pressed():
-	if watch != null:
-		watch.pick_pocket()
+	_does("pick_pocket")
 
 
 func _on_ambush_pressed():
-	if watch != null:
-		watch.ambush()
+	_does("ambush")
 
 
 func _on_disguise_pressed(item_key: String):
-	if watch != null:
+	if watch == null:
+		return
+	if watch.puppet:
+		Net.do_on_host("wear", [item_key])
+	else:
 		watch.wear(item_key)
 
 
@@ -500,9 +507,10 @@ func _unhandled_key_input(event):
 	_act(event)
 
 
-## A pad's buttons, which _unhandled_key_input never hears.
+## A pad's buttons, which _unhandled_key_input never hears - nor what another machine's player pressed on a trigger, which comes by
+## name (Net.forwards).
 func _unhandled_input(event):
-	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion or event is InputEventAction:
 		_act(event)
 
 

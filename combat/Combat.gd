@@ -113,7 +113,8 @@ func _shuffle(array: Array):
 
 
 ## How the fight stands, as text: the round and whose turn, then everybody's
-## side, health, tile, standing and conditions, a line each. Two machines
+## side, health, tile, standing, conditions and what they have left
+## (_left_and_held), a line each, and a line for whatever lies on the ground. Two machines
 ## replaying one fight from one seed and the same moves have the same text
 ## after every turn - a roll made outside `rng` sooner or later makes it
 ## differ. Numbers that are not whole are written to four places, so the last
@@ -136,10 +137,31 @@ func fight_state() -> String:
 				named = condition.resource_path.get_file() if condition.resource_path != "" else condition.display_name
 			effects.append("%s %s %s %s" % [entry.get("stat", ""), named, _state_value(entry.get("duration", "")), _state_value(entry.get("amount", ""))])
 		effects.sort()
-		lines.append("%d %s side %d hp %d at %s %s [%s]" % [comb.get("id", -1), comb.get("combatant_key", ""),
+		lines.append("%d %s side %d hp %d at %s %s [%s] %s" % [comb.get("id", -1), comb.get("combatant_key", ""),
 			comb.get("side", -1), comb.get("hp", 0), comb.get("position", Vector2i.ZERO),
-			"up" if comb.get("alive", false) else "down", "; ".join(effects)])
+			"up" if comb.get("alive", false) else "down", "; ".join(effects), _left_and_held(comb)])
+	for zone in zones:
+		lines.append("zone %d %s, of %d, %s turns on %d tiles from %s" % [zone.id, zone.name, zone.owner_id, zone.turns, zone.tiles.size(), zone.centre])
 	return "\n".join(lines)
+
+
+## What `comb` has left and holds, for fight_state: the castings at each gate, what they have spent until a rest, and how much there
+## still is of their tether.
+func _left_and_held(comb: Dictionary) -> String:
+	var parts := []
+	if not comb.get("max_spell_slots", []).is_empty():
+		parts.append("gates %s" % [comb.get("spell_slots", [])])
+	for key in SPENT_UNTIL_REST:
+		var spent = comb.get(key)
+		if spent is Dictionary:
+			var each: Array = spent.keys().map(func(what): return "%s %s" % [what, spent[what]])
+			each.sort()
+			spent = each
+		if spent:
+			parts.append("%s %s" % [key, spent])
+	if holds_tether(comb):
+		parts.append("holds %s, %s of %s, %s a round" % [comb.tether.get("skill", ""), _state_value(comb.tether.bar), _state_value(comb.tether.max), _state_value(comb.tether.per_turn)])
+	return ", ".join(parts)
 
 
 func _state_value(value) -> String:

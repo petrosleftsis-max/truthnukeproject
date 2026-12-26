@@ -282,7 +282,7 @@ func held_direction() -> Vector2:
 	# Keys or stick, never the two added together (Pad.direction): a pad's
 	# stick resting a little off centre walked a party on the keys slowly down.
 	if puppet:
-		return Vector2.ZERO
+		return held_there
 	if player >= 0 and Coop.on():
 		return Coop.direction(player, &"move_left", &"move_right", &"move_up", &"move_down")
 	# Looking about with the keys (ExplorationScene "The map's camera, softer"): the view slides and nobody walks.
@@ -323,6 +323,9 @@ func _process(delta):
 	if _scripted:
 		return
 	if puppet:
+		if dashing:
+			_dash_there_left -= delta
+			dashing = _dash_there_left > 0.0
 		_ease_to_where_said(delta)
 		return
 	if leader == null or frozen or held_to_look or rooted or in_a_menu or _held_by_another():
@@ -725,9 +728,14 @@ func teleport(to: Vector2):
 		follower.position = to
 
 
+## Further than this from where it is drawn, in tiles, another machine's group has not walked to where it is said to be: a door, a blink.
+const TOO_FAR_TO_WALK := 3.0
+
+
 ## Where another machine says its player has walked (Net): a puppet's leader
 ## goes there, the rest trailing after as if walked - eased there frame by frame
-## (_ease_to_where_said), or at once from too far to have walked: a door, a blink.
+## (_ease_to_where_said), or at once from too far to have walked (TOO_FAR_TO_WALK) -
+## which a dash just made there may take them, some of the walks along it lost on the way.
 func walk_to(to: Vector2, facing_left: bool, walking: bool, creeping: bool = false):
 	creeping_there = creeping
 	if leader == null:
@@ -736,10 +744,48 @@ func walk_to(to: Vector2, facing_left: bool, walking: bool, creeping: bool = fal
 	_said_at = to
 	_said_walking = walking
 	_said_anything = true
-	if leader.position.distance_to(to) > Grid.tiles(3.0):
+	var dashed: float = _dash_there_reach if Time.get_ticks_msec() < _dash_there_told + DASH_TOLD_MSEC else 0.0
+	if leader.position.distance_to(to) > Grid.tiles(TOO_FAR_TO_WALK) + dashed:
+		# Somebody dashing there still is, wherever they were set down before it.
+		var dashes := dashing
 		teleport(to)
+		dashing = dashes
 		_set_walking(walking)
 		moved.emit(to)
+
+
+## Which way its player's keys were held on their own machine, while something they did there is being done here (Net._as_they_stood).
+var held_there := Vector2.ZERO
+## How long a dash made there is still seen for one here; how far it goes, and when it was told of. The walks along it are looked for this
+## much longer, over a line that loses some.
+const DASH_TOLD_MSEC := 1000
+var _dash_there_left := 0.0
+var _dash_there_reach := 0.0
+var _dash_there_told := -DASH_TOLD_MSEC
+
+
+## Puts the leader at `at` for the moment, the rest left as it is and nobody told (Net._as_they_stood).
+func stand_in(at: Vector2):
+	if leader != null:
+		leader.position = at
+
+
+## `at` is where it is said to be from now on: a puppet goes there (_ease_to_where_said).
+func said_to_be(at: Vector2):
+	_said_at = at
+	_said_anything = true
+
+
+## Another machine's player's dash, seen here: for `seconds` they are somebody dashing. Where it takes them comes as their walks do.
+func dash_there(way: Vector2, distance: float, seconds: float):
+	if not puppet or leader == null or way == Vector2.ZERO:
+		return
+	dashing = true
+	_dash_there_left = seconds
+	_dash_there_reach = distance
+	_dash_there_told = Time.get_ticks_msec()
+	leader.stretch_along(way.normalized(), DASH_STRETCH, seconds)
+	MapFeel.spawn(self, &"streak", leader.position + FEET, {"toward": way.normalized(), "reach": distance * 0.6, "seconds": seconds + 0.12, "z": PARTY_Z_BOTTOM - 1})
 
 
 ## A puppet, every frame: a step of the way to where it was last said to be, its

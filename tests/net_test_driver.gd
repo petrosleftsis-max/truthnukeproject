@@ -5,7 +5,8 @@ extends "res://StealthHarness.gd"
 ## one's at the end, its FAILs counted with these, and its Godot's own output
 ## read for script errors. The two talk over 127.0.0.1 on ports of their own, so
 ## a game being played on this machine is left alone, and the beacon goes to
-## 127.0.0.1 rather than out over the network.
+## 127.0.0.1 rather than out over the network. MOT_TEST_NET_LAG puts a slow, uneven,
+## leaking line between the two, as between two houses (NetRelay.gd).
 ##
 ## - the Players panel's network half, which listens for nothing until asked
 ## - hosting: the host's player is seated on peer 1; another version, another
@@ -63,12 +64,16 @@ extends "res://StealthHarness.gd"
 
 const TEST_PORT := 24790
 const TEST_BEACON := 24791
+const TEST_RELAY := 24792
+const Relay = preload("res://NetRelay.gd")
 ## A stealth stage with guards, doors and lamps to watch over.
 const STAGE := "res://maps/stealth_stages/stealth_5.tscn"
 
 var _joiner_pid := -1
 ## What the other machine has said (say).
 var _heard: Array = []
+## The line between the two, on the joiner's side, with one asked for.
+var _line_between: Relay = null
 
 
 func suite() -> String:
@@ -95,10 +100,25 @@ func run_sections():
 	# The strongbox is played on its board (a hack is the card game unless it asks for its board, since 2026-11-27).
 	Hacking.boards_for_tests = true
 	get_tree().process_frame.connect(_done_on_joins)
+	var asked := Relay.asked_for()
 	if joining_half():
+		if not asked.is_empty():
+			_line_between = Relay.new()
+			ok(_line_between.begin(TEST_RELAY, TEST_PORT, asked), "a line between the two: %d ms each way, %d more or less, %d in a hundred lost" % Array(asked))
+			log_line("")
 		await joiners_half()
+		if _line_between != null:
+			_line_between.stop()
+			ok(_line_between.carried > 0 and (asked[2] <= 0.0 or _line_between.dropped > 0), "all of it went by that line", "%d carried, %d lost" % [_line_between.carried, _line_between.dropped])
 	else:
+		if not asked.is_empty():
+			log_line("(a line between the two: %d ms each way, %d more or less, %d in a hundred lost)" % Array(asked))
 		await hosts_half()
+
+
+## The port the joiner goes to: the host's, or this end of the line between them.
+func joins_at(port: int = TEST_PORT) -> int:
+	return port if _line_between == null else TEST_RELAY
 
 
 ## --- Between the two machines ---
@@ -585,11 +605,17 @@ func aimed_here(scene: ExplorationScene, watch: StealthWatch):
 	click.position = watch.get_canvas_transform() * body.global_position
 	watch._click_on_guard(click)
 	await hear("dragging")
+	var dragger: String = Coop.keys_of(1)[0]
+	var creeper: CombatantDefinition = CombatantDatabase.combatants.get(dragger)
+	# Enfina's Carries Them is hers here too, whoever leads the host's group; without it, a body slows whoever drags it.
+	ok(await until(func(): return watch._drags(mine), 10.0) and dragger == "enfina" and is_equal_approx(mine.pace, 1.0),
+		"dragging a body there, Enfina walks on at her full pace here, where she walks", "%s %s" % [dragger, mine.pace])
+	var passives := creeper.passives
+	creeper.passives = without_carrying(passives)
 	ok(await until(func(): return is_equal_approx(mine.pace, StealthWatch.DRAG_PACE), 10.0),
-		"dragging a body there, its own group walks at a body's pace here, where it walks", "%s" % mine.pace)
+		"  and without Carries Them, at a body's pace", "%s" % mine.pace)
 	# Only somebody who stealths can creep (StealthWatch "Stealth mode"): this
 	# player's is, for now, on this machine.
-	var creeper: CombatantDefinition = CombatantDatabase.combatants.get(Coop.keys_of(1)[0])
 	var stealthed_before := creeper.stealths
 	creeper.stealths = true
 	watch.toggle_creep()
@@ -601,6 +627,417 @@ func aimed_here(scene: ExplorationScene, watch: StealthWatch):
 	watch._click_on_guard(click)
 	await hear("put down")
 	ok(await until(func(): return is_equal_approx(mine.pace, 1.0), 10.0), "  put down, back to its own pace", "%s" % mine.pace)
+	creeper.passives = passives
+
+
+## `passives`, but for Carries Them.
+func without_carrying(passives: Array[PassiveDefinition]) -> Array[PassiveDefinition]:
+	var left: Array[PassiveDefinition] = []
+	for passive in passives:
+		if passive != null and not passive.carries_at_full_pace:
+			left.append(passive)
+	return left
+
+
+## --- What moves the joiner's own group, what is on their bar, what they stand still for ---
+##
+## Found on 2026-12-25 (the designer's part 4). The dash and the vault went to the host, whose copy of their group only goes where
+## it is said to be, and nothing came of them; a button clicked on their bar did what it does to the copies of the guards there;
+## nobody there saw who wore a disguise, or was putting one on, and they walked about meanwhile; Blink put them back where they
+## had been; and what a press was judged by was wherever their walk had got to here.
+
+
+## "x,y" as last said after `word`.
+func said_at(word: String) -> Vector2:
+	return Vector2(float(heard_after(word).get_slice(",", 0)), float(heard_after(word).get_slice(",", 1)))
+
+
+## A barrel on `tile`: whatever of this map's own tiles stops somebody walking, and not flying.
+func put_cover(scene: ExplorationScene, tile: Vector2i):
+	var tiles: TileSet = scene._tile_map.tile_set
+	for i in tiles.get_source_count():
+		var source := tiles.get_source(tiles.get_source_id(i)) as TileSetAtlasSource
+		if source == null:
+			continue
+		for j in source.get_tiles_count():
+			var blocks = source.get_tile_data(source.get_tile_id(j), 0).get_custom_data("Blocks")
+			if blocks != null and 0 in blocks and not 1 in blocks:
+				scene._tile_map.set_cell(0, tile, tiles.get_source_id(i), source.get_tile_id(j))
+				scene.ground_changed([tile])
+				return
+
+
+func their_own_moves_there(scene: ExplorationScene, watch: StealthWatch, body: Guard):
+	log_line("")
+	log_line("======== the joiner's own moves ========")
+	var m := {"scene": scene, "tile_map": scene._tile_map, "sight": StealthSight.new(scene._tile_map)}
+	# One of them stared at for a moment: the joiner's screen answers it as this one does.
+	var starer: Guard = null
+	for guard in watch.guards:
+		if starer == null and is_instance_valid(guard) and not guard.knocked_out:
+			starer = guard
+	watch.set_process(false)
+	watch.last_seen_key = Coop.keys_of(1)[0]
+	say("stared at:%s" % watch._id_of(starer))
+	for i in 40:
+		watch.suspicion[starer] = 0.2 + 0.01 * i
+		await get_tree().process_frame
+	ok(await hear("felt it"), "a guard growing sure of the joiner's leader is felt there")
+	watch.suspicion[starer] = 0.0
+	watch.set_process(true)
+	# Nobody up to see any of the rest.
+	for guard in watch.guards:
+		if is_instance_valid(guard) and not guard.knocked_out:
+			guard.knock_out()
+	watch.alert = 0.0
+	# What the goals under the bar go by, and a body out of sight.
+	watch.stats.takedowns = 3
+	watch._ever_alarmed = true
+	var spot: HidingSpot = watch._hiding_spots[0]
+	if not watch.is_stashed(body):
+		spot.holds_body = body
+		body.visible = false
+		watch._stashed[body] = spot
+	spot = watch._stashed[body]
+	say("hidden:%s|%s" % [watch._id_of(body), watch._id_of(spot)])
+	ok(await hear("hidden there"), "a body stuffed out of sight is so there, its hiding spot taken, and the goals stand as they do here")
+	body = starer
+	say("lying:%s" % watch._id_of(body))
+	var key: String = Coop.keys_of(1)[0]
+	var theirs: ExplorationParty = scene.groups[1]
+	watch._ripples.clear()
+	say("their moves")
+	await until(func(): return heard_after("dash from:") != "", 15.0)
+	var from := said_at("dash from:")
+	ok(await until(func(): return theirs.dashing, 10.0), "a dash there is somebody dashing here")
+	ok(watch._ripples.any(func(ripple): return is_equal_approx(ripple[2], StealthWatch.DASH_NOISE_TILES * watch._rain_hearing(ripple[0]))),
+		"  and heard as one", "%s" % [watch._ripples])
+	ok(await until(func(): return not theirs.dashing, 3.0), "  no longer than it lasts")
+	await until(func(): return heard_after("dashed:") != "", 10.0)
+	var there := said_at("dashed:")
+	ok(await until(func(): return theirs.position_of_leader().distance_to(there) < Grid.tiles(0.2), 10.0) and there.distance_to(from) > Grid.tiles(1.5),
+		"  and here they are where it took them", "%s -> %s, here %s" % [from, there, theirs.position_of_leader()])
+	# Over a line that loses some of them, the first walk to come after a dash can be from beyond its far end, or from after a door.
+	var dashed_from := theirs.position_of_leader()
+	theirs.dash_there(Vector2.RIGHT, Grid.tiles(StealthWatch.DASH_TILES), StealthWatch.DASH_SECONDS)
+	theirs.walk_to(dashed_from + Vector2(Grid.tiles(StealthWatch.DASH_TILES + 0.5), 0.0), false, true)
+	ok(theirs.dashing and theirs.position_of_leader() == dashed_from, "a walk that comes from the far end of a dash is part of it, not a jump",
+		"%s, %s" % [theirs.dashing, theirs.position_of_leader() - dashed_from])
+	theirs.walk_to(dashed_from + Vector2(Grid.tiles(StealthWatch.DASH_TILES * 3.0), 0.0), false, true)
+	ok(theirs.dashing and theirs.position_of_leader() != dashed_from, "  and one from further off sets them down there, dashing still",
+		"%s, %s" % [theirs.dashing, theirs.position_of_leader() - dashed_from])
+	theirs.teleport(dashed_from)
+
+	var cover := find_tile(m, func(tile): return range(-1, 2).all(func(dx): return standable(m, tile + Vector2i(dx, 0))) \
+		and gap(tile, tile_at(m, theirs.position_of_leader())) > 2.0)
+	put_cover(scene, cover)
+	ok(cover != NOWHERE and watch.is_cover(cover), "(a barrel, on both maps)")
+	say("cover:%d,%d" % [cover.x, cover.y])
+	ok(await hear("vaulted"), "V there takes their own group over it")
+	ok(await until(func(): return tile_at(m, theirs.position_of_leader()) == cover + Vector2i.RIGHT, 10.0), "  and here they are on the far side of it",
+		"%s, the barrel at %s" % [tile_at(m, theirs.position_of_leader()), cover])
+
+	# What a press is judged by: where they stood on their own machine, not where their walk has got to here.
+	var drawn := theirs.position_of_leader()
+	var stood := at(m, cover + Vector2i.LEFT)
+	var judged := []
+	var heard: int = Net._walks_heard.get(Net._seat(1), 0)
+	Net._as_they_stood(1, [stood, heard - 1, 0, Vector2.UP], func(): judged.assign([theirs.position_of_leader(), theirs.held_direction()]))
+	ok(judged == [stood, Vector2.UP] and theirs.position_of_leader() == drawn and theirs.held_direction() == Vector2.ZERO,
+		"what they press is done from where they stood as they pressed it, their keys held as they were - and then they are back where they are drawn",
+		"%s %s %s" % [judged, theirs.position_of_leader(), drawn])
+	ok(theirs._said_at != stood, "  still on the way to where they last walked, if they have walked on since")
+	Net._as_they_stood(1, [at(m, Vector2i(-500, -500)), heard, 0, Vector2.ZERO], func(): judged.assign([theirs.position_of_leader()]))
+	ok(judged == [drawn], "  from nowhere that cannot be stood on")
+
+	Campaign.stow_item(key, "priest_robes")
+	Net.send_now()
+	say("robes:" + key)
+	ok(await until(func(): return watch.changing_into() == "priest_robes" and watch._busy_group == theirs, 10.0), "a number key there: the disguise goes on, here, by their group")
+	watch._bar.refresh()
+	ok(not watch._bar._status.text.contains("Changing"), "  the bar here says how this machine's own player is doing, not that", watch._bar._status.text)
+	ok(await hear("seen changing"), "  seen there while it does")
+	ok(await until(func(): return watch.worn_by(key) == "priest_robes", 10.0) and not theirs.rooted, "  and it is theirs", "%s" % [watch._worn])
+	ok(await hear("seen worn"), "  worn there too")
+	ok(await until(func(): return watch.worn_by(key) == "", 10.0), "Hide, clicked on the bar there, takes it off here")
+	ok(await until(func(): return watch.changing_into() == "priest_robes", 10.0), "and its button there puts it on again")
+	await until(func(): return watch.worn_by(key) == "priest_robes", 10.0)
+
+	ok(await until(func(): return watch._dragging == body and watch._drag_group == theirs, 20.0), "Drag body, clicked there, takes up the body beside them here")
+	ok(await hear("theirs to drop"), "  and there it is theirs to put down")
+	ok(await until(func(): return watch._dragging == null, 10.0), "  with the same button")
+
+	watch.saying[body] = ["Nothing to report.", true]
+	watch._noticed_ever = true
+	say("saying:" + watch._id_of(body))
+	ok(await hear("heard him"), "what a guard says here is said there, and that somebody has been noticed")
+	watch.saying.erase(body)
+
+	# Blink: this machine moves them, and theirs has to be told.
+	Campaign.add_member("prometheus")
+	Campaign.learn("prometheus", "hermes_step")
+	Campaign.prepared_spells["prometheus"] = ["hermes_step"]
+	Campaign.controllers["prometheus"] = 1
+	Coop.players_changed.emit()
+	await settle(5)
+	Net.send_now()
+	theirs = scene.groups[1]
+	ok(OutsideMoves.refusal(scene, "prometheus", "hermes_step") == "", "(Prometheus, the joiner's, could step ahead)", OutsideMoves.refusal(scene, "prometheus", "hermes_step"))
+	say("step")
+	await until(func(): return heard_after("step from:") != "", 15.0)
+	from = said_at("step from:")
+	ok(await until(func(): return theirs.position_of_leader().y < from.y - Grid.tiles(0.8), 10.0), "Hermes Step there takes their group on, here, the way their keys are held",
+		"%s -> %s" % [from, theirs.position_of_leader()])
+	ok(await until(func(): return heard_after("stepped:") != "", 10.0), "  and there")
+	await wait(0.7)
+	ok(theirs.position_of_leader().distance_to(said_at("stepped:")) < Grid.tiles(0.2) and theirs.position_of_leader().y < from.y - Grid.tiles(0.8),
+		"  where they stay", "%s, there %s" % [theirs.position_of_leader(), said_at("stepped:")])
+	Campaign.remove_member("prometheus")
+	Campaign.controllers.erase("prometheus")
+	Campaign.take_item(key, "priest_robes")
+	Coop.players_changed.emit()
+	await settle(5)
+	Net.send_now()
+	say("their moves done")
+
+
+func their_own_moves_here(scene: ExplorationScene, watch: StealthWatch):
+	log_line("")
+	log_line("======== its own moves ========")
+	var m := {"scene": scene, "tile_map": scene._tile_map, "sight": StealthSight.new(scene._tile_map)}
+	var mine: ExplorationParty = scene.groups.get(1)
+	var key: String = Coop.keys_of(1)[0]
+	await until(func(): return heard_after("stared at:") != "", 15.0)
+	var starer := guard_called(watch, heard_after("stared at:"))
+	var draws := [0]
+	var count := func(): draws[0] += 1
+	watch.draw.connect(count)
+	ok(await until(func(): return watch.suspicion.get(starer, 0.0) > 0.3 and watch.startled() and watch._vignette.strength() > 0.0, 10.0),
+		"a guard growing sure of this player's: the start, and the edges of the screen, here", "sure %.2f, startled %s, edges %.2f" % [
+			watch.suspicion.get(starer, 0.0), watch.startled(), watch._vignette.strength()])
+	await settle(10)
+	watch.draw.disconnect(count)
+	ok(draws[0] >= 8, "  and what the guards see is drawn as they turn, not once as the map comes up", "%d times" % draws[0])
+	say("felt it")
+	await until(func(): return heard_after("hidden:") != "", 15.0)
+	var hidden := guard_called(watch, heard_after("hidden:").get_slice("|", 0))
+	var hides_in: HidingSpot = watch._map.get_node_or_null(heard_after("hidden:").get_slice("|", 1))
+	ok(await until(func(): return watch.is_stashed(hidden) and hides_in != null and not hides_in.is_free() and not hidden.visible, 10.0),
+		"a body stuffed out of sight there is so here, and nobody hides in that spot any more", "%s in %s" % [hidden, hides_in])
+	ok(await until(func(): return watch.stats.takedowns == 3 and watch.objectives().any(func(goal): return goal[1] == "lost"), 10.0),
+		"  and a goal lost there is lost on the bar here", "%d, %s" % [watch.stats.takedowns, watch.objectives()])
+	say("hidden there")
+	await until(func(): return heard_after("lying:") != "", 15.0)
+	var body := guard_called(watch, heard_after("lying:"))
+	await hear("their moves")
+	ok(watch.leader_key() == key, "the bar and the prompts here are for this player's own", "%s, %s" % [watch.leader_key(), key])
+	var run := find_tile(m, func(tile): return range(0, 5).all(func(dx): return standable(m, tile + Vector2i(dx, 0))))
+	mine.teleport(at(m, run))
+	mine._set_facing(false)
+	await settle(3)
+	var from := mine.position_of_leader()
+	say("dash from:%f,%f" % [from.x, from.y])
+	get_viewport().push_input(key_event(KEY_SHIFT))
+	ok(mine.dashing, "Shift: this player's own group dashes, where it walks", watch.dash_refusal())
+	var rang := [false]
+	await until(func():
+		rang[0] = rang[0] or not watch._ripples.is_empty()
+		return rang[0], 3.0)
+	ok(await until(func(): return not mine.dashing, 3.0) and mine.position_of_leader().distance_to(from) > Grid.tiles(2.0), "  as far as a dash goes",
+		"%.2f tiles" % (mine.position_of_leader().distance_to(from) / Grid.TILE_SIZE))
+	var rest := watch.dash_cooldown()
+	await settle(10)
+	ok(rest > 0.0 and watch.dash_cooldown() < rest, "  and has to recover", "%.2f, %.2f" % [rest, watch.dash_cooldown()])
+	ok(rang[0], "  its noise spreading here as there")
+	say("dashed:%f,%f" % [mine.position_of_leader().x, mine.position_of_leader().y])
+
+	await until(func(): return heard_after("cover:") != "", 15.0)
+	var cover := Vector2i(said_at("cover:"))
+	put_cover(scene, cover)
+	mine.teleport(at(m, cover + Vector2i.LEFT))
+	mine._set_facing(false)
+	await settle(3)
+	get_viewport().push_input(key_event(KEY_V))
+	ok(mine.vaulting, "V: over a barrel beside it, its own group, here", "%s %s" % [watch.vault_refusal(), watch.vault_over()])
+	ok(await until(func(): return not mine.vaulting, 3.0) and tile_at(m, mine.position_of_leader()) == cover + Vector2i.RIGHT, "  to the far side of it",
+		"%s, the barrel at %s" % [tile_at(m, mine.position_of_leader()), cover])
+	say("vaulted")
+
+	await until(func(): return heard_after("robes:") != "", 15.0)
+	ok(await until(func(): return Campaign.count_of(key, "priest_robes") > 0, 10.0), "(robes in %s's bag)" % key)
+	await settle(3)
+	get_viewport().push_input(key_event(KEY_1))
+	ok(await until(func(): return watch.changing_into() == "priest_robes" and mine.rooted, 10.0), "1: the robes go on there, shown here - this player's group standing still for it",
+		"%s %s" % [watch.changing_into(), mine.rooted])
+	watch._bar.refresh()
+	ok(watch._bar._status.text.begins_with("Changing into Priest Robes"), "  and the bar here says so", watch._bar._status.text)
+	say("seen changing")
+	ok(await until(func(): return watch.worn_by(key) == "priest_robes", 10.0) and await until(func(): return not mine.rooted, 3.0), "  and then they are on, and this player walks on",
+		"%s %s" % [watch._worn, mine.rooted])
+	say("seen worn")
+	await settle(3)
+	ok(watch._bar._hide.visible, "  with the button on the bar to take them off")
+	watch._bar._hide.pressed.emit()
+	ok(await until(func(): return watch.worn_by(key) == "", 10.0), "Hide, clicked: off again")
+	watch._bar._buttons[watch.disguises().find("priest_robes")].pressed.emit()
+	ok(await until(func(): return watch.worn_by(key) == "priest_robes", 15.0) and await until(func(): return not mine.rooted, 3.0), "and their button clicked: on")
+
+	var lying := tile_at(m, body.global_position)
+	for step in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+		if standable(m, lying + step):
+			mine.teleport(at(m, lying + step))
+			break
+	await settle(3)
+	ok(watch._bar._drag.visible, "beside a body, the bar has Drag body")
+	watch._bar._drag.pressed.emit()
+	ok(await until(func(): return watch.dragging() == body, 10.0), "  clicked: dragged there, and known here for this player's to put down")
+	say("theirs to drop")
+	watch._bar._drag.pressed.emit()
+	ok(await until(func(): return watch.dragging() == null, 10.0), "  and clicked again, put down")
+
+	await until(func(): return heard_after("saying:") != "", 15.0)
+	var speaker := guard_called(watch, heard_after("saying:"))
+	ok(await until(func(): return watch.saying.get(speaker, ["", false])[0] == "Nothing to report." and not watch.never_noticed(), 10.0),
+		"what a guard says there is said here, and that somebody has been noticed is known", "%s" % [watch.saying])
+	say("heard him")
+
+	await hear("step")
+	ok(await until(func(): return Coop.controller_of("prometheus") == 1 and OutsideMoves.refusal(scene, "prometheus", "hermes_step") == "", 10.0),
+		"(Prometheus is this player's, and could step ahead)", OutsideMoves.refusal(scene, "prometheus", "hermes_step"))
+	await close_offers()
+	mine = scene.groups.get(1)
+	var up := find_tile(m, func(tile): return range(0, 5).all(func(dy): return standable(m, tile - Vector2i(0, dy))) and gap(tile, cover) > 2.0)
+	mine.teleport(at(m, up))
+	await settle(5)
+	say("step from:%f,%f" % [mine.position_of_leader().x, mine.position_of_leader().y])
+	Coop.acting = 1
+	Input.action_press(&"move_up")
+	OutsideMoves.use(scene, "prometheus", "hermes_step")
+	Input.action_release(&"move_up")
+	Coop.acting = Coop.ANYONE
+	ok(await until(func(): return mine.position_of_leader().y < at(m, up).y - Grid.tiles(0.8), 10.0), "Hermes Step: this player's own group goes on, here, the way its keys are held",
+		"%s, from %s" % [tile_at(m, mine.position_of_leader()), up])
+	await settle(10)
+	say("stepped:%f,%f" % [mine.position_of_leader().x, mine.position_of_leader().y])
+	await hear("their moves done")
+
+
+## --- The things of a map nobody watches ---
+##
+## Doors, lamps and walls are the scene's own there, with no watch to tell of them: opened, put out or brought down on the host, they
+## stayed as they were on the joiner until 2026-12-25. And which of two things in reach E is for is as chosen on their own screen.
+
+
+func put_things(scene: ExplorationScene, m: Dictionary, spots: Array) -> Dictionary:
+	var things := {"door": StealthDoor.new(), "wall": BreakableWall.new(), "lamp": Lamp.new()}
+	var i := 0
+	for what in things:
+		things[what].name = "Net" + what
+		scene.get_node("Map").add_child(things[what])
+		things[what].global_position = at(m, spots[i])
+		i += 1
+	scene._interactables.append(things.door)
+	scene._interactables.append(things.lamp)
+	scene._collect_walls(scene.get_node("Map"))
+	scene._collect_doors(scene.get_node("Map"))
+	return things
+
+
+## Two notices by `point`, the first nearer: read, each sets a flag of its own.
+func put_notices(scene: ExplorationScene, point: Vector2) -> Array:
+	var notices := []
+	for i in 2:
+		var sign := ExamineInteractable.new()
+		sign.name = ["NetNear", "NetFar"][i]
+		sign.text = "A notice, nailed up."
+		sign.sets_flag = ["net_near", "net_far"][i]
+		scene.get_node("Map").add_child(sign)
+		sign.global_position = point + Vector2(Grid.tiles([0.1, 0.5][i]), 0.0)
+		scene._interactables.append(sign)
+		notices.append(sign)
+	return notices
+
+
+func take_away(scene: ExplorationScene, m: Dictionary, things: Array):
+	for thing in things:
+		scene.set_tile_shut(tile_at(m, thing.global_position), false)
+		Actors.refresh_tile(tile_at(m, thing.global_position))
+		scene._interactables.erase(thing)
+		scene._walls.erase(thing)
+		scene._stands_on.erase(thing)
+		thing.queue_free()
+	scene._nearby_choice.clear()
+
+
+func the_things_there(scene: ExplorationScene, m: Dictionary):
+	log_line("======== the things of a map nobody watches ========")
+	ok(scene.stealth == null, "(nobody watches this one)")
+	var stands := tile_at(m, scene.groups[1].position_of_leader())
+	var spots := []
+	for reach in [[1.0, 1.0], [2.0, 5.0], [2.0, 5.0]]:
+		spots.append(find_tile(m, func(tile): return gap(tile, stands) >= reach[0] and gap(tile, stands) <= reach[1] and not spots.has(tile) \
+			and gap(tile, tile_at(m, scene._main_party.position_of_leader())) >= 1.0))
+	ok(not spots.has(NOWHERE), "(room for a door, a wall and a lamp)", "%s by %s" % [spots, stands])
+	var things := put_things(scene, m, spots)
+	say("things:" + "|".join(spots.map(func(tile): return "%d,%d" % [tile.x, tile.y])))
+	ok(await hear("things up"), "a door, a wall and a lamp, on both maps")
+	things.door.interact(scene)
+	ok(things.door.is_open and await hear("door open"), "the door opened here opens there")
+	ok(await until(func(): return not things.door.is_open, 10.0), "E there, beside it, shuts it here")
+	ok(await hear("door shut"), "  and there")
+	things.lamp.interact(scene)
+	ok(await hear("lamp out"), "the lamp put out here is out there")
+	scene.break_wall(things.wall)
+	ok(await hear("wall down"), "the wall brought down here is down there")
+	var by: Vector2 = scene.groups[1].position_of_leader()
+	var notices := put_notices(scene, by)
+	say("notices:%f,%f" % [by.x, by.y])
+	ok(await until(func(): return Campaign.flag("net_far") or Campaign.flag("net_near"), 15.0) and Campaign.flag("net_far") and not Campaign.flag("net_near"),
+		"two notices in their reach, the farther gone on to there with F3: their E reads that one here", "near %s, far %s" % [Campaign.flag("net_near"), Campaign.flag("net_far")])
+	await hear("read the far one")
+	take_away(scene, m, things.values() + notices)
+	say("things gone")
+	await hear("things gone there")
+	log_line("")
+
+
+func the_things_here(scene: ExplorationScene, m: Dictionary):
+	log_line("======== the things of a map nobody watches ========")
+	await until(func(): return heard_after("things:") != "", 20.0)
+	var spots := Array(heard_after("things:").split("|")).map(func(said): return Vector2i(int(said.get_slice(",", 0)), int(said.get_slice(",", 1))))
+	if spots.size() != 3:
+		ok(false, "told where they are", "%s" % [spots])
+		return
+	var things := put_things(scene, m, spots)
+	ok(not scene.is_walkable(at(m, spots[0])) and not scene.is_walkable(at(m, spots[1])), "a shut door and a wall, in the way here too")
+	say("things up")
+	ok(await until(func(): return things.door.is_open, 10.0) and scene.is_walkable(at(m, spots[0])), "the door the host opened is open here, and walked through")
+	say("door open")
+	get_viewport().push_input(key_event(KEY_E))
+	ok(await until(func(): return not things.door.is_open, 10.0) and not scene.is_walkable(at(m, spots[0])), "E beside it shuts it there, and so here")
+	say("door shut")
+	ok(await until(func(): return not things.lamp.lit, 10.0), "the lamp put out there is out here")
+	say("lamp out")
+	ok(await until(func(): return things.wall.broken, 10.0) and scene.is_walkable(at(m, spots[1])), "the wall brought down there is down here, and walked through")
+	say("wall down")
+	await until(func(): return heard_after("notices:") != "", 10.0)
+	var notices := put_notices(scene, said_at("notices:"))
+	await settle(2)
+	scene._update_prompt()
+	ok(scene.in_reach_of(1) == "Map/NetNear", "the nearer of two notices is what E is for", scene.in_reach_of(1))
+	var next := InputEventKey.new()
+	next.keycode = KEY_F3
+	next.physical_keycode = KEY_F3
+	next.pressed = true
+	get_viewport().push_input(next)
+	ok(scene.in_reach_of(1) == "Map/NetFar", "  F3 goes on to the farther", scene.in_reach_of(1))
+	get_viewport().push_input(key_event(KEY_E))
+	ok(await until(func(): return Campaign.flag("net_far"), 10.0) and not Campaign.flag("net_near"), "  and E reads that one, on the host's map")
+	say("read the far one")
+	await hear("things gone")
+	take_away(scene, m, things.values() + notices)
+	say("things gone there")
+	log_line("")
 
 
 ## --- The familiar, across ---
@@ -720,6 +1157,43 @@ func joiners_caltrops():
 	get_viewport().push_input(key_event(KEY_E))
 	ok(await until(func(): return Campaign.strewn.is_empty() and scene.strewn_patch == null, 15.0), "E pressed here: the host has them picked up, and they are gone here too")
 	say("caltrops gone")
+	log_line("")
+
+
+## What a move does on the host's map by its seconds alone (Evergrove "lasting"): the joiner's people hurry and fly with everybody else,
+## and what lies on the map lies on theirs, until its time is up.
+func hosts_passing_things():
+	log_line("======== what lasts by its seconds, across ========")
+	var scene: ExplorationScene = get_tree().current_scene
+	var there: Vector2 = scene._middle_of(scene._tile_of(scene._main_party.position_of_leader()))
+	for each in [["hurry", "quicken"], ["fly", "hover"]]:
+		Combat.Grove.lasting(each[0], each[1], "cyrus", 600.0)
+	for each in [["flare", "flare"], ["lure", "mislead"], ["cover", "stealth"]]:
+		Combat.Grove.lasting(each[0], each[1], "cyrus", 600.0, scene, there)
+	await settle(3)
+	ok(scene.hurried() and scene.flying() and scene.left_here.size() == 3, "the host's people hurry and fly, and three things lie on the map", str(scene.left_here))
+	say("things at:%d,%d" % [scene._tile_of(there).x, scene._tile_of(there).y])
+	ok(await hear("they are here"), "and so it is on the joiner's screen")
+	Combat.Grove.advance(601.0)
+	await settle(3)
+	ok(not scene.hurried() and not scene.flying() and scene.left_here.is_empty(), "their time up, all of it is over", str(scene.left_here))
+	ok(await hear("they are gone"), "there too")
+	log_line("")
+
+
+func joiners_passing_things():
+	log_line("======== what lasts by its seconds, across ========")
+	await until(func(): return heard_after("things at:") != "", 20.0)
+	var scene: ExplorationScene = get_tree().current_scene
+	var there := Vector2i(int(heard_after("things at:").get_slice(",", 0)), int(heard_after("things at:").get_slice(",", 1)))
+	ok(await until(func(): return scene.hurried() and scene.flying() and scene.left_here.size() == 3, 15.0), "what the host cast is under way here", str(scene.left_here))
+	ok(scene.party != null and is_equal_approx(scene.party.hurry, OutsideMoves.HURRY), "  this machine's own people hurry", str(scene.party.hurry))
+	ok(scene.left_here.values().all(func(node): return is_instance_valid(node) and scene._tile_of(node.global_position) == there), "  and the flare, the double and the cover are where they are there")
+	ok(scene.light.level_at(there) == Light.Level.BRIGHT and scene.left_here.values().any(func(node): return node is HidingSpot), "  the one bright, the other to hide in")
+	say("they are here")
+	ok(await until(func(): return not scene.hurried() and not scene.flying() and scene.left_here.is_empty(), 15.0), "until their time is up", str(scene.left_here))
+	ok(is_equal_approx(scene.party.hurry, 1.0), "  and they walk at their own pace", str(scene.party.hurry))
+	say("they are gone")
 	log_line("")
 
 
@@ -1940,6 +2414,7 @@ func hosts_half():
 	log_line("")
 
 	await hosts_each_their_own(scene, m, theirs)
+	await the_things_there(scene, m)
 
 	log_line("======== a press on the joiner, done here ========")
 	var sign := ExamineInteractable.new()
@@ -2045,6 +2520,7 @@ func hosts_half():
 		for group in scene.all_groups():
 			group.frozen = false
 		await aimed_there(scene, watch, other)
+		await their_own_moves_there(scene, watch, other)
 	log_line("")
 
 	log_line("======== what a menu on the joiner changes ========")
@@ -2129,6 +2605,7 @@ func hosts_half():
 
 	await hosts_familiar()
 	await hosts_caltrops()
+	await hosts_passing_things()
 	await hosts_preparing()
 	await hosts_quests()
 	await played_there()
@@ -2307,7 +2784,7 @@ func joiners_half():
 	log_line("")
 
 	log_line("======== joining a game under way ========")
-	ok(Net.join(game.get("address", "127.0.0.1"), game.get("port", TEST_PORT)) == OK, "joins it")
+	ok(Net.join(game.get("address", "127.0.0.1"), joins_at(game.get("port", TEST_PORT))) == OK, "joins it")
 	ok(await until(func(): return Net.joined(), 20.0), "  and is seated")
 	ok(Coop.networked and Coop.players.size() == 2 and Coop.is_local(1) and not Coop.is_local(0),
 		"  as the second player, the first on the host's machine", "%s, this machine %d" % [Coop.players, Coop.local_peer])
@@ -2353,11 +2830,14 @@ func joiners_half():
 	say("saw the host")
 	await until(func(): return heard_after("wall:") != "", 10.0)
 	var wall := Vector2i(int(heard_after("wall:").get_slice(",", 0)), int(heard_after("wall:").get_slice(",", 1)))
-	Net._walked.rpc_id(1, 1, at(m, wall), false, false, false)
+	# As new as any walk it has said, so that it is the wall it is refused for.
+	Net._walks_said[Net._seat(1)] = int(Net._walks_said.get(Net._seat(1), 0)) + 1
+	Net._walked.rpc_id(1, 1, at(m, wall), false, false, false, Net._walks_said[Net._seat(1)], 0)
 	say("claimed the wall")
 	log_line("")
 
 	await joiners_each_their_own(scene, m)
+	await the_things_here(scene, m)
 	# Built afresh, the lead having passed.
 	mine = scene.groups.get(1)
 
@@ -2437,6 +2917,7 @@ func joiners_half():
 	ok(other != null and await until(func(): return other.knocked_out, 10.0), "a guard the host knocked out is down here")
 	say("out followed")
 	await aimed_here(scene, watch)
+	await their_own_moves_here(scene, watch)
 	log_line("")
 
 	log_line("======== what a menu here changes ========")
@@ -2500,6 +2981,7 @@ func joiners_half():
 
 	await joiners_familiar()
 	await joiners_caltrops()
+	await joiners_passing_things()
 	await joiners_preparing()
 	await joiners_quests()
 	await played_here()
@@ -2534,7 +3016,7 @@ func joiners_half():
 	# Not a question for anybody: the host's fight asks none either.
 	get_tree().node_added.connect(_no_questions)
 	# By a join code (Net "Join codes"), as somebody would who was sent one.
-	ok(Net.join(Net.code_for("127.0.0.1", TEST_PORT)) == OK and await until(func(): return Net.joined(), 20.0), "joins again by a code, the host in the middle of the fight")
+	ok(Net.join(Net.code_for("127.0.0.1", joins_at())) == OK and await until(func(): return Net.joined(), 20.0), "joins again by a code, the host in the middle of the fight")
 	ok(await until(func(): return get_tree().current_scene is GameScene and not SceneTransition.is_changing(), 30.0),
 		"  and comes into it")
 	combat = get_tree().current_scene.combat
@@ -2574,7 +3056,7 @@ func joiners_half():
 	ok(await on_the_title_screen(), "  which sends it to the title screen")
 	ok(get_tree().current_scene.find_children("*", "Label", true, false).any(func(label): return label.text.contains("sent you out")),
 		"  saying so")
-	ok(Net.join("127.0.0.1", TEST_PORT) == OK and await until(func(): return Net.joined(), 20.0), "joins again")
+	ok(Net.join("127.0.0.1", joins_at()) == OK and await until(func(): return Net.joined(), 20.0), "joins again")
 	say("kicked")
 	ok(await on_a_map(40.0), "  and is back on the host's map")
 	ok(await until(func(): return Net._choice != null and is_instance_valid(Net._choice), 10.0), "  asked whom to play")

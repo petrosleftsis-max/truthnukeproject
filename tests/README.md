@@ -109,6 +109,15 @@ stops at its first autoload name, past the parse). A run killed by hand leaves
 `.run.lock` behind - a folder - in the work directory, and the next run says
 another is going until it is removed.
 
+The plain run has no line to speak of: both games are on one computer, and what
+one says the other has in the same frame. `MOT_TEST_NET_LAG=60,25,2 tests/run.sh
+net` puts `NetRelay.gd` between them, which carries each packet 60 ms each way,
+25 more or less, and loses 2 in a hundred, so one can overtake another as on the
+internet. Run it both ways after any change to what crosses the network. The line
+is the same each time (its own seed), the two games are not, so a rare fault takes
+more than one run to show. A check that asks for something the other machine has
+yet to say waits for it with `until`.
+
 Every suite runs on top of the game's main scene: `scenes/game.tscn` (the Sewer
 Intro Fight) is the current scene in each, and stays there behind whatever a
 driver adds to the root. Its figures stand in the same world as a map being

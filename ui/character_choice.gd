@@ -16,9 +16,12 @@ const MUTED := Color("8296a9")
 const WARM := Color("e8c27a")
 
 var _panel: PanelContainer = null
-## Key -> its button.
+## Key -> its button, and the row they are in.
 var _buttons := {}
+var _row: HBoxContainer = null
 var _note: Label = null
+var _done_button: Button = null
+var _keyboard: FocusOnDemand = null
 var _gone := false
 
 
@@ -55,19 +58,7 @@ func _ready():
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	column.add_child(row)
-	var first: Button = null
-	for key in PlayersPanel.party_now():
-		var pick := Button.new()
-		pick.name = key
-		pick.toggle_mode = true
-		pick.text = Campaign.display_name_of(key)
-		pick.tooltip_text = "P1 · %s → P%d · %s" % [Coop.name_of(0), Coop.player_here() + 1, Coop.name_of(Coop.player_here())]
-		pick.custom_minimum_size = Vector2(120, 40)
-		pick.toggled.connect(_on_toggled.bind(key))
-		row.add_child(pick)
-		_buttons[key] = pick
-		if first == null:
-			first = pick
+	_row = row
 	_note = Label.new()
 	_note.name = "Note"
 	_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,11 +66,6 @@ func _ready():
 	_note.custom_minimum_size = Vector2(560, 0)
 	_note.add_theme_font_size_override("font_size", 14)
 	_note.add_theme_color_override("font_color", WARM)
-	if _buttons.size() < 2:
-		_note.text = "There is only %s in the party - %s plays them for now." % [
-			Campaign.display_name_of(_buttons.keys()[0]) if not _buttons.is_empty() else "nobody", Coop.name_of(0)]
-		for key in _buttons:
-			_buttons[key].disabled = true
 	column.add_child(_note)
 	var done := Button.new()
 	done.name = "Done"
@@ -88,8 +74,41 @@ func _ready():
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(_done)
 	column.add_child(done)
+	_done_button = done
 	MenuPause.hold(self)
-	FocusOnDemand.attach(self, first if first != null and not first.disabled else done)
+	_keyboard = FocusOnDemand.attach(self, done)
+	_fill()
+	Campaign.party_changed.connect(_fill)
+	Coop.players_changed.connect(_fill)
+
+
+## A button for each of the party standing, made again when somebody joins it or falls out of it while this is up: the host plays on
+## meanwhile (2026-12-25: it went on offering who there was as it opened). Whoever was pressed stays so, and whoever the host has
+## handed over by then is pressed too.
+func _fill():
+	var standing := PlayersPanel.party_now()
+	if _gone or (not _buttons.is_empty() and _buttons.keys() == standing):
+		return
+	var pressed := picked()
+	for key in _buttons:
+		_row.remove_child(_buttons[key])
+		_buttons[key].queue_free()
+	_buttons.clear()
+	for key in standing:
+		var pick := Button.new()
+		pick.name = key
+		pick.toggle_mode = true
+		pick.text = Campaign.display_name_of(key)
+		pick.tooltip_text = "P1 · %s → P%d · %s" % [Coop.name_of(0), Coop.player_here() + 1, Coop.name_of(Coop.player_here())]
+		pick.custom_minimum_size = Vector2(120, 40)
+		pick.disabled = standing.size() < 2
+		pick.set_pressed_no_signal(not pick.disabled and (pressed.has(key) or Coop.controller_of(key) == Coop.player_here()))
+		pick.toggled.connect(_on_toggled.bind(key))
+		_row.add_child(pick)
+		_buttons[key] = pick
+	_note.text = "" if standing.size() > 1 else "There is only %s in the party - %s plays them for now." % [
+		Campaign.display_name_of(standing[0]) if not standing.is_empty() else "nobody", Coop.name_of(0)]
+	_keyboard.remember(_buttons[standing[0]] if standing.size() > 1 else _done_button)
 
 
 func _process(_delta):

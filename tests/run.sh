@@ -87,6 +87,8 @@ cp "$HERE/StealthHarness.gd" "$DST/StealthHarness.gd"
 cp "$HERE/FieldHarness.gd" "$DST/FieldHarness.gd"
 # A fight played, and played again from its moves alone: `replayed` and `heard`.
 cp "$HERE/ReplayHarness.gd" "$DST/ReplayHarness.gd"
+# The slow line `net` can have between its two games (MOT_TEST_NET_LAG).
+cp "$HERE/NetRelay.gd" "$DST/NetRelay.gd"
 # What only the suites load (tests/fixtures), at res://test_fixtures/: Erysichthon and his stage as they were before the
 # designer started him over (2026-11-27), kept for the systems he no longer uses - swallowing, eating, parts growing back.
 mkdir -p "$DST/test_fixtures"
