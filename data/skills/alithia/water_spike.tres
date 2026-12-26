@@ -15,6 +15,7 @@ max_range = 20
 icon = ExtResource("2_lo4se")
 respects_blocking = true
 ability_modifier = 0.7
+enemy_modifier = 0.55
 scaling_stat = 1
 damage_type = 2
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

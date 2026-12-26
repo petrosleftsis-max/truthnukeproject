@@ -3955,7 +3955,7 @@ func _apply_effect_by_type(attacker: Dictionary, target: Dictionary, effect: Eff
 				"damage_type" = lingering,
 				"min_amount" = effect.min_amount,
 				"max_amount" = effect.max_amount,
-				"dot_base" = dot_base_damage(attacker, skill, effect.damage_modifier) * lingering_bonus(attacker),
+				"dot_base" = dot_base_damage(attacker, skill, effect.damage_modifier * enemy_share_of(attacker, skill)) * lingering_bonus(attacker),
 				"duration" = stored_duration(target, effect) + lingering_turns(attacker),
 				"ends_at_start" = effect.wears_off_at_start,
 				"source_name" = attacker.name,
@@ -5367,8 +5367,17 @@ static func ranks_reached(comb: Dictionary, skill: SkillDefinition) -> Array:
 	return reached
 
 
-## `skill`'s Ability Modifier in `comb`'s hands.
+## `skill`'s Ability Modifier in `comb`'s hands: an enemy's by the move's Enemy Modifier, where it has one.
 static func modifier_of(comb: Dictionary, skill: SkillDefinition) -> float:
+	var value := _party_modifier_of(comb, skill)
+	if not _goes_by_enemy_modifiers(comb, skill):
+		return value
+	var theirs := _enemy_modifier_of(comb, skill)
+	return theirs if theirs > 0.0 else value * _copied_share(comb)
+
+
+## The same as one of the party would have it at `comb`'s level.
+static func _party_modifier_of(comb: Dictionary, skill: SkillDefinition) -> float:
 	var value: float = skill.ability_modifier
 	for rank in ranks_reached(comb, skill):
 		if rank.ability_modifier > 0.0:
@@ -5378,13 +5387,64 @@ static func modifier_of(comb: Dictionary, skill: SkillDefinition) -> float:
 	return value
 
 
+## --- The enemies' numbers ---
+##
+## Every move goes by all of its attribute since 24 December 2026, which made the enemies hit 23 to 39% harder. These give them
+## back about what they did before (docs/attribute_scaling.md; the designer, 2026-12-25: one number that can be seen, on the move
+## itself): SkillDefinition's Enemy Modifier, a rank's for the levels after it, and PassiveDefinition's Copies At Share for the
+## Mimic, on the moves that have no Enemy Modifier. What a move leaves burning or on the ground follows by the same share. Only the
+## other side's, by the side they fight on: a hound the party calls up is the party's. An item is the same item whoever throws it.
+## Everything that says or reckons what a move does asks modifier_of, dot_strength_of and ground_modifier_of, so the prompt, the
+## sheet and the AI agree with the blow.
+
+## Whether `skill` in `comb`'s hands goes by the enemies' numbers.
+static func _goes_by_enemy_modifiers(comb: Dictionary, skill: SkillDefinition) -> bool:
+	return comb.get("side", Group.PLAYERS) == Group.ENEMIES and not skill is ItemDefinition
+
+
+## `skill`'s Enemy Modifier at `comb`'s level, 0 when it has none. A rank with none of its own keeps the share of the party's
+## number the move had before it.
+static func _enemy_modifier_of(comb: Dictionary, skill: SkillDefinition) -> float:
+	var theirs: float = skill.enemy_modifier
+	var value: float = skill.ability_modifier
+	for rank in ranks_reached(comb, skill):
+		if rank.ability_modifier > 0.0:
+			theirs = rank.enemy_modifier if rank.enemy_modifier > 0.0 else theirs * rank.ability_modifier / maxf(value, 0.01)
+			value = rank.ability_modifier
+	# What their own burning adds (Flashover), by the same share.
+	if theirs > 0.0 and skill.modifier_per_burn_turn > 0.0:
+		theirs += skill.modifier_per_burn_turn * burn_turns_of(comb) * theirs / maxf(value, 0.01)
+	return theirs
+
+
+## The share of a move with no Enemy Modifier that `comb`, copying it, lands (Mimicry): 1 for everybody else.
+static func _copied_share(comb: Dictionary) -> float:
+	for passive in comb.get("passives", []):
+		if passive != null and passive.copies_at_share > 0.0 and passive.required_level <= comb.get("level", 1):
+			return passive.copies_at_share
+	return 1.0
+
+
+## How much of what `skill` leaves in the party's hands it leaves in `comb`'s: 1 for the party's own.
+static func enemy_share_of(comb: Dictionary, skill: SkillDefinition) -> float:
+	if skill == null or not _goes_by_enemy_modifiers(comb, skill):
+		return 1.0
+	var full := _party_modifier_of(comb, skill)
+	return modifier_of(comb, skill) / full if full > 0.0 else _copied_share(comb)
+
+
 ## How hard the condition `effect` puts on burns, from `skill` in `comb`'s hands.
 static func dot_strength_of(comb: Dictionary, skill: SkillDefinition, effect: EffectDefinition) -> float:
 	var value: float = effect.condition_dot_strength()
 	for rank in ranks_reached(comb, skill):
 		if rank.condition_dot_modifier > 0.0:
 			value = rank.condition_dot_modifier
-	return value
+	return value * enemy_share_of(comb, skill)
+
+
+## How hard the ground `effect` lays hurts, from `skill` in `comb`'s hands: its Zone Turn Damage.
+static func ground_modifier_of(comb: Dictionary, skill: SkillDefinition, effect: EffectDefinition) -> float:
+	return effect.zone_turn_damage * enemy_share_of(comb, skill)
 
 
 ## `effect` as `skill` in `comb`'s hands puts it on: with a rank's condition in
@@ -18290,7 +18350,7 @@ const HOLD_ON_MIN := 20
 const HOLD_ON_MAX := 80
 ## A shake hurts the rider like a hit from the mount at this share of a swing's
 ## power - a graze's half.
-const SHAKE_OFF_POWER := 0.5
+const SHAKE_OFF_POWER := 0.4
 const RIDING := preload("res://data/conditions/riding.tres")
 const CLIMB_DOWN_SKILL := "climb_down"
 
@@ -20384,7 +20444,7 @@ func set_trap(setter: Dictionary, effect: EffectDefinition, tile: Vector2i, skil
 		if not trap_fits(there):
 			continue
 		traps.append({"tile": there, "owner_id": setter.get("id", -1), "side": setter.get("side", 0),
-			"holds": effect.trap_holds_with, "burst": effect.trap_burst_modifier, "burst_radius": effect.trap_burst_radius,
+			"holds": effect.trap_holds_with, "burst": effect.trap_burst_modifier * enemy_share_of(setter, skill), "burst_radius": effect.trap_burst_radius,
 			"skill": skill, "field": effect.trap_field_radius > 0})
 		laid += 1
 	# Past how many they can keep set, the oldest goes - a field is past it.
@@ -20841,7 +20901,7 @@ func _zone_strikes_as(zone: Dictionary, comb: Dictionary, effect: EffectDefiniti
 
 ## What ground laid by `caster`'s `skill` does to `comb` each time, after their Defense and resistance.
 func _zone_damage(comb: Dictionary, effect: EffectDefinition, skill: SkillDefinition, caster: Dictionary, element: int) -> int:
-	var raw := Stats.final_damage(power_behind(caster, skill) * effect.zone_turn_damage, damage_taken_multiplier(comb, element), stat_of(comb, Stats.Type.DEFENSE))
+	var raw := Stats.final_damage(power_behind(caster, skill) * ground_modifier_of(caster, skill, effect), damage_taken_multiplier(comb, element), stat_of(comb, Stats.Type.DEFENSE))
 	return resisted_damage(comb, element, raw)
 
 
@@ -22677,7 +22737,7 @@ func zone_lines(zone: Dictionary) -> Array:
 		harm = "take fire damage by their own level"
 		does.append((load(BURN_CONDITION) as ConditionDefinition).display_name)
 	elif effect.zone_turn_damage > 0.0 and skill != null and not owner.is_empty():
-		harm = ("take %d %s damage before Defense" % [roundi(power_behind(owner, skill) * effect.zone_turn_damage),
+		harm = ("take %d %s damage before Defense" % [roundi(power_behind(owner, skill) * ground_modifier_of(owner, skill, effect)),
 			Damage.type_name(Damage.upgraded_form(effect.damage_type) if zone.get("raised", false) else effect.damage_type).to_lower()])
 	if effect.zone_leaves_conditions and skill != null:
 		for leaving in skill.effects:
@@ -24591,7 +24651,7 @@ func _take_inside(attacker: Dictionary, target: Dictionary, condition: Condition
 		target.status_effects.append({
 			"stat" = "condition",
 			"condition" = condition,
-			"dot_base" = dot_base_damage(attacker, skill, condition.dot_modifier),
+			"dot_base" = dot_base_damage(attacker, skill, condition.dot_modifier * enemy_share_of(attacker, skill)),
 			"duration" = 999,
 			"ends_at_start" = false,
 			"source_name" = attacker.name,
@@ -25763,12 +25823,12 @@ func _ai_ready_pick_among(comb: Dictionary, ranged: bool, trigger: int, free_onl
 		var reach := effective_max_range(comb, skill)
 		var better := worth > best_worth
 		if is_equal_approx(worth, best_worth):
-			better = reach > best_reach or (reach == best_reach and skill.ability_modifier > best_power)
+			better = reach > best_reach or (reach == best_reach and modifier_of(comb, skill) > best_power)
 		if better:
 			best = key
 			best_worth = worth
 			best_reach = reach
-			best_power = skill.ability_modifier
+			best_power = modifier_of(comb, skill)
 	return best
 
 

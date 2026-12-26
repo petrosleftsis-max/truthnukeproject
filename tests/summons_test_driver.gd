@@ -303,6 +303,8 @@ func the_summoner():
 	var mine: Dictionary = combat.create_combatant(CombatantDatabase.combatants.summoner, "summoner", "", null, 22)
 	ok(mine.max_hp < sorcerer.max_hp, "frailer than a sorcerer", "%d < %d" % [mine.max_hp, sorcerer.max_hp])
 	var barbarian: Dictionary = combat.create_combatant(CombatantDatabase.combatants.barbarian, "barbarian", "", null, 22)
+	# On the side he fights on: only the enemies' go by the enemies' numbers (SkillDefinition's Enemy Modifier).
+	barbarian["side"] = Combat.Group.ENEMIES
 	var target := who("enfina")
 	var bite: SkillDefinition = SkillDatabase.skills["savage_bite"]
 	var sword: SkillDefinition = SkillDatabase.skills["greatsword_attack"]

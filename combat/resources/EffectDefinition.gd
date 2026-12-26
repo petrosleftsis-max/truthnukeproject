@@ -138,7 +138,7 @@ enum DispelScope {
 ## Only a skill's version scales. An item's condition rolls the flat dot_min to
 ## dot_max range written on the condition whoever throws it, so this does
 ## nothing on a consumable.
-@export_range(0.0, 5.0, 0.05, "or_greater") var condition_dot_modifier: float = 0.0
+@export_range(0.0, 5.0, 0.005, "or_greater") var condition_dot_modifier: float = 0.0
 
 @export_group("Damage / Heal / Damage over Time")
 ## What kind of damage this deals. Used by DAMAGE, DAMAGE_OVER_TIME and the

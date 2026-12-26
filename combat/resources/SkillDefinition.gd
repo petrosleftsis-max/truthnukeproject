@@ -340,7 +340,16 @@ enum TeleportWho { NOBODY, CASTER, TARGET }
 ##
 ## What the skill actually does is decided by DealsDamage and by the effects it
 ## carries, not here.
-@export_range(0.0, 5.0, 0.05, "or_greater") var ability_modifier: float = 1.0
+@export_range(0.0, 5.0, 0.01, "or_greater") var ability_modifier: float = 1.0
+## The Ability Modifier when an enemy uses the move, in place of the one above:
+## a Barbarian's Greatsword Attack where Enfina's stays as it is. 0 means the
+## same as the party's. What the move leaves burning or on the ground follows by
+## the same share, with no number of its own to set; a heal does not.
+##
+## They give the enemies the damage they had before every move went by all of its
+## attribute (docs/attribute_scaling.md), until each enemy's moves are gone
+## through. A move only enemies have says it all in its Ability Modifier.
+@export_range(0.0, 5.0, 0.01, "or_greater") var enemy_modifier: float = 0.0
 ## Which of the caster's attributes this scales from. The whole of a skill's
 ## strength comes from this one stat, all of it: Base = WeaponBase + Stat.
 ##

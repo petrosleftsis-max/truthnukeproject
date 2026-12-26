@@ -192,6 +192,7 @@ func _build():
 	w("")
 	w("Generated from the game's resource files (data/). Numbers are exactly what the game uses. " +
 		"`x1.5` is an ability modifier: damage = (weapon base + stat) x modifier x 40/(40 + defence). " +
+		"A move with an enemy_modifier under 'settings' has that one instead in an enemy's hands. " +
 		"Only settings that differ from the default are listed under 'settings'.")
 	w("")
 

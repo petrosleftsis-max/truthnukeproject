@@ -14,6 +14,6 @@ min_range = 2
 max_range = 20
 icon = ExtResource("2_xrclf")
 respects_blocking = true
-ability_modifier = 1.35
+ability_modifier = 1.05
 sound = ExtResource("4_agixa")
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

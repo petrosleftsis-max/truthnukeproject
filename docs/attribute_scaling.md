@@ -1,15 +1,21 @@
 # Every move by all of its attribute
 
-24 December 2026. The rule and the six tether numbers are in, for you to play. **The enemies' compensating numbers are not in**: they are under "The enemies' numbers" for you to decide on. Until then every enemy hits 23 to 39% harder than it did.
+24 December 2026, answered on the 25th. The rule, your six tether numbers and **the enemies' 28 numbers are in**. Every enemy does what it did before the rule, within 7%, in the fights of the story and of Arena Mode's ordinary cards.
 
 All 64 levels are in [attribute_scaling_levels.md](attribute_scaling_levels.md), written by the probe `tests/probes/scalingreport_test_driver.gd` from the game's own functions.
 
+## What you decided (25 December)
+
+1. **The enemies' numbers are in**, all 28 below.
+2. **They are kept on the move itself.** A move the party has too got a second number, **Enemy Modifier**, right under its Ability Modifier in the Inspector. Only the other side uses it. 0 means the same as the party's. You see the result on the enemy's sheet. A move only enemies have simply has a new Ability Modifier. When you review a move, clear or change that one number.
+3. **The Mimic is corrected too**, by one number on its Mimicry: **Copies At Share**, ×0.77. It counts for the moves that have no Enemy Modifier. The others use theirs.
+4. **Throwing a rider off** is ×0.40.
+
 ## For you to decide
 
-1. **The enemies' numbers.** Shall I put in the 28 below? They give each enemy back what it did before, within 7% in every fight there is.
-2. **Where they are kept.** I suggest one number for each move, on the move itself: "Enemy Modifier", under its Ability Modifier, empty meaning the same as the party's. You would see it in the inspector and on the enemy's sheet, the party's version of the move is untouched, and it goes when you review that move. The other way is a list on each enemy: 46 numbers in place of 28, and no closer.
-3. **The Mimic.** It has no numbers of its own, since its copies are the party's moves. With one number for each move, the moves other enemies share would be corrected for it too, and the rest would stay at 100%. Or it could have one visible number on its Mimicry passive.
-4. **Throwing a rider off.** The big ones hit whoever clings to them for ×0.50 of their Physical. ×0.40 would keep that as it was.
+1. **The acid inside Erysichthon** was not on the list of 28, and I should have put it there. It is a condition, not a move, and it rose with the rest: 16.5 a turn before Defense, now 21 (+27%). ×0.39 in place of ×0.50 would give it back. Shall I?
+2. **The Ogre's Ground Pound** is 8% over what it was at level 54 and 9% at 64, in the throwing trial's two late fights only. Those are later than any Ogre I had counted. Leave it, or give it a number of its own there?
+3. **The Mimic copying Sass Club** hits about 15% harder than it did. That number (×1.30) is right for the Rat and the Imp, who are poor at it, and the Mimic is not. Worth an exception?
 
 ## What changed
 
@@ -21,9 +27,9 @@ All 64 levels are in [attribute_scaling_levels.md](attribute_scaling_levels.md),
 
 ## What the enemies do now
 
-The party standing still, played out by the enemies' own AI. "Health lost" is the share of the whole party's in the first three rounds; it can pass 100%, since the last blow counts whole.
+The party standing still, played out by the enemies' own AI. "Health lost" is the share of the whole party's in the first three rounds; it can pass 100%, since the last blow counts whole. The middle number is the rule without the 28 numbers, which is how it was for a day.
 
-|Fight|Rounds until it is over, before → now → with the numbers below|Health lost in three rounds, before → now → with them|
+|Fight|Rounds until it is over, before → without the numbers → now|Health lost in three rounds, before → without them → now|
 |---|---|---|
 |Sewer Intro Fight|8 → 8 → 8|37% → 45% → 37%|
 |Lab Fight|3 → 3 → 3|34% → 44% → 34%|
@@ -40,7 +46,7 @@ The party standing still, played out by the enemies' own AI. "Health lost" is th
 
 One clean hit that downs somebody from full health, by the level it starts at (basic weapon, their usual armour):
 
-|Blow|Who|Before|Now|With them|
+|Blow|Who|Before|Without the numbers|Now|
 |---|---|---|---|---|
 |Greatsword Attack|Prometheus|51|**24**|46|
 |Ground Pound|Prometheus|24|**4**|20|
@@ -56,7 +62,7 @@ One clean hit that downs somebody from full health, by the level it starts at (b
 
 His weapon base is 12 and he goes by Self, 30, so the exact number is the old one × 33 ÷ 42.
 
-|Move|Old|Exact|Yours|Prometheus takes: before → now → yours|Alithia|Enfina|
+|Move|Old|Exact|Yours, and now|Prometheus takes: before → without it → now|Alithia|Enfina|
 |---|---|---|---|---|---|---|
 |Claw|×0.80|×0.6286|**×0.63**|17 → 21 → 17|16 → 20 → 16|13 → 16 → 13|
 |Chomp|×1.20|×0.9429|**×0.95**|25 → 32 → 25|23 → 30 → 23|19 → 24 → 19|
@@ -68,7 +74,7 @@ Your cleaner values come to the same damage as the exact ones, to the point. Cyr
 
 One number has to do for every level and weapon an enemy is met with, and the exact one moves with both (×0.81 of the old at level 1, ×0.74 at 64, basic weapon). These are the middle, rounded as you rounded his. In brackets, how far off they are in the fights there are.
 
-**Moves only enemies have** (the Ability Modifier itself would change)
+**Moves only enemies have** (the Ability Modifier itself changed)
 
 |Move|Whose|Old|New|
 |---|---|---|---|
@@ -84,7 +90,7 @@ One number has to do for every level and weapon an enemy is met with, and the ex
 |Venomous Shot, and its Poisoned|Hired Bow, Ranger|×0.80, ×0.40|**×0.62, ×0.31** (−5 to +5%)|
 |Flammable Limb, and its Burn|Ranger|×1.00, ×0.50|**×0.75, ×0.375** (−1 to +2%)|
 
-**Moves the party has too** (the party's number stays; this would be the enemies', and what the move leaves burning or on the ground follows by the same share)
+**Moves the party has too** (the party's number stays; this is the Enemy Modifier, and what the move leaves burning or on the ground follows by the same share)
 
 |Move|Whose|Old|New|
 |---|---|---|---|
@@ -103,13 +109,16 @@ One number has to do for every level and weapon an enemy is met with, and the ex
 |Crystalise and Wind Swoon, and what they leave|Sorcerer|×1.00, ×0.10|**×0.75, ×0.075** (−5 to +2%)|
 |Wildfire|Sorcerer|×2.60|**×1.95** (−1 to +2%)|
 
-Greatsword Attack is ×1 before level 8; an enemy that young would have the same share of it, ×0.77. The Rat's, the Imp's and the Alchemist's melee attacks go by an attribute they are not built round, always 10, so theirs hardly move with level. The levels report has the same sum enemy by enemy.
+Greatsword Attack is ×1 before level 8; an enemy that young has the same share of it, ×0.77. The Rat's, the Imp's and the Alchemist's melee attacks go by an attribute they are not built round, always 10, so theirs hardly move with level. The levels report has the same sum enemy by enemy.
+
+**The Mimic's copies** of a move with no Enemy Modifier: the exact share would be ×0.81 at level 1, ×0.77 at 8 and ×0.75 at 14 and 16, so ×0.77 is 5% under at 1, right at 8 and 3% over from 14 on.
 
 ## What to watch
 
 - **Spells have caught up with weapons.** Batch A had put Enfina's and Cyrus's attacks a good third ahead of where they stood against spells. At 18, Enfina's Greatsword Attack was 1.7 times a Wind Shot and is 1.3 times one again, as before Batch A.
-- **The top of the ladder.** At 64 the party's spells do 39% more and, with the numbers above, the enemies would do what they did. Sixty-Four was already easy for the party.
+- **The top of the ladder.** At 64 the party's spells do 39% more and the enemies do what they did. Sixty-Four was already easy for the party.
 - **Burns with no dial of their own.** Flame Edge's Burn and Weird's Dread go by the condition's ×1.00, where Burner's Burn is ×0.25. At 64 that is 91 a turn before Defense, up from 66. If that was never meant, it matters more now.
+- **What an item does is nobody's.** A Gate Nade carries a whole spell in it, its Enemy Modifier too, but goes by its Item Power on both sides.
 - **Being devoured costs more.** Each point of Intellect Erysichthon eats now takes a whole point out of a spell's sum, not 0.7.
 - **Things break sooner.** The heroes' weapon blows on barrels, doors and walls count the whole attribute too, and so do Caltrops (8 → 11 a step at 18).
 - **Called-up allies** always have the basic weapon, so they gain the most: the Kindled Hound's bite 30 → 40 at 18, the Illusory Dragon's breath 105 → 146 at 64.
@@ -149,5 +158,6 @@ So the Imp's and the Sorcerer's fire now lets the party hold a tether twice as l
 
 - The "before" numbers were compared with a copy still running the old code: 9,000 numbers, every one the same.
 - The suite `scaling` plays real blows, a burn, burning ground, a summon's bite, a reaction and a heal, from both sides, and holds each to the whole attribute, to what the aim prompt promised and to what the sheet says on a map. The AI reckons with the same function as the prompt.
+- The suite also holds every one of the 28, the Mimic's share and the rider's ×0.40 to what the enemy's blow, its aim prompt and its sheet say, and the party's version of each shared move to what it was.
 - The twelve fights were played once each: with nobody of the party acting they come out the same from any seed.
 - All 199 registered suites pass on this change. One needed its setup changed: `archetypes` sets a level 14 Sorcerer on three level 8 heroes with every stat at 1, and one Wildfire now fells all three before the turn it checks has ended. They are given more health; what it checks is the same.

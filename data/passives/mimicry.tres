@@ -9,3 +9,4 @@ description = "Does whatever your party did last: the last skill any of you used
 casts_without_gates = true
 needs_no_learning = true
 scales_every_skill_with = 3
+copies_at_share = 0.77

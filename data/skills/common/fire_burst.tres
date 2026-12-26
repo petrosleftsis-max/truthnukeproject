@@ -15,6 +15,7 @@ max_range = 20
 icon = ExtResource("2_ak3j8")
 respects_blocking = true
 ability_modifier = 0.7
+enemy_modifier = 0.55
 scaling_stat = 2
 damage_type = 1
 tether_damage = 6.0

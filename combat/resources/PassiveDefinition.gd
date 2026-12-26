@@ -77,6 +77,11 @@ enum ActiveWhen {
 ## stat added there needs adding here too.
 @export_enum("Own stat:-1", "Physical:0", "Mindfulness:1", "Intellect:2", "Self:3", "Defense:4")
 var scales_every_skill_with: int = -1
+## An enemy with this lands the party's moves at this share of their Ability
+## Modifier, what they leave burning or on the ground too: the Mimic, whose
+## moves are all copies. Only a move with no Enemy Modifier of its own, so
+## nothing is lowered twice. 0 is no change.
+@export_range(0.0, 2.0, 0.01) var copies_at_share: float = 0.0
 ## Tiles more they can walk each turn. The Spellsword's: Prometheus at 8. Cyrus's Cat Burglar.
 @export var movement_bonus: int = 0
 ## Added to their Defense. The Guardian's.
@@ -468,6 +473,8 @@ func describe_effects() -> Array:
 		lines.append("Casts without opening a gate, however deep a gate the spell calls for.")
 	if needs_no_learning:
 		lines.append("Uses whatever it copies, whatever level it is learned at.")
+	if copies_at_share > 0.0:
+		lines.append("%+d%% Output Efficiency on what it copies." % roundi((copies_at_share - 1.0) * 100))
 	if not secondary_skills.is_empty():
 		lines.append("Can use %s as a secondary action as well as a main one." % _named(secondary_skills))
 	if items_as_secondary:

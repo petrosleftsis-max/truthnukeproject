@@ -7,6 +7,7 @@
 
 [resource]
 script = ExtResource("2_skill")
+enemy_modifier = 0.75
 name = "Hurl"
 description = "Grab somebody beside you - your size or smaller, or one size bigger at most - and throw them. Throw them into somebody else and both are hurt. Further and harder the stronger you are."
 min_range = 1

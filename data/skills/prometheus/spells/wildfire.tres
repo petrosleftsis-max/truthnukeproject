@@ -16,6 +16,7 @@ max_range = 15
 icon = ExtResource("3_icon")
 respects_blocking = true
 ability_modifier = 2.6
+enemy_modifier = 1.95
 scaling_stat = 2
 damage_type = 1
 uses_stat_contest = true

@@ -11,7 +11,7 @@ script = ExtResource("1_nfl8k")
 type = 8
 condition = ExtResource("2_nuew7")
 condition_duration = 5
-condition_dot_modifier = 0.4
+condition_dot_modifier = 0.31
 metadata/_custom_type_script = "uid://dehsr7dduivu1"
 
 [resource]
@@ -27,5 +27,5 @@ max_range = 20
 icon = ExtResource("3_oaouy")
 respects_blocking = true
 effects = Array[ExtResource("1_nfl8k")]([SubResource("Resource_nuew7")])
-ability_modifier = 0.8
+ability_modifier = 0.62
 metadata/_custom_type_script = "uid://d4nqbxk7tswep"

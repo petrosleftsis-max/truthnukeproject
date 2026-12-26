@@ -14,7 +14,10 @@ class_name SkillRank
 ## the skill's. Said on the Levels page.
 @export var title: String = ""
 ## The skill's Ability Modifier from here.
-@export_range(0.0, 10.0, 0.05, "or_greater") var ability_modifier: float = 0.0
+@export_range(0.0, 10.0, 0.01, "or_greater") var ability_modifier: float = 0.0
+## And its Enemy Modifier from here. Left at 0, an enemy's keeps the share of
+## the party's number it had before this rank.
+@export_range(0.0, 10.0, 0.01, "or_greater") var enemy_modifier: float = 0.0
 ## How hard the conditions it inflicts burn from here (EffectDefinition's
 ## Condition Dot Modifier).
 @export_range(0.0, 5.0, 0.05, "or_greater") var condition_dot_modifier: float = 0.0

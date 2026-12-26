@@ -124,7 +124,7 @@ func run_test():
 	var prompt: Dictionary = combat.predict_hit(cyrus, foe, rapier)
 	ok(prompt.damage == combat.resisted_damage(foe, Damage.Type.PHYSICAL, known), "the aim prompt promises the same",
 		"%d" % prompt.damage)
-	ok(combat.skill_damage(foe, cyrus, rapier) == Stats.final_damage(combat.power_behind(foe, rapier), rapier.ability_modifier,
+	ok(combat.skill_damage(foe, cyrus, rapier) == Stats.final_damage(combat.power_behind(foe, rapier), rapier.enemy_modifier,
 		combat.stat_of(cyrus, Stats.Type.DEFENSE)), "while they hit the party no harder than before")
 	game.queue_free()
 	await settle(3)

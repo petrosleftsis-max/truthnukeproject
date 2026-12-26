@@ -26,6 +26,7 @@ zone_colour = Color(0.62, 0.72, 0.8, 0.35)
 
 [resource]
 script = ExtResource("2_jk1kw")
+enemy_modifier = 0.75
 name = "Crystalise"
 description = "Cover the ground and every enemy on it in hindering stones. For three of his turns each step across them costs twice."
 max_range = 15

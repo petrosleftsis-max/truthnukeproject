@@ -3298,7 +3298,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 		EffectDefinition.EffectType.DAMAGE_OVER_TIME:
 			# Per turn and in total, because a wound that ticks for 6 over 4 turns
 			# is a different decision from one that ticks for 20 once.
-			var ticks = _tick_figure(skill, effect.damage_type, effect.damage_modifier,
+			var ticks = _tick_figure(skill, effect.damage_type, effect.damage_modifier * Combat.enemy_share_of(_caster(), skill),
 				effect.applies_to_caster)
 			if ticks >= 0:
 				return "Damage over time: %s%d %s a turn %s" % [
@@ -3319,10 +3319,16 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 		EffectDefinition.EffectType.CONDITION:
 			if effect.condition == null:
 				return "Inflicts a condition (none assigned)"
+			# As it lands in these hands, at their level: a rank's stronger condition, its turns and how hard it burns (SkillRank).
+			# Burning Shot said its first burn at 32 and Corrosive Round only Corroded at 41 (found 2026-12-25).
+			var ranked_turns := 0
+			if skill != null:
+				effect = Combat.ranked_condition_effect(_caster(), skill, effect)
+				ranked_turns = Combat.rank_duration(_caster(), skill)
 			# The skill's own duration when it sets one, so the tooltip says what
 			# this skill actually lands rather than what the condition says on
 			# its own - those are allowed to differ now.
-			var how_long = _how_long(effect.condition_duration if effect.condition_duration > 0 else effect.condition.duration,
+			var how_long = _how_long(ranked_turns if ranked_turns > 0 else (effect.condition_duration if effect.condition_duration > 0 else effect.condition.duration),
 				effect.condition.wears_off_at_start, effect.applies_to_caster)
 			# No count of its own: the tether's as long as it holds; down till they get up.
 			if effect.held_by_tether and skill != null and skill.tethered:
@@ -3402,7 +3408,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 		EffectDefinition.EffectType.TRAP:
 			var trap := "A hidden trap" if effect.trap_field_radius == 0 else "Hidden traps on every free tile within %d" % effect.trap_field_radius
 			var held := (": whoever of the other side steps in is %s" % effect.trap_holds_with.display_name.to_lower()) if effect.trap_holds_with != null else ""
-			var burst := (", and it bursts for x%s within %d" % [String.num(effect.trap_burst_modifier, 2), effect.trap_burst_radius]) if effect.trap_burst_modifier > 0.0 else ""
+			var burst := (", and it bursts for x%s within %d" % [String.num(effect.trap_burst_modifier * Combat.enemy_share_of(_caster(), skill), 2), effect.trap_burst_radius]) if effect.trap_burst_modifier > 0.0 else ""
 			return trap + held + burst
 		EffectDefinition.EffectType.FAMILIAR:
 			return "Outside a fight only: a familiar in the shape of the map's animal, steered and seen through while the party waits - through small gaps, unnoticed but close up, felt by magic sensors"
@@ -3420,7 +3426,7 @@ func describe_effect(effect: EffectDefinition, skill: SkillDefinition = null) ->
 			# Only walking it hurts (Caltrops).
 			if effect.zone_only_steps:
 				does.append("%s x%s %s damage at each step onto it%s" % ["anybody takes" if effect.zone_hurts_everybody else "the other side take",
-					String.num(effect.zone_turn_damage, 2), Damage.type_name(effect.damage_type).to_lower(), ", but not fliers" if effect.zone_harm_spares_fliers else ""])
+					String.num(Combat.ground_modifier_of(_caster(), skill, effect), 2), Damage.type_name(effect.damage_type).to_lower(), ", but not fliers" if effect.zone_harm_spares_fliers else ""])
 			elif effect.zone_turn_damage > 0.0:
 				does.append("%s %s damage as their turn starts in it" % ["anybody takes" if effect.zone_hurts_everybody else "the other side take", Damage.type_name(effect.damage_type).to_lower()])
 			if effect.zone_heals:
@@ -4723,8 +4729,9 @@ func _condition_tick(effect: EffectDefinition, skill: SkillDefinition) -> String
 	var flavour = Damage.type_name(condition.dot_type).to_lower()
 	# The effect's own strength when it sets one, so the preview shows what THIS
 	# skill's version of the condition costs rather than the condition's.
-	var ticks = _tick_figure(skill, condition.dot_type, effect.condition_dot_strength(),
-		effect.applies_to_caster)
+	# And as strong as it is in these hands: their level's rank, an enemy's share (Combat.dot_strength_of).
+	var ticks = _tick_figure(skill, condition.dot_type,
+		Combat.dot_strength_of(_caster(), skill, effect) if skill != null else effect.condition_dot_strength(), effect.applies_to_caster)
 	if ticks >= 0:
 		return "%s%d %s damage a turn" % [
 			"" if effect.applies_to_caster else "base ", ticks, flavour]

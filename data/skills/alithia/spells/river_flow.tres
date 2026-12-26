@@ -27,6 +27,7 @@ script = ExtResource("2_uvvmi")
 impact_sound = ExtResource("sfx_impact_sound")
 impact_look = 30
 ability_modifier = 1.4
+enemy_modifier = 1.05
 name = "River Flow"
 description = "Control water to freeze whoever is there, and leave it running for three of her turns: anybody a melee blow lands on in it is carried to its edge, and any shove goes that much further."
 min_range = 1

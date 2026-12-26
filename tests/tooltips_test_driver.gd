@@ -64,6 +64,16 @@ func check(what: String, text: String, screen: Vector2, oversize: Array) -> floa
 	return drawn_size(text).x
 
 
+## `key` at `level`, on `side`, as they would stand in a fight.
+func somebody(combat: Combat, key: String, level: int, side: int) -> Dictionary:
+	var spawn := SpawnDefinition.new()
+	spawn.combatant_key = key
+	spawn.level = level
+	var comb: Dictionary = combat.create_combatant(CombatantDatabase.combatants[key], key, "", spawn)
+	comb["side"] = side
+	return comb
+
+
 func run_test():
 	Campaign.reset()
 	Campaign.current_encounter = load("res://data/encounters/encounter_02_sappers.tres")
@@ -128,6 +138,27 @@ func run_test():
 		for line in ui.build_skill_tooltip(SkillDatabase.skills[key], holder).split("\n"):
 			if line.begins_with("- "):
 				log_line("  NOTE  %s: %s" % [SkillDatabase.skills[key].name, line])
+	log_line("")
+
+	# A rank can put on more than the move does to begin with, and the tooltip says what lands at their level (found 2026-12-25: at 32
+	# Burning Shot still said its first burn, and at 41 Corrosive Round still only Corroded).
+	log_line("======== what a move puts on, at their level ========")
+	for case in [[31, "burning_shot", "Inflicts Burn ", 0.35], [32, "burning_shot", "Inflicts Burn ", 0.45],
+			[40, "corrosive_round", "Inflicts Corroded ", 0.25], [41, "corrosive_round", "Inflicts Deeply Corroded ", 0.25]]:
+		var cyrus: Dictionary = somebody(combat, "cyrus", case[0], 0)
+		var shot: SkillDefinition = SkillDatabase.skills[case[1]]
+		var lines: Array = Array(ui.build_skill_tooltip(shot, cyrus).split("\n")).filter(func(line): return case[2] in line)
+		var tick := roundi(combat.power_behind(cyrus, shot) * case[3])
+		ok(lines.size() == 1 and "base %d " % tick in lines[0] and "a turn" in lines[0], "Cyrus's %s at %d: %s%d a turn" % [shot.name, case[0], case[2].to_lower(), tick], str(lines))
+	# An enemy's says what an enemy's does: what it leaves is less by the share its blow is (Combat "The enemies' numbers").
+	var burner: SkillDefinition = SkillDatabase.skills.burner
+	for case in [["prometheus", 0, 1.7, 1.0], ["sorcerer", 1, 1.3, 1.3 / 1.7]]:
+		var caster: Dictionary = somebody(combat, case[0], 18, case[1])
+		var text: String = ui.build_skill_tooltip(burner, caster)
+		var power: float = combat.power_behind(caster, burner)
+		ok("Base Damage: %d " % roundi(power * case[2]) in text and "base %d fire damage a turn" % roundi(power * 0.25 * case[3]) in text,
+			"%s's Burner at 18: %d, and %d a turn" % [caster.name, roundi(power * case[2]), roundi(power * 0.25 * case[3])],
+			str(Array(text.split("\n")).filter(func(line): return "amage" in line)))
 	log_line("")
 
 	log_line("======== every condition's mark fits ========")

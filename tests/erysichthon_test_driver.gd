@@ -1278,7 +1278,8 @@ func feast():
 	# What Feast does to each, for docs/erysichthon.md's table (the designer, 2026-12-05: "Halve the modifier of feast and show me the new
 	# damages"): as it lands, with nothing ready that spares them, and with him starving the most (+100%).
 	var feast_skill: SkillDefinition = SkillDatabase.skills["feast"]
-	ok(is_equal_approx(feast_skill.ability_modifier, 2.4), "Feast x2.4, twice a Chomp", "%s" % feast_skill.ability_modifier)
+	ok(is_equal_approx(feast_skill.ability_modifier, 1.9) and is_equal_approx(SkillDatabase.skills.chomp.ability_modifier, 0.95) \
+		and is_equal_approx(SkillDatabase.skills.claw.ability_modifier, 0.63), "Feast x1.9, twice a Chomp, and a Claw x0.63 (the designer, 2026-12-25)", "%s" % feast_skill.ability_modifier)
 	var plain: SkillDefinition = feast_skill.duplicate(true)
 	for effect in plain.effects:
 		effect.devour_item = false
@@ -1359,7 +1360,8 @@ func feast():
 
 
 ## Out of the grove (the designer, 2026-12-06): from three quarters of his health, a Gnawer out of every standing sacred tree as each
-## of his turns begins, its bite at 0.4; none before, none out of a fallen tree, none waiting on the stage any more.
+## of his turns begins, its bite at 0.3 (0.4 before every move went by its whole attribute); none before, none out of a fallen tree,
+## none waiting on the stage any more.
 func the_grove():
 	log_line("======== the Gnawers, out of the grove ========")
 	var game = await open_fresh()
@@ -1367,7 +1369,7 @@ func the_grove():
 	var definition: CombatantDefinition = CombatantDatabase.combatants["glutton"]
 	ok(definition.calls_creature == "gnawer" and definition.calls_out_of == "sacred_tree" and is_equal_approx(definition.calls_below_health, 0.75),
 		"he calls Gnawers out of the sacred trees from three quarters of his health")
-	ok(is_equal_approx(SkillDatabase.skills.ravenous_bite.ability_modifier, 0.4), "  their Ravenous Bite at 0.4",
+	ok(is_equal_approx(SkillDatabase.skills.ravenous_bite.ability_modifier, 0.3), "  their Ravenous Bite at 0.3",
 		"%.2f" % SkillDatabase.skills.ravenous_bite.ability_modifier)
 	var most: int = combat.get_effective_stat(boss, "max_hp")
 	var trees: Array = all_of("sacred_tree")

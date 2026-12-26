@@ -4,6 +4,10 @@ extends "res://StealthHarness.gd"
 ## game's own functions and written as attribute_scaling_levels.md beside its log, for docs/ (docs/attribute_scaling.md is the report).
 ## Nothing in the game reads it, and no modifier is changed by it.
 ##
+## It measured the game as it was until 25 December 2026, when the enemies' numbers it works out went in (the designer: "yes"). On
+## anything later it would work out a second correction on top of the first, so it stops there. To have it again, run it on a copy of
+## commit f3a9d92:
+##
 ##   tests/run.sh scalingreport
 
 ## What every move but the heroes' weapon attacks added of its attribute until that day.
@@ -37,6 +41,9 @@ func w(line: String = ""):
 
 
 func run_sections():
+	if not is_equal_approx(SkillDatabase.skills.claw.ability_modifier, 0.8):
+		log_line("The numbers it suggested are in the game since 25 December 2026: docs/attribute_scaling.md has them. Run it on a copy of f3a9d92.")
+		return
 	Campaign.reset()
 	Campaign.begin_arena_stage(load("res://data/encounters/boss_erysichthon.tres"))
 	var game = load("res://scenes/game.tscn").instantiate()

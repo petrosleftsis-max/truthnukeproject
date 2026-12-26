@@ -11,6 +11,7 @@ script = ExtResource("1_auto")
 level = 8
 title = "Heavy Swing"
 ability_modifier = 1.5
+enemy_modifier = 1.15
 
 [sub_resource type="Resource" id="Rank_64"]
 script = ExtResource("1_auto")
@@ -32,6 +33,7 @@ icon = ExtResource("2_54tgk")
 is_reactive = true
 animation = "attack"
 ability_modifier = 1.0
+enemy_modifier = 0.77
 sound = ExtResource("90_sfx")
 sound_volume_db = -6.0
 melee = true

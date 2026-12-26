@@ -1,6 +1,6 @@
 # Every move by all of its attribute: the numbers, levels 1 to 64
 
-Written by `tests/probes/scalingreport_test_driver.gd` from the game's own functions; `docs/attribute_scaling.md` is the report that reads them. "Before" is 70% of the attribute, and 100% for the four heroes' moves that take no gate (Batch A). "Now" is 100% for every move. "Adjusted" is now with the suggested enemy modifiers of section 2, which are not in the game.
+Written by `tests/probes/scalingreport_test_driver.gd` from the game's own functions; `docs/attribute_scaling.md` is the report that reads them. "Before" is 70% of the attribute, and 100% for the four heroes' moves that take no gate (Batch A). "Now" is 100% for every move. "Adjusted" is with the enemy modifiers of section 2. **They are in the game since 25 December**, so where this says "now" of an enemy, "adjusted" is what you play.
 
 ## 1. How much more a move does now
 
@@ -118,7 +118,7 @@ The other way to do it: an enemy's version of the move itself, the same for all 
 |Wind Swoon|Sorcerer|×1.00|×0.737 to ×0.790|**×0.75**|-5.1% to +1.7%|
 |Wind Swoon, Windswept each turn|Sorcerer|×0.10|×0.074 to ×0.079|**×0.075**|-5.1% to +1.7%|
 
-Throwing a rider off (the big ones, `SHAKE_OFF_POWER` ×0.50 of their Physical) is the same sum: ×0.40 keeps it as it was at level 10 to 20.
+Throwing a rider off (the big ones, `SHAKE_OFF_POWER`, ×0.50 of their Physical before) is the same sum: ×0.40, as it is now, keeps it as it was at level 10 to 20.
 
 ## 3. How many blows down one of the party, levels 1 to 64
 

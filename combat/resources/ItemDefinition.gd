@@ -163,5 +163,6 @@ func stealth_only() -> bool:
 ## which is the point: it used to decide contests from behind this very line.
 func _validate_property(property: Dictionary) -> void:
 	super._validate_property(property)
-	if property.name == "scaling_stat":
+	# An item is the same item whoever throws it, an enemy too.
+	if property.name in ["scaling_stat", "enemy_modifier"]:
 		property.usage &= ~PROPERTY_USAGE_EDITOR

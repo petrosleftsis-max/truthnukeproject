@@ -25,6 +25,7 @@ zone_colour = Color(0.75, 0.92, 0.85, 0.28)
 
 [resource]
 script = ExtResource("2_ohx0v")
+enemy_modifier = 0.75
 impact_sound = ExtResource("sfx_impact_sound")
 name = "Wind Swoon"
 description = "Swoon them with the wind, and leave it raging for three of his turns: anybody who starts or ends a turn in it is thrown out."
